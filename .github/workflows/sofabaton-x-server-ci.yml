@@ -35,7 +35,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install pytest zeroconf "websockets>=12" -r sofabaton-x-server/openapi-toolchain.txt
+      # The server's own dependencies the toolchain file does not pin (pyproject.toml):
+      # HAP-python for Apple Home, without which the HomeKit tests see it unavailable.
+      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       - name: Server tests (in-tree library, no network)
