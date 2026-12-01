@@ -45,6 +45,12 @@ export type UpdateStatus = Schemas["UpdateStatus"];
 
 export type ServerInfo = Schemas["ServerInfo"];
 
+/** `GET /hubs/{id}/homekit` (openapi `HomeKitView`): the hub's Apple Home TV, its switch and pairings. */
+export type HomeKitView = Schemas["HomeKitView"];
+
+/** `GET /hubs/{id}/homekit/setup` (openapi `HomeKitSetup`): the setup code and the QR payload. Write class. */
+export type HomeKitSetup = Schemas["HomeKitSetup"];
+
 /** `GET /auth` (openapi `AuthStatus`). */
 export type AuthStatus = Schemas["AuthStatus"];
 
@@ -464,6 +470,27 @@ export class PanelApi {
 
   removeHub(hubId: string): Promise<ApiResponse<never>> {
     return this.request<never>("DELETE", `hubs/${encodeURIComponent(hubId)}`);
+  }
+
+  // -- Apple Home (the server's HomeKit plan) ------------------------------------------
+
+  homekit(hubId: string): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("GET", `hubs/${encodeURIComponent(hubId)}/homekit`);
+  }
+
+  /** The hub's "Apple Home TV" switch; pairings survive it going off. */
+  setHomeKit(hubId: string, enabled: boolean): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("PUT", `hubs/${encodeURIComponent(hubId)}/homekit`, { body: { enabled } });
+  }
+
+  /** The setup code (write class: a claimed server answers a signed-in panel only). */
+  homekitSetup(hubId: string): Promise<ApiResponse<HomeKitSetup>> {
+    return this.request<HomeKitSetup>("GET", `hubs/${encodeURIComponent(hubId)}/homekit/setup`);
+  }
+
+  /** Forget every Apple Home pairing of the hub; the setup code stays. */
+  resetHomeKit(hubId: string): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("POST", `hubs/${encodeURIComponent(hubId)}/homekit/reset`);
   }
 
   // -- discovery ---------------------------------------------------------------

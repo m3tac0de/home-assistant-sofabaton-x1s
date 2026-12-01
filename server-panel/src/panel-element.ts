@@ -809,6 +809,10 @@ export class SofabatonServerPanel extends LitElement {
             ? html`<sb-panel-events .stream=${this.stream}></sb-panel-events>`
             : html`<sb-panel-api .api=${this.api} .ctx=${ctx} .operations=${s.operations} @sb-request-sent=${() => void this.store.refreshAll()}></sb-panel-api>`;
         default:
+          if (route.sub === "homekit") {
+            const features = s.server.info?.features;
+            return html`<sb-panel-homekit .api=${this.api} .ctx=${ctx} .available=${!features || features.includes("homekit")}></sb-panel-homekit>`;
+          }
           return html`<sb-panel-hubs .api=${this.api} .ctx=${ctx} .hubs=${s.hubs.map((r) => r.hub)} @sb-open-picker=${() => { if (!this._pickerOpen) this._togglePicker(); }}></sb-panel-hubs>`;
       }
     }

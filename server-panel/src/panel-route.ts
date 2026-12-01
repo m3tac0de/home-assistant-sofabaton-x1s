@@ -30,7 +30,7 @@ export type ToolPage = (typeof TOOL_PAGES)[number];
 export const TOOL_LABELS: Record<ToolPage, string> = { setup: "Hub settings", server: "Server settings", debug: "Debug" };
 
 export const TOOL_SUBTABS: Record<ToolPage, readonly string[]> = {
-  setup: ["hubs"],
+  setup: ["hubs", "homekit"],
   server: ["status", "mqtt", "access"],
   debug: ["api", "events"],
 };
@@ -44,6 +44,7 @@ export const SUBTAB_LABELS: Record<string, string> = {
   card: "Card",
   layout: "Layout",
   hubs: "Hubs",
+  homekit: "Apple Home",
   status: "Status",
   access: "Access",
   mqtt: "MQTT broker",

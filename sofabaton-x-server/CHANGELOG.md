@@ -19,7 +19,10 @@ Protocol-library changes are recorded in the
   serves the setup code; it is write class, so a claimed server shows it
   only to a token or the control panel's session. The code is never
   printed or logged. `POST .../homekit/reset` forgets every pairing.
-  The control panel does not show this yet.
+- The control panel has an Apple Home page under Hub settings. It shows
+  the switch, what runs for it, the setup code and its QR code until
+  Apple Home pairs, the pairing count once it has, and a reset that asks
+  first. A claimed server shows the setup code only to a signed-in panel.
 - Each TV listens on its own TCP port, from 21064 up (`--homekit-port`,
   `SOFABATON_HOMEKIT_PORT`), and is advertised over mDNS with the
   server's other records. New dependency: HAP-python.

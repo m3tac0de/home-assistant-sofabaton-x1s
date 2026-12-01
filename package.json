@@ -38,6 +38,7 @@
     "esbuild": "^0.27.0",
     "lit": "^3.3.1",
     "pyright": "^1.1.414",
+    "qrcode-generator": "2.0.4",
     "typescript": "^5.9.3"
   }
 }
