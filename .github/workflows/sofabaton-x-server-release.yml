@@ -6,6 +6,11 @@
 # depends on sofabaton-x from PyPI (see pyproject.toml), so the library must be
 # published first.
 #
+# A pre-release (a version that is not plain X.Y.Z, such as 0.3.0b1 or
+# 0.3.0rc1) goes to PyPI as one, where pip and the server's update check
+# skip it unless asked, and to the registries under its own tag only:
+# "latest" and the X.Y line stay on the last final release.
+#
 # PyPI trusted publishing (OIDC), no tokens. One-time setup on pypi.org
 # -> Publishing -> pending publisher: project sofabaton-x-server, owner
 # m3tac0de, repo home-assistant-sofabaton-x1s, workflow
@@ -104,7 +109,8 @@ jobs:
   # library comes from PyPI as the wheel requires it). GHCR always; Docker
   # Hub when the DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets are set
   # (Synology Container Manager only notices updates for Docker Hub
-  # images on the latest tag). Tags: X.Y.Z, X.Y, latest.
+  # images on the latest tag). Tags: X.Y.Z, X.Y, latest; a pre-release
+  # gets its own version tag only.
   publish-image:
     name: publish container image
     needs: [test, build, publish]
@@ -133,7 +139,14 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             VERSION="${GITHUB_REF_NAME#sofabaton-x-server-v}"
-            TAGS="type=raw,value=${VERSION}"$'\n'"type=raw,value=${VERSION%.*}"$'\n'"type=raw,value=latest"
+            if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              # A final release: its own tag, its X.Y line and latest.
+              TAGS="type=raw,value=${VERSION}"$'\n'"type=raw,value=${VERSION%.*}"$'\n'"type=raw,value=latest"
+            else
+              # A pre-release (0.3.0b1, 0.3.0rc1, ...): its own tag only, so
+              # latest and the X.Y line stay on the last final release.
+              TAGS="type=raw,value=${VERSION}"
+            fi
           else
             VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' sofabaton-x-server/src/sofabaton_server/__init__.py)"
             TAGS="type=raw,value=${DRY_RUN_TAG}"

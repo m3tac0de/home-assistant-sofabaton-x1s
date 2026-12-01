@@ -92,6 +92,17 @@ The workflows verify tags against package versions, run tests and publish
 to PyPI. These tags do not create GitHub Releases. For subsequent releases,
 substitute the selected versions and dependency range in this sequence.
 
+### Pre-releases
+
+A version that is not plain `X.Y.Z` (`0.3.0b1`, `0.3.0rc1`) is a
+pre-release. It takes the same steps and tags. PyPI marks it as one:
+`pip` installs it only when asked (`--pre`, or the exact version), and
+the server's update check does not offer it. The server's image is pushed
+under its own version tag only; `latest` and the `X.Y` line stay on the
+last final release. When the server needs a library pre-release, name it
+in the server's dependency (`sofabaton-x>=0.2.7b1,<0.3`): pip considers a
+pre-release only when the requirement names one.
+
 ### Separate npm remote release
 
 `npm run build:remote-embed` produces both the committed server bundle and

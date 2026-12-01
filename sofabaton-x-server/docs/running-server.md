@@ -69,8 +69,9 @@ does not supply unit files.
 Every release is published as a container image for `linux/amd64` and
 `linux/arm64`, on Docker Hub as `m3tac0de/sofabaton-x-server` and on
 GitHub as `ghcr.io/m3tac0de/sofabaton-x-server`. Tags: the release
-(`0.2.7`), its minor line (`0.2`) and `latest`. The image runs the same
-wheel the release put on PyPI.
+(`0.2.7`), its minor line (`0.2`) and `latest`. A pre-release, such as a
+beta, gets only its own tag, so `latest` stays on the last final release.
+The image runs the same wheel the release put on PyPI.
 
 ```
 docker run -d --name sofabaton-x-server --network host -v ./data:/data \
