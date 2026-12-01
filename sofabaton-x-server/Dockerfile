@@ -60,7 +60,8 @@ ENV SOFABATON_DATA_DIR=/data \
 VOLUME ["/data"]
 # Host networking makes EXPOSE informational; listed for the record:
 # API 8480/tcp, hub dial-back 8200/tcp, app discovery 8102/udp, mDNS 5353/udp,
-# and from 21064/tcp one port per hub shown in Apple Home as a TV.
+# and from 21064/tcp one port per Apple Home accessory (each hub's TV, and
+# the bridge of the Apple Home Wifi Devices).
 EXPOSE 8480/tcp 8200/tcp 8102/udp 5353/udp 21064/tcp
 # The probe follows the scheme: https (certificate unchecked) with built-in TLS.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

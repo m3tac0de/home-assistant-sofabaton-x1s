@@ -29,6 +29,7 @@ platforms and build your own integrations.
 | Create, edit or restore a backup | **Backup → Make / Edit / Restore** |
 | Control equipment and customize your web remote | **Remote → Card / Layout** |
 | Set up remote buttons for an integration to use | **Wifi Commands** |
+| Show a hub in Apple Home as a TV, or Wifi Commands as Apple Home buttons | **Hub settings → Apple Home** in the cog menu, or **Wifi Commands**; see [Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md) |
 | Require a sign-in for changes, and make tokens for integrations | **Server settings → Access** in the cog menu |
 | Configure and test the X2 MQTT broker | **Server settings → MQTT broker** (admin sign-in required) |
 

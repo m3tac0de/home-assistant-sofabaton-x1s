@@ -32,12 +32,17 @@ Protocol-library changes are recorded in the
   press, a long press a long press. All such devices share one bridge,
   "Sofabaton Wifi Commands", paired once. It runs while any enabled hub
   has one, on its own port from 21064 up, and keeps its pairing when it
-  stops. The server picks the device's transport (MQTT on an X2 with a
+  stops. A disabled hub's buttons stay on it, so their Apple Home
+  automations survive the hub being disabled. The server picks the device's transport (MQTT on an X2 with a
   broker, else HTTP). `GET /wifi-devices` lists the kinds on offer;
   `GET /server/homekit`, `GET /server/homekit/setup` (write class) and
   `POST /server/homekit/reset` serve the bridge. The control panel offers
   Apple Home in the Add device dialog and shows the bridge's pairing on
   the device.
+- The [Apple Home guide](docs/apple-home.md) covers the TV and the
+  buttons: pairing, ports and firewall, Docker, security and what to check
+  when something does not work. The API reference has the
+  [Apple Home routes](docs/api-reference.md#apple-home).
 
 ### Fixed
 

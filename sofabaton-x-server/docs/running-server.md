@@ -85,6 +85,8 @@ cd sofabaton-x-server && docker compose up -d
 
 The supplied Compose file uses Linux **host networking** so mDNS, the
 app's UDP broadcast and the hub's TCP dial-back can reach the LAN interface.
+[Apple Home](apple-home.md) needs it too: every accessory listens on a port
+of its own, from 21064 up.
 Docker Desktop compatibility with this project's discovery and dial-back
 requirements is unverified; this is a Linux deployment recipe.
 
@@ -310,6 +312,7 @@ variables, then flags; each layer overrides the one before.
 | `--callback-port` | `SOFABATON_CALLBACK_PORT` | `8060` | port of the callback listener; the X1 can call no other |
 | `--hub-listen-port` | `SOFABATON_HUB_LISTEN_PORT` | `8200` | TCP port the hubs connect back to, shared by every hub |
 | `--app-discovery-port` | `SOFABATON_APP_DISCOVERY_PORT` | `8102` | UDP port the official app discovers and calls the proxies on; keep it for iOS |
+| `--homekit-port` | `SOFABATON_HOMEKIT_PORT` | `21064` | first TCP port of the [Apple Home](apple-home.md#ports-and-network) accessories; each hub's TV and the Wifi Commands bridge take the next free port from here once, and keep it |
 | no flag (`server.json`: `apply_keep`) | `SOFABATON_APPLY_KEEP` | `20` | retained terminal apply records per hub, including stopped/cancelled ones |
 | no flag (`server.json`: `update_check`) | `SOFABATON_UPDATE_CHECK` | `false` | check PyPI once a day for a newer server release, see [Update check](#update-check); the control panel's Server page writes it |
 | `--log-level` | `SOFABATON_LOG_LEVEL` | `info` | |
@@ -393,7 +396,7 @@ write tokens. The API uses these access classes:
 | read | `GET`/`HEAD` except the admin routes below, and the `/api/v1/events` stream | nothing |
 | control | start or stop an activity, send a command, find remote, resync remote, play an IR payload, the discovery scan | nothing |
 | public | access setup, sign-in and sign-out | setup/login validate the submitted account details; setup is local-network only |
-| write | edits and their plan previews, snapshot refresh, backup, restore, erase, IR learn, hub registration, enable/disable and the app-proxy switch, server settings and update checks, Wifi Devices and the callback device, job cancel, apply records, the web remote's layout | a token or the control panel's sign-in, once access is set up |
+| write | edits and their plan previews, snapshot refresh, backup, restore, erase, IR learn, hub registration, enable/disable and the app-proxy switch, server settings and update checks, Wifi Devices and the callback device, the Apple Home switch, pairing resets and setup codes, job cancel, apply records, the web remote's layout | a token or the control panel's sign-in, once access is set up |
 | admin | account changes, token/session management (including their lists), and MQTT broker changes/removal/tests | the control panel's sign-in; a token is refused (`403 admin_required`); unavailable before access setup (`409 not_claimed`) |
 
 **Access setup is optional.** A new installation, or one upgraded from
@@ -558,7 +561,8 @@ replacing the container.
 
 The data directory holds hub registrations, server settings, the admin
 account and write tokens (`auth.json`), the MQTT broker set in the panel
-with its password in plain text (`mqtt.json`), saved remote layouts, cached hub
+with its password in plain text (`mqtt.json`), the Apple Home pairings and
+setup codes (`homekit/`), saved remote layouts, cached hub
 data and retained configuration-write records. Copy it
 while the server is stopped when moving the installation or saving its
 state. **It is not a hub backup.** Use **Backup → Make** and download the

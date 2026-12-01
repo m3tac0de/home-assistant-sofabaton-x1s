@@ -131,6 +131,8 @@ See [Recovery](running-server.md#recovery). More in
 - **Remote → Layout**: arrange and style your web remote.
 - **Backup → Edit / Restore**: edit a downloaded backup or restore
   selected devices and activities.
+- **Hub settings → Apple Home**: show the hub in Apple Home as a TV. See
+  [Apple Home](apple-home.md).
 
 For live configuration edits, review your draft and use **Sync to Hub**.
 Wait for completion and let the physical remote finish synchronizing
