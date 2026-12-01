@@ -52,6 +52,9 @@ class HubRecord:
     # ``{key: record}``, the same record shape; ``callback_device`` is the
     # one that answers to the reserved key ``default``.
     wifi_devices: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # HomeKit (homekit.py): ``{"tv": bool}``, the hub's "Apple Home TV"
+    # switch. Pairing secrets live under data/homekit/, never here.
+    homekit: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         data = {
@@ -67,12 +70,15 @@ class HubRecord:
             data["callback_device"] = dict(self.callback_device)
         if self.wifi_devices:
             data["wifi_devices"] = {str(key): dict(row) for key, row in self.wifi_devices.items()}
+        if self.homekit:
+            data["homekit"] = dict(self.homekit)
         return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "HubRecord":
         callback = data.get("callback_device")
         wifi = data.get("wifi_devices")
+        homekit = data.get("homekit")
         return cls(
             hub_id=str(data["hub_id"]),
             config=HubConfig.from_dict(data["config"]),
@@ -83,6 +89,7 @@ class HubRecord:
             callback_device=dict(callback) if isinstance(callback, dict) else None,
             wifi_devices={str(key): dict(row) for key, row in wifi.items() if isinstance(row, dict)}
             if isinstance(wifi, dict) else {},
+            homekit=dict(homekit) if isinstance(homekit, dict) else {},
         )
 
 

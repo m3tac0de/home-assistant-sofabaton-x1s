@@ -6,6 +6,29 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+### Added
+
+- Apple Home (HomeKit): a hub can appear in Apple Home as a TV. Turn it
+  on per hub with `PUT /hubs/{id}/homekit`. The hub's activities become
+  the TV's inputs, its power button starts the last activity used or
+  powers off, and the iPhone's Control Center Remote and the volume keys
+  send the hub's buttons to the running activity. Pressing the physical
+  remote updates Apple Home. The TV starts once the hub has shown its
+  activities and follows the hub being disabled, enabled or removed;
+  pairings survive switching it off and a restart. `GET .../homekit/setup`
+  serves the setup code; it is write class, so a claimed server shows it
+  only to a token or the control panel's session. The code is never
+  printed or logged. `POST .../homekit/reset` forgets every pairing.
+  The control panel does not show this yet.
+- Each TV listens on its own TCP port, from 21064 up (`--homekit-port`,
+  `SOFABATON_HOMEKIT_PORT`), and is advertised over mDNS with the
+  server's other records. New dependency: HAP-python.
+
+### Fixed
+
+- The callback listener closes when only disabled hubs have HTTP Wifi
+  Devices; their presses were refused anyway.
+
 ## 0.2.7 (2026-10-28)
 
 Changes since `sofabaton-x-server-v0.2.6`. Requires

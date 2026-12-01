@@ -59,8 +59,9 @@ ENV SOFABATON_DATA_DIR=/data \
     PYTHONUNBUFFERED=1
 VOLUME ["/data"]
 # Host networking makes EXPOSE informational; listed for the record:
-# API 8480/tcp, hub dial-back 8200/tcp, app discovery 8102/udp, mDNS 5353/udp.
-EXPOSE 8480/tcp 8200/tcp 8102/udp 5353/udp
+# API 8480/tcp, hub dial-back 8200/tcp, app discovery 8102/udp, mDNS 5353/udp,
+# and from 21064/tcp one port per hub shown in Apple Home as a TV.
+EXPOSE 8480/tcp 8200/tcp 8102/udp 5353/udp 21064/tcp
 # The probe follows the scheme: https (certificate unchecked) with built-in TLS.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD python -c "import os, ssl, urllib.request; p = os.environ.get('SOFABATON_PORT', '8480'); tls = bool(os.environ.get('SOFABATON_TLS_CERT')); s = 'https' if tls else 'http'; c = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT) if tls else None; c and setattr(c, 'check_hostname', False); c and setattr(c, 'verify_mode', ssl.CERT_NONE); urllib.request.urlopen(f'{s}://127.0.0.1:{p}/api/v1/server', timeout=3, context=c)" || exit 1

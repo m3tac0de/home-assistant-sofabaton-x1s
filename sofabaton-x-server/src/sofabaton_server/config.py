@@ -20,6 +20,9 @@ DEFAULT_PORT = 8480
 DEFAULT_HUB_LISTEN_PORT = 8200
 DEFAULT_APP_DISCOVERY_PORT = 8102
 DEFAULT_CALLBACK_PORT = 8060
+# The first TCP port a hub's Apple Home TV (homekit.py) listens on; each
+# hub takes the next free one from here, once, and keeps it.
+DEFAULT_HOMEKIT_PORT = 21064
 # The settings the control panel may write to server.json.
 EDITABLE_PORTS = ("hub_listen_port", "app_discovery_port", "callback_port")
 DEFAULT_BIND = "0.0.0.0"
@@ -73,6 +76,9 @@ class Settings:
     # They override the per-hub HubConfig values: one listener serves all.
     hub_listen_port: int = DEFAULT_HUB_LISTEN_PORT
     app_discovery_port: int = DEFAULT_APP_DISCOVERY_PORT
+    # Where the hubs' Apple Home TVs take their ports from (0: any free
+    # port at every start, for tests).
+    homekit_port: int = DEFAULT_HOMEKIT_PORT
     # Terminal apply records kept per hub: success, stopped and cancelled
     # all count, including resumable records. Queued/running are not pruned.
     apply_keep: int = 20
@@ -107,6 +113,9 @@ class Settings:
         if (isinstance(self.callback_port, bool) or not isinstance(self.callback_port, int)
                 or not (0 <= self.callback_port < 65536)):
             raise ValueError(f"callback_port must be a port number, got {self.callback_port!r}")
+        if (isinstance(self.homekit_port, bool) or not isinstance(self.homekit_port, int)
+                or not (0 <= self.homekit_port < 65536)):
+            raise ValueError(f"homekit_port must be a port number, got {self.homekit_port!r}")
         for name in ("hub_listen_port", "app_discovery_port"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or not (0 < value < 65536):
@@ -238,7 +247,7 @@ _LIST_FIELDS = {"trusted_proxies", "initial_hubs", "allowed_origins"}
 def _coerce(name: str, value: Any) -> Any:
     if value is None:
         return None
-    if name in ("port", "callback_port", "hub_listen_port", "app_discovery_port", "apply_keep", "mqtt_port"):
+    if name in ("port", "callback_port", "hub_listen_port", "app_discovery_port", "homekit_port", "apply_keep", "mqtt_port"):
         return int(value)
     if name in ("mqtt_tls", "mqtt_tls_insecure", "update_check"):
         if isinstance(value, str):

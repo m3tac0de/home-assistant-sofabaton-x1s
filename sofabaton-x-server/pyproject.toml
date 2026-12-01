@@ -33,6 +33,9 @@ dependencies = [
     "fastapi>=0.115",
     # 0.47 added ssl_context_factory, which the certificate reload (tls.py) needs.
     "uvicorn[standard]>=0.47",
+    # HomeKit (homekit.py): each hub as an Apple Home TV. 5.2 takes the
+    # `advertise` flag and a shared AsyncZeroconf.
+    "HAP-python>=5.2,<6",
 ]
 
 [project.optional-dependencies]

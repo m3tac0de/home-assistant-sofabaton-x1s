@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="TCP port the hubs connect back to, shared by every hub (default 8200)")
     ap.add_argument("--app-discovery-port", type=int,
                     help="UDP port the official app discovers and calls the proxies on (default 8102; keep it for iOS)")
+    ap.add_argument("--homekit-port", type=int,
+                    help="first TCP port a hub's Apple Home TV listens on; each hub keeps the next free one (default 21064)")
     mqtt = ap.add_argument_group(
         "MQTT (X2 Wifi Devices)",
         "The broker an X2 publishes button presses to, the one set in the Sofabaton app. Also settable in the "
@@ -111,6 +113,7 @@ def settings_from_args(args: argparse.Namespace) -> Settings:
         "callback_port": args.callback_port,
         "hub_listen_port": args.hub_listen_port,
         "app_discovery_port": args.app_discovery_port,
+        "homekit_port": args.homekit_port,
         "mqtt_host": args.mqtt_host,
         "mqtt_port": args.mqtt_port,
         "mqtt_username": args.mqtt_username,

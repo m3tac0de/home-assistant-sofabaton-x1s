@@ -21,6 +21,7 @@ from sofabaton_server.access import (
     PUBLIC,
     PUBLIC_OPERATIONS,
     READ,
+    SECRET_READ_OPERATIONS,
     WRITE,
     iter_routes,
     route_class,
@@ -228,9 +229,10 @@ def test_every_route_has_a_class_and_the_lists_are_real(tmp_path: Path) -> None:
                 operations[route.operation_id] = kind
             if kind == READ:
                 assert set(route.methods) <= {"GET", "HEAD"}, route.path
-    for name in CONTROL_OPERATIONS | PUBLIC_OPERATIONS | ADMIN_OPERATIONS:
+    for name in CONTROL_OPERATIONS | PUBLIC_OPERATIONS | ADMIN_OPERATIONS | SECRET_READ_OPERATIONS:
         assert name in operations, f"{name} names no route"
     assert operations["listTokens"] == ADMIN                        # an admin GET is not a free read
+    assert operations["getHomeKitSetup"] == WRITE                   # a GET that serves a credential
     assert operations["learnPayload"] == WRITE and operations["scanForHubs"] == CONTROL
     assert operations["planActivityEdit"] == WRITE                  # dry runs are writes too
     assert operations["getAuthStatus"] == READ

@@ -24,6 +24,7 @@ from .mqtt_client import MqttState
 from .backup_stage import BackupStage
 from .config import Settings
 from .discovery import DiscoveryService
+from .homekit import HomeKitService
 from .jobs import JobRunner
 from .manager import HubManager
 from .problems import install as install_problem_handler, problem_body
@@ -33,6 +34,7 @@ from .routes_auth import router as auth_router
 from .routes_mqtt import router as mqtt_router
 from .routes_discovery import router as discovery_router
 from .routes_edit import router as edit_router
+from .routes_homekit import router as homekit_router
 from .routes_hub_data import router as hub_data_router
 from .routes_hubs import router as hubs_router
 from .routes_payload import router as payload_router
@@ -92,7 +94,8 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
                callbacks: Optional[CallbackService] = None,
                backup_keep_seconds: Optional[float] = None,
                update_checker: Optional[UpdateChecker] = None,
-               tls_reloader: Optional["CertificateReloader"] = None) -> FastAPI:
+               tls_reloader: Optional["CertificateReloader"] = None,
+               homekit: Optional[HomeKitService] = None) -> FastAPI:
     """Build the application. ``manager`` is injectable for tests; by
     default one is created from the settings and started with the app.
     ``tls_reloader`` (built-in TLS, ``tls.py``) only needs its poll run
@@ -109,6 +112,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     # Before the event relay: a finished backup is announced with its expiry set.
     backup_stage = BackupStage(job_runner, **({"keep_seconds": backup_keep_seconds} if backup_keep_seconds is not None else {}))
     callback_service = callbacks or CallbackService(hub_manager, settings)
+    homekit_service = homekit or HomeKitService(hub_manager, settings)
     checker = update_checker or UpdateChecker(settings)
     auth_store = AuthStore(settings.data_dir)
     origin_policy = OriginPolicy(settings)
@@ -122,6 +126,9 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
         # Then the callback devices: pending intents reconcile against
         # the running hubs, and the listener comes up when any exist.
         await callback_service.start()
+        # The Apple Home TVs of the hubs whose switch is on (each waits for
+        # its hub's activities if they are not cached yet).
+        await homekit_service.start()
         # Last, and a schedule only: no request leaves unless update_check is on.
         await checker.start()
         if tls_reloader is not None:
@@ -139,6 +146,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
             await checker.stop()
             await job_runner.shutdown()
             backup_stage.close()
+            await homekit_service.stop()
             await callback_service.stop()
             await hub_manager.stop()
             await discovery_service.stop()
@@ -190,6 +198,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     hub_updates = HubUpdates(hub_manager, relay, cache_versions, jobs=job_runner)
     app.state.hub_updates = hub_updates
     app.state.callbacks = callback_service
+    app.state.homekit = homekit_service
     app.state.update_checker = checker
     app.state.tls_reloader = tls_reloader
     app.state.auth = auth_store
@@ -206,6 +215,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     app.include_router(mqtt_router)
     app.include_router(updates_router)
     app.include_router(hub_data_router)
+    app.include_router(homekit_router)
     app.include_router(snapshot_router)
     app.include_router(edit_router)
     app.include_router(apply_router)
@@ -235,7 +245,8 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
             uptime_seconds=round(time.monotonic() - started, 1),
             base_url=settings.advertise_url,
             features=(["discovery"] if discovery_service.enabled else []) + ["callbacks"]
-                     + (["mqtt"] if callback_service.mqtt.configured else []),
+                     + (["mqtt"] if callback_service.mqtt.configured else [])
+                     + (["homekit"] if homekit_service.available else []),
             instance_id=callback_service.ring.instance_id,
             callback_listener=callback_service.listener_state(),
             mqtt=callback_service.mqtt_state(),
