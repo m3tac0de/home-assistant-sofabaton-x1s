@@ -692,25 +692,41 @@ class HomeKitService:
 
     # -- the Wifi Commands bridge (homekit_buttons.py) ------------------------
 
-    def desired_buttons(self) -> tuple[Any, ...]:
-        """Every Apple Home Wifi Device on an enabled hub, in a stable order."""
+    def _button_devices(self) -> list[tuple[bool, Any]]:
+        """Every Apple Home Wifi Device of every registered hub, in a stable
+        order, with whether its hub is enabled."""
 
         from .callbacks import KIND_HOMEKIT
         from .homekit_buttons import button_device
 
         if not self.available or self.callbacks is None:
-            return ()
+            return []
         devices = []
         for hub_id in sorted(self.manager.ids()):
             try:
-                if not self.manager.record(hub_id).enabled:
-                    continue
+                enabled = self.manager.record(hub_id).enabled
             except HubNotFound:
                 continue
             for record in self.callbacks.records(hub_id):
                 if record.kind == KIND_HOMEKIT and record.device_id is not None:
-                    devices.append(button_device(hub_id, record))
-        return tuple(devices)
+                    devices.append((enabled, button_device(hub_id, record)))
+        return devices
+
+    def desired_buttons(self) -> tuple[Any, ...]:
+        """What the bridge carries: the Apple Home Wifi Devices of every
+        registered hub, a disabled one's included. Dropping a switch from a
+        running bridge removes it from Apple Home, and the automations that
+        use its buttons with it; a disabled hub's presses cannot arrive
+        anyway, so its switches stay and come back to life with the hub."""
+
+        return tuple(device for _enabled, device in self._button_devices())
+
+    def bridge_wanted(self) -> bool:
+        """The bridge runs while any enabled hub has an Apple Home Wifi Device.
+        With only disabled ones it stops: Apple Home shows their switches as
+        not responding and keeps them, and their automations."""
+
+        return any(enabled for enabled, _device in self._button_devices())
 
     async def ensure_bridge(self) -> None:
         """Run the bridge while it has devices; rebuild it when they changed."""
@@ -718,7 +734,7 @@ class HomeKitService:
         if not self._started:
             return
         async with self._lock:
-            desired = self.desired_buttons()
+            desired = self.desired_buttons() if self.bridge_wanted() else ()
             bridge = self.bridge
             if not desired:
                 if bridge.running or bridge.retry_task is not None:
@@ -763,7 +779,7 @@ class HomeKitService:
         bridge = self.bridge
         controllers = bridge.controllers()
         return HomeKitBridgeView(
-            wanted=bool(self.desired_buttons()),
+            wanted=self.bridge_wanted(),
             running=bridge.running,
             paired=controllers > 0,
             controllers=controllers,

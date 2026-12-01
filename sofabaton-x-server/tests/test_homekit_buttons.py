@@ -225,6 +225,44 @@ def test_the_bridge_follows_its_hub_being_disabled_and_enabled(tmp_path: Path) -
         _until(lambda: _bridge(client)["running"])
 
 
+def test_a_disabled_hub_keeps_its_switches_on_a_running_bridge(tmp_path: Path) -> None:
+    """Dropping a switch from a running bridge would remove it, and its automations,
+    from Apple Home; a disabled hub's switches stay until the hub is removed."""
+
+    client, factory, homekit = _rig(tmp_path)
+    with client:
+        _hub(client, factory)
+        first = _create(client, name="Lights")
+        other_host, other_id = "127.0.0.2", "e26a44861b46"
+        client.post(HUBS, json={"host": other_host})
+        client.portal.call(factory.latest(other_host).ready, "E2:6A:44:86:1B:46")
+        _until(lambda: client.get(f"{HUBS}/{other_id}").status_code == 200)
+        started = client.post(f"{HUBS}/{other_id}/wifi-devices",
+                              json={"name": "Scenes", "slots": [{"label": "Movie"}], "kind": "homekit"})
+        assert started.status_code == 202, started.text
+        job_id = started.json()["job_id"]
+        _until(lambda: client.get(f"{HUBS}/{other_id}/jobs/{job_id}").json()["status"] == "done")
+        _until(lambda: (lambda v: v["running"] and v["devices"] == 2)(_bridge(client)))
+        driver = homekit.bridge.driver
+        keys = set(homekit.bridge.accessories)
+        assert len(keys) == 2
+
+        assert client.post(f"{HUBS}/{other_id}/disable").status_code == 200
+        time.sleep(0.3)                                   # past the debounced re-check
+        view = _bridge(client)
+        assert view["running"] and view["wanted"] and view["devices"] == 2
+        assert homekit.bridge.driver is driver and set(homekit.bridge.accessories) == keys
+
+        # The last enabled hub's device goes: nothing enabled is left, so the bridge stops.
+        assert client.post(f"{HUBS}/{HUB_ID}/disable").status_code == 200
+        _until(lambda: not _bridge(client)["running"])
+        assert _bridge(client)["wanted"] is False
+        assert client.post(f"{HUBS}/{other_id}/enable").status_code == 200
+        _until(lambda: _bridge(client)["running"])
+        assert set(homekit.bridge.accessories) == keys      # both again, the disabled one's included
+        assert homekit.bridge.accessories[(HUB_ID, first["key"])].aid == 2
+
+
 # -- pairing ------------------------------------------------------------------------------
 
 
