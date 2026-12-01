@@ -3663,7 +3663,8 @@ var TOOLS_CARD_STRINGS_EN = {
       long_press: "held",
       long_release: "released after a long press"
     },
-    matterEventRowName: (name) => `${name}: `,
+    matterEventRow: (name, events) => `${name}: ${events}.`,
+    matterEventPress: (press, action) => `${press}, ${action}`,
     matterEventSeparator: "; ",
     matterEventModalTitle: (name, press) => `${name}, ${press}`,
     matterDevicePickTitle: "Which Matter device belongs to this hub?",
@@ -6960,6 +6961,13 @@ function renderSettingTile(params) {
 
 // custom_components/sofabaton_x1s/www/src/components/phrase-name.ts
 var NAME_SENTINEL = "\0";
+function phraseWithParts(phrase, ...parts) {
+  const text = phrase(...parts.map((_2, index) => `\0${index}\0`));
+  return b2`${text.split(/(\u0000\d+\u0000)/).map((part) => {
+    const match = /^\u0000(\d+)\u0000$/.exec(part);
+    return match ? parts[Number(match[1])] : part;
+  })}`;
+}
 function phraseWithName(phrase, name, after = A) {
   const [head, tail = ""] = phrase(NAME_SENTINEL).split(NAME_SENTINEL);
   return b2`${head}<span class="phrase-name">${name}</span>${after}${tail}`;
@@ -23198,7 +23206,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       const configured = this._commandHasCustomAction(action);
       const target = { kind: "matter", button: button.button, eventType };
       const lit = flash?.type === "matter" && flash.matterButton === button.button && flash.matterEventType === eventType;
-      return b2`${index ? W.matterEventSeparator : ""}${W.matterPressLabels[eventType] ?? eventType}, <span class="hub-event-action-wrap"><button class="hub-event-action-link" @click=${() => this._openHubEventEditor(target)}>
+      const actionControl = b2`<span class="hub-event-action-wrap"><button class="hub-event-action-link" @click=${() => this._openHubEventEditor(target)}>
           ${this._hubEventActionText(action)}</button>${this._hubEventFlashOverlay(lit, flash)}</span>${configured ? b2`<button
             class="hub-event-clear"
             title=${W.hubEventClearTitle}
@@ -23206,11 +23214,20 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         void this._resetHubEventAction(target);
       }}
           ><ha-icon icon="mdi:close"></ha-icon></button>` : A}`;
+      return b2`${index ? W.matterEventSeparator : ""}${phraseWithParts(
+        W.matterEventPress,
+        W.matterPressLabels[eventType] ?? eventType,
+        actionControl
+      )}`;
     };
     return b2`
       <li class="hub-event-line">
         <span class="hub-event-icon">${renderMatterGlyph()}</span>
-        <span class="hub-event-text">${phraseWithName(W.matterEventRowName, button.name || TOOLS_CARD_STRINGS.common.buttonFallback(button.button))}${types.map(renderPress)}.</span>
+        <span class="hub-event-text">${phraseWithParts(
+      W.matterEventRow,
+      b2`<span class="phrase-name">${button.name || TOOLS_CARD_STRINGS.common.buttonFallback(button.button)}</span>`,
+      types.map(renderPress)
+    )}</span>
       </li>
     `;
   }

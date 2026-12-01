@@ -13759,7 +13759,8 @@ var TOOLS_CARD_STRINGS_EN = {
       long_press: "held",
       long_release: "released after a long press"
     },
-    matterEventRowName: (name) => `${name}: `,
+    matterEventRow: (name, events) => `${name}: ${events}.`,
+    matterEventPress: (press, action) => `${press}, ${action}`,
     matterEventSeparator: "; ",
     matterEventModalTitle: (name, press) => `${name}, ${press}`,
     matterDevicePickTitle: "Which Matter device belongs to this hub?",

@@ -6,6 +6,17 @@ import { css, html, nothing } from "lit";
  *  the name gets its own chip span without touching the translations;
  *  `after` lands right behind the chip (the Settings tab's rename pencil). */
 const NAME_SENTINEL = "\u0000";
+/** Insert rendered parts into a translated phrase without interpreting HTML.
+ * Translators control the order and punctuation; each part can be an
+ * interactive control or an escaped name, and may appear more than once. */
+export function phraseWithParts(phrase: (...parts: string[]) => string, ...parts: unknown[]) {
+  const text = phrase(...parts.map((_, index) => `\u0000${index}\u0000`));
+  return html`${text.split(/(\u0000\d+\u0000)/).map((part) => {
+    const match = /^\u0000(\d+)\u0000$/.exec(part);
+    return match ? parts[Number(match[1])] : part;
+  })}`;
+}
+
 export function phraseWithName(phrase: (name: string) => string, name: string, after: unknown = nothing) {
   const [head, tail = ""] = phrase(NAME_SENTINEL).split(NAME_SENTINEL);
   return html`${head}<span class="phrase-name">${name}</span>${after}${tail}`;

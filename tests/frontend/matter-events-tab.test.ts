@@ -72,6 +72,12 @@ test("missing Matter names are localized in rows and dialogs without translating
     assert.match(row, /<\/span>\u202f: /);
     assert.match(row, /\u202f; /);
     assert.match(row, /relâché après un appui long/);
+    setToolsCardLanguage("zh-hans");
+    const chinese = templateText(tab._renderMatterButtonLine(unnamed, null));
+    assert.match(chinese, /<\/span>：按下，/);
+    assert.match(chinese, /。<\/span>/);
+    setToolsCardLanguage("es");
+    assert.equal(tab._hubEventEditorTitle({ kind: "matter", button: 2, eventType: "long_press" }), "Botón 2, pulsación larga");
   } finally {
     setToolsCardLanguage("en");
   }
