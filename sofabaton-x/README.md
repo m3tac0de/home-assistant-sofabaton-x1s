@@ -1,11 +1,13 @@
 # sofabaton-x — Python Library
 
-> **This README describes 0.2.6.** Every write now ends with the cheapest
-> remote sync that reaches the remotes. This release adds activity and
-> device icons (and X2 colors), X2 IR emitter routing, a Wifi delivery
-> test, X2 URL Wifi commands and MQTT broker setup, and a typed error for
-> writes refused while the hub updates its remote.
-> See the [0.2.6 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#026-2026-10-28).
+> **This README describes 0.2.7.** This release adds the X2's Matter
+> device to the catalog, read-only apart from its button names and
+> bindings, and fixes Wifi devices with a single power command, which the
+> hub never powered off. See the
+> [0.2.7 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#027-2026-12-01);
+> 0.2.6 added activity and device icons (and X2 colors), X2 IR emitter
+> routing, a Wifi delivery test, X2 URL Wifi commands and MQTT broker
+> setup ([0.2.6 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#026-2026-10-28)).
 > Consumers upgrading from before 0.2.3 must also read the
 > [0.2.3 upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#023-2026-10-02).
 > Consumers on 0.2.1 also need the [0.2.2 migration notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#022-2026-09-25);
@@ -80,7 +82,7 @@ Home Assistant integration provide their own listeners on top.
 ## Install
 
 ```
-python -m pip install "sofabaton-x>=0.2.6,<0.3"
+python -m pip install "sofabaton-x>=0.2.7,<0.3"
 ```
 
 From a checkout, run `python -m pip install .` from the repository root
@@ -645,6 +647,15 @@ remotes and repeaters a device can route to, with their online state,
 as an `IrEmitterStatus` of `IrEmitterDevice` rows; it takes a few seconds
 while the hub polls them, and `refresh=False` returns the last read. It
 is `None` on the X1 and X1S.
+
+### The X2's Matter device
+
+On an X2 that a Matter controller has linked, `devices()` lists the hub's
+own Matter device (id 51, `device_class` `"matter"`), one command per
+Matter button. It belongs to the hub, as in the Sofabaton app: a device
+sync accepts only button renames and button bindings on it, deleting it
+is refused, activities cannot use it, and a restore never creates it.
+When the hub is unlinked, it leaves the catalog.
 
 ### Intents
 

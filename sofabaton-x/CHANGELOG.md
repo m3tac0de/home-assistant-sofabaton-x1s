@@ -11,8 +11,27 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+## 0.2.7 (2026-12-01)
+
+A fix release with the X2's Matter device. No API change needs
+migration.
+
 ### Fixed
 
+- A Wifi device with only an OFF command (or only an ON command) on an X1S
+  or X2 is written with both power rows, the unset one empty, as the X1
+  path and the Sofabaton app write them. The hub counts a device as on
+  only after its POWER_ON row ran, and skips the POWER_OFF of a device it
+  thinks is off, so an activity's power-off never sent a lone OFF command
+  (issue #335). Clearing a power command now clears it on the hub too;
+  the old row used to stay and keep firing. A device deployed before this
+  fix is repaired on its next sync: the baseline read notes a device with
+  one power row, and the planner rewrites both.
+- `backup_hub_bundle(device_ids=...)` refuses activity ids with a
+  `ValueError` that names them, before anything is sent. A device read of
+  an activity id used to wait out every timeout and then fail, with hub
+  traffic the whole time (issue #331). Omit `device_ids` to back up the
+  whole hub, activities included.
 - A hub that closes its session (family `0x67`) is no longer locked out for
   five minutes. The X2 sends this frame when its back button starts
   Bluetooth setup and dials straight back in; the transport refused every
@@ -49,6 +68,26 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   used in an activity"). The hub refuses the device as an activity member.
   A Matter reference the hub already holds passes through untouched and
   never asks for power rows.
+- The Matter device (class `matter`) belongs to the hub. A restore never
+  creates it: it asks the destination hub for the device (after the erase
+  of a replacing restore), keeps the activities' references to it when the
+  hub has it, and skips and reports them when it does not. A backup reads
+  only its button names and bindings. Debug wire dumps mask the hub's
+  Matter pairing reply (family `0x81`), as they mask the MQTT broker setup.
+
+### Changed
+
+- Every lost hub session logs one INFO line: the reason (the hub closed
+  the connection, a socket error by name, a failed send, or the hub
+  closing its session), how long the connection lasted and how long ago
+  the hub last sent data. A hub that dials in while its old session still
+  looks alive logs the old one at WARNING. Each session ends with exactly
+  one line. The transport's `get_bridge_stats()` includes
+  `hub_connection_age_s`.
+- The shared hub listener and the app's UDP listener take a new port once
+  no hub is registered on them, so an application can change those ports
+  without restarting its process. A listener in use keeps its port, since
+  the hubs were told to dial back to it.
 
 ## 0.2.6 (2026-10-28)
 
