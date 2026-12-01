@@ -70,7 +70,8 @@ Every release is published as a container image for `linux/amd64` and
 `linux/arm64`, on Docker Hub as `m3tac0de/sofabaton-x-server` and on
 GitHub as `ghcr.io/m3tac0de/sofabaton-x-server`. Tags: the release
 (`0.2.7`), its minor line (`0.2`) and `latest`. A pre-release, such as a
-beta, gets only its own tag, so `latest` stays on the last final release.
+beta, gets only its own tag, so `latest` stays on the last final release
+(see [beta releases](#beta-releases)).
 The image runs the same wheel the release put on PyPI.
 
 ```
@@ -619,6 +620,28 @@ upgrading from before 0.2.2, the [browser-origin checks](#browser-origins)
 apply immediately, including to control calls and unclaimed servers. List the origins of
 browser clients that call the API directly; embedding the server's web
 remote in an iframe needs no change.
+
+### Beta releases
+
+A beta, such as 0.3.0b1, is installed only when you name it: pip and pipx
+skip pre-releases, and the [update check](#update-check) never offers one.
+Before trying one, save a hub backup, and copy the data directory while the
+server is stopped. Then, with pipx:
+
+```sh
+pipx install --force "sofabaton-x-server==0.3.0b1"
+```
+
+or with pip, in the same Python environment:
+
+```sh
+python -m pip install "sofabaton-x-server==0.3.0b1"
+```
+
+With Docker, use the image tag `0.3.0b1` in place of `latest` (see
+[Docker](#docker)). To go back, stop the server, restore the copy of the
+data directory, and install the last final release the same way, or use
+the `latest` tag: a beta may save settings an older release refuses.
 
 ### Update check
 

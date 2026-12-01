@@ -6,6 +6,35 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+## 0.3.0b1 (2026-12-01)
+
+A beta of the next feature release, which brings Apple Home. Changes
+since `sofabaton-x-server-v0.2.7`. Requires **sofabaton-x >=0.2.7,<0.3**
+(the X2's Matter device, and the library fixes listed under Changed);
+publish the library first. The API prefix and advertised API generation
+remain `/api/v1` and `1`.
+
+A beta is installed only when you name it: pip and pipx skip it, the
+update check does not offer it, and the container image's `latest` and
+`0.2` tags stay on 0.2.7. See
+[beta releases](docs/running-server.md#beta-releases).
+
+### Upgrade notes
+
+- Existing registrations, access settings, Wifi Devices and remote
+  layouts carry forward. Reload browser pages after updating.
+- Copy the data directory before installing the beta. To go back to
+  0.2.7, restore that copy: 0.2.7 refuses settings it does not know,
+  such as the Apple Home port.
+- The API changes are additions. Regenerate clients from `openapi.json`
+  for the Apple Home routes and fields.
+- On an X2 that a Matter controller has linked, the device list includes
+  the hub's own Matter device (id 51, `device_class` `"matter"`).
+- New dependency: HAP-python, installed with the server. Apple Home
+  connects to the server on TCP ports from 21064 up, which a firewall
+  between them must allow (see
+  [ports and network](docs/apple-home.md#ports-and-network)).
+
 ### Added
 
 - Apple Home (HomeKit): a hub can appear in Apple Home as a TV. Turn it
@@ -33,8 +62,9 @@ Protocol-library changes are recorded in the
   "Sofabaton Wifi Commands", paired once. It runs while any enabled hub
   has one, on its own port from 21064 up, and keeps its pairing when it
   stops. A disabled hub's buttons stay on it, so their Apple Home
-  automations survive the hub being disabled. The server picks the device's transport (MQTT on an X2 with a
-  broker, else HTTP). `GET /wifi-devices` lists the kinds on offer;
+  automations survive the hub being disabled. The server picks the
+  device's transport (MQTT on an X2 with a broker, else HTTP).
+  `GET /wifi-devices` lists the kinds on offer;
   `GET /server/homekit`, `GET /server/homekit/setup` (write class) and
   `POST /server/homekit/reset` serve the bridge. The control panel offers
   Apple Home in the Add device dialog and shows the bridge's pairing on
@@ -51,11 +81,31 @@ Protocol-library changes are recorded in the
   buttons: pairing, ports and firewall, Docker, security and what to check
   when something does not work. The API reference has the
   [Apple Home routes](docs/api-reference.md#apple-home).
+- The X2's Matter device. Once a Matter controller has linked an X2, the
+  catalog lists the hub's own Matter device. As in the Sofabaton app, it
+  belongs to the hub: the control panel shows it read-only apart from its
+  button names and button bindings, and activities cannot use it.
+- **Set input** in an activity's power-on steps lists the device's
+  configured inputs first, under their names on the hub with the IR
+  database name in parentheses, and every other command in a group below.
+
+### Changed
+
+- Requires sofabaton-x 0.2.7, which brings these fixes to the server: a
+  Wifi Device with only a power-off (or only a power-on) command now
+  powers off (or on) with its activity, and one deployed earlier is
+  repaired the next time it is updated (issue #335); an X2 that starts
+  Bluetooth setup from its back button is no longer locked out for five
+  minutes; and every lost hub session logs one INFO line with the reason
+  and how long the connection lasted.
 
 ### Fixed
 
 - The callback listener closes when only disabled hubs have HTTP Wifi
   Devices; their presses were refused anyway.
+- Open dropdown menus (the role menu, **Copy shortcuts from**, the macro
+  picker, the IR emitter and HTTP/MQTT pills) stay on their trigger when
+  the window resizes or the page moves under them.
 
 ## 0.2.7 (2026-10-28)
 

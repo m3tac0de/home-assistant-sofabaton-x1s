@@ -13,6 +13,8 @@ off until you turn them on.
 
 ## Before you start
 
+- **Server 0.3.0b1 or later.** Apple Home is new in the 0.3.0 beta; see
+  [beta releases](running-server.md#beta-releases) to install it.
 - **An iPhone or iPad** with the Home app, on the same network as the
   server.
 - **A home hub** (an Apple TV or HomePod) if you want automations, or
