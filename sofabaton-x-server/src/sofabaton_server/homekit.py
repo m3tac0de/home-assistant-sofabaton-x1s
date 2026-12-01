@@ -634,7 +634,10 @@ class HomeKitService:
 
     def __init__(self, manager: HubManager, settings: Settings, *, advertise: bool = True,
                  driver_factory: Optional[Callable[..., Any]] = None,
-                 rebuild_delay: float = REBUILD_DELAY_SECONDS) -> None:
+                 rebuild_delay: float = REBUILD_DELAY_SECONDS,
+                 callbacks: Any = None) -> None:
+        from .homekit_buttons import ButtonBridge   # it imports this module
+
         self.manager = manager
         self.settings = settings
         self.store = HomeKitStore(settings.data_dir)
@@ -646,9 +649,17 @@ class HomeKitService:
         self._zeroconf: Any = None
         self._started = False
         self._tasks: set[asyncio.Task] = set()
+        # The Wifi Commands bridge (homekit_buttons.py): fed by the callback
+        # service's records and presses; without one there is no bridge.
+        self.callbacks = callbacks
+        self.bridge = ButtonBridge(self)
+        self._bridge_task: Optional[asyncio.Task] = None
         manager.on_server_event(self._on_server_event)
         manager.on_hub_event(self._on_hub_event)
         manager.on_rekey(self._on_rekey)
+        if callbacks is not None:
+            callbacks.on_press(self._on_press)
+            callbacks.on_records_changed(self._on_records_changed)
 
     @property
     def available(self) -> bool:
@@ -664,15 +675,121 @@ class HomeKitService:
         self._started = True
         for hub_id in self.manager.ids():
             await self.ensure(hub_id)
+        await self.ensure_bridge()
 
     async def stop(self) -> None:
         self._started = False
         for task in list(self._tasks):
             task.cancel()
+        if self._bridge_task is not None:
+            self._bridge_task.cancel()
+            self._bridge_task = None
         async with self._lock:
             for tv in list(self._tvs.values()):
                 await tv.stop()
             self._tvs.clear()
+            await self.bridge.stop()
+
+    # -- the Wifi Commands bridge (homekit_buttons.py) ------------------------
+
+    def desired_buttons(self) -> tuple[Any, ...]:
+        """Every Apple Home Wifi Device on an enabled hub, in a stable order."""
+
+        from .callbacks import KIND_HOMEKIT
+        from .homekit_buttons import button_device
+
+        if not self.available or self.callbacks is None:
+            return ()
+        devices = []
+        for hub_id in sorted(self.manager.ids()):
+            try:
+                if not self.manager.record(hub_id).enabled:
+                    continue
+            except HubNotFound:
+                continue
+            for record in self.callbacks.records(hub_id):
+                if record.kind == KIND_HOMEKIT and record.device_id is not None:
+                    devices.append(button_device(hub_id, record))
+        return tuple(devices)
+
+    async def ensure_bridge(self) -> None:
+        """Run the bridge while it has devices; rebuild it when they changed."""
+
+        if not self._started:
+            return
+        async with self._lock:
+            desired = self.desired_buttons()
+            bridge = self.bridge
+            if not desired:
+                if bridge.running or bridge.retry_task is not None:
+                    await bridge.stop()
+                return
+            if bridge.running and desired == bridge.built:
+                return
+            if bridge.retry_task is not None and not bridge.running:
+                return          # its retry runs this again
+            if bridge.running:
+                log.info("homekit: the Apple Home buttons changed; rebuilding the Wifi Commands bridge")
+                await bridge.stop()
+            await bridge.start(desired)
+
+    def _schedule_bridge(self) -> None:
+        if not self._started or self._bridge_task is not None:
+            return
+
+        async def _later() -> None:
+            await asyncio.sleep(self.rebuild_delay)
+            self._bridge_task = None
+            await self.ensure_bridge()
+
+        try:
+            self._bridge_task = asyncio.get_running_loop().create_task(_later(), name="homekit-bridge")
+        except RuntimeError:
+            self._bridge_task = None
+
+    def _on_records_changed(self, _hub_id: str) -> None:
+        self._schedule_bridge()
+
+    def _on_press(self, press: Any) -> None:
+        if not self.bridge.running or press.resolution != "deployed" or not press.device_key or not press.slot:
+            return
+        if self.bridge.press(press.hub_id, press.device_key, int(press.slot), press.press_type == "long"):
+            log.info("homekit: hub %s Wifi Device %s button %s %s press to Apple Home", press.hub_id,
+                     press.device_key, press.slot, press.press_type)
+
+    def bridge_view(self) -> Any:
+        from .homekit_buttons import BRIDGE_ID, BRIDGE_NAME, HomeKitBridgeView
+
+        bridge = self.bridge
+        controllers = bridge.controllers()
+        return HomeKitBridgeView(
+            wanted=bool(self.desired_buttons()),
+            running=bridge.running,
+            paired=controllers > 0,
+            controllers=controllers,
+            name=BRIDGE_NAME,
+            devices=len(bridge.built) if bridge.running else len(self.desired_buttons()),
+            port=bridge.port if bridge.running else self.store.load_meta(BRIDGE_ID).get("port"),
+            last_error=bridge.last_error,
+            next_retry_at=bridge.next_retry_at,
+        )
+
+    def bridge_setup(self) -> Any:
+        from .homekit_buttons import bridge_setup
+
+        return bridge_setup(self.bridge)
+
+    async def reset_bridge(self) -> None:
+        """Forget every pairing of the bridge: a new identity, the same setup code."""
+
+        from .homekit_buttons import BRIDGE_ID
+
+        async with self._lock:
+            await self.bridge.stop()
+            self.store.forget_pairings(BRIDGE_ID)
+        log.info("homekit: Wifi Commands bridge pairings reset")
+        self.manager.emit_server_event("homekit_bridge_reset", "")
+        await self.ensure_bridge()
 
     # -- what is wanted ------------------------------------------------------
 
@@ -875,8 +992,10 @@ class HomeKitService:
             return
         if kind == "hub_removed":
             self._spawn(self._removed(hub_id), f"homekit-removed:{hub_id}")
+            self._schedule_bridge()
         elif kind in ("hub_added", "hub_enabled", "hub_disabled", "hub_rekeyed"):
             self._spawn(self.ensure(hub_id), f"homekit-ensure:{hub_id}")
+            self._schedule_bridge()
 
     async def _removed(self, hub_id: str) -> None:
         async with self._lock:

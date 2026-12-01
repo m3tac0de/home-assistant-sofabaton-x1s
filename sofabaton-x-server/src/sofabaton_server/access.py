@@ -74,7 +74,7 @@ ADMIN_OPERATIONS = frozenset({
 # to a token or the panel's session only, and an open one to anyone (as it
 # is open for every write). The HomeKit setup code lets a phone pair with a
 # hub's Apple Home TV (homekit.py).
-SECRET_READ_OPERATIONS = frozenset({"getHomeKitSetup"})
+SECRET_READ_OPERATIONS = frozenset({"getHomeKitSetup", "getHomeKitBridgeSetup"})
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 TOKEN_HEADER = "x-sofabaton-token"

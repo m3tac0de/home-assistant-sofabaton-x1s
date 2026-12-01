@@ -26,6 +26,18 @@ Protocol-library changes are recorded in the
 - Each TV listens on its own TCP port, from 21064 up (`--homekit-port`,
   `SOFABATON_HOMEKIT_PORT`), and is advertised over mDNS with the
   server's other records. New dependency: HAP-python.
+- Apple Home buttons: a Wifi Device can be created with `kind: "homekit"`.
+  Its 10 commands are then also the 10 buttons of a programmable switch
+  in Apple Home, named after the commands: a short press is a single
+  press, a long press a long press. All such devices share one bridge,
+  "Sofabaton Wifi Commands", paired once. It runs while any enabled hub
+  has one, on its own port from 21064 up, and keeps its pairing when it
+  stops. The server picks the device's transport (MQTT on an X2 with a
+  broker, else HTTP). `GET /wifi-devices` lists the kinds on offer;
+  `GET /server/homekit`, `GET /server/homekit/setup` (write class) and
+  `POST /server/homekit/reset` serve the bridge. The control panel offers
+  Apple Home in the Add device dialog and shows the bridge's pairing on
+  the device.
 
 ### Fixed
 

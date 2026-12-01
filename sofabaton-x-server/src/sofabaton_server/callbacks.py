@@ -117,6 +117,12 @@ TRANSPORT_MQTT = "mqtt"
 TRANSPORTS: tuple[str, ...] = (TRANSPORT_HTTP, TRANSPORT_MQTT)
 #: The only hub that publishes presses to a broker.
 MQTT_HUB_VERSION = "X2"
+#: What a Wifi Device is for. ``commands``: presses go out on the event
+#: stream. ``homekit``: the same, and its slots are also Apple Home buttons
+#: (homekit_buttons.py). Fixed when the device is created.
+KIND_COMMANDS = "commands"
+KIND_HOMEKIT = "homekit"
+KINDS: tuple[str, ...] = (KIND_COMMANDS, KIND_HOMEKIT)
 _MAC_SHAPE = re.compile(r"^[0-9A-Fa-f]{2}([:-]?[0-9A-Fa-f]{2}){5}$")
 
 
@@ -154,10 +160,12 @@ class CallbackRecord:
     #: Written by the delivery test after every deploy and by a test on
     #: request; a real press that arrives marks it delivered.
     delivery: Optional[dict[str, Any]] = None
+    kind: str = KIND_COMMANDS
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "key": self.key,
+            "kind": self.kind,
             "transport": self.transport,
             "device_id": self.device_id,
             "spec": dict(self.spec),
@@ -190,11 +198,13 @@ class CallbackRecord:
             key=str(data.get("key") or DEFAULT_DEVICE_KEY),
             transport=str(data.get("transport") or "http"),
             delivery=dict(data["delivery"]) if isinstance(data.get("delivery"), dict) else None,
+            kind=str(data.get("kind") or KIND_COMMANDS),
         )
 
     @classmethod
     def from_deployment(cls, deployment: WifiDeployment, *, adopted: bool = False,
-                        key: str = DEFAULT_DEVICE_KEY, transport: str = "http") -> "CallbackRecord":
+                        key: str = DEFAULT_DEVICE_KEY, transport: str = "http",
+                        kind: str = KIND_COMMANDS) -> "CallbackRecord":
         return cls(
             device_id=int(deployment.device_id),
             spec=deployment.spec.to_dict(),
@@ -205,6 +215,7 @@ class CallbackRecord:
             adopted=adopted,
             key=key,
             transport=transport,
+            kind=kind,
         )
 
     def deployment(self) -> WifiDeployment:
@@ -640,6 +651,7 @@ class CallbackService:
         self._settings = settings
         self.ring = ring or PressRing()
         self._press_listeners: list[Callable[[Press], Any]] = []
+        self._record_listeners: list[Callable[[str], Any]] = []
         self._verify_tasks: dict[str, asyncio.Task] = {}
         # Pending creates the boot pass could not verify, retried per hub once
         # it is ready.
@@ -735,6 +747,11 @@ class CallbackService:
     def on_press(self, listener: Callable[[Press], Any]) -> None:
         self._press_listeners.append(listener)
 
+    def on_records_changed(self, listener: Callable[[str], Any]) -> None:
+        """``listener(hub_id)`` after every saved change to a hub's records."""
+
+        self._record_listeners.append(listener)
+
     # -- records -------------------------------------------------------------
 
     def record(self, hub_id: str, key: str = DEFAULT_DEVICE_KEY) -> Optional[CallbackRecord]:
@@ -773,6 +790,11 @@ class CallbackService:
 
         self._store(hub_id, record, record.key if record is not None else (key or DEFAULT_DEVICE_KEY))
         self._manager.persist()
+        for listener in list(self._record_listeners):
+            try:
+                listener(hub_id)
+            except Exception:  # noqa: BLE001
+                log.exception("record listener failed")
 
     def new_key(self, hub_id: str) -> str:
         taken = {record.key for record in self.records(hub_id)}
@@ -1146,7 +1168,8 @@ class CallbackService:
             )
 
     async def deploy(self, hub_id: str, proxy: AsyncXProxy, spec: WifiDeviceSpec, *,
-                     key: str = DEFAULT_DEVICE_KEY, transport: str = "http") -> CallbackRecord:
+                     key: str = DEFAULT_DEVICE_KEY, transport: str = "http",
+                     kind: str = KIND_COMMANDS) -> CallbackRecord:
         """Job body: reconcile, adopt an orphan, else create; persist around the write."""
 
         existing = self.record(hub_id, key)
@@ -1159,7 +1182,7 @@ class CallbackService:
             await self.ensure_listener()
             return adopted
         if transport == TRANSPORT_MQTT:
-            return await self._deploy_mqtt(hub_id, proxy, spec, key=key)
+            return await self._deploy_mqtt(hub_id, proxy, spec, key=key, kind=kind)
         # The listener comes up before the target is computed, so the port
         # baked into the records is the one actually bound (a failed bind
         # falls back to the configured port and the retry loop takes over).
@@ -1168,7 +1191,8 @@ class CallbackService:
         self.check_port((await proxy.status()).hub_version)
         pending = CallbackRecord(device_id=None, spec=spec.to_dict(),
                                  target={"host": host, "port": port, "action_id": self.action_id_for(hub_id)},
-                                 pending={"op": "create", "started_at": now_iso()}, key=key, transport=transport)
+                                 pending={"op": "create", "started_at": now_iso()}, key=key, transport=transport,
+                                 kind=kind)
         self.save(hub_id, pending)
         try:
             deployment = await proxy.deploy_wifi_device(spec, host=host, port=port)
@@ -1177,22 +1201,24 @@ class CallbackService:
             # deploy or boot whether the hub took the device after all.
             await self.ensure_listener()
             raise
-        record = CallbackRecord.from_deployment(deployment, key=key, transport=transport)
+        record = CallbackRecord.from_deployment(deployment, key=key, transport=transport, kind=kind)
         self.save(hub_id, record)
         await self.ensure_listener()
         return record
 
-    async def _deploy_mqtt(self, hub_id: str, proxy: AsyncXProxy, spec: WifiDeviceSpec, *, key: str) -> CallbackRecord:
+    async def _deploy_mqtt(self, hub_id: str, proxy: AsyncXProxy, spec: WifiDeviceSpec, *, key: str,
+                           kind: str = KIND_COMMANDS) -> CallbackRecord:
         """An mqtt device names no address: no listener, no target, no port rule."""
 
         reason = self.mqtt_unavailable_reason(hub_id, (await proxy.status()).hub_version)
         if reason is not None:
             raise MqttUnavailable(reason)
         pending = CallbackRecord(device_id=None, spec=spec.to_dict(), target={},
-                                 pending={"op": "create", "started_at": now_iso()}, key=key, transport=TRANSPORT_MQTT)
+                                 pending={"op": "create", "started_at": now_iso()}, key=key, transport=TRANSPORT_MQTT,
+                                 kind=kind)
         self.save(hub_id, pending)
         deployment = await proxy.deploy_wifi_device(spec, transport=TRANSPORT_MQTT)
-        record = CallbackRecord.from_deployment(deployment, key=key, transport=TRANSPORT_MQTT)
+        record = CallbackRecord.from_deployment(deployment, key=key, transport=TRANSPORT_MQTT, kind=kind)
         self.save(hub_id, record)
         await self.ensure_listener()
         return record
@@ -1215,7 +1241,7 @@ class CallbackService:
             if fresh is not None and fresh.pending is not None and fresh.pending.get("op") == "update":
                 fresh.pending = None
                 self.save(hub_id, fresh)
-        updated = CallbackRecord.from_deployment(deployment, key=key, transport=record.transport)
+        updated = CallbackRecord.from_deployment(deployment, key=key, transport=record.transport, kind=record.kind)
         updated.deployed_at = record.deployed_at
         updated.adopted = record.adopted
         # Presses kept arriving during the write: the record as it is now,
@@ -1421,7 +1447,7 @@ class CallbackService:
         else:
             self.check_port(hub_version)
         self.save(hub_id, None, key)
-        return await self.deploy(hub_id, proxy, spec, key=key, transport=record.transport)
+        return await self.deploy(hub_id, proxy, spec, key=key, transport=record.transport, kind=record.kind)
 
     # -- reconciliation and identity ------------------------------------------------
 
@@ -1457,7 +1483,7 @@ class CallbackService:
             spec = WifiDeviceSpec.from_dict(pending.get("spec") or record.spec).normalized()
             try:
                 adopted = await self._adopt(hub_id, proxy, action_id, name=spec.name, spec=spec,
-                                            key=key, transport=record.transport)
+                                            key=key, transport=record.transport, kind=record.kind)
             except _UNVERIFIABLE as err:
                 if not defer_unverifiable:
                     raise
@@ -1487,7 +1513,8 @@ class CallbackService:
 
     async def _adopt(self, hub_id: str, proxy: AsyncXProxy, action_id: str, *,
                      name: Optional[str], spec: Optional[WifiDeviceSpec] = None,
-                     key: str = DEFAULT_DEVICE_KEY, transport: str = "http") -> Optional[CallbackRecord]:
+                     key: str = DEFAULT_DEVICE_KEY, transport: str = "http",
+                     kind: str = KIND_COMMANDS) -> Optional[CallbackRecord]:
         """Find a device the server created and forgot; take it over by identity."""
 
         snap = await proxy.snapshot()
@@ -1521,7 +1548,7 @@ class CallbackService:
                 device_id=device_id, spec=adopted_spec, target=target,
                 labels=labels, hub_version=str((await proxy.status()).hub_version or ""), transport=transport,
             )
-            record = CallbackRecord.from_deployment(deployment, adopted=True, key=key, transport=transport)
+            record = CallbackRecord.from_deployment(deployment, adopted=True, key=key, transport=transport, kind=kind)
             self.save(hub_id, record)
             log.info("hub %s: adopted callback device %s by identity", hub_id, device_id)
             return record

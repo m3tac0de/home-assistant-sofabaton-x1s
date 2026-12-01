@@ -34,7 +34,7 @@ from .routes_auth import router as auth_router
 from .routes_mqtt import router as mqtt_router
 from .routes_discovery import router as discovery_router
 from .routes_edit import router as edit_router
-from .routes_homekit import router as homekit_router
+from .routes_homekit import bridge_router as homekit_bridge_router, router as homekit_router
 from .routes_hub_data import router as hub_data_router
 from .routes_hubs import router as hubs_router
 from .routes_payload import router as payload_router
@@ -112,7 +112,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     # Before the event relay: a finished backup is announced with its expiry set.
     backup_stage = BackupStage(job_runner, **({"keep_seconds": backup_keep_seconds} if backup_keep_seconds is not None else {}))
     callback_service = callbacks or CallbackService(hub_manager, settings)
-    homekit_service = homekit or HomeKitService(hub_manager, settings)
+    homekit_service = homekit or HomeKitService(hub_manager, settings, callbacks=callback_service)
     checker = update_checker or UpdateChecker(settings)
     auth_store = AuthStore(settings.data_dir)
     origin_policy = OriginPolicy(settings)
@@ -216,6 +216,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     app.include_router(updates_router)
     app.include_router(hub_data_router)
     app.include_router(homekit_router)
+    app.include_router(homekit_bridge_router)
     app.include_router(snapshot_router)
     app.include_router(edit_router)
     app.include_router(apply_router)

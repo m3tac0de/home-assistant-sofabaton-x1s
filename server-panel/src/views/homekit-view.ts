@@ -5,13 +5,15 @@
 // one is. The setup code route is write class, so a claimed server answers a
 // signed-in panel only; the view says so instead of failing quietly.
 
-import { LitElement, html, svg, css, nothing, type PropertyValues, type TemplateResult } from "lit";
-import qrcode from "qrcode-generator";
+import { LitElement, html, css, nothing, type PropertyValues, type TemplateResult } from "lit";
 
 import { problemText, type HomeKitSetup, type HomeKitView, type PanelApi } from "../panel-api";
 import type { HubContext } from "../panel-context";
 import { formatWhen, hubDisplayName } from "../panel-state";
 import { PANEL_BASE_CSS } from "../panel-styles";
+import { SETUP_QR_CSS, qrModules, renderSetupQr } from "../components/setup-qr";
+
+export { qrModules };
 
 export const HOMEKIT_VIEW_TAG = "sb-panel-homekit";
 
@@ -41,16 +43,6 @@ export function pairingText(view: HomeKitView): string {
   return view.controllers === 1 ? "Paired with Apple Home" : `Paired with Apple Home (${view.controllers} controllers)`;
 }
 
-/** The QR code's dark modules for an `X-HM://` payload (alphanumeric mode, error correction M). */
-export function qrModules(payload: string): boolean[][] {
-  const code = qrcode(0, "M");
-  // X-HM payloads are upper-case letters, digits, ':' and '/': QR's alphanumeric set.
-  code.addData(payload, /^[0-9A-Z $%*+\-./:]*$/.test(payload) ? "Alphanumeric" : "Byte");
-  code.make();
-  const size = code.getModuleCount();
-  return Array.from({ length: size }, (_row, r) => Array.from({ length: size }, (_col, c) => code.isDark(r, c)));
-}
-
 export class SbPanelHomeKit extends LitElement {
   static properties = {
     api: { attribute: false },
@@ -66,6 +58,7 @@ export class SbPanelHomeKit extends LitElement {
 
   static styles = [
     PANEL_BASE_CSS,
+    SETUP_QR_CSS,
     css`
       :host { display: block; }
       .intro { margin: 0 0 12px; font-size: 13px; line-height: 1.55; max-width: 720px; }
@@ -73,8 +66,6 @@ export class SbPanelHomeKit extends LitElement {
       .facts dt { color: var(--sbp-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
       .facts dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
       .pairing { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin: 4px 0 14px; }
-      .qr { width: 168px; height: 168px; padding: 10px; border-radius: 10px; background: #fff; flex: none; }
-      .qr svg { display: block; width: 100%; height: 100%; }
       .steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 460px; }
       .code { font-size: 26px; font-weight: 650; letter-spacing: 0.08em; margin: 2px 0 8px; }
       .confirm { flex: 1 0 100%; margin: 0 0 4px; font-size: 13px; line-height: 1.5; }
@@ -268,7 +259,7 @@ export class SbPanelHomeKit extends LitElement {
     }
     return html`
       <div class="pairing" id="homekit-pairing-card">
-        <div class="qr" aria-label="Setup QR code">${this._renderQr(setup.setup_uri)}</div>
+        ${renderSetupQr(setup.setup_uri)}
         <div>
           <div class="code mono" id="homekit-setup-code">${setup.setup_code}</div>
           <ol class="steps">
@@ -279,27 +270,6 @@ export class SbPanelHomeKit extends LitElement {
         </div>
       </div>
     `;
-  }
-
-  private _renderQr(payload: string): TemplateResult {
-    let modules: boolean[][];
-    try {
-      modules = qrModules(payload);
-    } catch {
-      return html`<span class="hint">QR code unavailable</span>`;
-    }
-    const size = modules.length;
-    const quiet = 2;
-    const cells = [];
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (modules[r][c]) cells.push(`M${c + quiet} ${r + quiet}h1v1h-1z`);
-      }
-    }
-    const box = size + quiet * 2;
-    return html`<svg viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges" role="img" aria-label=${payload}>
-      ${svg`<path d=${cells.join("")} fill="#000"></path>`}
-    </svg>`;
   }
 }
 

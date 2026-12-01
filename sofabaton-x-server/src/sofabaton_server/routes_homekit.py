@@ -17,11 +17,15 @@ from pydantic import BaseModel
 
 from . import API_PREFIX
 from .homekit import HomeKitService, HomeKitSetup, HomeKitView
+from .homekit_buttons import HomeKitBridgeSetup, HomeKitBridgeView
 from .manager import HubNotFound
 from .models import Problem
 from .problems import ApiProblem, hub_not_found
 
 router = APIRouter(prefix=f"{API_PREFIX}/hubs/{{hub_id}}/homekit", tags=["homekit"])
+# The Wifi Commands bridge (homekit_buttons.py): one per server, every hub's
+# Apple Home Wifi Devices on it.
+bridge_router = APIRouter(prefix=f"{API_PREFIX}/server/homekit", tags=["homekit"])
 
 _ERRORS: dict[int | str, dict[str, Any]] = {404: {"model": Problem}, 503: {"model": Problem}}
 
@@ -87,3 +91,32 @@ async def reset_homekit(request: Request, hub_id: str) -> HomeKitView:
         return service.view(hub_id)
     except HubNotFound:
         raise hub_not_found(hub_id) from None
+
+
+# -- the Wifi Commands bridge -----------------------------------------------------------
+
+
+@bridge_router.get("", operation_id="getHomeKitBridge", response_model=HomeKitBridgeView,
+                   summary="The Apple Home bridge of the Wifi Commands buttons",
+                   description="Every Wifi Device of kind `homekit` is a 10-button switch on this one bridge. "
+                               "It runs while any enabled hub has one; its pairing survives it stopping.",
+                   responses={503: {"model": Problem}})
+async def get_homekit_bridge(request: Request) -> HomeKitBridgeView:
+    return _service(request).bridge_view()
+
+
+@bridge_router.get("/setup", operation_id="getHomeKitBridgeSetup", response_model=HomeKitBridgeSetup,
+                   summary="The bridge's setup code Apple Home asks for", responses={503: {"model": Problem}})
+async def get_homekit_bridge_setup(request: Request) -> HomeKitBridgeSetup:
+    return _service(request).bridge_setup()
+
+
+@bridge_router.post("/reset", operation_id="resetHomeKitBridge", response_model=HomeKitBridgeView,
+                    summary="Forget every Apple Home pairing of the bridge",
+                    description="The bridge gets a new identity (remove the old one in Apple Home) and keeps "
+                                "its setup code.",
+                    responses={503: {"model": Problem}})
+async def reset_homekit_bridge(request: Request) -> HomeKitBridgeView:
+    service = _service(request)
+    await service.reset_bridge()
+    return service.bridge_view()

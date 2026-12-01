@@ -3488,7 +3488,7 @@ test.describe("control panel, wifi commands", () => {
   const pressFrame = (overrides = {}) => JSON.stringify({ type: "press", seq: 1, hub_id: LIVING.hub_id, device_id: 7, device_key: "a1b2c3d4", command_id: 2, slot: 2, label: "Lights off", press_type: "short", resolution: "deployed", transport: "http", source: "192.168.1.50", received_at: "t", ...overrides });
 
   // An in-memory /wifi-devices: jobs finish at once, the list follows the writes.
-  async function wifiServer(page, devices, { listener = { wanted: true, bound: true, port: 8060, bound_port: 8060, last_error: null, next_retry_at: null }, transports = ["http"], max = 5,
+  async function wifiServer(page, devices, { listener = { wanted: true, bound: true, port: 8060, bound_port: 8060, last_error: null, next_retry_at: null }, transports = ["http"], kinds = ["commands"], max = 5,
     mqtt = { configured: false, wanted: false, connected: false, host: null, port: null, tls: false, username: null, topics: [], last_error: null, connected_at: null, next_retry_at: null } } = {}) {
     const state = { hubs: [LIVING, OFFICE], seen: [] };
     const server = await mockServer(page, state);
@@ -3503,11 +3503,11 @@ test.describe("control panel, wifi commands", () => {
     await page.route(`**${API}/server/callback-listener`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(listener) }));
     await page.route(`**${API}/server/mqtt`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(world.mqtt) }));
     await page.route(`${H}/wifi-devices`, (route) => {
-      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: world.devices, max_devices: max, transports, effective_destination: { host: "192.168.1.10", port: 8060 } }) });
+      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: world.devices, max_devices: max, transports, kinds, effective_destination: { host: "192.168.1.10", port: 8060 } }) });
       const body = route.request().postDataJSON();
       calls.push({ key: "create", body });
       const overMqtt = body.transport === "mqtt";
-      const created = wifiDevice({ key: "0badf00d", device_id: 8, transport: body.transport, ...(overMqtt ? { target: null, effective_destination: null, mqtt_topic: "E26A44861B45/up" } : {}),
+      const created = wifiDevice({ key: "0badf00d", device_id: 8, transport: body.transport, kind: body.kind ?? "commands", ...(overMqtt ? { target: null, effective_destination: null, mqtt_topic: "E26A44861B45/up" } : {}),
         spec: { ...body, brand: "c0-0badf00d", slots: body.slots.map((s) => ({ ...s, long_label: s.long_label || `${s.label} Long` })) } });
       world.devices = [...world.devices, created];
       accept(route, "deploy_wifi_device", created);
@@ -4049,6 +4049,65 @@ test.describe("control panel, wifi commands", () => {
     await dialog.locator("#wifi-create-submit").click();
     await expect.poll(() => calls.filter((c) => c.key === "create").length).toBe(2);
     expect(calls.filter((c) => c.key === "create")[1].body.transport).toBe("http");
+  });
+
+  // The server HomeKit plan, H5: an Apple Home device's commands are buttons on one shared bridge.
+  test("Apple Home: offered next to the transports, the device shows the bridge's pairing, which moves on by itself, and a reset asks first", async ({ page }, testInfo) => {
+    const { calls } = await wifiServer(page, [], { kinds: ["commands", "homekit"] });
+    const unpaired = { wanted: true, running: true, paired: false, controllers: 0, name: "Sofabaton Wifi Commands", devices: 1, port: 21065, last_error: null, next_retry_at: null };
+    const home = { bridge: unpaired, resets: 0, setups: 0 };
+    const json = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await page.route(`**${API}/server/homekit`, (route) => json(route, home.bridge));
+    await page.route(`**${API}/server/homekit/setup`, (route) => { home.setups += 1; json(route, { setup_code: "123-45-678", setup_uri: "X-HM://0023ISYWYABCD", paired: home.bridge.paired }); });
+    await page.route(`**${API}/server/homekit/reset`, (route) => { home.resets += 1; home.bridge = unpaired; json(route, home.bridge); });
+    await page.goto(`${PAGE}#/e26a44861b45/wifi/devices`);
+    await view(page).locator("#wifi-add").click();
+    const dialog = view(page).locator("#wifi-create-dialog");
+    await expect(dialog.locator(".transport-option-name")).toHaveText(["HTTP", "Apple Home"]);
+    await expect(dialog.locator(".transport-option.selected .transport-option-name")).toHaveText("HTTP");
+    await expect(dialog.locator('.transport-option[data-option="homekit"] .transport-option-hint')).toContainText("reach the server over HTTP");
+    await dialog.locator('.transport-option[data-option="homekit"]').click();
+    await dialog.locator("#wifi-new-name").fill("Scenes");
+    await page.screenshot({ path: shot(testInfo, "wifi-create-homekit") });
+    await dialog.locator("#wifi-create-submit").click();
+    await expect(page).toHaveURL(/wifi\/devices\/0badf00d$/);
+    const created = calls.find((c) => c.key === "create").body;
+    expect([created.transport, created.kind]).toEqual(["http", "homekit"]);
+
+    // Not paired yet: the shared bridge's code and QR code, and the steps.
+    const detail = view(page).locator("#wifi-device-detail");
+    const card = detail.locator("#wifi-homekit");
+    await expect(card).toContainText('one bridge, "Sofabaton Wifi Commands"');
+    await expect(card.locator("#wifi-homekit-code")).toHaveText("123-45-678");
+    await expect(card.locator(".qr svg")).toHaveCount(1);
+    await expect(card.locator(".homekit-steps li")).toHaveCount(3);
+    await expect(detail.locator("#wifi-callback-line")).toContainText("also a button in Apple Home");
+    await page.screenshot({ path: shot(testInfo, "wifi-homekit-pairing") });
+    // Apple Home pairs: the card's next read says so without a reload.
+    home.bridge = { ...unpaired, paired: true, controllers: 1 };
+    await expect(card.locator("#wifi-homekit-state")).toHaveText("Paired with Apple Home.", { timeout: 10000 });
+    await expect(card.locator("#wifi-homekit-code")).toHaveCount(0);
+    // The reset asks first, then the code is back.
+    await card.locator("#wifi-homekit-reset").click();
+    await expect(card.locator("#wifi-homekit-reset-question")).toContainText("Forget every Apple Home pairing of the bridge?");
+    expect(home.resets).toBe(0);
+    await card.locator("#wifi-homekit-reset-confirm").click();
+    await expect(card.locator("#wifi-homekit-code")).toHaveText("123-45-678");
+    expect(home.resets).toBe(1);
+    // The roster row wears the Apple mark.
+    await detail.locator("#wifi-back").click();
+    await expect(view(page).locator('.device-card[data-key="0badf00d"] .device-card-lead path')).toHaveAttribute("d", /^M18\.71,19\.5/);
+  });
+
+  test("Apple Home: a bridge that could not start says why; a server without HomeKit offers no Apple Home", async ({ page }) => {
+    await wifiServer(page, [wifiDevice({ kind: "homekit" })], { kinds: ["commands"] });
+    await page.route(`**${API}/server/homekit`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ wanted: true, running: false, paired: false, controllers: 0, name: "Sofabaton Wifi Commands", devices: 1, port: null, last_error: "address already in use", next_retry_at: null }) }));
+    await page.goto(`${PAGE}#/e26a44861b45/wifi/devices/a1b2c3d4`);
+    await expect(view(page).locator("#wifi-homekit-state")).toHaveText("The bridge could not start: address already in use");
+    await view(page).locator("#wifi-back").click();
+    await expect(view(page).locator('.device-card[data-key="a1b2c3d4"] .device-card-lead path')).toHaveAttribute("d", /^M18\.71,19\.5/);
+    await view(page).locator("#wifi-add").click();
+    await expect(view(page).locator("#wifi-create-dialog .transport-choice")).toHaveCount(0);   // HTTP only: no chooser
   });
 
   test("the limit, a second transport and a listener that is not running", async ({ page }) => {

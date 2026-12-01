@@ -11638,6 +11638,16 @@ var PanelApi = class {
   homekitSetup(hubId) {
     return this.request("GET", `hubs/${encodeURIComponent(hubId)}/homekit/setup`);
   }
+  /** The Wifi Commands bridge: every Apple Home Wifi Device of every hub, one pairing. */
+  homekitBridge() {
+    return this.request("GET", "server/homekit");
+  }
+  homekitBridgeSetup() {
+    return this.request("GET", "server/homekit/setup");
+  }
+  resetHomeKitBridge() {
+    return this.request("POST", "server/homekit/reset");
+  }
   /** Forget every Apple Home pairing of the hub; the setup code stays. */
   resetHomeKit(hubId) {
     return this.request("POST", `hubs/${encodeURIComponent(hubId)}/homekit/reset`);
@@ -11751,8 +11761,9 @@ var PanelApi = class {
     return this.request("GET", `${this._hub(hubId)}/wifi-devices`);
   }
   /** Deploy a new Wifi Device (a job); the result is its record, with the key. */
-  createWifiDevice(hubId, spec, transport) {
-    return this.request("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport } });
+  /** `kind` "homekit" makes every slot an Apple Home button too; the server then picks the transport. */
+  createWifiDevice(hubId, spec, transport, kind = "commands") {
+    return this.request("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport, kind } });
   }
   /** Write a Wifi Device's whole spec in place (a job); the bindings made in the activity editor survive. */
   updateWifiDevice(hubId, key, spec) {
@@ -29521,6 +29532,39 @@ var createDataURL = function(width, height, getPixel) {
 var qrcode_default = qrcode;
 var stringToBytes = qrcode.stringToBytes;
 
+// server-panel/src/components/setup-qr.ts
+function qrModules(payload) {
+  const code = qrcode_default(0, "M");
+  code.addData(payload, /^[0-9A-Z $%*+\-./:]*$/.test(payload) ? "Alphanumeric" : "Byte");
+  code.make();
+  const size = code.getModuleCount();
+  return Array.from({ length: size }, (_row, r6) => Array.from({ length: size }, (_col, c7) => code.isDark(r6, c7)));
+}
+var SETUP_QR_CSS = i`
+  .qr { width: 168px; height: 168px; padding: 10px; border-radius: 10px; background: #fff; flex: none; box-sizing: content-box; }
+  .qr svg { display: block; width: 100%; height: 100%; }
+`;
+function renderSetupQr(payload) {
+  let modules;
+  try {
+    modules = qrModules(payload);
+  } catch {
+    return b2`<div class="qr" aria-label="Setup QR code unavailable"></div>`;
+  }
+  const size = modules.length;
+  const quiet = 2;
+  const cells = [];
+  for (let r6 = 0; r6 < size; r6++) {
+    for (let c7 = 0; c7 < size; c7++) {
+      if (modules[r6][c7]) cells.push(`M${c7 + quiet} ${r6 + quiet}h1v1h-1z`);
+    }
+  }
+  const box = size + quiet * 2;
+  return b2`<div class="qr"><svg viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges" role="img" aria-label=${payload}>
+    ${w`<path d=${cells.join("")} fill="#000"></path>`}
+  </svg></div>`;
+}
+
 // server-panel/src/views/homekit-view.ts
 var HOMEKIT_VIEW_TAG = "sb-panel-homekit";
 var PAIRING_POLL_MS = 4e3;
@@ -29540,13 +29584,6 @@ function homekitStateText(view) {
 function pairingText(view) {
   if (!view.paired) return "Not paired yet";
   return view.controllers === 1 ? "Paired with Apple Home" : `Paired with Apple Home (${view.controllers} controllers)`;
-}
-function qrModules(payload) {
-  const code = qrcode_default(0, "M");
-  code.addData(payload, /^[0-9A-Z $%*+\-./:]*$/.test(payload) ? "Alphanumeric" : "Byte");
-  code.make();
-  const size = code.getModuleCount();
-  return Array.from({ length: size }, (_row, r6) => Array.from({ length: size }, (_col, c7) => code.isDark(r6, c7)));
 }
 var SbPanelHomeKit = class extends i4 {
   constructor() {
@@ -29725,7 +29762,7 @@ var SbPanelHomeKit = class extends i4 {
     }
     return b2`
       <div class="pairing" id="homekit-pairing-card">
-        <div class="qr" aria-label="Setup QR code">${this._renderQr(setup.setup_uri)}</div>
+        ${renderSetupQr(setup.setup_uri)}
         <div>
           <div class="code mono" id="homekit-setup-code">${setup.setup_code}</div>
           <ol class="steps">
@@ -29736,26 +29773,6 @@ var SbPanelHomeKit = class extends i4 {
         </div>
       </div>
     `;
-  }
-  _renderQr(payload) {
-    let modules;
-    try {
-      modules = qrModules(payload);
-    } catch {
-      return b2`<span class="hint">QR code unavailable</span>`;
-    }
-    const size = modules.length;
-    const quiet = 2;
-    const cells = [];
-    for (let r6 = 0; r6 < size; r6++) {
-      for (let c7 = 0; c7 < size; c7++) {
-        if (modules[r6][c7]) cells.push(`M${c7 + quiet} ${r6 + quiet}h1v1h-1z`);
-      }
-    }
-    const box = size + quiet * 2;
-    return b2`<svg viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges" role="img" aria-label=${payload}>
-      ${w`<path d=${cells.join("")} fill="#000"></path>`}
-    </svg>`;
   }
 };
 SbPanelHomeKit.properties = {
@@ -29771,6 +29788,7 @@ SbPanelHomeKit.properties = {
 };
 SbPanelHomeKit.styles = [
   PANEL_BASE_CSS,
+  SETUP_QR_CSS,
   i`
       :host { display: block; }
       .intro { margin: 0 0 12px; font-size: 13px; line-height: 1.55; max-width: 720px; }
@@ -29778,8 +29796,6 @@ SbPanelHomeKit.styles = [
       .facts dt { color: var(--sbp-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
       .facts dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
       .pairing { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin: 4px 0 14px; }
-      .qr { width: 168px; height: 168px; padding: 10px; border-radius: 10px; background: #fff; flex: none; }
-      .qr svg { display: block; width: 100%; height: 100%; }
       .steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 460px; }
       .code { font-size: 26px; font-weight: 650; letter-spacing: 0.08em; margin: 2px 0 8px; }
       .confirm { flex: 1 0 100%; margin: 0 0 4px; font-size: 13px; line-height: 1.5; }
@@ -32274,8 +32290,28 @@ var T2 = {
   // A real press settles a check without a latency.
   staleStatus: "The hub no longer has this device.",
   staleHint: "Redeploy it, then test again.",
-  brokerSettings: "Broker settings"
+  brokerSettings: "Broker settings",
+  // Apple Home Wifi Devices (server HomeKit plan, H5).
+  kindHomekit: "Apple Home",
+  kindHomekitHint: (transport) => `Its 10 commands are also buttons in Apple Home: a short press is a single press, a long press a long press. Presses reach the server over ${transport.toUpperCase()}.`,
+  homekitTitle: "Apple Home buttons",
+  homekitIntro: "Each command of this device is a button in Apple Home, under this device's name: a short press is a single press, a long press a long press. Use them as triggers in Apple Home automations.",
+  homekitShared: (name) => `Every Apple Home Wifi Device of this server is on one bridge, "${name}", so it is paired once.`,
+  homekitPaired: (count) => count === 1 ? "Paired with Apple Home." : `Paired with Apple Home (${count} controllers).`,
+  homekitNotRunning: "The bridge starts once the device is on the hub.",
+  homekitFailed: (error) => `The bridge could not start: ${error}`,
+  homekitSignIn: "Sign in to see the setup code.",
+  homekitStep1: "Open the Home app on an iPhone or iPad on the same network.",
+  homekitStep2: "Tap +, then Add Accessory, and scan this QR code, or choose More options and type the 8 digits.",
+  homekitStep3: "When Apple Home warns about an uncertified accessory, choose Add Anyway.",
+  homekitHub: "Automations need an Apple TV or HomePod as a home hub.",
+  homekitReset: "Forget pairings\u2026",
+  homekitResetQuestion: "Forget every Apple Home pairing of the bridge? Apple Home shows the old bridge as not responding: remove it there and add the bridge again with the same code.",
+  homekitResetConfirm: "Forget pairings",
+  homekitResetDone: "Apple Home pairings of the bridge forgotten",
+  homekitCallback: "Each command is also a button in Apple Home."
 };
+var BRIDGE_POLL_MS = 4e3;
 var BUTTON_ICONS = {
   up: mdiArrowUpBold,
   down: mdiArrowDownBold,
@@ -32381,11 +32417,19 @@ var SbPanelWifiDevices = class extends i4 {
     /** The shell's stream; set by the shell, read for the server's device events. */
     this.stream = null;
     this._offStream = null;
+    // The Wifi Commands bridge (Apple Home), read while an Apple Home device is listed.
+    this._bridge = null;
+    this._bridgeSetup = null;
+    this._bridgeSetupError = "";
+    this._bridgeConfirmReset = false;
+    this._bridgeBusy = false;
+    this._bridgeTimer = null;
+    this._bridgeSeq = 0;
     this._reportedCanSync = false;
     // -- create ------------------------------------------------------------------------------------------
     this._openCreate = () => {
       if (this._locked) return;
-      this._create = { name: "", transport: this._transports[0], busy: false, error: "" };
+      this._create = { name: "", option: this._createOptions[0], busy: false, error: "" };
       void this.updateComplete.then(() => this.renderRoot.querySelector("#wifi-new-name")?.focus());
     };
     this._closeCreate = () => {
@@ -32402,7 +32446,9 @@ var SbPanelWifiDevices = class extends i4 {
         return;
       }
       this._create = { ...state, busy: true, error: "" };
-      const { job, error } = await this._runJob(S7.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), state.transport), "create");
+      const homekit = state.option === "homekit";
+      const transport = homekit ? this._transports[0] : state.option;
+      const { job, error } = await this._runJob(S7.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), transport, homekit ? "homekit" : "commands"), "create");
       if (error) {
         this._create = { ...state, busy: false, error: `${S7.createDeviceFailed}: ${error}` };
         await this._load();
@@ -32617,6 +32663,7 @@ var SbPanelWifiDevices = class extends i4 {
     this._flashTimer = null;
     this._flashFor = null;
     this._reportDirty(false);
+    this._stopBridgePoll();
   }
   // -- state ---------------------------------------------------------------------------------
   get _hubId() {
@@ -32636,6 +32683,10 @@ var SbPanelWifiDevices = class extends i4 {
   }
   get _transports() {
     return this._list?.transports?.length ? this._list.transports : ["http"];
+  }
+  /** The create dialog's choices: the hub's transports, then Apple Home when the server has HomeKit. */
+  get _createOptions() {
+    return [...this._transports, ...this._list?.kinds?.includes("homekit") ? ["homekit"] : []];
   }
   hasUnsyncedChanges() {
     const device = this._device;
@@ -32662,6 +32713,73 @@ var SbPanelWifiDevices = class extends i4 {
   }
   _say(text, ok) {
     this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok } }));
+  }
+  // -- the Apple Home bridge -------------------------------------------------------------------
+  /** Read the shared bridge, and its setup code while nothing is paired; re-reads while it waits. */
+  async _loadBridge() {
+    const seq = ++this._bridgeSeq;
+    this._stopBridgePoll();
+    try {
+      const response = await this.api.homekitBridge();
+      if (seq !== this._bridgeSeq || !response.ok || !response.body) return;
+      this._bridge = response.body;
+      if (!response.body.paired && !this._bridgeSetup && !this._bridgeSetupError) await this._loadBridgeSetup();
+    } catch {
+    } finally {
+      if (seq === this._bridgeSeq) this._scheduleBridgePoll();
+    }
+  }
+  async _loadBridgeSetup() {
+    const response = await this.api.homekitBridgeSetup();
+    if (response.ok && response.body) {
+      this._bridgeSetup = response.body;
+      this._bridgeSetupError = "";
+    } else if (response.status === 401 || response.status === 403) {
+      this._bridgeSetupError = T2.homekitSignIn;
+    } else {
+      this._bridgeSetupError = problemText(response);
+    }
+  }
+  /** While the bridge is wanted but not yet running and paired, re-read so the card moves on by itself. */
+  _scheduleBridgePoll() {
+    this._stopBridgePoll();
+    const bridge = this._bridge;
+    if (!this.isConnected || !bridge || !bridge.wanted || bridge.running && bridge.paired) return;
+    if (!this._list?.devices.some((device) => device.kind === "homekit")) return;
+    this._bridgeTimer = setTimeout(() => {
+      this._bridgeTimer = null;
+      void this._loadBridge();
+    }, BRIDGE_POLL_MS);
+  }
+  _stopBridgePoll() {
+    if (this._bridgeTimer !== null) {
+      clearTimeout(this._bridgeTimer);
+      this._bridgeTimer = null;
+    }
+  }
+  async _resetBridge() {
+    if (this._bridgeBusy) return;
+    if (!this._bridgeConfirmReset) {
+      this._bridgeConfirmReset = true;
+      return;
+    }
+    this._bridgeBusy = true;
+    try {
+      const response = await this.api.resetHomeKitBridge();
+      if (response.ok && response.body) {
+        this._bridge = response.body;
+        this._bridgeSetup = null;
+        this._bridgeSetupError = "";
+        this._say(T2.homekitResetDone, true);
+        await this._loadBridgeSetup();
+      } else this._say(problemText(response), false);
+    } catch (err) {
+      this._say(String(err), false);
+    } finally {
+      this._bridgeBusy = false;
+      this._bridgeConfirmReset = false;
+      this._scheduleBridgePoll();
+    }
   }
   _navigate(key) {
     this.dispatchEvent(new CustomEvent("sb-navigate", { bubbles: true, composed: true, detail: { tab: "wifi", sub: "devices", item: key ?? void 0 } }));
@@ -32753,6 +32871,7 @@ var SbPanelWifiDevices = class extends i4 {
       if (devices.ok && devices.body) this._hubAppearance = new Map(devices.body.map((d5) => [d5.device_id, { icon: d5.icon ?? null, colorId: d5.color_id ?? null }]));
       this._listener = listener.ok ? listener.body : this._listener;
       this._mqtt = mqtt.ok ? mqtt.body : this._mqtt;
+      if (list.body.devices.some((device) => device.kind === "homekit")) void this._loadBridge();
       if (!dirty) this._draftFor = null;
     } catch (err) {
       if (this._loadedFor === hubId && seq === this._loadSeq) this._error = String(err);
@@ -32966,7 +33085,7 @@ var SbPanelWifiDevices = class extends i4 {
         }
       }}>
                       <div class="device-card-main">
-                        <span class="device-card-lead">${icon7(mdiWifi)}</span>
+                        <span class="device-card-lead">${icon7(device.kind === "homekit" ? mdiApple : mdiWifi)}</span>
                         <div class="device-card-copy">
                           <div class="device-card-name">${device.spec.name}</div>
                           <div class="device-card-count">${S7.configuredSlots(configuredCount(draftFromSpec(device.spec)))}</div>
@@ -32997,6 +33116,53 @@ var SbPanelWifiDevices = class extends i4 {
     if (externallyLocked) return button("wifi-sync", "", S7.actionButtonBusy, mdiTimerSand, true);
     if (!dirty) return button("wifi-sync", "detail-sync-btn--state-ok", S7.actionButtonUpToDate, mdiCheck, true);
     return button("wifi-sync", "sync-btn-primary", S7.actionButtonSyncToHub, mdiSync, !this._canSync(device), () => void this._sync());
+  }
+  /** An Apple Home device's card: the shared bridge, its pairing, and the reset. */
+  _renderAppleHome(device) {
+    if (device.kind !== "homekit") return A;
+    const bridge = this._bridge;
+    return b2`
+      <section class="homekit-card" id="wifi-homekit">
+        <div class="homekit-head">${icon7(mdiApple)}<span>${T2.homekitTitle}</span></div>
+        <p class="homekit-intro">${T2.homekitIntro}${bridge ? b2` ${T2.homekitShared(bridge.name)}` : A}</p>
+        ${bridge ? this._renderBridgeState(bridge) : b2`<div class="homekit-line hint">Loading…</div>`}
+        <p class="homekit-intro" id="wifi-homekit-hub">${T2.homekitHub}</p>
+      </section>`;
+  }
+  _renderBridgeState(bridge) {
+    if (bridge.paired) {
+      return b2`
+        <div class="homekit-line tone-ok" id="wifi-homekit-state">${T2.homekitPaired(bridge.controllers)}</div>
+        ${bridge.running ? A : b2`<div class="homekit-line">${bridge.last_error ? T2.homekitFailed(bridge.last_error) : T2.homekitNotRunning}</div>`}
+        <div class="homekit-actions" id="wifi-homekit-actions">
+          ${this._bridgeConfirmReset ? b2`
+            <div class="homekit-line" id="wifi-homekit-reset-question">${T2.homekitResetQuestion}</div>
+            <button class="dialog-btn dialog-btn-danger" id="wifi-homekit-reset-confirm" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T2.homekitResetConfirm}</button>
+            <button class="dialog-btn" type="button" ?disabled=${this._bridgeBusy} @click=${() => {
+        this._bridgeConfirmReset = false;
+      }}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+          ` : b2`<button class="dialog-btn" id="wifi-homekit-reset" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T2.homekitReset}</button>`}
+        </div>`;
+    }
+    if (!bridge.running) {
+      return bridge.last_error ? b2`<div class="homekit-line tone-err" id="wifi-homekit-state">${T2.homekitFailed(bridge.last_error)}</div>` : b2`<div class="homekit-line tone-warn" id="wifi-homekit-state">${T2.homekitNotRunning}</div>`;
+    }
+    const setup = this._bridgeSetup;
+    if (!setup) {
+      return this._bridgeSetupError ? b2`<div class="homekit-line hint" id="wifi-homekit-setup-error">${this._bridgeSetupError}</div>` : b2`<div class="homekit-line hint">Loading the setup code…</div>`;
+    }
+    return b2`
+      <div class="homekit-pairing" id="wifi-homekit-pairing">
+        ${renderSetupQr(setup.setup_uri)}
+        <div>
+          <div class="homekit-code mono" id="wifi-homekit-code">${setup.setup_code}</div>
+          <ol class="homekit-steps">
+            <li>${T2.homekitStep1}</li>
+            <li>${T2.homekitStep2}</li>
+            <li>${T2.homekitStep3}</li>
+          </ol>
+        </div>
+      </div>`;
   }
   _renderPowerLines(draft) {
     if (!supportsPowerInput(this._hubVersion)) return A;
@@ -33111,11 +33277,12 @@ var SbPanelWifiDevices = class extends i4 {
               ${targetMoved(device) ? b2`<div class="wifi-notice" id="wifi-moved">${icon7(mdiAlertCircleOutline)}<span class="wifi-notice-copy">${T2.movedNotice(target, now)}</span></div>` : A}
               ${device.transport === "mqtt" ? A : this._renderListenerNotice()}
             </div>
+            ${this._renderAppleHome(device)}
             ${this._renderPowerLines(draft)}
             <div class="command-grid" id="wifi-slots">
               ${draft.slots.map((_slot, index) => this._renderSlot(draft, index, this._flash(Boolean(press && pressMatchesSlot(press, device, index)), press?.at ?? 0)))}
             </div>
-            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T2.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T2.callsBack(target)}${device.device_id != null ? b2` DevID <code>${device.device_id}</code>.` : A}${supportsPowerInput(this._hubVersion) ? A : b2` ${T2.x1Note}`}</div>
+            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T2.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T2.callsBack(target)}${device.device_id != null ? b2` DevID <code>${device.device_id}</code>.` : A}${supportsPowerInput(this._hubVersion) ? A : b2` ${T2.x1Note}`}${device.kind === "homekit" ? b2` ${T2.homekitCallback}` : A}</div>
           </div>
     `;
   }
@@ -33142,23 +33309,23 @@ var SbPanelWifiDevices = class extends i4 {
   _renderCreateDialog() {
     const state = this._create;
     if (!state) return A;
-    const transports = this._transports;
+    const options = this._createOptions;
     return b2`
       <div class="modal-backdrop" @click=${this._closeCreate}>
         <div class="dialog small" id="wifi-create-dialog" role="dialog" aria-modal="true" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header"><div class="dialog-title">${S7.addDevice}</div><button class="dialog-close" type="button" aria-label=${S7.createModalCancel} @click=${this._closeCreate}>${icon7(mdiClose)}</button></div>
           <div class="dialog-body">
             ${this._nameInput("wifi-new-name", state.name, S7.deviceName, state.busy, (name) => {
-      this._create = { ...state, name, error: "" };
+      if (this._create) this._create = { ...this._create, name, error: "" };
     }, () => void this._submitCreate())}
-            ${transports.length > 1 ? b2`<div class="transport-choice">
+            ${options.length > 1 ? b2`<div class="transport-choice">
                   <div class="transport-choice-label">${S7.transportLabel}</div>
-                  ${transports.map((option) => b2`
-                    <label class="transport-option ${state.transport === option ? "selected" : ""}">
-                      <input type="radio" name="wifi-new-transport" .checked=${state.transport === option} ?disabled=${state.busy} @change=${() => {
-      this._create = { ...state, transport: option };
+                  ${options.map((option) => b2`
+                    <label class="transport-option ${state.option === option ? "selected" : ""}" data-option=${option}>
+                      <input type="radio" name="wifi-new-transport" .checked=${state.option === option} ?disabled=${state.busy} @change=${() => {
+      if (this._create) this._create = { ...this._create, option };
     }} />
-                      <span class="transport-option-copy"><span class="transport-option-name">${option.toUpperCase()}</span><span class="transport-option-hint">${option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
+                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? T2.kindHomekit : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T2.kindHomekitHint(this._transports[0]) : option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
                     </label>`)}
                   <div class="transport-choice-note">${S7.transportLockedNote}</div>
                 </div>` : A}
@@ -33408,7 +33575,12 @@ SbPanelWifiDevices.properties = {
   _testError: { state: true },
   stream: { attribute: false },
   _syncError: { state: true },
-  _flashTick: { state: true }
+  _flashTick: { state: true },
+  _bridge: { state: true },
+  _bridgeSetup: { state: true },
+  _bridgeSetupError: { state: true },
+  _bridgeConfirmReset: { state: true },
+  _bridgeBusy: { state: true }
 };
 SbPanelWifiDevices.styles = [
   PANEL_BASE_CSS,
@@ -33419,6 +33591,19 @@ SbPanelWifiDevices.styles = [
   FIRMWARE_BLOCK_CSS,
   OPERATION_PROGRESS_CSS,
   DELIVERY_PILL_CSS,
+  SETUP_QR_CSS,
+  i`
+      /* -- the Apple Home card of a homekit Wifi Device -------------------------------------- */
+      .homekit-card { border: 1px solid var(--sbp-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+      .homekit-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+      .homekit-head svg { width: 18px; height: 18px; }
+      .homekit-intro { margin: 6px 0 10px; font-size: 13px; line-height: 1.5; color: var(--sbp-muted); }
+      .homekit-line { font-size: 13px; line-height: 1.5; }
+      .homekit-pairing { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .homekit-code { font-size: 24px; font-weight: 650; letter-spacing: 0.08em; margin: 0 0 6px; }
+      .homekit-steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 440px; }
+      .homekit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    `,
   i`
       /* -- the roster (the card's .list-header / .device-card rules) --------------------------- */
       .list-header { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 16px; row-gap: 8px; margin-bottom: 14px; }

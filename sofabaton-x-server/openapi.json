@@ -1007,6 +1007,12 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "default": "commands",
+            "description": "commands, or homekit: its slots are also Apple Home buttons",
+            "title": "Kind",
+            "type": "string"
+          },
           "labels": {
             "additionalProperties": {
               "type": "string"
@@ -1847,6 +1853,105 @@
           "order"
         ],
         "title": "FavoritesOrderRequest",
+        "type": "object"
+      },
+      "HomeKitBridgeSetup": {
+        "description": "``GET /server/homekit/setup``: the bridge's setup code and QR payload.",
+        "properties": {
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "setup_code": {
+            "title": "Setup Code",
+            "type": "string"
+          },
+          "setup_uri": {
+            "title": "Setup Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_code",
+          "setup_uri",
+          "paired"
+        ],
+        "title": "HomeKitBridgeSetup",
+        "type": "object"
+      },
+      "HomeKitBridgeView": {
+        "description": "``GET /server/homekit``: the shared bridge of Apple Home buttons.\n\n``wanted`` while any enabled hub has an Apple Home Wifi Device;\n``running`` once it is bound and advertised. ``devices`` counts the\nWifi Devices on it. The pairing survives the bridge stopping.",
+        "properties": {
+          "controllers": {
+            "title": "Controllers",
+            "type": "integer"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "wanted": {
+            "title": "Wanted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wanted",
+          "running",
+          "paired",
+          "controllers",
+          "name",
+          "devices",
+          "port",
+          "last_error",
+          "next_retry_at"
+        ],
+        "title": "HomeKitBridgeView",
         "type": "object"
       },
       "HomeKitSetup": {
@@ -4947,6 +5052,14 @@
               }
             ]
           },
+          "kinds": {
+            "description": "what a new device may be: commands, and homekit when the server has HomeKit",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
           "max_devices": {
             "title": "Max Devices",
             "type": "integer"
@@ -5005,6 +5118,16 @@
             },
             "title": "Input Slots",
             "type": "array"
+          },
+          "kind": {
+            "default": "commands",
+            "description": "one of the list's `kinds`. homekit: every slot is also a button in Apple Home (a short press a single press, a long press a long press), and the server picks the transport (the first of `transports`); `transport` is ignored. Fixed once created",
+            "enum": [
+              "commands",
+              "homekit"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "name": {
             "default": "Server",
@@ -15488,6 +15611,164 @@
         "summary": "Try to bind the callback listener now",
         "tags": [
           "server"
+        ]
+      }
+    },
+    "/api/v1/server/homekit": {
+      "get": {
+        "description": "Every Wifi Device of kind `homekit` is a 10-button switch on this one bridge. It runs while any enabled hub has one; its pairing survives it stopping.",
+        "operationId": "getHomeKitBridge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [],
+        "summary": "The Apple Home bridge of the Wifi Commands buttons",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/server/homekit/reset": {
+      "post": {
+        "description": "The bridge gets a new identity (remove the old one in Apple Home) and keeps its setup code.",
+        "operationId": "resetHomeKitBridge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget every Apple Home pairing of the bridge",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/server/homekit/setup": {
+      "get": {
+        "operationId": "getHomeKitBridgeSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The bridge's setup code Apple Home asks for",
+        "tags": [
+          "homekit"
         ]
       }
     },

@@ -56,6 +56,7 @@ import {
   mdiVolumeMute,
   mdiVolumePlus,
   mdiWifi,
+  mdiApple,
 } from "@mdi/js";
 
 import { TOOLS_CARD_STRINGS } from "../../../custom_components/sofabaton_x1s/www/src/strings";
@@ -66,7 +67,8 @@ import { entityTile, entityTileStyles } from "../../../remote-card/src/entity-ic
 import { formatCheckedAgo, formatLatency, targetPort } from "../../../custom_components/sofabaton_x1s/www/src/shared/utils/wifi-delivery";
 import { AnchoredListFollower, pillPopoverOptions } from "../../../custom_components/sofabaton_x1s/www/src/shared/utils/overlay-menu";
 
-import { jobOutcomeText, problemText, type ApiResponse, type CallbackListener, type JobView, type MqttState, type PanelApi, type WifiDeviceList, type WifiDeviceView } from "../panel-api";
+import { jobOutcomeText, problemText, type ApiResponse, type CallbackListener, type HomeKitBridgeSetup, type HomeKitBridgeView, type JobView, type MqttState, type PanelApi, type WifiDeviceList, type WifiDeviceView } from "../panel-api";
+import { SETUP_QR_CSS, renderSetupQr } from "../components/setup-qr";
 import { Coalescer, FOLLOW_MAX_WAIT_MS, needsReload, versionAsLoaded, type LoadedVersion } from "../cache-follow";
 import type { HubContext } from "../panel-context";
 import type { PanelStream, StreamMessage } from "../panel-stream";
@@ -157,7 +159,30 @@ const T = {
   staleStatus: "The hub no longer has this device.",
   staleHint: "Redeploy it, then test again.",
   brokerSettings: "Broker settings",
+  // Apple Home Wifi Devices (server HomeKit plan, H5).
+  kindHomekit: "Apple Home",
+  kindHomekitHint: (transport: string) =>
+    `Its 10 commands are also buttons in Apple Home: a short press is a single press, a long press a long press. Presses reach the server over ${transport.toUpperCase()}.`,
+  homekitTitle: "Apple Home buttons",
+  homekitIntro: "Each command of this device is a button in Apple Home, under this device's name: a short press is a single press, a long press a long press. Use them as triggers in Apple Home automations.",
+  homekitShared: (name: string) => `Every Apple Home Wifi Device of this server is on one bridge, "${name}", so it is paired once.`,
+  homekitPaired: (count: number) => count === 1 ? "Paired with Apple Home." : `Paired with Apple Home (${count} controllers).`,
+  homekitNotRunning: "The bridge starts once the device is on the hub.",
+  homekitFailed: (error: string) => `The bridge could not start: ${error}`,
+  homekitSignIn: "Sign in to see the setup code.",
+  homekitStep1: "Open the Home app on an iPhone or iPad on the same network.",
+  homekitStep2: "Tap +, then Add Accessory, and scan this QR code, or choose More options and type the 8 digits.",
+  homekitStep3: "When Apple Home warns about an uncertified accessory, choose Add Anyway.",
+  homekitHub: "Automations need an Apple TV or HomePod as a home hub.",
+  homekitReset: "Forget pairings…",
+  homekitResetQuestion: "Forget every Apple Home pairing of the bridge? Apple Home shows the old bridge as not responding: remove it there and add the bridge again with the same code.",
+  homekitResetConfirm: "Forget pairings",
+  homekitResetDone: "Apple Home pairings of the bridge forgotten",
+  homekitCallback: "Each command is also a button in Apple Home.",
 };
+
+/** How often the Apple Home card re-reads the bridge while it waits for a pairing. */
+export const BRIDGE_POLL_MS = 4000;
 
 const BUTTON_ICONS: Record<string, string> = {
   up: mdiArrowUpBold, down: mdiArrowDownBold, left: mdiArrowLeftBold, right: mdiArrowRightBold, ok: mdiCheckCircleOutline,
@@ -172,7 +197,8 @@ const BUTTON_GROUP_TITLES = { navigation: S.navigationGroup, transport: S.transp
 
 export const WIFI_DEVICES_VIEW_TAG = "sb-panel-wifi-devices";
 
-interface CreateState { name: string; transport: string; busy: boolean; error: string }
+// `option`: a transport (http, mqtt), or "homekit" for an Apple Home device (the server picks its transport).
+interface CreateState { name: string; option: string; busy: boolean; error: string }
 /** What a job this view started is for: a sync or a redeploy puts the progress view in the detail's place. */
 type WorkingKind = "create" | "sync" | "redeploy" | "test" | "delete";
 type Delivery = NonNullable<WifiDeviceView["delivery"]>;
@@ -219,6 +245,11 @@ export class SbPanelWifiDevices extends LitElement {
     stream: { attribute: false },
     _syncError: { state: true },
     _flashTick: { state: true },
+    _bridge: { state: true },
+    _bridgeSetup: { state: true },
+    _bridgeSetupError: { state: true },
+    _bridgeConfirmReset: { state: true },
+    _bridgeBusy: { state: true },
   };
 
   static styles = [
@@ -230,6 +261,19 @@ export class SbPanelWifiDevices extends LitElement {
     FIRMWARE_BLOCK_CSS,
     OPERATION_PROGRESS_CSS,
     DELIVERY_PILL_CSS,
+    SETUP_QR_CSS,
+    css`
+      /* -- the Apple Home card of a homekit Wifi Device -------------------------------------- */
+      .homekit-card { border: 1px solid var(--sbp-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+      .homekit-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+      .homekit-head svg { width: 18px; height: 18px; }
+      .homekit-intro { margin: 6px 0 10px; font-size: 13px; line-height: 1.5; color: var(--sbp-muted); }
+      .homekit-line { font-size: 13px; line-height: 1.5; }
+      .homekit-pairing { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .homekit-code { font-size: 24px; font-weight: 650; letter-spacing: 0.08em; margin: 0 0 6px; }
+      .homekit-steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 440px; }
+      .homekit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    `,
     css`
       /* -- the roster (the card's .list-header / .device-card rules) --------------------------- */
       .list-header { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 16px; row-gap: 8px; margin-bottom: 14px; }
@@ -447,6 +491,14 @@ export class SbPanelWifiDevices extends LitElement {
   /** The shell's stream; set by the shell, read for the server's device events. */
   stream: PanelStream | null = null;
   private _offStream: (() => void) | null = null;
+  // The Wifi Commands bridge (Apple Home), read while an Apple Home device is listed.
+  private _bridge: HomeKitBridgeView | null = null;
+  private _bridgeSetup: HomeKitBridgeSetup | null = null;
+  private _bridgeSetupError = "";
+  private _bridgeConfirmReset = false;
+  private _bridgeBusy = false;
+  private _bridgeTimer: ReturnType<typeof setTimeout> | null = null;
+  private _bridgeSeq = 0;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -475,6 +527,7 @@ export class SbPanelWifiDevices extends LitElement {
     this._flashTimer = null;
     this._flashFor = null;
     this._reportDirty(false);
+    this._stopBridgePoll();
   }
 
   // -- state ---------------------------------------------------------------------------------
@@ -501,6 +554,11 @@ export class SbPanelWifiDevices extends LitElement {
 
   private get _transports(): string[] {
     return this._list?.transports?.length ? this._list.transports : ["http"];
+  }
+
+  /** The create dialog's choices: the hub's transports, then Apple Home when the server has HomeKit. */
+  private get _createOptions(): string[] {
+    return [...this._transports, ...(this._list?.kinds?.includes("homekit") ? ["homekit"] : [])];
   }
 
   hasUnsyncedChanges(): boolean {
@@ -535,6 +593,77 @@ export class SbPanelWifiDevices extends LitElement {
 
   private _say(text: string, ok: boolean): void {
     this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok } }));
+  }
+
+  // -- the Apple Home bridge -------------------------------------------------------------------
+
+  /** Read the shared bridge, and its setup code while nothing is paired; re-reads while it waits. */
+  private async _loadBridge(): Promise<void> {
+    const seq = ++this._bridgeSeq;
+    this._stopBridgePoll();
+    try {
+      const response = await this.api.homekitBridge();
+      if (seq !== this._bridgeSeq || !response.ok || !response.body) return;
+      this._bridge = response.body;
+      if (!response.body.paired && !this._bridgeSetup && !this._bridgeSetupError) await this._loadBridgeSetup();
+    } catch {
+      // The card keeps what it showed; the next read tries again.
+    } finally {
+      if (seq === this._bridgeSeq) this._scheduleBridgePoll();
+    }
+  }
+
+  private async _loadBridgeSetup(): Promise<void> {
+    const response = await this.api.homekitBridgeSetup();
+    if (response.ok && response.body) {
+      this._bridgeSetup = response.body;
+      this._bridgeSetupError = "";
+    } else if (response.status === 401 || response.status === 403) {
+      this._bridgeSetupError = T.homekitSignIn;
+    } else {
+      this._bridgeSetupError = problemText(response);
+    }
+  }
+
+  /** While the bridge is wanted but not yet running and paired, re-read so the card moves on by itself. */
+  private _scheduleBridgePoll(): void {
+    this._stopBridgePoll();
+    const bridge = this._bridge;
+    if (!this.isConnected || !bridge || !bridge.wanted || (bridge.running && bridge.paired)) return;
+    if (!this._list?.devices.some((device) => device.kind === "homekit")) return;
+    this._bridgeTimer = setTimeout(() => { this._bridgeTimer = null; void this._loadBridge(); }, BRIDGE_POLL_MS);
+  }
+
+  private _stopBridgePoll(): void {
+    if (this._bridgeTimer !== null) {
+      clearTimeout(this._bridgeTimer);
+      this._bridgeTimer = null;
+    }
+  }
+
+  private async _resetBridge(): Promise<void> {
+    if (this._bridgeBusy) return;
+    if (!this._bridgeConfirmReset) {
+      this._bridgeConfirmReset = true;
+      return;
+    }
+    this._bridgeBusy = true;
+    try {
+      const response = await this.api.resetHomeKitBridge();
+      if (response.ok && response.body) {
+        this._bridge = response.body;
+        this._bridgeSetup = null;
+        this._bridgeSetupError = "";
+        this._say(T.homekitResetDone, true);
+        await this._loadBridgeSetup();
+      } else this._say(problemText(response), false);
+    } catch (err) {
+      this._say(String(err), false);
+    } finally {
+      this._bridgeBusy = false;
+      this._bridgeConfirmReset = false;
+      this._scheduleBridgePoll();
+    }
   }
 
   private _navigate(key: string | null): void {
@@ -641,6 +770,7 @@ export class SbPanelWifiDevices extends LitElement {
       if (devices.ok && devices.body) this._hubAppearance = new Map(devices.body.map((d) => [d.device_id, { icon: d.icon ?? null, colorId: d.color_id ?? null }]));
       this._listener = listener.ok ? listener.body : this._listener;
       this._mqtt = mqtt.ok ? mqtt.body : this._mqtt;
+      if (list.body.devices.some((device) => device.kind === "homekit")) void this._loadBridge();
       // A clean working copy follows the server; unsynced edits stay the user's.
       if (!dirty) this._draftFor = null;
     } catch (err) {
@@ -698,7 +828,7 @@ export class SbPanelWifiDevices extends LitElement {
 
   private _openCreate = (): void => {
     if (this._locked) return;
-    this._create = { name: "", transport: this._transports[0], busy: false, error: "" };
+    this._create = { name: "", option: this._createOptions[0], busy: false, error: "" };
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLInputElement>("#wifi-new-name")?.focus());
   };
 
@@ -717,7 +847,9 @@ export class SbPanelWifiDevices extends LitElement {
       return;
     }
     this._create = { ...state, busy: true, error: "" };
-    const { job, error } = await this._runJob(S.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), state.transport), "create");
+    const homekit = state.option === "homekit";
+    const transport = homekit ? this._transports[0] : state.option;
+    const { job, error } = await this._runJob(S.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), transport, homekit ? "homekit" : "commands"), "create");
     if (error) {
       this._create = { ...state, busy: false, error: `${S.createDeviceFailed}: ${error}` };
       await this._load();
@@ -1124,7 +1256,7 @@ export class SbPanelWifiDevices extends LitElement {
                       @click=${open}
                       @keydown=${(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }}>
                       <div class="device-card-main">
-                        <span class="device-card-lead">${icon(mdiWifi)}</span>
+                        <span class="device-card-lead">${icon(device.kind === "homekit" ? mdiApple : mdiWifi)}</span>
                         <div class="device-card-copy">
                           <div class="device-card-name">${device.spec.name}</div>
                           <div class="device-card-count">${S.configuredSlots(configuredCount(draftFromSpec(device.spec)))}</div>
@@ -1162,6 +1294,57 @@ export class SbPanelWifiDevices extends LitElement {
     if (externallyLocked) return button("wifi-sync", "", S.actionButtonBusy, mdiTimerSand, true);
     if (!dirty) return button("wifi-sync", "detail-sync-btn--state-ok", S.actionButtonUpToDate, mdiCheck, true);
     return button("wifi-sync", "sync-btn-primary", S.actionButtonSyncToHub, mdiSync, !this._canSync(device), () => void this._sync());
+  }
+
+  /** An Apple Home device's card: the shared bridge, its pairing, and the reset. */
+  private _renderAppleHome(device: WifiDeviceView): TemplateResult | typeof nothing {
+    if (device.kind !== "homekit") return nothing;
+    const bridge = this._bridge;
+    return html`
+      <section class="homekit-card" id="wifi-homekit">
+        <div class="homekit-head">${icon(mdiApple)}<span>${T.homekitTitle}</span></div>
+        <p class="homekit-intro">${T.homekitIntro}${bridge ? html` ${T.homekitShared(bridge.name)}` : nothing}</p>
+        ${bridge ? this._renderBridgeState(bridge) : html`<div class="homekit-line hint">Loading…</div>`}
+        <p class="homekit-intro" id="wifi-homekit-hub">${T.homekitHub}</p>
+      </section>`;
+  }
+
+  private _renderBridgeState(bridge: HomeKitBridgeView): TemplateResult {
+    if (bridge.paired) {
+      return html`
+        <div class="homekit-line tone-ok" id="wifi-homekit-state">${T.homekitPaired(bridge.controllers)}</div>
+        ${bridge.running ? nothing : html`<div class="homekit-line">${bridge.last_error ? T.homekitFailed(bridge.last_error) : T.homekitNotRunning}</div>`}
+        <div class="homekit-actions" id="wifi-homekit-actions">
+          ${this._bridgeConfirmReset ? html`
+            <div class="homekit-line" id="wifi-homekit-reset-question">${T.homekitResetQuestion}</div>
+            <button class="dialog-btn dialog-btn-danger" id="wifi-homekit-reset-confirm" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T.homekitResetConfirm}</button>
+            <button class="dialog-btn" type="button" ?disabled=${this._bridgeBusy} @click=${() => { this._bridgeConfirmReset = false; }}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+          ` : html`<button class="dialog-btn" id="wifi-homekit-reset" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T.homekitReset}</button>`}
+        </div>`;
+    }
+    if (!bridge.running) {
+      return bridge.last_error
+        ? html`<div class="homekit-line tone-err" id="wifi-homekit-state">${T.homekitFailed(bridge.last_error)}</div>`
+        : html`<div class="homekit-line tone-warn" id="wifi-homekit-state">${T.homekitNotRunning}</div>`;
+    }
+    const setup = this._bridgeSetup;
+    if (!setup) {
+      return this._bridgeSetupError
+        ? html`<div class="homekit-line hint" id="wifi-homekit-setup-error">${this._bridgeSetupError}</div>`
+        : html`<div class="homekit-line hint">Loading the setup code…</div>`;
+    }
+    return html`
+      <div class="homekit-pairing" id="wifi-homekit-pairing">
+        ${renderSetupQr(setup.setup_uri)}
+        <div>
+          <div class="homekit-code mono" id="wifi-homekit-code">${setup.setup_code}</div>
+          <ol class="homekit-steps">
+            <li>${T.homekitStep1}</li>
+            <li>${T.homekitStep2}</li>
+            <li>${T.homekitStep3}</li>
+          </ol>
+        </div>
+      </div>`;
   }
 
   private _renderPowerLines(draft: WifiDraft): TemplateResult | typeof nothing {
@@ -1292,11 +1475,12 @@ export class SbPanelWifiDevices extends LitElement {
               ${targetMoved(device) ? html`<div class="wifi-notice" id="wifi-moved">${icon(mdiAlertCircleOutline)}<span class="wifi-notice-copy">${T.movedNotice(target, now)}</span></div>` : nothing}
               ${device.transport === "mqtt" ? nothing : this._renderListenerNotice()}
             </div>
+            ${this._renderAppleHome(device)}
             ${this._renderPowerLines(draft)}
             <div class="command-grid" id="wifi-slots">
               ${draft.slots.map((_slot, index) => this._renderSlot(draft, index, this._flash(Boolean(press && pressMatchesSlot(press, device, index)), press?.at ?? 0)))}
             </div>
-            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T.callsBack(target)}${device.device_id != null ? html` DevID <code>${device.device_id}</code>.` : nothing}${supportsPowerInput(this._hubVersion) ? nothing : html` ${T.x1Note}`}</div>
+            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T.callsBack(target)}${device.device_id != null ? html` DevID <code>${device.device_id}</code>.` : nothing}${supportsPowerInput(this._hubVersion) ? nothing : html` ${T.x1Note}`}${device.kind === "homekit" ? html` ${T.homekitCallback}` : nothing}</div>
           </div>
     `;
   }
@@ -1321,20 +1505,20 @@ export class SbPanelWifiDevices extends LitElement {
   private _renderCreateDialog(): TemplateResult | typeof nothing {
     const state = this._create;
     if (!state) return nothing;
-    const transports = this._transports;
+    const options = this._createOptions;
     return html`
       <div class="modal-backdrop" @click=${this._closeCreate}>
         <div class="dialog small" id="wifi-create-dialog" role="dialog" aria-modal="true" @click=${(event: Event) => event.stopPropagation()}>
           <div class="dialog-header"><div class="dialog-title">${S.addDevice}</div><button class="dialog-close" type="button" aria-label=${S.createModalCancel} @click=${this._closeCreate}>${icon(mdiClose)}</button></div>
           <div class="dialog-body">
-            ${this._nameInput("wifi-new-name", state.name, S.deviceName, state.busy, (name) => { this._create = { ...state, name, error: "" }; }, () => void this._submitCreate())}
-            ${transports.length > 1
+            ${this._nameInput("wifi-new-name", state.name, S.deviceName, state.busy, (name) => { if (this._create) this._create = { ...this._create, name, error: "" }; }, () => void this._submitCreate())}
+            ${options.length > 1
               ? html`<div class="transport-choice">
                   <div class="transport-choice-label">${S.transportLabel}</div>
-                  ${transports.map((option) => html`
-                    <label class="transport-option ${state.transport === option ? "selected" : ""}">
-                      <input type="radio" name="wifi-new-transport" .checked=${state.transport === option} ?disabled=${state.busy} @change=${() => { this._create = { ...state, transport: option }; }} />
-                      <span class="transport-option-copy"><span class="transport-option-name">${option.toUpperCase()}</span><span class="transport-option-hint">${option === "http" ? T.transportHttpHint : T.transportMqttHint}</span></span>
+                  ${options.map((option) => html`
+                    <label class="transport-option ${state.option === option ? "selected" : ""}" data-option=${option}>
+                      <input type="radio" name="wifi-new-transport" .checked=${state.option === option} ?disabled=${state.busy} @change=${() => { if (this._create) this._create = { ...this._create, option }; }} />
+                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? T.kindHomekit : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T.kindHomekitHint(this._transports[0]) : option === "http" ? T.transportHttpHint : T.transportMqttHint}</span></span>
                     </label>`)}
                   <div class="transport-choice-note">${S.transportLockedNote}</div>
                 </div>`
