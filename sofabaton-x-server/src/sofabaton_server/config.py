@@ -24,7 +24,7 @@ DEFAULT_CALLBACK_PORT = 8060
 # hub takes the next free one from here, once, and keeps it.
 DEFAULT_HOMEKIT_PORT = 21064
 # The settings the control panel may write to server.json.
-EDITABLE_PORTS = ("hub_listen_port", "app_discovery_port", "callback_port")
+EDITABLE_PORTS = ("hub_listen_port", "app_discovery_port", "callback_port", "homekit_port")
 DEFAULT_BIND = "0.0.0.0"
 DEFAULT_MQTT_PORT = 1883
 DEFAULT_MQTT_TLS_PORT = 8883

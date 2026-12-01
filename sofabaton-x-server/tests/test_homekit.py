@@ -4,7 +4,9 @@ off; Apple Home's writes are characteristic writes in the app's loop."""
 
 from __future__ import annotations
 
+import base64
 import json
+import socket
 import time
 from pathlib import Path
 
@@ -16,7 +18,8 @@ from sofabaton_server import API_PREFIX
 from sofabaton_server.access import WRITE, operation_classes
 from sofabaton_server.app import create_app
 from sofabaton_server.config import Settings
-from sofabaton_server.homekit import HomeKitService, HomeKitStore, generate_setup_code, setup_uri
+from sofabaton_server import homekit as homekit_module
+from sofabaton_server.homekit import HomeKitService, HomeKitStore, display_order, generate_setup_code, setup_uri
 from sofabaton_server.manager import HubManager
 
 from fakes import Factory, no_network_discovery
@@ -84,6 +87,15 @@ def test_setup_codes_are_valid_and_the_qr_payload_is_hap_encoded() -> None:
     assert setup_uri("123-45-679", "ABCD") == "X-HM://00UPMEYQ7ABCD"
 
 
+def test_display_order_lists_the_identifiers_as_homekit_tvs_do() -> None:
+    """One type-1 entry per input, separated by an empty type-0 entry (HAP-NodeJS's
+    tlv.encode(1, [ids]), which Homebridge TV accessories send)."""
+    assert base64.b64decode(display_order([102, 101, 103])) == bytes(
+        [1, 1, 102, 0, 0, 1, 1, 101, 0, 0, 1, 1, 103])
+    assert base64.b64decode(display_order([300])) == bytes([1, 2, 0x2C, 0x01])      # little-endian, minimal
+    assert display_order([]) == ""
+
+
 def test_the_setup_code_is_a_write_class_read(tmp_path: Path) -> None:
     """A credential: a token or the panel's session once the server is claimed."""
     client, _factory, _homekit = _rig(tmp_path)    # routes only, never started
@@ -100,6 +112,39 @@ def test_ports_are_taken_once_per_hub_from_the_base(tmp_path: Path) -> None:
     service = HomeKitService(HubManager(settings, proxy_factory=Factory()), settings, advertise=False)
     assert service.allocate_port("cccccccccccc") == 30002
     assert service.allocate_port("aaaaaaaaaaaa") == 30000          # its own port does not count against it
+
+
+def _held_port() -> socket.socket:
+    """A port another program listens on (the caller closes it)."""
+    held = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    held.bind(("0.0.0.0", 0))
+    held.listen()
+    return held
+
+
+def test_a_new_accessory_skips_a_port_another_program_holds(tmp_path: Path) -> None:
+    """Home Assistant's HomeKit Bridge counts up from 21063 on the same host, say."""
+    with _held_port() as held:
+        taken = held.getsockname()[1]
+        settings = Settings(data_dir=tmp_path, homekit_port=taken)
+        service = HomeKitService(HubManager(settings, proxy_factory=Factory()), settings, advertise=False)
+        assert service.allocate_port("aaaaaaaaaaaa") > taken
+
+
+def test_a_tv_whose_port_was_taken_moves_to_a_free_one(tmp_path: Path, monkeypatch) -> None:
+    """A stored port another program took since: the TV stores the next free one
+    and runs there. Apple Home finds it over mDNS, so the pairing stays."""
+    monkeypatch.setattr(homekit_module, "RETRY_MIN_SECONDS", 0.05)
+    with _held_port() as held:
+        taken = held.getsockname()[1]
+        HomeKitStore(tmp_path).save_meta(HUB_ID, {"port": taken})
+        client, factory, _homekit = _rig(tmp_path, homekit_port=taken)
+        with client:
+            _hub(client, factory)
+            _on(client)
+            view = _until(lambda: (lambda v: v if v["running"] else None)(client.get(f"{HUBS}/{HUB_ID}/homekit").json()))
+            assert view["port"] not in (taken, None)
+            assert HomeKitStore(tmp_path).load_meta(HUB_ID)["port"] == view["port"]
 
 
 # -- the switch and the lifecycle ------------------------------------------------------------
@@ -123,6 +168,26 @@ def test_switch_on_makes_the_activities_the_tvs_inputs(tmp_path: Path) -> None:
         meta = json.loads((tmp_path / "homekit" / HUB_ID / "meta.json").read_text(encoding="utf-8"))
         assert meta["setup_code"] and meta["setup_id"] and "setup_code" not in json.dumps(hubs)
         assert (tmp_path / "homekit" / HUB_ID / "accessory.state").exists()
+
+
+def test_the_inputs_keep_the_hubs_display_order(tmp_path: Path) -> None:
+    """The hub's order (its sort byte, as the physical remote shows it), not the ids:
+    the services in that order for clients that read them so (Home Assistant), and
+    DisplayOrder for Apple Home."""
+    client, factory, homekit = _rig(tmp_path)
+    with client:
+        proxy = _hub(client, factory)
+        proxy.activities_data = [Activity(activity_id=102, name="Watch a Movie", active=False, needs_confirm=False, sort=1),
+                                 Activity(activity_id=101, name="Play a Game", active=False, needs_confirm=False, sort=2),
+                                 Activity(activity_id=103, name="Listen", active=False, needs_confirm=False, sort=3)]
+        _on(client)
+        accessory = _tv(homekit).accessory
+        hap = accessory.to_HAP()["services"]
+        served = [next(c["value"] for c in svc["characteristics"] if c["type"] == "E6")      # Identifier
+                  for svc in hap if svc["type"] == "D9"]                                     # InputSource
+        assert served == [102, 101, 103]
+        tv = next(svc for svc in accessory.services if svc.display_name == "Television")
+        assert tv.get_characteristic("DisplayOrder").value == display_order([102, 101, 103])
 
 
 def test_a_tv_waits_for_the_hubs_activities(tmp_path: Path) -> None:

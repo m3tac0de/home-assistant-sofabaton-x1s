@@ -833,6 +833,34 @@ test.describe("control panel, shell", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
   });
 
+  test("the Server page's ports: the first Apple Home port is a fourth row, and the line under it says which accessory holds which port", async ({ page }) => {
+    await mockServer(page, { hubs: [LIVING], seen: [] });
+    const port = (running, configured = running) => ({ running, configured, default: running, pinned: false });
+    const puts = [];
+    let homekit = port(21064);
+    await page.route(`**${API}/server/settings`, async (route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        puts.push(body);
+        homekit = port(21064, body.homekit_port);
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        hub_listen_port: port(8200), app_discovery_port: port(8102), callback_port: port(8060), homekit_port: homekit,
+        homekit_ports: [{ kind: "tv", hub_id: LIVING.hub_id, name: "Living room", port: 21064, running: true },
+                        { kind: "bridge", hub_id: null, name: "Sofabaton Wifi Commands", port: 21065, running: false }],
+        allowed_origins: { value: [], pinned: false }, restart_required: homekit.running !== homekit.configured }) });
+    });
+    await page.goto(PAGE);
+    await openPage(page, "server");
+    const ports = page.locator("#server-ports");
+    await expect(ports.locator(".port label")).toHaveText(["App UDP listener port", "Hub TCP listener port", "Wi-Fi command HTTP listener port", "Apple Home TCP ports, from"]);
+    await expect(page.locator("#homekit-ports")).toHaveText("In use: 21064 Living room (TV), 21065 Sofabaton Wifi Commands (bridge, not running).");
+    await page.locator("#port-homekit-port").fill("21100");
+    await page.click("#ports-save");
+    await expect(page.locator("#ports-status")).toHaveText("Saved. Restart the server to apply.");
+    expect(puts).toEqual([{ homekit_port: 21100 }]);
+  });
+
   test("a running job locks the view's controls and narrates in the dock, with no scrim; the finish leaves a notice", async ({ page }, testInfo) => {
     const busy = { ...LIVING, active_job: job({ progress: { phase: "device", message: "Writing device 8", completed_steps: 3, total_steps: 12 } }) };
     const state = { hubs: [busy, OFFICE], seen: [] };

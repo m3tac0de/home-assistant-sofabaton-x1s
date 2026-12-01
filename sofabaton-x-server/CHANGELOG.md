@@ -39,6 +39,14 @@ Protocol-library changes are recorded in the
   `POST /server/homekit/reset` serve the bridge. The control panel offers
   Apple Home in the Add device dialog and shows the bridge's pairing on
   the device.
+- Apple Home ports: a new accessory takes the first port from 21064 up
+  that nothing else holds (another HomeKit bridge on the same host, say),
+  and one whose port another program took moves to a free one when it
+  starts; the pairing stays. The control panel's Server settings lists
+  which accessory holds which port and edits the first port
+  (`homekit_port` in `GET`/`PUT /server/settings`).
+- The TV's inputs carry the hub's display order for Apple Home too
+  (DisplayOrder), as the physical remote shows the activities.
 - The [Apple Home guide](docs/apple-home.md) covers the TV and the
   buttons: pairing, ports and firewall, Docker, security and what to check
   when something does not work. The API reference has the

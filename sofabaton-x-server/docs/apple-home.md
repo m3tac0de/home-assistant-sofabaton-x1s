@@ -108,15 +108,21 @@ integration turns each button into an event entity.
 
 ## Ports and network
 
-Each TV and the bridge listen on a TCP port of their own. The server takes
-the next free port from 21064 up once, and keeps it. Allow these ports
-through the firewall of the machine the server runs on, together with
-mDNS (UDP 5353). The TV's page shows its port.
+Each TV and the bridge listen on a TCP port of their own. The server gives
+each the first port from 21064 up that nothing else uses, and keeps it.
+Allow these ports through the firewall of the machine the server runs on,
+together with mDNS (UDP 5353). **Server settings** in the cog menu lists
+which accessory holds which port.
 
-To use other ports than 21064 and up, set `--homekit-port`,
-`SOFABATON_HOMEKIT_PORT` or `homekit_port` in `server.json` (see
-[settings](running-server.md#settings)). Accessories that already have a
-port keep it.
+If another program takes an accessory's port later, the accessory moves
+to the next free port when it starts. Apple Home finds it there by
+itself; the pairing stays. Open the new port in the firewall.
+
+To start from another port than 21064, change it under **Server
+settings**, or set `--homekit-port`, `SOFABATON_HOMEKIT_PORT` or
+`homekit_port` in `server.json` (see [settings](running-server.md#settings)).
+It applies on the next start, to accessories that get a port then;
+accessories that have one keep it.
 
 These ports listen on every network interface, whatever `--bind` says,
 and the accessories are advertised with the address the server's host
@@ -124,8 +130,7 @@ uses for its default route. On a host with several networks, Apple
 devices must be able to reach that address.
 
 In Docker, use host networking: the Apple devices need the server's mDNS
-announcements and a port for every accessory. If a port is taken by
-another program, the page shows the error and the server keeps retrying.
+announcements and a port for every accessory.
 
 ## Security
 

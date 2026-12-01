@@ -103,7 +103,10 @@ export type MqttTestResult = Schemas["MqttTestResult"];
 /** One port in `GET /server/settings` (openapi `PortSetting`). */
 export type PortSetting = Schemas["PortSetting"];
 
-export type ServerPortName = "hub_listen_port" | "app_discovery_port" | "callback_port";
+export type ServerPortName = "hub_listen_port" | "app_discovery_port" | "callback_port" | "homekit_port";
+
+/** An Apple Home accessory and its port, in `GET /server/settings` (openapi `HomeKitPort`). */
+export type HomeKitPort = Schemas["HomeKitPort"];
 
 /** `allowed_origins` in `GET|PUT /server/settings` (openapi `OriginsSetting`); applied live. */
 export type OriginsSetting = Schemas["OriginsSetting"];

@@ -217,6 +217,8 @@ class ButtonBridge:
         except Exception as err:  # noqa: BLE001 - a bind error, a bad state file
             self.last_error = str(err) or repr(err)
             log.warning("homekit: the Wifi Commands bridge could not start on port %s: %s", port, self.last_error)
+            if isinstance(err, OSError):
+                self.service.move_port(BRIDGE_ID, port)          # the retry binds the new one
             self._schedule_retry()
             return False
         meta = store.load_meta(BRIDGE_ID)

@@ -31445,8 +31445,17 @@ var PORT_FIELDS = [
     name: "callback_port",
     label: "Wi-Fi command HTTP listener port",
     description: "HTTP port used to receive Wi-Fi device button presses. Changing it breaks X1 compatibility and requires existing Wi-Fi devices and commands to be synchronized again."
+  },
+  {
+    name: "homekit_port",
+    label: "Apple Home TCP ports, from",
+    description: "Each Apple Home accessory (a hub's TV, the Wifi Commands bridge) takes the next free port from here once and keeps it. A change reaches only accessories that get a port after the next start."
   }
 ];
+function homekitPortText(holder) {
+  const what = holder.kind === "bridge" ? "bridge" : "TV";
+  return `${holder.port} ${holder.name} (${what}${holder.running ? "" : ", not running"})`;
+}
 var PORT_PATTERN = /^\d+$/;
 function localTime2(iso) {
   if (!iso) return "";
@@ -31502,6 +31511,11 @@ var SbPanelServer = class extends i4 {
     this._portStatus = text;
     this._portError = error;
   }
+  /** The port fields this server reports (one without Apple Home has no homekit_port). */
+  get _portFields() {
+    const ports = this._ports;
+    return ports ? PORT_FIELDS.filter(({ name }) => name in ports) : PORT_FIELDS;
+  }
   _portValue(name) {
     return this._portDraft[name] ?? String(this._ports?.[name].configured ?? "");
   }
@@ -31510,7 +31524,7 @@ var SbPanelServer = class extends i4 {
     const ports = this._ports;
     if (!ports) return {};
     const changes = {};
-    for (const { name } of PORT_FIELDS) {
+    for (const { name } of this._portFields) {
       const raw = this._portDraft[name]?.trim();
       if (raw === void 0) continue;
       const value = Number(raw);
@@ -31551,12 +31565,12 @@ var SbPanelServer = class extends i4 {
     const changes = this._portChanges();
     const invalid = changes === null;
     const dirty = invalid || Object.keys(changes).length > 0;
-    const pending = ports ? PORT_FIELDS.some(({ name }) => ports[name].running !== ports[name].configured) : false;
+    const pending = ports ? this._portFields.some(({ name }) => ports[name].running !== ports[name].configured) : false;
     return b2`
       <div class="panel" id="server-ports">
         <h2>Ports</h2>
         <div class="hint" style="margin-bottom: 4px">These ports are shared by all Sofabaton hubs configured in this server. Most users can keep the defaults.</div>
-        ${PORT_FIELDS.map(({ name, label, description }) => {
+        ${this._portFields.map(({ name, label, description }) => {
       const setting = ports?.[name];
       const inputId = `port-${name.replace(/_/g, "-")}`;
       return b2`
@@ -31575,6 +31589,7 @@ var SbPanelServer = class extends i4 {
               ${setting?.pinned ? b2`<span class="note">set by an environment variable or command-line flag</span>` : ""}
               ${setting && setting.running !== setting.configured ? b2`<span class="note">running on ${setting.running}</span>` : ""}
               <div class="hint">${description}</div>
+              ${name === "homekit_port" && ports?.homekit_ports?.length ? b2`<div class="hint" id="homekit-ports">In use: ${ports.homekit_ports.map(homekitPortText).join(", ")}.</div>` : ""}
             </div>
           `;
     })}

@@ -1954,6 +1954,49 @@
         "title": "HomeKitBridgeView",
         "type": "object"
       },
+      "HomeKitPort": {
+        "description": "An Apple Home accessory and the TCP port it holds.",
+        "properties": {
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the TV's hub; null for the bridge",
+            "title": "Hub Id"
+          },
+          "kind": {
+            "description": "tv (a hub's TV) or bridge (the Wifi Commands bridge)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "running": {
+            "description": "listening now; a stopped accessory keeps its port for when it runs again",
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "port",
+          "running"
+        ],
+        "title": "HomeKitPort",
+        "type": "object"
+      },
       "HomeKitSetup": {
         "description": "``GET /hubs/{id}/homekit/setup``: what Apple Home asks for when adding\nthe TV (the code, or the QR code built from ``setup_uri``).",
         "properties": {
@@ -4406,6 +4449,19 @@
             ],
             "title": "Callback Port"
           },
+          "homekit_port": {
+            "anyOf": [
+              {
+                "maximum": 65535.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Homekit Port"
+          },
           "hub_listen_port": {
             "anyOf": [
               {
@@ -4434,6 +4490,18 @@
           "callback_port": {
             "$ref": "#/components/schemas/PortSetting"
           },
+          "homekit_port": {
+            "$ref": "#/components/schemas/PortSetting",
+            "description": "the first port of the Apple Home accessories"
+          },
+          "homekit_ports": {
+            "description": "which Apple Home accessory holds which port",
+            "items": {
+              "$ref": "#/components/schemas/HomeKitPort"
+            },
+            "title": "Homekit Ports",
+            "type": "array"
+          },
           "hub_listen_port": {
             "$ref": "#/components/schemas/PortSetting"
           },
@@ -4446,6 +4514,7 @@
           "hub_listen_port",
           "app_discovery_port",
           "callback_port",
+          "homekit_port",
           "allowed_origins",
           "restart_required"
         ],
@@ -16019,7 +16088,7 @@
           }
         },
         "security": [],
-        "summary": "The hub listener, app discovery and callback ports",
+        "summary": "The hub listener, app discovery, callback and Apple Home ports",
         "tags": [
           "server"
         ]

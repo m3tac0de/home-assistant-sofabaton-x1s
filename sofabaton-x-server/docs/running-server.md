@@ -312,7 +312,7 @@ variables, then flags; each layer overrides the one before.
 | `--callback-port` | `SOFABATON_CALLBACK_PORT` | `8060` | port of the callback listener; the X1 can call no other |
 | `--hub-listen-port` | `SOFABATON_HUB_LISTEN_PORT` | `8200` | TCP port the hubs connect back to, shared by every hub |
 | `--app-discovery-port` | `SOFABATON_APP_DISCOVERY_PORT` | `8102` | UDP port the official app discovers and calls the proxies on; keep it for iOS |
-| `--homekit-port` | `SOFABATON_HOMEKIT_PORT` | `21064` | first TCP port of the [Apple Home](apple-home.md#ports-and-network) accessories; each hub's TV and the Wifi Commands bridge take the next free port from here once, and keep it |
+| `--homekit-port` | `SOFABATON_HOMEKIT_PORT` | `21064` | first TCP port of the [Apple Home](apple-home.md#ports-and-network) accessories; each hub's TV and the Wifi Commands bridge take the first free port from here once and keep it, moving on only when another program took it |
 | no flag (`server.json`: `apply_keep`) | `SOFABATON_APPLY_KEEP` | `20` | retained terminal apply records per hub, including stopped/cancelled ones |
 | no flag (`server.json`: `update_check`) | `SOFABATON_UPDATE_CHECK` | `false` | check PyPI once a day for a newer server release, see [Update check](#update-check); the control panel's Server page writes it |
 | `--log-level` | `SOFABATON_LOG_LEVEL` | `info` | |
@@ -370,9 +370,11 @@ not re-added. `--print-settings` prints effective settings and exits.
 `--reset-password` sets a new admin password and exits; see
 [Recovery](#recovery).
 
-The three host-side ports (`hub_listen_port`, `app_discovery_port`,
-`callback_port`) are also editable from the control panel's Server page,
-over `GET /server/settings` and `PUT /server/settings`. A change is
+The host-side ports (`hub_listen_port`, `app_discovery_port`,
+`callback_port`, and `homekit_port` for Apple Home) are also editable from
+the control panel's Server page, over `GET /server/settings` and
+`PUT /server/settings`; the view's `homekit_ports` lists which Apple Home
+accessory holds which port. A change is
 written to `server.json` and applies on the next start. A port set by an
 environment variable or a flag wins over the file, so it shows as pinned
 and the API refuses to change it (409 `setting_pinned`). The server ports

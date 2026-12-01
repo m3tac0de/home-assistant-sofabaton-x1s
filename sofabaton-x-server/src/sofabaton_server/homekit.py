@@ -39,15 +39,17 @@ replaced); ``GET /hubs/{id}/homekit/setup`` serves it, write class.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
 import secrets
 import shutil
+import socket
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sofabaton import AsyncXProxy, ButtonName, HubEvent
 
@@ -173,6 +175,13 @@ class HomeKitStore:
         tmp.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
         os.replace(tmp, path)
 
+    def owners(self) -> list[str]:
+        """Every stored accessory: the hub ids with a TV's state, and the bridge's id."""
+
+        if not self._root.is_dir():
+            return []
+        return sorted(child.name for child in self._root.iterdir() if child.is_dir())
+
     def ports_in_use(self, *, except_hub: str) -> set[int]:
         used: set[int] = set()
         if not self._root.is_dir():
@@ -265,6 +274,36 @@ class TvInput:
     name: str
 
 
+def port_free(port: int) -> bool:
+    """Whether a TCP listener could bind ``port`` on every interface now, as
+    HAP-python's server binds it (address reuse on POSIX, not on Windows)."""
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if os.name != "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("0.0.0.0", port))
+        except OSError:
+            return False
+    return True
+
+
+def display_order(identifiers: Iterable[int]) -> str:
+    """The Television's ``DisplayOrder`` (TLV8, base64): the inputs'
+    ``Identifier`` values in the order Apple Home should list them. One
+    type-1 entry per input, its value little-endian in as few bytes as it
+    needs, entries separated by an empty type-0 entry; the encoding HomeKit
+    TV accessories use (HAP-NodeJS ``tlv.encode(1, [ids])``)."""
+
+    out = bytearray()
+    for index, identifier in enumerate(identifiers):
+        if index:
+            out += b"\x00\x00"
+        value = int(identifier).to_bytes(max(1, (int(identifier).bit_length() + 7) // 8), "little")
+        out += bytes((1, len(value))) + value
+    return base64.b64encode(bytes(out)).decode("ascii")
+
+
 class HubTelevision(Accessory):  # type: ignore[misc,valid-type]
     """One hub as a HomeKit Television. Pure HAP plumbing: the runtime owns
     every decision and passes its handlers in."""
@@ -279,7 +318,8 @@ class HubTelevision(Accessory):  # type: ignore[misc,valid-type]
         super().__init__(driver, name, aid=STANDALONE_AID, iid_manager=iid_manager)
         self.set_info_service(firmware_revision=__version__, manufacturer="Sofabaton",
                               model=model or "Sofabaton hub", serial_number=serial)
-        tv = self.add_preload_service("Television", ["RemoteKey", "PowerModeSelection"], unique_id="tv")
+        tv = self.add_preload_service("Television", ["RemoteKey", "PowerModeSelection", "DisplayOrder"],
+                                      unique_id="tv")
         self.set_primary_service(tv)
         tv.configure_char("ConfiguredName", value=name)
         tv.configure_char("SleepDiscoveryMode", value=1)
@@ -288,6 +328,11 @@ class HubTelevision(Accessory):  # type: ignore[misc,valid-type]
         self.char_input = tv.configure_char("ActiveIdentifier", value=first, setter_callback=on_input)
         tv.configure_char("RemoteKey", setter_callback=on_remote_key)
         tv.configure_char("PowerModeSelection", setter_callback=lambda _value: None)
+        # The inputs come in the hub's display order (activities() lists by the
+        # hub's sort byte, as the physical remote shows them). Clients that read
+        # the service order (Home Assistant) follow the order they are added in;
+        # Apple Home follows DisplayOrder.
+        tv.configure_char("DisplayOrder", value=display_order(entry.activity_id for entry in inputs))
         self.input_services: dict[int, Any] = {}
         for entry in inputs:
             source = self.add_preload_service("InputSource", ["Identifier", "Name", "TargetVisibilityState"],
@@ -445,6 +490,8 @@ class _HubTv:
         except Exception as err:  # noqa: BLE001 - a bind error, a bad state file
             self.last_error = str(err) or repr(err)
             log.warning("homekit: hub %s could not start on port %s: %s", self.hub_id, port, self.last_error)
+            if isinstance(err, OSError):
+                self.service.move_port(self.hub_id, port)       # the retry binds the new one
             self._schedule_retry()
             return False
         meta = store.load_meta(self.hub_id)
@@ -945,15 +992,62 @@ class HomeKitService:
             self._zeroconf = _SharedZeroconf(self.manager.zeroconf)
         return self._zeroconf
 
-    def allocate_port(self, hub_id: str) -> int:
+    def allocate_port(self, hub_id: str, *, avoid: Iterable[int] = ()) -> int:
+        """The first port from the base that no other accessory has stored and
+        that nothing else holds right now (another HomeKit bridge on the same
+        host, Home Assistant's included, counts up from 21063)."""
+
         base = self.port_base
         if base <= 0:
             return 0
-        used = self.store.ports_in_use(except_hub=hub_id)
+        used = self.store.ports_in_use(except_hub=hub_id) | set(avoid)
         port = base
-        while port in used:
+        while port in used or not port_free(port):
             port += 1
+            if port > 65535:
+                raise OSError(f"no free TCP port from {base} up")
         return port
+
+    def move_port(self, owner: str, port: int) -> Optional[int]:
+        """``owner``'s stored port is taken by something else: store the next
+        free one and return it (None when the port is free after all, or
+        ports are ephemeral). Apple Home finds an accessory over mDNS, so a
+        pairing survives the move."""
+
+        if self.port_base <= 0 or port <= 0 or port_free(port):
+            return None
+        new = self.allocate_port(owner, avoid={port})
+        meta = self.store.load_meta(owner)
+        meta["port"] = new
+        self.store.save_meta(owner, meta)
+        log.warning("homekit: port %s is taken by another program; %s moves to port %s", port, owner, new)
+        return new
+
+    def accessory_ports(self) -> list[dict[str, Any]]:
+        """Which Apple Home accessory holds which port: each hub's TV and the
+        Wifi Commands bridge, running or kept for when they run again."""
+
+        from .homekit_buttons import BRIDGE_ID, BRIDGE_NAME
+
+        out: list[dict[str, Any]] = []
+        for owner in self.store.owners():
+            stored = self.store.load_meta(owner).get("port")
+            if owner == BRIDGE_ID:
+                running = self.bridge is not None and self.bridge.running
+                port = self.bridge.port if running else stored
+                entry = {"kind": "bridge", "hub_id": None, "name": BRIDGE_NAME}
+            else:
+                tv = self._tvs.get(owner)
+                running = tv is not None and tv.running
+                port = tv.port if running and tv is not None else stored
+                try:
+                    name = _display_name(self.manager.record(owner))
+                except HubNotFound:
+                    continue
+                entry = {"kind": "tv", "hub_id": owner, "name": name}
+            if isinstance(port, int) and port > 0:
+                out.append({**entry, "port": port, "running": running})
+        return sorted(out, key=lambda e: e["port"])
 
     async def read_inputs(self, proxy: AsyncXProxy) -> list[TvInput]:
         st = await proxy.status()
@@ -1050,6 +1144,8 @@ __all__ = [
     "HomeKitView",
     "HubTelevision",
     "REMOTE_KEYS",
+    "display_order",
+    "port_free",
     "generate_setup_code",
     "setup_uri",
 ]
