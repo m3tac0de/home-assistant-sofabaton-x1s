@@ -120,6 +120,32 @@ def test_power_id_change():
     }
 
 
+def test_power_clear_writes_the_cleared_button():
+    """Clearing ON is a power step carrying None, which the executor writes as an empty row."""
+    plan = build_wifi_inplace_plan(snapshot(), snapshot(power_on_command_id=None))
+    assert kinds(plan) == ["wifi_power_config"]
+    assert plan.steps[0].payload["power_on_command_id"] is None
+
+
+def test_lone_power_row_is_repaired_with_unchanged_ids():
+    """#335: a pre-fix deploy has the OFF row only; the next sync writes both rows."""
+    baseline = snapshot(power_on_command_id=None, power_row_missing=True)
+    desired = snapshot(power_on_command_id=None)
+    plan = build_wifi_inplace_plan(baseline, desired)
+    assert kinds(plan) == ["wifi_power_config"]
+    assert plan.steps[0].payload == {
+        "device_id": DEV,
+        "power_on_command_id": None,
+        "power_off_command_id": 2,
+    }
+
+
+def test_lone_power_row_without_power_config_is_left_alone():
+    baseline = snapshot(power_on_command_id=None, power_off_command_id=None, power_row_missing=True)
+    desired = snapshot(power_on_command_id=None, power_off_command_id=None)
+    assert build_wifi_inplace_plan(baseline, desired).steps == ()
+
+
 # ── input record (device list) vs per-activity ordinal ───────────────────
 
 
@@ -534,6 +560,24 @@ def test_baseline_adapter_device_side():
     assert snap.input_command_ids == (3, 4)
     assert snap.slots[1].label == "Dim the lights"
     assert snap.slots[11].label == "Dim the lights Long Press"
+    assert snap.power_row_missing is False
+
+
+def test_baseline_adapter_flags_a_lone_power_row():
+    """#335 shape: the OFF row alone. An empty ON row next to it is complete."""
+    entry = device_entry()
+    entry["macros"] = [{"button_id": 199, "steps": [{"command_id": 2, "duration": 0, "delay": 255}]}]
+    lone = baseline_snapshot_from_bundle(entry, [])
+    assert (lone.power_on_command_id, lone.power_off_command_id) == (None, 2)
+    assert lone.power_row_missing is True
+
+    entry["macros"].insert(0, {"button_id": 198, "steps": []})
+    paired = baseline_snapshot_from_bundle(entry, [])
+    assert (paired.power_on_command_id, paired.power_off_command_id) == (None, 2)
+    assert paired.power_row_missing is False
+
+    entry["macros"] = []
+    assert baseline_snapshot_from_bundle(entry, []).power_row_missing is False
 
 
 def test_baseline_adapter_activity_refs():

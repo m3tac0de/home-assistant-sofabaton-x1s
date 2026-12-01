@@ -277,8 +277,11 @@ class WifiDeviceMixin(_ProxyHost if TYPE_CHECKING else object):
         the activity power-macro flow: a one-row binding keyed on the
         device id and the POWER_ON / POWER_OFF button, optionally pointing
         at a wifi command slot to invoke. When command_id is None the body
-        carries an empty key sequence, which the hub treats as an unbound
-        slot during initial device creation.
+        carries an empty key sequence: an unbound slot. Writers send it
+        for an unset button instead of skipping the row, because the hub
+        only tracks a device as on once it has a POWER_ON row, and skips
+        the POWER_OFF of a device it thinks is off (#335). The empty row
+        also clears a command that was set before.
 
         The X1 firmware variant carries the slot's command code embedded in
         the row's fid field; the newer firmware variant looks the code up
@@ -621,12 +624,14 @@ class WifiDeviceMixin(_ProxyHost if TYPE_CHECKING else object):
         if not _step.ok:
             return False
 
+        # Both rows, an unset one as an empty row (the X1 path's and the
+        # app's form). Without a POWER_ON row the hub never tracks the
+        # device as on, so an activity off skips its POWER_OFF (#335,
+        # bench_345 on the X1S).
         for button_id, command_id, name in (
             (ButtonName.POWER_ON, power_on_command_id, "POWER_ON"),
             (ButtonName.POWER_OFF, power_off_command_id, "POWER_OFF"),
         ):
-            if command_id is None:
-                continue
             payload = self._build_device_power_binding_payload(
                 device_id=device_id,
                 button_id=button_id,
