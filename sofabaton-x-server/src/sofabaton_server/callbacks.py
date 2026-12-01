@@ -786,9 +786,14 @@ class CallbackService:
             raise WifiDeviceLimit(f"a hub holds at most {MAX_WIFI_DEVICES} Wifi Devices")
 
     def wanted(self) -> bool:
-        """The listener is needed while a device calls it; an mqtt device never does."""
+        """The listener is needed while a device on an enabled hub calls it. An mqtt device
+        never does, and a disabled hub's presses are refused anyway (``_hub_for_action``
+        skips it), the same rule as the broker topics. hub_disabled / hub_enabled re-run
+        ensure_listener."""
 
-        return any(record.transport != TRANSPORT_MQTT for hub_id in self._manager.ids() for record in self.records(hub_id))
+        return any(record.transport != TRANSPORT_MQTT
+                   for hub_id in self._manager.ids() if self._manager.record(hub_id).enabled
+                   for record in self.records(hub_id))
 
     async def ensure_listener(self) -> None:
         """Bring both ingresses in line with the records: the listener, and the broker subscriptions."""

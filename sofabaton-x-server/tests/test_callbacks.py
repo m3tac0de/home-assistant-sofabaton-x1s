@@ -303,6 +303,23 @@ def test_remove_refuses_references_unless_forced(tmp_path: Path) -> None:
 # -- stale detection and redeploy ----------------------------------------------------------
 
 
+def test_listener_follows_the_hub_being_disabled_and_enabled(tmp_path: Path) -> None:
+    """A disabled hub's presses are refused (no hub matches its action id), so its
+    device no longer keeps the shared listener open; enabling the hub reopens it."""
+    client, factory = _rig(tmp_path)
+    with client:
+        hub_id, _proxy = _hub(client, factory)
+        _deploy(client, hub_id)
+        assert _bound_port(client)
+        assert client.post(f"{HUBS}/{hub_id}/disable").status_code == 200
+        state = _until(lambda: (lambda s: s if not s["wanted"] else None)(client.get(f"{SERVER}/callback-listener").json()))
+        assert state["bound"] is False
+        assert client.get(f"{HUBS}/{hub_id}/callback-device").json()["device_id"] is not None   # the record stays
+        assert client.post(f"{HUBS}/{hub_id}/enable").status_code == 200
+        state = _until(lambda: (lambda s: s if s["wanted"] and s["bound"] else None)(client.get(f"{SERVER}/callback-listener").json()))
+        assert state["bound_port"]
+
+
 def test_purged_device_goes_stale_and_redeploys(tmp_path: Path) -> None:
     client, factory = _rig(tmp_path)
     with client:
