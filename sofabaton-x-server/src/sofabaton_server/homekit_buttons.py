@@ -100,6 +100,9 @@ class WifiButtons(Accessory):  # type: ignore[misc,valid-type]
                                               unique_id=f"slot-{index}")
             button.configure_char("Name", value=name[:64])
             button.configure_char("ServiceLabelIndex", value=index)
+            # Controllers group the buttons through this link (HA's HomeKit Controller makes no
+            # event entities for unlinked labelled switches); HA's own HomeKit Bridge links them too.
+            button.add_linked_service(label)
             self.events.append(button.configure_char(
                 "ProgrammableSwitchEvent", value=SINGLE_PRESS,
                 valid_values={"SinglePress": SINGLE_PRESS, "LongPress": LONG_PRESS}))

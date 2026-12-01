@@ -141,6 +141,12 @@ def test_an_apple_home_device_is_a_ten_button_switch_on_the_bridge(tmp_path: Pat
                  if svc.display_name == "StatelessProgrammableSwitch"]
         assert names[:3] == ["Lights", "Movie", "Button 3"]
         assert accessory.aid == 2
+        # Every switch links the ServiceLabel: that is how a controller groups them (HA's
+        # HomeKit Controller makes event entities only for linked, labelled switches).
+        hap = accessory.to_HAP()["services"]
+        label_iid = next(s["iid"] for s in hap if s["type"] == "CC")
+        switches = [s for s in hap if s["type"] == "89"]
+        assert len(switches) == 10 and all(s.get("linked") == [label_iid] for s in switches)
 
 
 def test_presses_fire_their_button(tmp_path: Path) -> None:
