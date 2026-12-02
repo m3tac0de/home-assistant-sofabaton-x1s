@@ -3,7 +3,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { renderSecondaryTabShell, renderSecondaryViewBody, secondaryTabStyles } from "../components/secondary-tab";
 import { operationProgressStyles, renderOperationProgress } from "../components/operation-progress";
 import { addButtonStyles } from "../shared/styles/add-button-styles";
-import { phraseNameStyles, phraseWithName } from "../components/phrase-name";
+import { phraseNameStyles, phraseWithName, phraseWithParts } from "../components/phrase-name";
 import { DeliveryPillController, deliveryPillStyles, renderReadOnlyDeliveryPill } from "../components/delivery-pill";
 import { HubBrokerFormController, hubBrokerFormStyles } from "../components/hub-broker-form";
 import type {
@@ -2303,17 +2303,24 @@ class SofabatonWifiCommandsTab extends LitElement {
       const configured = this._commandHasCustomAction(action);
       const target: HubEventEditorTarget = { kind: "matter", button: button.button, eventType };
       const lit = flash?.type === "matter" && flash.matterButton === button.button && flash.matterEventType === eventType;
-      return html`${index ? W.matterEventSeparator : ""}${W.matterPressLabels[eventType] ?? eventType}, <span class="hub-event-action-wrap"><button class="hub-event-action-link" @click=${() => this._openHubEventEditor(target)}>
+      const actionControl = html`<span class="hub-event-action-wrap"><button class="hub-event-action-link" @click=${() => this._openHubEventEditor(target)}>
           ${this._hubEventActionText(action)}</button>${this._hubEventFlashOverlay(lit, flash)}</span>${configured ? html`<button
             class="hub-event-clear"
             title=${W.hubEventClearTitle}
             @click=${() => { void this._resetHubEventAction(target); }}
           ><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}`;
+      return html`${index ? W.matterEventSeparator : ""}${phraseWithParts(
+        W.matterEventPress, W.matterPressLabels[eventType] ?? eventType, actionControl,
+      )}`;
     };
     return html`
       <li class="hub-event-line">
         <span class="hub-event-icon">${renderMatterGlyph()}</span>
-        <span class="hub-event-text">${phraseWithName(W.matterEventRowName, button.name || TOOLS_CARD_STRINGS.common.buttonFallback(button.button))}${types.map(renderPress)}.</span>
+        <span class="hub-event-text">${phraseWithParts(
+          W.matterEventRow,
+          html`<span class="phrase-name">${button.name || TOOLS_CARD_STRINGS.common.buttonFallback(button.button)}</span>`,
+          types.map(renderPress),
+        )}</span>
       </li>
     `;
   }

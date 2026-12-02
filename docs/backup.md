@@ -80,6 +80,11 @@ For command payload fields and formats, see the
 Selecting an Activity automatically includes the Devices and linked Activities
 it depends on.
 
+**X2 Matter exception:** restoring a backup keeps the Matter device already on
+the destination hub, even during erase-and-restore. The Matter button names and
+button assignments recorded in the backup are not restored. Check and, if
+needed, reconfigure them on the destination hub.
+
 ### Merge restore
 
 Merge is the default. It adds the selected backup content alongside what is
@@ -88,8 +93,9 @@ content without erasing the current configuration.
 
 ### Erase and restore
 
-Enabling **Erase existing Devices and Activities** erases the entire destination
-hub before restoring the selected items. Use it when you want a clean rebuild.
+Enabling **Erase existing Devices and Activities** erases the destination hub's
+Devices and Activities before restoring the selected items, except for its own
+Matter device as described above. Use it when you want a clean rebuild.
 
 Be careful when restoring only a subset: the hub is still erased first, and
 only the selected backup items are then restored. The saved hub name is also

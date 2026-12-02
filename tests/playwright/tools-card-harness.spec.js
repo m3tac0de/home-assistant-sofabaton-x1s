@@ -147,6 +147,30 @@ test.describe("tools-card browser harness", () => {
     expect(emitted).toEqual([{ card_height: 500, admin_only: true }, { card_height: 500 }]);
   });
 
+  test("Chinese Matter phrases use local punctuation and keep names escaped and actions clickable", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    await page.evaluate(async () => {
+      await window.__toolsCardHarness.setLanguage("zh-hans");
+      await window.__toolsCardHarness.loadScenario("automation-events");
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      tab._applyMatterEventsResult({
+        available: true,
+        buttons: [{ button: 1, name: "<b>客厅</b>", entity_id: "event.matter_button_1", event_types: ["multi_press_1", "long_press"] }],
+        actions: {},
+      });
+      tab._matterEventsShowUnconfigured = true;
+      await tab.updateComplete;
+    });
+    const row = page.locator(".matter-events .hub-event-text");
+    await expect(row.locator(".phrase-name")).toHaveText("<b>客厅</b>");
+    await expect(row.locator(".phrase-name b")).toHaveCount(0);
+    await expect(row).toContainText("：按下，");
+    await expect(row).toContainText("；长按，");
+    await expect(row).toHaveText(/。$/);
+    await row.locator(".hub-event-action-link").last().click();
+    await expect(page.locator(".dialog-title").last()).toContainText("<b>客厅</b>，长按");
+  });
+
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/tests/tools-card-harness.html?width=360");

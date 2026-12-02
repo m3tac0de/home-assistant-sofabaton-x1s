@@ -6,7 +6,7 @@ import {
   sanitizeSidebarPanelName,
   SIDEBAR_PANEL_NAME_MAX,
 } from "../../custom_components/sofabaton_x1s/www/src/shared/sidebar-panel-name";
-import { phraseWithName } from "../../custom_components/sofabaton_x1s/www/src/components/phrase-name";
+import { phraseWithName, phraseWithParts } from "../../custom_components/sofabaton_x1s/www/src/components/phrase-name";
 import { TOOLS_CARD_STRINGS } from "../../custom_components/sofabaton_x1s/www/src/strings";
 import { sidebarPanelTitle } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/control-panel-selectors";
 import type { ControlPanelSnapshot } from "../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
@@ -42,4 +42,13 @@ test("phraseWithName puts the chip and what follows it where the locale puts the
   // zh puts the name first and wraps it in quotes: the split follows.
   const zh = phraseWithName((name) => `将“${name}”添加`, "遥控器");
   assert.deepEqual(zh.values.filter((value) => typeof value === "string"), ["将“", "遥控器", "”添加"]);
+});
+
+test("translated phrases can reorder and repeat interactive parts without treating names as markup", () => {
+  const action = html`<button>edit</button>`;
+  const name = "<img src=x onerror=alert(1)>";
+  const result = phraseWithParts((name, action) => `${action}：${name}；${action}。`, name, action);
+  assert.deepEqual(result.values, [["", action, "：", name, "；", action, "。"]]);
+  // User text stays a Lit value, never part of a static HTML template.
+  assert.ok(!result.strings.join("").includes(name));
 });

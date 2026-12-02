@@ -50,8 +50,8 @@ What the TV does:
 - **The Remote in Control Center** sends its keys to the running activity:
   the arrows, select, back, play/pause and info. The iPhone's volume
   buttons change the volume of the running activity.
-- **The physical remote shows in Apple Home too.** Start an activity on
-  the remote and the TV's input and power follow.
+- **Activity changes from the physical remote appear in Apple Home too.**
+  Start an activity on the remote and the TV's input and power follow.
 
 Each hub is its own accessory, with its own pairing and port. The TV
 starts once the hub has shown its activities to the server. Disabling or
