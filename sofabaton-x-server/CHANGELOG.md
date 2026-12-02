@@ -6,7 +6,7 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
-## 0.3.0b1 (2026-12-01)
+## 0.3.0b1 (2026-12-02)
 
 A beta of the next feature release, which brings Apple Home. Changes
 since `sofabaton-x-server-v0.2.7`. Requires **sofabaton-x >=0.2.7,<0.3**
