@@ -40,6 +40,7 @@ jobs:
   test:
     name: test before publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -50,7 +51,7 @@ jobs:
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       - name: Server tests
-        run: pytest sofabaton-x-server/tests -q
+        run: pytest sofabaton-x-server/tests -q -o faulthandler_timeout=120
       - name: OpenAPI document is current
         run: |
           PYTHONPATH=sofabaton-x-server/src python -m sofabaton_server.openapi /tmp/openapi.json

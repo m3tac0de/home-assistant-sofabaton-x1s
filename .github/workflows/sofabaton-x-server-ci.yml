@@ -26,6 +26,8 @@ jobs:
   server-tests:
     name: server tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    # A full run takes about 3 minutes; a hang stops here instead of after 6 hours.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -40,8 +42,10 @@ jobs:
       - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
+      # faulthandler_timeout: a test still running after 120 s dumps every
+      # thread's stack to the log, so a hang names its test and where it waits.
       - name: Server tests (in-tree library, no network)
-        run: pytest sofabaton-x-server/tests -q
+        run: pytest sofabaton-x-server/tests -q -o faulthandler_timeout=120
       - name: OpenAPI document is current
         run: |
           PYTHONPATH=sofabaton-x-server/src python -m sofabaton_server.openapi /tmp/openapi.json
