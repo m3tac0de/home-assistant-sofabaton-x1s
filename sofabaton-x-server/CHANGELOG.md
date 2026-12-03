@@ -6,38 +6,46 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
-## 0.3.0b1 (2026-12-02)
+## 0.3.0 (2026-12-02)
 
-A beta of the next feature release, which brings Apple Home. Changes
-since `sofabaton-x-server-v0.2.7`. Requires **sofabaton-x >=0.2.7,<0.3**
-(the X2's Matter device, and the library fixes listed under Changed);
-publish the library first. The API prefix and advertised API generation
-remain `/api/v1` and `1`.
+Changes since `sofabaton-x-server-v0.2.7`; 0.3.0b1 was a beta of this
+release. Requires **sofabaton-x >=0.2.7,<0.3** (the X2's Matter device,
+and the library fixes listed under Changed); publish the library first.
+The API prefix and advertised API generation remain `/api/v1` and `1`.
 
-A beta is installed only when you name it: pip and pipx skip it, the
-update check does not offer it, and the container image's `latest` and
-`0.2` tags stay on 0.2.7. See
-[beta releases](docs/running-server.md#beta-releases).
+Apple Home is new in this release and in beta. It is off until you turn
+it on, and the control panel marks it Beta, with a link for reports.
 
 ### Upgrade notes
 
 - Existing registrations, access settings, Wifi Devices and remote
   layouts carry forward. Reload browser pages after updating.
-- Copy the data directory before installing the beta. To go back to
-  0.2.7, restore that copy: 0.2.7 refuses settings it does not know,
+- `pipx upgrade sofabaton-x-server` moves to 0.3.0. With pip, install
+  `"sofabaton-x-server>=0.3.0,<0.4"`.
+- Apple Home needs the server's `homekit` extra (HAP-python). The
+  container image includes it. A pipx install adds it with
+  `pipx install --force "sofabaton-x-server[homekit]"`, a pip install
+  with `python -m pip install "sofabaton-x-server[homekit]"`. Without it
+  the server runs as before, and its Apple Home page says how to add it.
+  The extra keeps `cryptography` out of the default install: it has no
+  prebuilt package for some platforms the server runs on (Intel Macs,
+  32-bit x86, older ARM Linux).
+- Apple Home connects to the server on TCP ports from 21064 up, which a
+  firewall between them must allow (see
+  [ports and network](docs/apple-home.md#ports-and-network)).
+- Keep a copy of the data directory from before the upgrade. To go back
+  to 0.2.7, restore that copy: 0.2.7 refuses settings it does not know,
   such as the Apple Home port.
+- From 0.3.0b1: move a container back to the `latest` tag. A pipx or pip
+  install keeps HAP-python, so Apple Home keeps working.
 - The API changes are additions. Regenerate clients from `openapi.json`
   for the Apple Home routes and fields.
 - On an X2 that a Matter controller has linked, the device list includes
   the hub's own Matter device (id 51, `device_class` `"matter"`).
-- New dependency: HAP-python, installed with the server. Apple Home
-  connects to the server on TCP ports from 21064 up, which a firewall
-  between them must allow (see
-  [ports and network](docs/apple-home.md#ports-and-network)).
 
 ### Added
 
-- Apple Home (HomeKit): a hub can appear in Apple Home as a TV. Turn it
+- Apple Home (HomeKit, beta): a hub can appear in Apple Home as a TV. Turn it
   on per hub with `PUT /hubs/{id}/homekit`. The hub's activities become
   the TV's inputs, its power button starts the last activity used or
   powers off, and the iPhone's Control Center Remote and the volume keys
@@ -54,8 +62,9 @@ update check does not offer it, and the container image's `latest` and
   first. A claimed server shows the setup code only to a signed-in panel.
 - Each TV listens on its own TCP port, from 21064 up (`--homekit-port`,
   `SOFABATON_HOMEKIT_PORT`), and is advertised over mDNS with the
-  server's other records. New dependency: HAP-python.
-- Apple Home buttons: a Wifi Device can be created with `kind: "homekit"`.
+  server's other records. Needs the `homekit` extra (HAP-python), which
+  the container image includes.
+- Apple Home buttons (beta): a Wifi Device can be created with `kind: "homekit"`.
   Its 10 commands are then also the 10 buttons of a programmable switch
   in Apple Home, named after the commands: a short press is a single
   press, a long press a long press. All such devices share one bridge,
@@ -77,6 +86,9 @@ update check does not offer it, and the container image's `latest` and
   (`homekit_port` in `GET`/`PUT /server/settings`).
 - The TV's inputs carry the hub's display order for Apple Home too
   (DisplayOrder), as the physical remote shows the activities.
+- The control panel marks Apple Home Beta (its page, the Apple Home choice
+  in the Add device dialog and the device's Apple Home card), with a link
+  for reports.
 - The [Apple Home guide](docs/apple-home.md) covers the TV and the
   buttons: pairing, ports and firewall, Docker, security and what to check
   when something does not work. The API reference has the

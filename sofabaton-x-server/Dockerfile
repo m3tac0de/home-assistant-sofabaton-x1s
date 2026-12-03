@@ -49,7 +49,13 @@ LABEL org.opencontainers.image.title="sofabaton-x-server" \
       org.opencontainers.image.source="https://github.com/m3tac0de/home-assistant-sofabaton-x1s" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=wheels /wheels /wheels
-RUN pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
+# The server with its homekit extra (Apple Home); any other wheel (the
+# library, when built from the checkout) as it is.
+RUN set -e; \
+    server="$(ls /wheels/sofabaton_x_server-*.whl)"; \
+    others="$(ls /wheels/*.whl | grep -v '/sofabaton_x_server-' || true)"; \
+    pip install --no-cache-dir $others "${server}[homekit]"; \
+    rm -rf /wheels
 # SOFABATON_INSTALL tells the update check how this server was installed,
 # so the panel says "pull the new image" instead of a pip line.
 ENV SOFABATON_DATA_DIR=/data \

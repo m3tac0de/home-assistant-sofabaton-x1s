@@ -12,6 +12,7 @@ import type { HubContext } from "../panel-context";
 import { formatWhen, hubDisplayName } from "../panel-state";
 import { PANEL_BASE_CSS } from "../panel-styles";
 import { SETUP_QR_CSS, qrModules, renderSetupQr } from "../components/setup-qr";
+import { BETA_BADGE_CSS, betaBadge, betaFeedback } from "../components/beta-badge";
 
 export { qrModules };
 
@@ -59,8 +60,10 @@ export class SbPanelHomeKit extends LitElement {
   static styles = [
     PANEL_BASE_CSS,
     SETUP_QR_CSS,
+    BETA_BADGE_CSS,
     css`
       :host { display: block; }
+      .note.beta-note { margin: 0 0 10px; }
       .intro { margin: 0 0 12px; font-size: 13px; line-height: 1.55; max-width: 720px; }
       .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; margin: 6px 0 14px; padding: 0; }
       .facts dt { color: var(--sbp-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
@@ -218,10 +221,10 @@ export class SbPanelHomeKit extends LitElement {
     const hub = this.ctx?.hub ?? null;
     if (!hub) return html`<div class="hint">No hub selected. Pick one in the hub picker.</div>`;
     if (!this.available) {
-      return html`<div class="hint" id="homekit-unavailable">This server was installed without HomeKit support (the HAP-python package), so Apple Home is not available.</div>`;
+      return html`<div class="hint" id="homekit-unavailable">Apple Home needs the server's HomeKit support, which this installation does not have. The Docker image includes it. A pipx install adds it with <code>pipx install --force "sofabaton-x-server[homekit]"</code>, a pip install with <code>python -m pip install "sofabaton-x-server[homekit]"</code>; then restart the server.</div>`;
     }
     const view = this._view;
-    const intro = html`<p class="intro">Show <b>${hubDisplayName(hub)}</b> in Apple Home as a TV. Its activities become the TV's inputs, the power button starts the last activity used or powers the activity off, and the iPhone's Control Center Remote and volume buttons control the activity that is running. What the physical remote starts shows in Apple Home too.</p>`;
+    const intro = html`<p class="note beta-note" id="homekit-beta">${betaBadge()} ${betaFeedback("Apple Home")}</p><p class="intro">Show <b>${hubDisplayName(hub)}</b> in Apple Home as a TV. Its activities become the TV's inputs, the power button starts the last activity used or powers the activity off, and the iPhone's Control Center Remote and volume buttons control the activity that is running. What the physical remote starts shows in Apple Home too.</p>`;
     if (!view) {
       return html`${intro}${this._error ? html`<div class="hint tone-err" id="homekit-error">${this._error}</div>` : html`<div class="hint">Loading…</div>`}`;
     }

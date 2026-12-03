@@ -737,7 +737,8 @@ the listener is not running, the view says so there.
 
 ## Apple Home
 
-The server can run HomeKit accessories in-process (HAP-python): a TV per
+The server can run HomeKit accessories in-process (HAP-python, the
+server's `homekit` extra; the container image has it): a TV per
 hub, and one bridge for every `homekit` Wifi Device. The user guide is
 [Apple Home](apple-home.md). `GET /server` lists `homekit` in `features`
 when the server has it.

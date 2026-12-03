@@ -29566,6 +29566,21 @@ function renderSetupQr(payload) {
   </svg></div>`;
 }
 
+// server-panel/src/components/beta-badge.ts
+var FEEDBACK_URL = "https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues";
+var BETA_BADGE_CSS = i`
+  .beta-badge { display: inline-block; vertical-align: middle; padding: 1px 6px; border-radius: 9px;
+    background: rgba(var(--sbp-accent-rgb), 0.16); color: var(--sbp-accent); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.5; }
+`;
+function betaBadge() {
+  return b2`<span class="beta-badge" title="Beta: still being tried out, feedback welcome">Beta</span>`;
+}
+function betaFeedback(feature) {
+  return b2`${feature} is in beta. Please
+    <a href=${FEEDBACK_URL} target="_blank" rel="noopener">report what works and what does not</a>.`;
+}
+
 // server-panel/src/views/homekit-view.ts
 var HOMEKIT_VIEW_TAG = "sb-panel-homekit";
 var PAIRING_POLL_MS = 4e3;
@@ -29723,10 +29738,10 @@ var SbPanelHomeKit = class extends i4 {
     const hub = this.ctx?.hub ?? null;
     if (!hub) return b2`<div class="hint">No hub selected. Pick one in the hub picker.</div>`;
     if (!this.available) {
-      return b2`<div class="hint" id="homekit-unavailable">This server was installed without HomeKit support (the HAP-python package), so Apple Home is not available.</div>`;
+      return b2`<div class="hint" id="homekit-unavailable">Apple Home needs the server's HomeKit support, which this installation does not have. The Docker image includes it. A pipx install adds it with <code>pipx install --force "sofabaton-x-server[homekit]"</code>, a pip install with <code>python -m pip install "sofabaton-x-server[homekit]"</code>; then restart the server.</div>`;
     }
     const view = this._view;
-    const intro = b2`<p class="intro">Show <b>${hubDisplayName(hub)}</b> in Apple Home as a TV. Its activities become the TV's inputs, the power button starts the last activity used or powers the activity off, and the iPhone's Control Center Remote and volume buttons control the activity that is running. What the physical remote starts shows in Apple Home too.</p>`;
+    const intro = b2`<p class="note beta-note" id="homekit-beta">${betaBadge()} ${betaFeedback("Apple Home")}</p><p class="intro">Show <b>${hubDisplayName(hub)}</b> in Apple Home as a TV. Its activities become the TV's inputs, the power button starts the last activity used or powers the activity off, and the iPhone's Control Center Remote and volume buttons control the activity that is running. What the physical remote starts shows in Apple Home too.</p>`;
     if (!view) {
       return b2`${intro}${this._error ? b2`<div class="hint tone-err" id="homekit-error">${this._error}</div>` : b2`<div class="hint">Loading…</div>`}`;
     }
@@ -29790,8 +29805,10 @@ SbPanelHomeKit.properties = {
 SbPanelHomeKit.styles = [
   PANEL_BASE_CSS,
   SETUP_QR_CSS,
+  BETA_BADGE_CSS,
   i`
       :host { display: block; }
+      .note.beta-note { margin: 0 0 10px; }
       .intro { margin: 0 0 12px; font-size: 13px; line-height: 1.55; max-width: 720px; }
       .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; margin: 6px 0 14px; padding: 0; }
       .facts dt { color: var(--sbp-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
@@ -33139,8 +33156,9 @@ var SbPanelWifiDevices = class extends i4 {
     const bridge = this._bridge;
     return b2`
       <section class="homekit-card" id="wifi-homekit">
-        <div class="homekit-head">${icon7(mdiApple)}<span>${T2.homekitTitle}</span></div>
+        <div class="homekit-head">${icon7(mdiApple)}<span>${T2.homekitTitle}</span>${betaBadge()}</div>
         <p class="homekit-intro">${T2.homekitIntro}${bridge ? b2` ${T2.homekitShared(bridge.name)}` : A}</p>
+        <p class="homekit-intro" id="wifi-homekit-beta">${betaFeedback("Apple Home")}</p>
         ${bridge ? this._renderBridgeState(bridge) : b2`<div class="homekit-line hint">Loading…</div>`}
         <p class="homekit-intro" id="wifi-homekit-hub">${T2.homekitHub}</p>
       </section>`;
@@ -33341,7 +33359,7 @@ var SbPanelWifiDevices = class extends i4 {
                       <input type="radio" name="wifi-new-transport" .checked=${state.option === option} ?disabled=${state.busy} @change=${() => {
       if (this._create) this._create = { ...this._create, option };
     }} />
-                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? T2.kindHomekit : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T2.kindHomekitHint(this._transports[0]) : option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
+                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? b2`${T2.kindHomekit} ${betaBadge()}` : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T2.kindHomekitHint(this._transports[0]) : option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
                     </label>`)}
                   <div class="transport-choice-note">${S7.transportLockedNote}</div>
                 </div>` : A}
@@ -33608,6 +33626,7 @@ SbPanelWifiDevices.styles = [
   OPERATION_PROGRESS_CSS,
   DELIVERY_PILL_CSS,
   SETUP_QR_CSS,
+  BETA_BADGE_CSS,
   i`
       /* -- the Apple Home card of a homekit Wifi Device -------------------------------------- */
       .homekit-card { border: 1px solid var(--sbp-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }

@@ -156,7 +156,7 @@ uses 8060. X2 can use MQTT when the server is configured with the same
 broker as the hub in the official app. Set it in **Server settings →
 MQTT broker**, or use [startup settings](running-server.md#settings).
 
-Choose **Apple Home** as the device type to make its ten commands
+Choose **Apple Home** (beta) as the device type to make its ten commands
 buttons in Apple Home as well, for Apple Home automations. The server then
 picks how presses reach it. See [Apple Home](apple-home.md#wifi-commands-as-buttons).
 
@@ -196,8 +196,8 @@ already connected stays until it disconnects. With the proxy off for
 every hub, the server stops listening for the app altogether (its UDP
 discovery port, 8102 by default, is closed).
 
-**Hub settings → Apple Home** shows the selected hub in Apple Home as a
-TV, with its activities as inputs. It is off until you turn it on; see
+**Hub settings → Apple Home** (beta) shows the selected hub in Apple Home
+as a TV, with its activities as inputs. It is off until you turn it on; see
 [Apple Home](apple-home.md).
 
 **Server IP address** in **Hub settings** is the address of the server the

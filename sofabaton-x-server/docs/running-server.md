@@ -43,7 +43,7 @@ recommended way: it gives the server its own Python environment and
 upgrades it with one command.
 
 ```
-pipx install "sofabaton-x-server>=0.2.7,<0.3"
+pipx install "sofabaton-x-server>=0.3.0,<0.4"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
@@ -51,11 +51,13 @@ Upgrade later with `pipx upgrade sofabaton-x-server`. With plain pip, in
 the Python environment of your choice:
 
 ```
-python -m pip install "sofabaton-x-server>=0.2.7,<0.3"
+python -m pip install "sofabaton-x-server>=0.3.0,<0.4"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
-Either way the protocol library comes with it. The server runs in the
+Either way the protocol library comes with it. For
+[Apple Home](apple-home.md) (beta), install `"sofabaton-x-server[homekit]>=0.3.0,<0.4"`
+instead: the `homekit` extra adds HomeKit support. The server runs in the
 foreground until Ctrl+C. Give it a fixed `--data-dir` (or
 `SOFABATON_DATA_DIR`), so every start finds the same registrations and
 settings; without one it uses `./data` in the directory you start from.
@@ -69,10 +71,11 @@ does not supply unit files.
 Every release is published as a container image for `linux/amd64` and
 `linux/arm64`, on Docker Hub as `m3tac0de/sofabaton-x-server` and on
 GitHub as `ghcr.io/m3tac0de/sofabaton-x-server`. Tags: the release
-(`0.2.7`), its minor line (`0.2`) and `latest`. A pre-release, such as a
+(`0.3.0`), its minor line (`0.3`) and `latest`. A pre-release, such as a
 beta, gets only its own tag, so `latest` stays on the last final release
 (see [beta releases](#beta-releases)).
-The image runs the same wheel the release put on PyPI.
+The image runs the same wheel the release put on PyPI, with the `homekit`
+extra for [Apple Home](apple-home.md).
 
 ```
 docker run -d --name sofabaton-x-server --network host -v ./data:/data \
@@ -580,7 +583,7 @@ the server, install the selected release in the same Python environment
 then restart with the same data directory and settings. Confirm your
 hubs reconnect and test the web remote.
 
-For the 0.2.7 release, after stopping the server, with pipx:
+For the 0.3.0 release, after stopping the server, with pipx:
 
 ```sh
 pipx upgrade sofabaton-x-server
@@ -589,24 +592,28 @@ pipx upgrade sofabaton-x-server
 or with pip, in the same Python environment:
 
 ```sh
-python -m pip install --upgrade "sofabaton-x-server>=0.2.7,<0.3"
+python -m pip install --upgrade "sofabaton-x-server>=0.3.0,<0.4"
 ```
 
 A container is replaced by pulling the new image (see [Docker](#docker)).
 
-The library requirement becomes `sofabaton-x>=0.2.6,<0.3`; pip installs
+The library requirement becomes `sofabaton-x>=0.2.7,<0.3`; pip installs
 it with the server. Existing registrations, callback devices and saved
 layouts require no manual conversion. Reload open browser pages after
-restarting. The API prefix remains `/api/v1`; 0.2.7 adds icon and color
-fields, the X2 IR emitter routes and the Wifi delivery test, and a write
-refused while the hub updates its remote answers 409 `remote_syncing`
-instead of 502 `hub_rejected` (see the
-[changelog](../CHANGELOG.md#027-2026-10-28)). Integrations should
+restarting. Apple Home, new in 0.3.0 and in beta, needs the `homekit`
+extra: the container image includes it, and a pipx or pip install adds it
+as [Apple Home](apple-home.md#before-you-start) describes. Without it the
+server runs as before. To go back to 0.2.7 later, restore the data
+directory copied before upgrading: 0.2.7 refuses settings it does not
+know, such as the Apple Home port. The API prefix remains `/api/v1`;
+0.3.0 adds the Apple Home routes and fields (see the
+[changelog](../CHANGELOG.md#030-2026-12-02)). Integrations should
 regenerate clients from the release's OpenAPI document. If upgrading
-from before 0.2.6, also review its hub view `cache` field and opt-in
-`hub_update` stream message; from before 0.2.5, its per-hub
-local-address route, fields and event; from before 0.2.4, its
-name-validation and response changes.
+from before 0.2.7, also review its icon and color fields, X2 IR emitter
+routes, Wifi delivery test and 409 `remote_syncing` answer; from before
+0.2.6, its hub view `cache` field and opt-in `hub_update` stream message;
+from before 0.2.5, its per-hub local-address route, fields and event;
+from before 0.2.4, its name-validation and response changes.
 
 The [embeddable remote](web-remote.md#embed-the-remote-in-your-own-dashboard)
 is served from 0.2.3 onward at `/ui/embed/sofabaton-remote.js`. Existing iframe
@@ -623,22 +630,22 @@ remote in an iframe needs no change.
 
 ### Beta releases
 
-A beta, such as 0.3.0b1, is installed only when you name it: pip and pipx
+A beta (a version such as `0.4.0b1`) is installed only when you name it: pip and pipx
 skip pre-releases, and the [update check](#update-check) never offers one.
 Before trying one, save a hub backup, and copy the data directory while the
 server is stopped. Then, with pipx:
 
 ```sh
-pipx install --force "sofabaton-x-server==0.3.0b1"
+pipx install --force "sofabaton-x-server==<version>"
 ```
 
 or with pip, in the same Python environment:
 
 ```sh
-python -m pip install "sofabaton-x-server==0.3.0b1"
+python -m pip install "sofabaton-x-server==<version>"
 ```
 
-With Docker, use the image tag `0.3.0b1` in place of `latest` (see
+With Docker, use the beta's version as the image tag in place of `latest` (see
 [Docker](#docker)). To go back, stop the server, restore the copy of the
 data directory, and install the last final release the same way, or use
 the `latest` tag: a beta may save settings an older release refuses.

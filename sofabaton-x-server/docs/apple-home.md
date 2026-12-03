@@ -11,10 +11,19 @@ The server can bring your hubs into Apple Home (HomeKit) in two ways:
 Both run inside the server. There is nothing else to install, and both are
 off until you turn them on.
 
+Apple Home is in beta. It is tested with Home Assistant's HomeKit
+Controller; how it behaves in the Home app on iPhones and iPads is still
+being tried out. Please [report](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues) what works and what does not.
+
 ## Before you start
 
-- **Server 0.3.0b1 or later.** Apple Home is new in the 0.3.0 beta; see
-  [beta releases](running-server.md#beta-releases) to install it.
+- **Server 0.3.0 or later, with HomeKit support.** The container image
+  includes it. A pipx install adds it with
+  `pipx install --force "sofabaton-x-server[homekit]"`, a pip install with
+  `python -m pip install "sofabaton-x-server[homekit]"`; then restart the
+  server. It is an extra because it needs `cryptography`, which has no
+  prebuilt package for a few platforms (Intel Macs, 32-bit x86, older ARM
+  Linux) and would otherwise have to be compiled there.
 - **An iPhone or iPad** with the Home app, on the same network as the
   server.
 - **A home hub** (an Apple TV or HomePod) if you want automations, or
@@ -165,4 +174,5 @@ announcements and a port for every accessory.
   the hub's calls arrive.
 - **Automations do not run:** Apple Home needs a home hub for them.
 - **The page says Apple Home is not available:** the server was installed
-  without its HomeKit package (HAP-python). Reinstall the server.
+  without its `homekit` extra. Add it as in
+  [Before you start](#before-you-start) and restart the server.

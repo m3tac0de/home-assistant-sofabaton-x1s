@@ -183,8 +183,28 @@ test("the switch turns the TV on and fetches the code", async () => {
   }
 });
 
-test("a server without HomeKit says so", () => {
+test("a server without HomeKit says how to add it", () => {
   const el = element(fakeFetch(() => ({ status: 200, body: view() })).fetchImpl);
   el.available = false;
-  assert.match(templateText(el._renderBody()), /without HomeKit support/);
+  const text = templateText(el._renderBody());
+  assert.match(text, /does not have/);
+  assert.match(text, /sofabaton-x-server\[homekit\]/);
+  assert.doesNotMatch(text, /is in beta/);
+});
+
+test("the page marks Apple Home as beta, with a link for reports", async () => {
+  const el = element(fakeFetch((url) => url.endsWith("/setup")
+    ? { status: 200, body: { hub_id: HUB, setup_code: "123-45-679", setup_uri: "X-HM://00UPMEYQ7ABCD", paired: false } }
+    : { status: 200, body: view() }).fetchImpl);
+  try {
+    // Before the first read and after it.
+    assert.match(templateText(el._renderBody()), /Beta.*Apple Home is in beta/s);
+    await el._load();
+    const text = templateText(el._renderBody());
+    assert.match(text, /class="beta-badge"/);
+    assert.match(text, /Apple Home is in beta/);
+    assert.match(text, /home-assistant-sofabaton-x1s\/issues/);
+  } finally {
+    el._stopPolling();
+  }
 });

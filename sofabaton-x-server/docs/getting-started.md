@@ -43,14 +43,14 @@ host.
 [pipx](https://pipx.pypa.io/latest/how-to/install-pipx.html) once, then:
 
 ```sh
-pipx install "sofabaton-x-server>=0.2.7,<0.3"
+pipx install "sofabaton-x-server>=0.3.0,<0.4"
 sofabaton-x-server --data-dir <a folder for its data>
 ```
 
 The server runs as long as that terminal window stays open; stop it with
 Ctrl+C and start it again the same way, with the same data directory.
 Without `--data-dir` it uses `./data` in the folder you started from.
-Plain pip works too: `python -m pip install "sofabaton-x-server>=0.2.7,<0.3"`.
+Plain pip works too: `python -m pip install "sofabaton-x-server>=0.3.0,<0.4"`.
 See [Install](running-server.md#install) for both.
 
 **From a source checkout,** see
@@ -131,8 +131,8 @@ See [Recovery](running-server.md#recovery). More in
 - **Remote → Layout**: arrange and style your web remote.
 - **Backup → Edit / Restore**: edit a downloaded backup or restore
   selected devices and activities.
-- **Hub settings → Apple Home**: show the hub in Apple Home as a TV. See
-  [Apple Home](apple-home.md).
+- **Hub settings → Apple Home** (beta): show the hub in Apple Home as a
+  TV. See [Apple Home](apple-home.md).
 
 For live configuration edits, review your draft and use **Sync to Hub**.
 Wait for completion and let the physical remote finish synchronizing

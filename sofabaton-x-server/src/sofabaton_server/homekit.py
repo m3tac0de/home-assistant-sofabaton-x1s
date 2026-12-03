@@ -59,7 +59,7 @@ from .manager import HubManager, HubNotFound
 
 log = logging.getLogger(__name__)
 
-try:  # HAP-python is a hard dependency; the guard keeps an import error readable.
+try:  # HAP-python is optional (the homekit extra); without it Apple Home is unavailable.
     from pyhap.accessory import Accessory
     from pyhap.accessory_driver import AccessoryDriver
     from pyhap.const import CATEGORY_TELEVISION, STANDALONE_AID

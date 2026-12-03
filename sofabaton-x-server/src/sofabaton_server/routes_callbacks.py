@@ -613,7 +613,7 @@ async def deploy_wifi_device(request: Request, hub_id: str, body: WifiDeviceRequ
     if body.kind == KIND_HOMEKIT:
         if KIND_HOMEKIT not in _kinds(request):
             raise ApiProblem(409, "homekit_unavailable", "HomeKit is not available",
-                             detail="the HAP-python package is not installed", hub_id=hub_id)
+                             detail="the server was installed without its homekit extra (HAP-python)", hub_id=hub_id)
         # An Apple Home device takes the hub's preferred transport, as the list offers it.
         manager = request.app.state.hub_manager
         hub_version = manager.record(hub_id).config.hub_version

@@ -57,16 +57,16 @@ presses, rename, restart and deletion. They do not cover every route or firmware
 
 ## Release order
 
-The 0.3.0b1 server requires `sofabaton-x>=0.2.7,<0.3`: it lists the X2's
+The 0.3.0 server requires `sofabaton-x>=0.2.7,<0.3`: it lists the X2's
 Matter device as library 0.2.7 does, and that library's power row,
 session-close and logging fixes reach server users through it. The
 library must be on PyPI first. The library, server, npm remote package and Home
 Assistant integration are versioned independently.
 
-1. Set the server version in `src/sofabaton_server/__init__.py` to `0.3.0b1`.
+1. Set the server version in `src/sofabaton_server/__init__.py` to `0.3.0`.
    Set the library dependency in `pyproject.toml` to `sofabaton-x>=0.2.7,<0.3`.
    Do not bump the library solely to match the server version.
-2. Finalize the 0.3.0b1 date in the server changelog (and the 0.2.7 date in
+2. Finalize the 0.3.0 date in the server changelog (and the 0.2.7 date in
    the library changelog) for the actual release day, leaving a fresh
    **Unreleased** section. Update README notices, installation pins and
    guides. Keep the API generation at `1`. The release notes cover Apple
@@ -85,9 +85,9 @@ Assistant integration are versioned independently.
    `sofabaton-x-v0.2.7`. Wait for the library workflow to succeed and
    confirm that PyPI has a library version satisfying the dependency.
 5. Commit the server's release preparation (the library's commit or a
-   later one), then tag and push `sofabaton-x-server-v0.3.0b1`. Its
+   later one), then tag and push `sofabaton-x-server-v0.3.0`. Its
    workflow installs the library from PyPI. Confirm the server publishing
-   workflow succeeds and 0.3.0b1 is available on PyPI.
+   workflow succeeds and 0.3.0 is available on PyPI.
 
 The workflows verify tags against package versions, run tests and publish
 to PyPI. These tags do not create GitHub Releases. For subsequent releases,
@@ -95,7 +95,7 @@ substitute the selected versions and dependency range in this sequence.
 
 ### Pre-releases
 
-A version that is not plain `X.Y.Z` (`0.3.0b1`, `0.3.0rc1`) is a
+A version that is not plain `X.Y.Z` (`0.4.0b1`, `0.4.0rc1`) is a
 pre-release. It takes the same steps and tags. PyPI marks it as one:
 `pip` installs it only when asked (`--pre`, or the exact version), and
 the server's update check does not offer it. The server's image is pushed

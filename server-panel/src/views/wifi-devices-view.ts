@@ -69,6 +69,7 @@ import { AnchoredListFollower, pillPopoverOptions } from "../../../custom_compon
 
 import { jobOutcomeText, problemText, type ApiResponse, type CallbackListener, type HomeKitBridgeSetup, type HomeKitBridgeView, type JobView, type MqttState, type PanelApi, type WifiDeviceList, type WifiDeviceView } from "../panel-api";
 import { SETUP_QR_CSS, renderSetupQr } from "../components/setup-qr";
+import { BETA_BADGE_CSS, betaBadge, betaFeedback } from "../components/beta-badge";
 import { Coalescer, FOLLOW_MAX_WAIT_MS, needsReload, versionAsLoaded, type LoadedVersion } from "../cache-follow";
 import type { HubContext } from "../panel-context";
 import type { PanelStream, StreamMessage } from "../panel-stream";
@@ -262,6 +263,7 @@ export class SbPanelWifiDevices extends LitElement {
     OPERATION_PROGRESS_CSS,
     DELIVERY_PILL_CSS,
     SETUP_QR_CSS,
+    BETA_BADGE_CSS,
     css`
       /* -- the Apple Home card of a homekit Wifi Device -------------------------------------- */
       .homekit-card { border: 1px solid var(--sbp-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
@@ -1302,8 +1304,9 @@ export class SbPanelWifiDevices extends LitElement {
     const bridge = this._bridge;
     return html`
       <section class="homekit-card" id="wifi-homekit">
-        <div class="homekit-head">${icon(mdiApple)}<span>${T.homekitTitle}</span></div>
+        <div class="homekit-head">${icon(mdiApple)}<span>${T.homekitTitle}</span>${betaBadge()}</div>
         <p class="homekit-intro">${T.homekitIntro}${bridge ? html` ${T.homekitShared(bridge.name)}` : nothing}</p>
+        <p class="homekit-intro" id="wifi-homekit-beta">${betaFeedback("Apple Home")}</p>
         ${bridge ? this._renderBridgeState(bridge) : html`<div class="homekit-line hint">Loading…</div>`}
         <p class="homekit-intro" id="wifi-homekit-hub">${T.homekitHub}</p>
       </section>`;
@@ -1518,7 +1521,7 @@ export class SbPanelWifiDevices extends LitElement {
                   ${options.map((option) => html`
                     <label class="transport-option ${state.option === option ? "selected" : ""}" data-option=${option}>
                       <input type="radio" name="wifi-new-transport" .checked=${state.option === option} ?disabled=${state.busy} @change=${() => { if (this._create) this._create = { ...this._create, option }; }} />
-                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? T.kindHomekit : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T.kindHomekitHint(this._transports[0]) : option === "http" ? T.transportHttpHint : T.transportMqttHint}</span></span>
+                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? html`${T.kindHomekit} ${betaBadge()}` : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T.kindHomekitHint(this._transports[0]) : option === "http" ? T.transportHttpHint : T.transportMqttHint}</span></span>
                     </label>`)}
                   <div class="transport-choice-note">${S.transportLockedNote}</div>
                 </div>`

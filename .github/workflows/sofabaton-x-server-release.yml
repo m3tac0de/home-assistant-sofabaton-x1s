@@ -174,7 +174,7 @@ jobs:
           docker build -f sofabaton-x-server/Dockerfile --build-arg WHEEL_SOURCE=release -t sofabaton-x-server:release .
           docker run -d --name sbx --network host -e SOFABATON_PORT=8482 sofabaton-x-server:release
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8482/api/v1/server && break; sleep 1; done
-          curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; print(d['version'], d['update']['install_kind'])"
+          curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; assert 'homekit' in d['features'], d; print(d['version'], d['update']['install_kind'], d['features'])"
           docker logs sbx | tail -5
           docker rm -f sbx
       - name: Log in to GHCR

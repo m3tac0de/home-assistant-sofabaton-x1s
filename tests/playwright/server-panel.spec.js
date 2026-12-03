@@ -4091,7 +4091,9 @@ test.describe("control panel, wifi commands", () => {
     await page.goto(`${PAGE}#/e26a44861b45/wifi/devices`);
     await view(page).locator("#wifi-add").click();
     const dialog = view(page).locator("#wifi-create-dialog");
-    await expect(dialog.locator(".transport-option-name")).toHaveText(["HTTP", "Apple Home"]);
+    // Apple Home is a beta feature: its choice carries the badge.
+    await expect(dialog.locator(".transport-option-name")).toHaveText(["HTTP", "Apple Home Beta"]);
+    await expect(dialog.locator('.transport-option[data-option="homekit"] .beta-badge')).toHaveText("Beta");
     await expect(dialog.locator(".transport-option.selected .transport-option-name")).toHaveText("HTTP");
     await expect(dialog.locator('.transport-option[data-option="homekit"] .transport-option-hint')).toContainText("reach the server over HTTP");
     await dialog.locator('.transport-option[data-option="homekit"]').click();
@@ -4106,6 +4108,8 @@ test.describe("control panel, wifi commands", () => {
     const detail = view(page).locator("#wifi-device-detail");
     const card = detail.locator("#wifi-homekit");
     await expect(card).toContainText('one bridge, "Sofabaton Wifi Commands"');
+    await expect(card.locator(".homekit-head .beta-badge")).toHaveText("Beta");
+    await expect(card.locator("#wifi-homekit-beta a")).toHaveAttribute("href", /\/issues$/);
     await expect(card.locator("#wifi-homekit-code")).toHaveText("123-45-678");
     await expect(card.locator(".qr svg")).toHaveCount(1);
     await expect(card.locator(".homekit-steps li")).toHaveCount(3);

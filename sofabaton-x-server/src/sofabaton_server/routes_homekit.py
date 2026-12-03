@@ -40,7 +40,7 @@ def _service(request: Request) -> HomeKitService:
     service: HomeKitService = request.app.state.homekit
     if not service.available:
         raise ApiProblem(503, "homekit_unavailable", "HomeKit is not available",
-                         detail="the HAP-python package is not installed")
+                         detail="the server was installed without its homekit extra (HAP-python)")
     return service
 
 
