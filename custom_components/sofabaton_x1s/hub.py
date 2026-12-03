@@ -387,7 +387,12 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
 
     @contextlib.asynccontextmanager
     async def async_hub_work(self):
-        """Mark the hub busy for one operation, write or write service."""
+        """Mark the hub busy for one operation, write or write service.
+
+        The work also runs in one write batch (``async_write_batch``): the
+        remote syncs its writes ask for go out once, at the end, while the
+        hub still counts as busy, so no other work starts mid-sync.
+        """
 
         self._hub_work += 1
         self._hub_idle.clear()
@@ -395,7 +400,8 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
             # Open control panels lock while the hub works (hub_state).
             async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
         try:
-            yield
+            async with self.async_write_batch():
+                yield
         finally:
             self._hub_work -= 1
             if self._hub_work == 0:

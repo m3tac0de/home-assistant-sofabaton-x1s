@@ -374,7 +374,7 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
             if self._write_batch is not None:
                 raise RuntimeError("a write batch is already open")
             self._write_batch = EngineWriteBatch()
-        self._log.info("[BATCH] write batch opened; remote-sync triggers deferred")
+        self._log.debug("[BATCH] write batch opened; remote-sync triggers deferred")
 
     def end_write_batch(self, *, send_remote_sync: bool = True) -> dict[str, Any]:
         """Close the batch and send the one coalesced trigger.
@@ -403,9 +403,13 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
                 status, kind = ("sent" if self.resync_remote() else "failed"), "full"
             else:
                 status, kind = self._send_partial_syncs(batch)
-        self._log.info(
-            "[BATCH] write batch closed: %d remote-sync request(s) from %s, %d per-item -> %s (%s)",
-            batch.remote_sync_requests, batch.origins or "nothing", len(batch.live_entities), status, kind,
+        # INFO only when the batch had something for the remotes: one line
+        # per sync decision, readable without debug logging (#328).
+        log = self._log.info if batch.remote_sync_pending else self._log.debug
+        log(
+            "[BATCH] write batch closed: %d remote-sync request(s) from %s, per-item %s -> %s (%s)",
+            batch.remote_sync_requests, batch.origins or "nothing",
+            [f"0x{e:02X}" for e in batch.live_entities] or "none", status, kind,
         )
         return {
             "remote_sync": status,
