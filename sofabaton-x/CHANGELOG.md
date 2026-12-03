@@ -23,6 +23,17 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   and a write batch reports its `remote_sync` as `failed`; the remote keeps
   its old state until the next sync or `resync_remote`. The X1 and X1S
   still fall back to the full sync.
+- Each `AsyncXProxy` write that can reach the remotes (`sync_activity`,
+  `sync_device`, `add_device`, `add_activity`, `remove_device`,
+  `remove_activity`, `deploy_wifi_device`, `update_wifi_device`,
+  `reorder_devices`, `reorder_activities`) runs as one flow: it holds the
+  hub from its engine call through its read-back, in one engine write
+  batch, so its remote syncs go out once at its end, one per changed device
+  or activity, after its last write and read (issue #328). Before, a sync
+  went out after each favorite, binding or key write, and the read-back
+  followed while the remote was syncing. Inside `batch_writes()` a write
+  joins that batch as before, and a `batch_writes()` block opened while
+  another task's write runs now waits for it.
 
 ### Fixed
 
