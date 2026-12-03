@@ -52,9 +52,6 @@ PAUSE_S = 90
 WIFI_NAME = "P1 Bench Wifi"
 STAMP = time.strftime("%Y%m%d-%H%M%S")
 
-if (sys.argv[1].lower() if len(sys.argv) > 1 else "") != "x1s":
-    raise SystemExit("usage: bench_344_sync_batch_ha.py x1s  (X1S only)")
-
 tally = hb.Tally("bench_344_sync_batch")
 check = tally.check
 timelines: dict[str, list[dict]] = {}
@@ -116,7 +113,7 @@ def judge(label: str, lines: list[str], hub: hb.Hub, *, closes: int, expect_sync
         elif expect_syncs:
             check(f"{tag}: sent a sync", False, f"{len(work)} work frames, no sync frame")
         else:
-            check(f"{tag}: no sync frame (read-only work)", True, f"{len(work)} read frames")
+            check(f"{tag}: no sync frame", True, f"{len(work)} frames, none a sync")
         tally.note(f"{tag}: {events[ci]['text'][28:]}")
         start = ci + 1
     if closes == 0:
@@ -219,6 +216,8 @@ def act_shape(row: dict) -> dict:
 
 
 def main() -> int:
+    if (sys.argv[1].lower() if len(sys.argv) > 1 else "") != "x1s":
+        raise SystemExit("usage: bench_344_sync_batch_ha.py x1s  (X1S only)")
     ws = hb.wait_for_ha()
     hub = hb.resolve_hub(ws, "X1S")
     hub.wait_connected(ws)
