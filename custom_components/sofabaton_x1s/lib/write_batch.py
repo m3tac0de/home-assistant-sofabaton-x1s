@@ -314,9 +314,12 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
         which covers the rest; on the X2 a create needs the order-only sync
         and then a per-item sync of the new entity, a delete needs nothing;
         every touched entity gets a per-item sync. A per-item or order-only
-        sync the hub does not acknowledge falls back to the full sync.
-        Inside a write batch everything is deferred to the batch end.
-        Returns False only when no sync could be sent at all.
+        sync the hub does not acknowledge falls back to the full sync on the
+        X1/X1S; on the X2 it is logged and left there (see
+        :meth:`_partial_sync_unacknowledged`). Inside a write batch
+        everything is deferred to the batch end. Returns False only when the
+        X1/X1S could not be sent any sync at all: the write itself landed
+        either way.
         """
 
         created_ids = tuple(dict.fromkeys(int(e) & 0xFF for e in created))
@@ -340,6 +343,27 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
             ok = self._send_entity_sync_step(entity, f"{origin}-item-sync[0x{entity:02X}]")
         if ok:
             return True
+        # The X2 sends no fallback; its missed remote update is logged and
+        # the write is not reported as failed.
+        return self._partial_sync_unacknowledged(origin) or x2
+
+    def _partial_sync_unacknowledged(self, origin: str) -> bool:
+        """A per-item or order-only sync the hub did not acknowledge.
+
+        The X1/X1S fall back to the full sync; returns whether it was sent.
+        The X2 does not (#328, decided 2026-12-03): its full sync rebuilds
+        the remote for about 4.5 minutes, and requests landing while the
+        remote syncs are what the issue is about. Its remote keeps its old
+        state until the next sync or the Sync Remote button; returns False.
+        """
+
+        if self.hub_version == HUB_VERSION_X2:
+            self._log.warning(
+                "%s %s: a remote sync was not acknowledged; the remote was not updated "
+                "(no full-sync fallback on the X2, Sync Remote repairs it)",
+                LogTag.REMOTE, origin,
+            )
+            return False
         self._log.warning("%s %s: a partial remote sync was not acknowledged; sending the full sync",
                           LogTag.REMOTE, origin)
         return self.resync_remote()
@@ -387,9 +411,11 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
         "skipped", "remote_sync_requests": n, "origins": [...]}``.
         ``not_needed`` means no participating write asked for a trigger
         (nothing that needs one was written). ``failed`` means the
-        trigger could not be enqueued (the hub is not writable); the
-        configuration writes themselves are unaffected and the caller may
-        retry the trigger alone with ``resync_remote``. ``skipped`` means
+        trigger could not be enqueued (the hub is not writable), or the X2
+        did not acknowledge a per-item or order-only sync (no full-sync
+        fallback there); the configuration writes themselves are
+        unaffected and the caller may retry the trigger alone with
+        ``resync_remote``. ``skipped`` means
         writes asked for one but ``send_remote_sync=False`` dropped it:
         the remotes are not up to date.
         """
@@ -449,7 +475,8 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
 
     def _send_partial_syncs(self, batch: EngineWriteBatch) -> tuple[str, str]:
         """A closed batch's order-only and per-item syncs, in that order;
-        the full sync when the hub has no order-only form or refuses one."""
+        the full sync when the hub has no order-only form, or when the
+        X1/X1S refuse one (the X2 logs it instead)."""
 
         ok, kind = True, "item"
         if batch.order_requests:
@@ -464,9 +491,9 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
             ok = self._send_entity_sync_step(entity, f"batch-item-sync[0x{entity:02X}]")
         if ok:
             return "sent", kind
-        self._log.warning("%s batch: a partial remote sync was not acknowledged; sending the full sync",
-                          LogTag.REMOTE)
-        return ("sent" if self.resync_remote() else "failed"), "full"
+        if self._partial_sync_unacknowledged("batch"):
+            return "sent", "full"
+        return "failed", kind if self.hub_version == HUB_VERSION_X2 else "full"
 
     @property
     def write_batch_open(self) -> bool:

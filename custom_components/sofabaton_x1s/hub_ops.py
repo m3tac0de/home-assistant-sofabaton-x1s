@@ -1171,7 +1171,8 @@ class HubOpsMixin:
         summary = await self.hass.async_add_executor_job(self._proxy.end_write_batch)
         if isinstance(summary, dict) and summary.get("remote_sync") == "failed":
             self._log.warning(
-                "[%s] the hub work finished, but its remote sync was not sent", self.entry_id
+                "[%s] the hub work finished, but the remotes were not updated (Sync Remote repairs them)",
+                self.entry_id,
             )
 
     @contextlib.asynccontextmanager

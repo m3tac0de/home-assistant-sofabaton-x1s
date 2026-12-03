@@ -1158,14 +1158,20 @@ def test_deploy_wifi_device_over_mqtt_is_x2_only_and_names_no_address(monkeypatc
         rereads = _record_rereads(monkeypatch)
         resyncs: list = []
         monkeypatch.setattr(engine, "resync_remote", lambda *a, **kw: resyncs.append(len(rereads)) or True)
+        syncs: list = []
+        monkeypatch.setattr(engine, "_send_step", lambda **kw: syncs.append(
+            (kw["family"], bytes(kw["payload"]), len(rereads))) or types.SimpleNamespace(ok=True))
         proxy = aio.AsyncXProxy.wrap(engine)
         spec = _WifiDeviceSpec(name="Lights", slots=(_WifiSlotSpec("On"), _WifiSlotSpec("Scene")), power_on_slot=1,
                                input_slots=(2,), brand="c0-a1b2c3d4")
 
         dep = await proxy.deploy_wifi_device(spec, transport="mqtt")
 
-        # The mqtt create sends no remote-sync trigger of its own: the deploy closes with one.
-        assert resyncs == [1]
+        # The mqtt create sends no remote-sync trigger of its own: the deploy
+        # closes with the X2's create syncs (order-only, then the new
+        # device's per-item sync), after the read-back; never the full sync.
+        assert syncs == [(0x64, bytes.fromhex("00 00 ff 00"), 1), (0x65, b"\x0c", 1)]
+        assert resyncs == []
 
         assert dep.transport == "mqtt" and dep.target is None and dep.device_id == 12 and dep.hub_version == "X2"
         assert dep.labels[1] == "On" and dep.labels[1 + _N] == "On Long"

@@ -16,6 +16,13 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 - A write batch logs its close at INFO only when the batch had remote-sync
   requests, and names the entities that got a per-item sync. Opening a
   batch logs at DEBUG.
+- On the X2, a per-item or order-only remote sync the hub does not
+  acknowledge no longer falls back to the full sync, which rebuilds the
+  remote for about 4.5 minutes (issue #328). A WARNING says the remote was
+  not updated, `sync_remotes_after_write` still reports the write as done,
+  and a write batch reports its `remote_sync` as `failed`; the remote keeps
+  its old state until the next sync or `resync_remote`. The X1 and X1S
+  still fall back to the full sync.
 
 ### Fixed
 

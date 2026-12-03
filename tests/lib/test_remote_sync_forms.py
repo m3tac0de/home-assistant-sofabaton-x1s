@@ -305,11 +305,65 @@ def test_content_edits_get_per_item_syncs_on_every_model(monkeypatch, hub_versio
     assert sent == [(0x65, b"\x0a"), (0x65, b"\x65")] and full == []
 
 
-def test_an_unacked_partial_sync_falls_back_to_the_full_sync(monkeypatch) -> None:
-    engine, _sent, full = _rule_engine("X2", monkeypatch)
+@pytest.mark.parametrize("hub_version", ["X1", "X1S"])
+def test_an_unacked_partial_sync_falls_back_to_the_full_sync(monkeypatch, hub_version) -> None:
+    engine, _sent, full = _rule_engine(hub_version, monkeypatch)
     monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
     assert engine.sync_remotes_after_write(touched=(0x0A,)) is True
     assert full == ["full"]
+
+
+def _warnings(engine, monkeypatch) -> list[str]:
+    seen: list[str] = []
+    real = engine._log
+
+    class _Log:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def warning(self, msg, *args, **kw):
+            seen.append(msg % args)
+
+    monkeypatch.setattr(engine, "_log", _Log())
+    return seen
+
+
+@pytest.mark.parametrize("created", [(), (0x0A,)])
+def test_x2_unacked_partial_sync_is_logged_not_escalated(monkeypatch, created) -> None:
+    """#328, decided 2026-12-03: no 4.5 min full sync on the X2 when a
+    per-item or order-only sync is not acknowledged. The write landed, so
+    it is not reported as failed; the missed remote update is logged."""
+
+    engine, _sent, full = _rule_engine("X2", monkeypatch)
+    warnings = _warnings(engine, monkeypatch)
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
+    assert engine.sync_remotes_after_write(created=created, touched=(0x6B,)) is True
+    assert full == []
+    assert len(warnings) == 1 and "remote was not updated" in warnings[0]
+
+
+def test_x2_batch_with_an_unacked_sync_reports_failed_without_a_full_sync(monkeypatch) -> None:
+    engine, _sent, full = _rule_engine("X2", monkeypatch)
+    warnings = _warnings(engine, monkeypatch)
+    tried: list[int] = []
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: tried.append(kw["family"]) or _Step(ok=False))
+    engine.begin_write_batch()
+    assert engine.sync_remotes_after_write(created=(0x0A,), touched=(0x6B,)) is True
+    summary = engine.end_write_batch()
+    # The order-only sync was not acknowledged: no per-item syncs after it, no full sync.
+    assert tried == [0x64] and full == []
+    assert summary["remote_sync"] == "failed" and summary["remote_sync_kind"] == "order"
+    assert any("remote was not updated" in w for w in warnings)
+
+
+def test_x1s_batch_with_an_unacked_item_sync_still_falls_back(monkeypatch) -> None:
+    engine, _sent, full = _rule_engine("X1S", monkeypatch)
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
+    engine.begin_write_batch()
+    assert engine._send_entity_sync_step(0x6B, "keymap-commit-65[act=0x6B]") is True
+    summary = engine.end_write_batch()
+    assert full == ["full"]
+    assert summary["remote_sync"] == "sent" and summary["remote_sync_kind"] == "full"
 
 
 def test_editor_close_skips_entities_a_step_already_synced(monkeypatch) -> None:
