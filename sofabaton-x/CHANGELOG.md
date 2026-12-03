@@ -11,6 +11,19 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Changed
+
+- A write batch logs its close at INFO only when the batch had remote-sync
+  requests, and names the entities that got a per-item sync. Opening a
+  batch logs at DEBUG.
+
+### Fixed
+
+- A closing write batch waits for the reads its work queued, up to 15 s,
+  before it sends its remote syncs. A read-back that was queued rather than
+  awaited, such as `command_to_button`'s, used to be overtaken by the sync,
+  so the hub got the sync between the work's own reads (issue #328).
+
 ## 0.2.7 (2026-12-01)
 
 A fix release with the X2's Matter device. No API change needs

@@ -55,6 +55,10 @@ REMOTE_SYNC_REFUSAL_WINDOW_S = 300.0
 #: The STATUS_ACK byte the hub refuses a write with while it updates its
 #: remote (bench_336); it also answers a request that landed mid-page with it.
 ACK_STATUS_REFUSED = 0x04
+#: How long a closing batch waits for the reads its work queued before it
+#: sends its remote syncs anyway (a hub that stops answering ends a read
+#: burst on the scheduler's 5 s grace timer).
+BATCH_READ_DRAIN_TIMEOUT_S = 15.0
 
 #: ``entity_sync_form`` values: the frame a write sends after a favorites,
 #: keymap or favorites-order change to the one entity it touched.
@@ -397,6 +401,8 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
             self._write_batch = None
         status, kind = "not_needed", None
         if batch.remote_sync_pending:
+            if send_remote_sync:
+                self._wait_for_queued_reads()
             if not send_remote_sync:
                 status = "skipped"
             elif batch.full_requests:
@@ -418,6 +424,28 @@ class WriteBatchMixin(_ProxyHost if TYPE_CHECKING else object):
             "item_syncs": len(batch.live_entities) if kind in ("order", "item") else 0,
             "origins": list(batch.origins),
         }
+
+    def _wait_for_queued_reads(self, timeout: float = BATCH_READ_DRAIN_TIMEOUT_S) -> None:
+        """Let the reads the batch's work queued finish before its syncs
+        go out (#328).
+
+        A write's read-back is often fire-and-forget: ``command_to_button``
+        reads the activity's key map and queues its buttons behind it. A
+        sync step is an exchange, and an exchange takes the wire ahead of
+        queued reads, so without this wait the sync went out between the
+        work's own two reads (X1S bench, 2026-12-03). Capped, so a hub
+        that stops answering still gets its sync.
+        """
+
+        idle = getattr(getattr(self, "_burst", None), "idle", None)
+        if idle is None:
+            return
+        deadline = time.monotonic() + timeout
+        while not idle():
+            if time.monotonic() >= deadline:
+                self._log.debug("[BATCH] reads still pending after %.0f s; sending the remote sync anyway", timeout)
+                return
+            time.sleep(0.05)
 
     def _send_partial_syncs(self, batch: EngineWriteBatch) -> tuple[str, str]:
         """A closed batch's order-only and per-item syncs, in that order;
