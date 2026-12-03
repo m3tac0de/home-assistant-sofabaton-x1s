@@ -723,11 +723,21 @@ data:
 response_variable: written
 ```
 
-> **Writes in a row:** after a write that updates the remotes (every action
-> on this page that writes does), the hub can refuse further writes for up to
-> about a minute while the remote syncs. The next write then fails;
+> **Writes in a row:** after every action on this page that writes, the
+> remote syncs: once, after all of the action's own writes and reads, for
+> each activity or device it changed. That takes a few seconds. After a
+> create, a delete or a reorder the remote rebuilds itself, which takes up
+> to a few minutes.
+>
+> While its remote rebuilds, an X1S refuses further writes for up to about
+> a minute. The next write then fails;
 > `sync_from_snapshot`, `set_wifi_command` and `set_mqtt_command` say the hub
-> is still updating its remote. Wait, then run it again.
+> is still updating its remote. Wait, then run it again. An X2 accepts writes
+> and reads while its remote syncs, but the remote can then end up with
+> activities, devices or commands missing. The hub keeps them, and the
+> **Synchronize remote** button (`button.<hub>_synchronize_remote`) brings
+> them back. When a script makes several writes, leave about two minutes
+> between them.
 
 ---
 
