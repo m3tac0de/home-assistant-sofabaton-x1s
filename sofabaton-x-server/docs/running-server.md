@@ -92,8 +92,11 @@ The supplied Compose file uses Linux **host networking** so mDNS, the
 app's UDP broadcast and the hub's TCP dial-back can reach the LAN interface.
 [Apple Home](apple-home.md) needs it too: every accessory listens on a port
 of its own, from 21064 up.
-Docker Desktop compatibility with this project's discovery and dial-back
-requirements is unverified; this is a Linux deployment recipe.
+This is a Linux deployment recipe. Docker Desktop (Windows, macOS) does
+not work: it runs containers in a virtual machine with no place on your
+local network, so even with its host networking turned on the hub cannot
+dial back to the server and mDNS does not reach the container. On those
+computers, install with [pipx](#on-a-computer-pipx-or-pip) instead.
 
 To upgrade, pull the new image and recreate the container with the same
 data directory: `docker compose pull && docker compose up -d`, or

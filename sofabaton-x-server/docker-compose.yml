@@ -3,8 +3,10 @@
 # This deployment uses Linux host networking: the app finds the proxy over mDNS
 # and (iOS) UDP broadcast, and the hub dials back to TCP 8200 on this host.
 # A bridge network needs additional routing/discovery configuration.
-# Docker Desktop has opt-in host networking in recent versions, but this
-# project's multicast and hub dial-back compatibility there is unverified.
+# Docker Desktop (Windows, macOS) does not work: its containers run in a VM
+# with no place on the LAN, so the hub cannot dial back and mDNS does not
+# reach them, host networking or not. Install with pipx there instead
+# (docs/running-server.md).
 # https://docs.docker.com/engine/network/drivers/host/
 #
 #   docker compose up -d
