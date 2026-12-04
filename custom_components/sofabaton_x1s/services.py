@@ -6,6 +6,7 @@ runtime.
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 from collections.abc import Mapping
@@ -13,7 +14,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .const import DOMAIN
 from .command_config import (
@@ -28,8 +29,8 @@ from .lib.blob_decoders import WIFI_HTTPS_METHODS
 from .lib.bundle_validation import validate_new_entity_name
 from .lib.device_class_profiles import supported_create_classes
 from .lib.devices import validate_appearance
-from .lib.payloads import NetworkCommand
-from .lib.protocol_const import DEVICE_CLASS_WIFI_IP, normalize_device_class
+from .lib.payloads import CommandRecord, NetworkCommand
+from .lib.protocol_const import DEVICE_CLASS_WIFI_IP, DEVICE_CLASS_WIFI_MQTT, normalize_device_class
 from . import runtime
 from . import entity_sync
 from .ws_backup import (
@@ -135,6 +136,16 @@ async def _async_handle_backup_bundle(call: ServiceCall):
         raise ValueError("Could not resolve Sofabaton hub from service call")
 
     device_ids = _validate_backup_device_ids(call.data.get("device_ids"))
+    # Activities share the id table. A bundle of activities restores by
+    # erasing the hub first, so a partial one is never offered (#331).
+    activity_ids = [dev_id for dev_id in device_ids or () if dev_id in hub.activities]
+    if activity_ids:
+        listed = ", ".join(str(act_id) for act_id in activity_ids)
+        raise ServiceValidationError(
+            f"device_ids takes device ids only; {listed} "
+            f"{'is an activity' if len(activity_ids) == 1 else 'are activities'}. "
+            "Omit device_ids to back up the whole hub, activities included."
+        )
     return await hub.async_backup_hub(device_ids=device_ids)
 
 
@@ -381,17 +392,31 @@ def _validate_create_appearance(hub, data: Mapping[str, Any]) -> tuple[int | Non
     return icon, color_id
 
 
-async def _async_refresh_created_entity(hub, *, kind: str, ent_id: int) -> None:
-    """Read a new entity into the cache, as the Control Panel does after a
-    create, so the next export_snapshot carries it. The create stands
-    either way."""
+async def _async_refresh_entity_cache(hub, *, kind: str, ent_id: int) -> None:
+    """Read an entity into the cache, as the Control Panel does after a
+    create, so the next export_snapshot or get_favorites sees what the hub
+    holds. The write it follows stands either way."""
 
     try:
         await hub.async_refresh_entity_structure(kind=kind, ent_id=ent_id)
-    except Exception:  # noqa: BLE001 - the entity exists on the hub
+    except Exception:  # noqa: BLE001 - the write already landed on the hub
         _LOGGER.warning(
-            "[%s] cache read of new %s %s failed", hub.entry_id, kind, ent_id, exc_info=True
+            "[%s] cache read of %s %s failed", hub.entry_id, kind, ent_id, exc_info=True
         )
+
+
+async def _async_refresh_after_favorite_write(hub, activity_id: int, result: Any) -> Any:
+    """Re-read the activity after a favorite write.
+
+    A favorite write drops the cached favorite slots, and its own
+    follow-up read is the activity map, which carries members only: the
+    slots come from the activity's keymap read. Without this read
+    get_favorites answered "unknown" for every entry (#331).
+    """
+
+    if isinstance(result, dict) and str(result.get("status")) == "success":
+        await _async_refresh_entity_cache(hub, kind="activity", ent_id=activity_id)
+    return result
 
 
 @runtime._hub_write_service()
@@ -415,7 +440,7 @@ async def _async_handle_create_activity(call: ServiceCall):
     activity_id = int((result or {}).get("activity_id") or 0)
     if str((result or {}).get("status")) != "success" or not activity_id:
         raise HomeAssistantError("The hub did not confirm creation of the new activity")
-    await _async_refresh_created_entity(hub, kind="activity", ent_id=activity_id)
+    await _async_refresh_entity_cache(hub, kind="activity", ent_id=activity_id)
     return {"activity_id": activity_id}
 
 
@@ -471,7 +496,7 @@ async def _async_handle_create_device(call: ServiceCall):
     device_id = int((result or {}).get("device_id") or 0)
     if str((result or {}).get("status")) != "success" or not device_id:
         raise HomeAssistantError("The hub did not confirm creation of the new device")
-    await _async_refresh_created_entity(hub, kind="device", ent_id=device_id)
+    await _async_refresh_entity_cache(hub, kind="device", ent_id=device_id)
     return {"device_id": device_id}
 
 
@@ -616,6 +641,143 @@ def _wifi_command_payload(
         raise ValueError(f"the hub cannot store this command ({err})") from err
 
 
+def _command_target(call: ServiceCall) -> tuple[int, int | None]:
+    """``device_id`` and the optional ``command_id`` of a command action."""
+
+    device_id = int(call.data["device_id"])
+    if device_id < 1 or device_id > 255:
+        raise ValueError("device_id must be between 1 and 255")
+    raw_command_id = call.data.get("command_id")
+    command_id: int | None = int(raw_command_id) if raw_command_id is not None else None
+    if command_id is not None and (command_id < 1 or command_id > 255):
+        raise ValueError("command_id must be between 1 and 255")
+    return device_id, command_id
+
+
+def _cached_device_commands(bundle: Mapping[str, Any], block: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The command rows next to ``block`` in the structural snapshot."""
+
+    return next(
+        (
+            entry.get("commands") or []
+            for entry in bundle.get("devices") or []
+            if isinstance(entry, dict) and entry.get("device") is block
+        ),
+        [],
+    )
+
+
+async def _async_cached_command_device(
+    hass: HomeAssistant, hub: Any, device_id: int, *, device_class: str, action: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The cached structural snapshot and the block of ``device_id``.
+
+    The device must be of ``device_class`` and not a Wifi Device this
+    integration deploys: those commands belong to the Wifi Commands tab.
+    """
+
+    store = await runtime._async_get_persistent_cache_store(hass)
+    if not store.enabled:
+        raise HomeAssistantError(
+            f"{action} requires the persistent cache to be enabled "
+            "(Sofabaton X1S integration options)."
+        )
+    bundle = await hub.async_get_structural_bundle()
+    if not bundle:
+        raise HomeAssistantError(
+            "No cached structural snapshot is available yet. Open the "
+            "Control Panel's Hub or Activities tab once (or run a "
+            "whole-hub cache refresh) to populate it, then retry."
+        )
+    block = entity_sync._find_bundle_device_block(bundle, device_id)
+    if block is None:
+        raise ValueError(f"device {device_id} is not in the cached snapshot")
+    if normalize_device_class(block.get("device_class")) != device_class:
+        raise ValueError(f"device {device_id} is not a {device_class} device")
+    if any(_parse_managed_wifi_brand(str(block.get("brand") or ""))):
+        raise HomeAssistantError(
+            f"device {device_id} is a Wifi Device this integration deploys; "
+            "change its commands in the Control Panel's Wifi Commands tab"
+        )
+    return bundle, block
+
+
+#: Prep rejections and sync failures that refuse the request itself: nothing
+#: was written and the call as sent cannot succeed (an edit outside what a
+#: sync may change, a malformed bundle, a baseline the hub moved past). They
+#: raise a ServiceValidationError; a busy, locked or unreachable hub and a
+#: failure after writes stay a HomeAssistantError.
+_CALLER_SYNC_REJECTIONS = frozenset({"invalid_payload", "stale_baseline"})
+_CALLER_SYNC_FAILURES = frozenset({"plan", "stale_check"})
+
+
+async def _async_run_snapshot_sync(
+    hass: HomeAssistant,
+    hub: Any,
+    *,
+    entity_kind: str,
+    sync_input: dict[str, Any],
+    action: str,
+    expected_generation: int | None = None,
+) -> dict[str, Any]:
+    """Run one entity sync through the ``sync_from_snapshot`` gauntlet and
+    return its result; a refusal or failure raises (see
+    ``_CALLER_SYNC_FAILURES`` for which one is the caller's)."""
+
+    try:
+        operation_id, baseline, edited, entity_id = await entity_sync._async_prepare_entity_sync(
+            hass,
+            hub=hub,
+            entity_kind=entity_kind,
+            sync_input=sync_input,
+            operation_label=action,
+            expected_generation=expected_generation,
+        )
+    except entity_sync._EntitySyncRejected as err:
+        if err.code in _CALLER_SYNC_REJECTIONS:
+            raise ServiceValidationError(str(err)) from err
+        raise HomeAssistantError(str(err)) from err
+
+    result = await entity_sync._run_entity_sync_operation(
+        hass,
+        operation_id,
+        hub=hub,
+        baseline=baseline,
+        edited=edited,
+        entity_kind=entity_kind,
+        entity_id=entity_id,
+    )
+    if isinstance(result, dict) and str(result.get("status") or "") == "failed":
+        message = str(result.get("message") or "Sync failed")
+        if (
+            str(result.get("failed_at") or "") in _CALLER_SYNC_FAILURES
+            and result.get("reason") != "remote_syncing"
+        ):
+            raise ServiceValidationError(message)
+        raise HomeAssistantError(message)
+    return result if isinstance(result, dict) else {}
+
+
+async def _async_sync_command_edit(
+    hass: HomeAssistant,
+    hub: Any,
+    *,
+    bundle: dict[str, Any],
+    edited: dict[str, Any],
+    device_id: int,
+    action: str,
+) -> dict[str, Any]:
+    """Write a one-device command edit, the cached snapshot as baseline."""
+
+    return await _async_run_snapshot_sync(
+        hass,
+        hub,
+        entity_kind="device",
+        sync_input={"baseline": bundle, "edited": edited, "device_id": device_id},
+        action=action,
+    )
+
+
 async def _async_handle_set_wifi_command(call: ServiceCall):
     """Service handler for ``sofabaton_x1s.set_wifi_command``.
 
@@ -634,51 +796,18 @@ async def _async_handle_set_wifi_command(call: ServiceCall):
     if hub is None:
         raise ValueError("Could not resolve Sofabaton hub from service call")
 
-    device_id = int(call.data["device_id"])
-    if device_id < 1 or device_id > 255:
-        raise ValueError("device_id must be between 1 and 255")
-    raw_command_id = call.data.get("command_id")
-    command_id: int | None = int(raw_command_id) if raw_command_id is not None else None
-    if command_id is not None and (command_id < 1 or command_id > 255):
-        raise ValueError("command_id must be between 1 and 255")
+    device_id, command_id = _command_target(call)
     name = str(call.data.get("name") or "").strip()
     if command_id is None and not name:
         raise ValueError("name is required to add a command (no command_id given)")
 
-    store = await runtime._async_get_persistent_cache_store(hass)
-    if not store.enabled:
-        raise HomeAssistantError(
-            "set_wifi_command requires the persistent cache to be enabled "
-            "(Sofabaton X1S integration options)."
-        )
-    bundle = await hub.async_get_structural_bundle()
-    if not bundle:
-        raise HomeAssistantError(
-            "No cached structural snapshot is available yet. Open the "
-            "Control Panel's Hub or Activities tab once (or run a "
-            "whole-hub cache refresh) to populate it, then retry."
-        )
-    block = entity_sync._find_bundle_device_block(bundle, device_id)
-    if block is None:
-        raise ValueError(f"device {device_id} is not in the cached snapshot")
-    if normalize_device_class(block.get("device_class")) != DEVICE_CLASS_WIFI_IP:
-        raise ValueError(f"device {device_id} is not a wifi_ip device")
-    if any(_parse_managed_wifi_brand(str(block.get("brand") or ""))):
-        raise HomeAssistantError(
-            f"device {device_id} is a Wifi Device this integration deploys; "
-            "change its commands in the Control Panel's Wifi Commands tab"
-        )
+    bundle, block = await _async_cached_command_device(
+        hass, hub, device_id, device_class=DEVICE_CLASS_WIFI_IP, action="set_wifi_command"
+    )
 
     existing: Mapping[str, Any] | None = None
     if command_id is not None:
-        rows = next(
-            (
-                entry.get("commands") or []
-                for entry in bundle.get("devices") or []
-                if isinstance(entry, dict) and entry.get("device") is block
-            ),
-            [],
-        )
+        rows = _cached_device_commands(bundle, block)
         if not any(int(row.get("command_id") or 0) == command_id for row in rows):
             raise ValueError(f"device {device_id} has no command {command_id}")
         # The stored record decides its kind and trailer; the structural
@@ -717,34 +846,60 @@ async def _async_handle_set_wifi_command(call: ServiceCall):
     except KeyError as err:
         raise ValueError(str(err.args[0] if err.args else err)) from err
 
-    try:
-        operation_id, baseline, edited, _entity_id = await entity_sync._async_prepare_entity_sync(
-            hass,
-            hub=hub,
-            entity_kind="device",
-            sync_input={"baseline": bundle, "edited": edited, "device_id": device_id},
-            operation_label="set_wifi_command",
-        )
-    except entity_sync._EntitySyncRejected as err:
-        raise HomeAssistantError(str(err)) from err
-
-    result = await entity_sync._run_entity_sync_operation(
-        hass,
-        operation_id,
-        hub=hub,
-        baseline=baseline,
-        edited=edited,
-        entity_kind="device",
-        entity_id=device_id,
+    result = await _async_sync_command_edit(
+        hass, hub, bundle=bundle, edited=edited, device_id=device_id, action="set_wifi_command"
     )
-    if isinstance(result, dict) and str(result.get("status") or "") == "failed":
-        raise HomeAssistantError(str(result.get("message") or "Sync failed"))
     return {
-        **(result if isinstance(result, dict) else {}),
+        **result,
         "device_id": device_id,
         "command_id": command_id,
         "record": "url" if payload.is_url else "request_text",
     }
+
+
+async def _async_handle_set_mqtt_command(call: ServiceCall):
+    """Service handler for ``sofabaton_x1s.set_mqtt_command`` (issue #330).
+
+    Names one command on a ``wifi_mqtt`` (X2 MQTT) device: renames
+    ``command_id``, or adds a command named ``name`` without one. The
+    record is two bytes the hub ignores: a press publishes the hub's own
+    device id and the command id (as ``key_id``) to ``<MAC>/up``, so the
+    name is all a command has to set. A new record carries the
+    ``(device_id, command_id)`` pair the vendor app writes. Written like
+    ``set_wifi_command``: one device sync against the cached snapshot.
+    """
+
+    hass = call.hass
+    hub = await runtime._async_resolve_hub_from_call(hass, call)
+    if hub is None:
+        raise ValueError("Could not resolve Sofabaton hub from service call")
+
+    device_id, command_id = _command_target(call)
+    name = str(call.data.get("name") or "").strip()
+    if not name:
+        raise ValueError("name is required")
+
+    bundle, block = await _async_cached_command_device(
+        hass, hub, device_id, device_class=DEVICE_CLASS_WIFI_MQTT, action="set_mqtt_command"
+    )
+
+    try:
+        if command_id is None:
+            used = {int(row.get("command_id") or 0) & 0xFF for row in _cached_device_commands(bundle, block)}
+            command_id = next((slot for slot in range(1, 256) if slot not in used), None)
+            if command_id is None:
+                raise ValueError(f"device {device_id} already uses all 255 command ids")
+            record = CommandRecord(DEVICE_CLASS_WIFI_MQTT, bytes([device_id, command_id]))
+            edited, command_id = edits.add_command(bundle, device_id, record, name, command_id=command_id)
+        else:
+            edited = edits.rename_command(bundle, device_id, command_id, name)
+    except KeyError as err:
+        raise ValueError(str(err.args[0] if err.args else err)) from err
+
+    result = await _async_sync_command_edit(
+        hass, hub, bundle=bundle, edited=edited, device_id=device_id, action="set_mqtt_command"
+    )
+    return {**result, "device_id": device_id, "command_id": command_id}
 
 
 @runtime._hub_write_service()
@@ -774,12 +929,13 @@ async def _async_handle_command_to_favorite(call: ServiceCall):
     if slot_id is not None:
         kwargs["slot_id"] = slot_id
 
-    return await hub.async_command_to_favorite(
+    result = await hub.async_command_to_favorite(
         activity_id=activity_id,
         device_id=device_id,
         command_id=command_id,
         **kwargs,
     )
+    return await _async_refresh_after_favorite_write(hub, activity_id, result)
 
 
 @runtime._hub_write_service(persist=False)
@@ -797,7 +953,15 @@ async def _async_handle_get_favorites(call: ServiceCall):
     if order is None:
         raise ValueError(f"Hub did not respond to favorites order request for activity {activity_id}")
 
-    return {"favorites": hub.describe_favorites_order(activity_id, order)}
+    favorites = hub.describe_favorites_order(activity_id, order)
+    if any(entry.get("type") == "unknown" for entry in favorites):
+        # The order is read live, the names and types come from the cache:
+        # an entry the cache cannot place was added since the activity was
+        # last read (by the app, or before this release by an action).
+        # One re-read of the activity, then what the cache knows (#331).
+        await _async_refresh_entity_cache(hub, kind="activity", ent_id=activity_id)
+        favorites = hub.describe_favorites_order(activity_id, order)
+    return {"favorites": favorites}
 
 
 @runtime._hub_write_service()
@@ -819,10 +983,11 @@ async def _async_handle_reorder_favorites(call: ServiceCall):
     if not ordered_fav_ids:
         raise ValueError("ordered_fav_ids must be a non-empty list of fav_ids")
 
-    return await hub.async_reorder_favorites(
+    result = await hub.async_reorder_favorites(
         activity_id=activity_id,
         ordered_fav_ids=ordered_fav_ids,
     )
+    return await _async_refresh_after_favorite_write(hub, activity_id, result)
 
 
 @runtime._hub_write_service()
@@ -844,10 +1009,11 @@ async def _async_handle_delete_favorite(call: ServiceCall):
     if fav_id < 1 or fav_id > 255:
         raise ValueError("fav_id must be between 1 and 255")
 
-    return await hub.async_delete_favorite(
+    result = await hub.async_delete_favorite(
         activity_id=activity_id,
         fav_id=fav_id,
     )
+    return await _async_refresh_after_favorite_write(hub, activity_id, result)
 
 
 @runtime._hub_write_service()
@@ -1059,31 +1225,14 @@ async def _async_handle_sync_from_snapshot(call: ServiceCall):
         "edited": edited,
         f"{entity_kind}_id": call.data.get("entity_id"),
     }
-
-    try:
-        operation_id, baseline, edited, entity_id = await entity_sync._async_prepare_entity_sync(
-            hass,
-            hub=hub,
-            entity_kind=entity_kind,
-            sync_input=sync_input,
-            operation_label=f"sync_from_snapshot[{entity_kind}]",
-            expected_generation=expected_generation,
-        )
-    except entity_sync._EntitySyncRejected as err:
-        raise HomeAssistantError(str(err)) from err
-
-    result = await entity_sync._run_entity_sync_operation(
+    return await _async_run_snapshot_sync(
         hass,
-        operation_id,
-        hub=hub,
-        baseline=baseline,
-        edited=edited,
+        hub,
         entity_kind=entity_kind,
-        entity_id=entity_id,
+        sync_input=sync_input,
+        action=f"sync_from_snapshot[{entity_kind}]",
+        expected_generation=expected_generation,
     )
-    if isinstance(result, dict) and str(result.get("status") or "") == "failed":
-        raise HomeAssistantError(str(result.get("message") or "Sync failed"))
-    return result
 
 
 #: Every service: (name, handler, returns a response), in registration order.
@@ -1106,6 +1255,7 @@ SERVICES: tuple[tuple[str, Callable[[ServiceCall], Any], bool], ...] = (
     ("delete_activity", _async_handle_delete_activity, False),
     ("create_device", _async_handle_create_device, True),
     ("set_wifi_command", _async_handle_set_wifi_command, True),
+    ("set_mqtt_command", _async_handle_set_mqtt_command, True),
     ("command_to_favorite", _async_handle_command_to_favorite, False),
     ("get_favorites", _async_handle_get_favorites, True),
     ("reorder_favorites", _async_handle_reorder_favorites, False),
@@ -1117,12 +1267,35 @@ SERVICES: tuple[tuple[str, Callable[[ServiceCall], Any], bool], ...] = (
 )
 
 
+def _validation_errors(
+    handler: Callable[[ServiceCall], Any],
+) -> Callable[[ServiceCall], Any]:
+    """Raise a handler's ``ValueError`` as a ``ServiceValidationError``.
+
+    The handlers check their input with ``ValueError``. Home Assistant
+    treats any exception that is not a ``HomeAssistantError`` as a bug: the
+    REST API answers a bare HTTP 500 and the log gets a traceback (#330). A
+    ``ServiceValidationError`` reaches the caller as a refused call with its
+    message (HTTP 400 over REST).
+    """
+
+    @functools.wraps(handler)
+    async def _wrapped(call: ServiceCall) -> Any:
+        try:
+            return await handler(call)
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+
+    return _wrapped
+
+
 def async_register_services(hass: HomeAssistant) -> None:
     """Register every service that is not registered yet."""
 
-    for name, handler, responds in SERVICES:
+    for name, raw_handler, responds in SERVICES:
         if hass.services.has_service(DOMAIN, name):
             continue
+        handler = _validation_errors(raw_handler)
         if responds:
             hass.services.async_register(DOMAIN, name, handler, supports_response=SupportsResponse.OPTIONAL)
         else:

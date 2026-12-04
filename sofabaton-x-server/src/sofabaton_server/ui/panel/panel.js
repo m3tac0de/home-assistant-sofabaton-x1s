@@ -11626,6 +11626,32 @@ var PanelApi = class {
   removeHub(hubId) {
     return this.request("DELETE", `hubs/${encodeURIComponent(hubId)}`);
   }
+  // -- Apple Home (the server's HomeKit plan) ------------------------------------------
+  homekit(hubId) {
+    return this.request("GET", `hubs/${encodeURIComponent(hubId)}/homekit`);
+  }
+  /** The hub's "Apple Home TV" switch; pairings survive it going off. */
+  setHomeKit(hubId, enabled) {
+    return this.request("PUT", `hubs/${encodeURIComponent(hubId)}/homekit`, { body: { enabled } });
+  }
+  /** The setup code (write class: a claimed server answers a signed-in panel only). */
+  homekitSetup(hubId) {
+    return this.request("GET", `hubs/${encodeURIComponent(hubId)}/homekit/setup`);
+  }
+  /** The Wifi Commands bridge: every Apple Home Wifi Device of every hub, one pairing. */
+  homekitBridge() {
+    return this.request("GET", "server/homekit");
+  }
+  homekitBridgeSetup() {
+    return this.request("GET", "server/homekit/setup");
+  }
+  resetHomeKitBridge() {
+    return this.request("POST", "server/homekit/reset");
+  }
+  /** Forget every Apple Home pairing of the hub; the setup code stays. */
+  resetHomeKit(hubId) {
+    return this.request("POST", `hubs/${encodeURIComponent(hubId)}/homekit/reset`);
+  }
   // -- discovery ---------------------------------------------------------------
   discoveredHubs() {
     return this.request("GET", "discovery/hubs");
@@ -11735,8 +11761,9 @@ var PanelApi = class {
     return this.request("GET", `${this._hub(hubId)}/wifi-devices`);
   }
   /** Deploy a new Wifi Device (a job); the result is its record, with the key. */
-  createWifiDevice(hubId, spec, transport) {
-    return this.request("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport } });
+  /** `kind` "homekit" makes every slot an Apple Home button too; the server then picks the transport. */
+  createWifiDevice(hubId, spec, transport, kind = "commands") {
+    return this.request("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport, kind } });
   }
   /** Write a Wifi Device's whole spec in place (a job); the bindings made in the activity editor survive. */
   updateWifiDevice(hubId, key, spec) {
@@ -12117,7 +12144,7 @@ var TAB_LABELS = { hub: "Hub", wifi: "Wifi Commands", backup: "Backup", remote: 
 var TOOL_PAGES = ["setup", "server", "debug"];
 var TOOL_LABELS = { setup: "Hub settings", server: "Server settings", debug: "Debug" };
 var TOOL_SUBTABS = {
-  setup: ["hubs"],
+  setup: ["hubs", "homekit"],
   server: ["status", "mqtt", "access"],
   debug: ["api", "events"]
 };
@@ -12130,6 +12157,7 @@ var SUBTAB_LABELS = {
   card: "Card",
   layout: "Layout",
   hubs: "Hubs",
+  homekit: "Apple Home",
   status: "Status",
   access: "Access",
   mqtt: "MQTT broker",
@@ -12744,22 +12772,22 @@ var TOOLS_CARD_STRINGS_EN = {
     loading: "Loading\u2026",
     noHubsFound: "No hubs found.",
     unknownHubName: "Unknown",
+    // The Settings tab's subtabs: the selected hub's settings, and the
+    // ones shared by every hub.
+    sectionHub: "This Hub",
+    sectionGlobal: "All Hubs",
     activities: "Activities",
     devices: "Devices",
     persistentCacheTitle: "Persistent Cache",
     persistentCacheDescription: "Store activity and device data locally for faster access.",
-    persistentCacheFooter: "GLOBAL",
-    // Draft copy — tweak freely. Shown directly under the Persistent Cache row.
     hubClickActionTitle: "Hub Tab Clicks",
     hubClickActionDescription: "Choose what happens when you click a command, favorite, macro, or button in the Hub tab lists.",
-    hubClickActionFooter: "GLOBAL",
     hubClickActionOptionNone: "Do nothing",
     hubClickActionOptionSend: "Send the command",
     hubClickActionOptionCopy: "Copy the command",
     sidebarPanelTitle: "Sidebar Panel",
     // The name is the panel's sidebar name (renameable while it is shown).
     sidebarPanelDescription: (name) => `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators.`,
-    sidebarPanelFooter: "GLOBAL",
     sidebarPanelOptionOff: "Off",
     sidebarPanelOptionAll: "All users",
     sidebarPanelOptionAdmin: "Admins only",
@@ -12779,7 +12807,29 @@ var TOOLS_CARD_STRINGS_EN = {
     findRemoteTitle: "Find Remote",
     findRemoteDescription: "Make the remote beep so you can locate it.",
     syncRemoteTitle: "Sync Remote",
-    syncRemoteDescription: "Push the latest configuration to the physical remote."
+    syncRemoteDescription: "Push the latest configuration to the physical remote.",
+    // The listener ports every hub shares (All Hubs subtab, and its dialog).
+    portsTitle: "Network Ports",
+    portsDescription: (hub, app, wifi) => `Hubs connect on TCP ${hub}, the Sofabaton app finds Home Assistant on UDP ${app}, and HTTP-delivered Wifi Commands arrive on TCP ${wifi}.`,
+    portsChange: "Change",
+    portsDialogTitle: "Network ports",
+    portsIntro: "These ports are shared by all your hubs. Saving reconnects every hub whose port changes.",
+    portsDocsLink: "What each port is for",
+    portsHubLabel: "Hub TCP listener port",
+    portsHubHelper: (defaultPort) => `Your hubs connect to Home Assistant on this port. The default is ${defaultPort}.`,
+    portsAppLabel: "App UDP listener port",
+    portsAppHelper: (defaultPort) => `The Sofabaton app finds Home Assistant on this port. The iOS app only looks on ${defaultPort}.`,
+    portsWifiLabel: "Wifi command HTTP listener port",
+    portsWifiHelper: (defaultPort) => `This HTTP listener receives HTTP-delivered Wifi Commands and Wifi Events. MQTT delivery does not use it. X1 requires port ${defaultPort}: changing it stops X1 HTTP Wifi Commands from working. After changing the port, sync existing HTTP Wifi Devices again.`,
+    portsInvalid: "Enter a port number from 1 to 65535.",
+    portsSamePort: "The hub port and the Wifi Commands port need to differ.",
+    portsInUse: (port, free) => free != null ? `Port ${port} is already in use on the Home Assistant host. Port ${free} is free.` : `Port ${port} is already in use on the Home Assistant host. Enter another port.`,
+    portsSave: "Save",
+    portsSaving: "Saving\u2026",
+    portsSavingNote: "Saving network ports\u2026",
+    portsSaved: "Network ports saved.",
+    portsFailed: "The ports could not be saved.",
+    portsBusy: "A hub is busy with a backup, restore, sync, or another change. Wait for it to finish and try again."
   },
   cache: {
     loading: "Loading\u2026",
@@ -12841,7 +12891,9 @@ var TOOLS_CARD_STRINGS_EN = {
       wifi_ip: "Generic HTTP",
       wifi_mqtt: "MQTT",
       rf_433mhz: "RF 433 MHz",
-      rf_315mhz: "RF 315 MHz"
+      rf_315mhz: "RF 315 MHz",
+      // A brand name: the locales inherit it.
+      matter: "Matter"
     }
   },
   // Hub-tab row clicks ("send the command" / "copy the command" modes).
@@ -13169,6 +13221,8 @@ var TOOLS_CARD_STRINGS_EN = {
     inputStepTitle: "Set input",
     inputStepCommand: "Input command",
     inputStepNone: "\u2014 no input \u2014",
+    inputStepGroupInputs: "Inputs",
+    inputStepGroupOthers: "Other commands",
     macroStepsCount: (count) => `${count} step${count === 1 ? "" : "s"}`,
     noMacroSteps: "No steps yet.",
     addStep: "Add step",
@@ -13256,6 +13310,11 @@ var TOOLS_CARD_STRINGS_EN = {
     unsaved: "Unsaved",
     unsavedTooltip: "You have unsaved changes. Download the backup to save them.",
     renameKind: (kind) => `Rename ${kind}`,
+    hubOwnedTitle: "Managed by the hub",
+    hubOwnedIntro: "This is the hub's own Matter device, with a command for each Matter button.",
+    hubOwnedBody: "The hub creates and manages this device. You can rename its Matter buttons and assign them to remote buttons. You cannot rename or delete the device, change its other settings, or use it in activities. Restoring a backup keeps the Matter device already on the hub; its backed-up names and button assignments are not restored.",
+    matterCommandsHelp: "Use the pencil to rename a Matter button. Enter a non-empty name that is not used by another Matter button.",
+    matterButtonNameTaken: "Another Matter button already has this name.",
     managedWifiTitle: "Managed by Wifi Commands",
     managedWifiIntro: "This device was deployed from the Wifi Commands tab.",
     managedWifiBody: "Its commands, power, input, and button assignments are configured there \u2014 editing them here would be overwritten on the next sync.",
@@ -13691,6 +13750,21 @@ var TOOLS_CARD_STRINGS_EN = {
     activityEventStopModalTitle: (name) => `When ${name} stops`,
     activityEventFallbackName: (id) => `Activity ${id}`,
     noActivitiesForEvents: "No activities on this hub yet.",
+    matterEventsTitle: "Matter Buttons",
+    matterEventsSubtitle: "Perform a Home Assistant Action when Home Assistant's Matter integration receives an event from one of this hub's Matter buttons. Each event also updates the Wifi Commands sensor.",
+    // Home Assistant's press types for a Matter button, in the order shown.
+    matterPressLabels: {
+      multi_press_1: "pressed",
+      multi_press_2: "pressed twice",
+      long_press: "held",
+      long_release: "released after a long press"
+    },
+    matterEventRow: (name, events) => `${name}: ${events}.`,
+    matterEventPress: (press, action) => `${press}, ${action}`,
+    matterEventSeparator: "; ",
+    matterEventModalTitle: (name, press) => `${name}, ${press}`,
+    matterDevicePickTitle: "Which Matter device belongs to this hub?",
+    matterDevicePickPlaceholder: "Choose\u2026",
     favorite: "Set as favorite",
     physicalButtonAssignment: "Physical button assignment",
     enableLongPress: "Enable long press",
@@ -15686,6 +15760,10 @@ var SofabatonServerPanel = class extends i4 {
         case "debug":
           return route.sub === "events" ? b2`<sb-panel-events .stream=${this.stream}></sb-panel-events>` : b2`<sb-panel-api .api=${this.api} .ctx=${ctx} .operations=${s7.operations} @sb-request-sent=${() => void this.store.refreshAll()}></sb-panel-api>`;
         default:
+          if (route.sub === "homekit") {
+            const features = s7.server.info?.features;
+            return b2`<sb-panel-homekit .api=${this.api} .ctx=${ctx} .available=${!features || features.includes("homekit")}></sb-panel-homekit>`;
+          }
           return b2`<sb-panel-hubs .api=${this.api} .ctx=${ctx} .hubs=${s7.hubs.map((r6) => r6.hub)} @sb-open-picker=${() => {
             if (!this._pickerOpen) this._togglePicker();
           }}></sb-panel-hubs>`;
@@ -17002,6 +17080,32 @@ function hubIcon(kind, classes = "") {
     version: "mdi:cog-outline"
   }[kind];
   return b2`<ha-icon class=${className.trim()} icon=${icon8}></ha-icon>`;
+}
+
+// custom_components/sofabaton_x1s/www/src/shared/hub-rules.ts
+var IP_HEAD_DEVICE_CLASSES = /* @__PURE__ */ new Set(["wifi_hue", "wifi_roku", "wifi_sonos"]);
+var HUB_OWNED_DEVICE_CLASSES = /* @__PURE__ */ new Set(["matter"]);
+function isHubOwnedDeviceClass(deviceClass) {
+  return HUB_OWNED_DEVICE_CLASSES.has(String(deviceClass ?? "").trim().toLowerCase());
+}
+var IPV4_PATTERN = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+function byteToSeconds(byteValue) {
+  return (Number(byteValue) * 0.5).toFixed(1).replace(/\.0$/, "");
+}
+function secondsToByte(value) {
+  const seconds = parseFloat(String(value));
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  return Math.min(255, Math.max(0, Math.round(seconds * 2)));
+}
+function buttonTakeover(held, taking) {
+  const wanted = new Set(taking.map(String));
+  const shared = held.activities.filter((id) => wanted.has(String(id)));
+  if (!shared.length) return null;
+  return { shared, whole: held.favorite || shared.length === held.activities.length };
+}
+function hubSupportsPowerInput(hubVersion) {
+  const version = String(hubVersion ?? "").toUpperCase();
+  return !(version.includes("X1") && !version.includes("X1S"));
 }
 
 // custom_components/sofabaton_x1s/www/src/shared/wifi-ip-form.ts
@@ -18452,10 +18556,10 @@ function activityUsageDeviceIds(activity) {
   }
   return ids;
 }
-function activityMemberDeviceIds(activity) {
+function activityMemberDeviceIds(activity, bundle = null) {
   const ids = activityPowerDeviceIds(activity);
   for (const id of activityUsageDeviceIds(activity)) ids.add(id);
-  return [...ids].sort((left, right) => left - right);
+  return [...ids].filter((id) => !bundle || !isHubOwnedDeviceClass(bundleDeviceClass(bundle, id))).sort((left, right) => left - right);
 }
 function reconcilePowerMacroSteps(existingSteps, members, refCommands) {
   const memberSet = new Set(members);
@@ -18505,7 +18609,7 @@ function reconcilePowerMacroSteps(existingSteps, members, refCommands) {
 function reconcileActivityPowerMacros(bundle, activityId, extraMemberIds = []) {
   return updateActivity(bundle, activityId, (activity) => {
     const selfId = Number(activity?.device?.device_id || 0);
-    const memberSet = new Set(activityMemberDeviceIds(activity));
+    const memberSet = new Set(activityMemberDeviceIds(activity, bundle));
     for (const id of extraMemberIds) {
       const extraId = Number(id || 0);
       if (extraId > 0 && extraId < ACTIVITY_ENTITY_ID_MIN && extraId !== selfId) memberSet.add(extraId);
@@ -18586,7 +18690,7 @@ function findBundleActivity(bundle, activityId) {
 function activityMemberViews(bundle, activityId) {
   const activity = findBundleActivity(bundle, activityId);
   if (!bundle || !activity) return [];
-  const members = activityMemberDeviceIds(activity);
+  const members = activityMemberDeviceIds(activity, bundle);
   const memberSet = new Set(members);
   const macroFor = (buttonId) => (activity.macros ?? []).find((macro) => Number(macro?.button_id || 0) === buttonId);
   const powerOn = macroFor(POWER_ON_MACRO_BUTTON_ID);
@@ -18632,7 +18736,7 @@ function activityMemberViews(bundle, activityId) {
 function activityAddableDevices(bundle, activityId) {
   const activity = findBundleActivity(bundle, activityId);
   if (!bundle || !activity) return [];
-  const members = new Set(activityMemberDeviceIds(activity));
+  const members = new Set(activityMemberDeviceIds(activity, bundle));
   return bundleDeviceOptions(bundle).filter(
     (option) => !members.has(option.id)
   );
@@ -18643,7 +18747,7 @@ function addActivityMemberDevice(bundle, activityId, deviceId) {
   if (dId <= 0 || dId === aId || !findDevice(bundle, dId)) return bundle;
   const activity = findBundleActivity(bundle, aId);
   if (!activity) return bundle;
-  if (activityMemberDeviceIds(activity).includes(dId)) return bundle;
+  if (activityMemberDeviceIds(activity, bundle).includes(dId)) return bundle;
   return reconcileActivityPowerMacros(bundle, aId, [dId]);
 }
 function removeActivityMemberDevice(bundle, activityId, deviceId) {
@@ -18700,6 +18804,21 @@ function deviceInputEntries(bundle, deviceId) {
     ordinal: inputEntryOrdinal(entry),
     name: String(entry?.name || entry?.label || "").trim()
   })).filter((entry) => entry.commandId > 0).sort((left, right) => left.ordinal - right.ordinal);
+}
+function deviceInputChoices(bundle, deviceId) {
+  const commands = deviceCommandItems(bundle, deviceId);
+  const byId = new Map(commands.map((command) => [command.commandId, command]));
+  const inputs = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const input of deviceInputEntries(bundle, deviceId)) {
+    if (seen.has(input.commandId)) continue;
+    seen.add(input.commandId);
+    const command = byId.get(input.commandId);
+    const commandLabel = command?.label ?? "";
+    const label = !input.name ? commandLabel || TOOLS_CARD_STRINGS.common.inputFallback(input.ordinal) : !commandLabel || input.name === commandLabel ? input.name : `${input.name} (${commandLabel})`;
+    inputs.push({ deviceId: Number(deviceId), commandId: input.commandId, label });
+  }
+  return { inputs, others: commands.filter((command) => !seen.has(command.commandId)) };
 }
 function ensureDeviceInput(bundle, deviceId, commandId) {
   const dId = Number(deviceId);
@@ -19853,28 +19972,6 @@ function rebaseBundle(base, mine, theirs) {
     if (value !== void 0) out[key] = value;
   }
   return { bundle: out, overlap: overlap.hit };
-}
-
-// custom_components/sofabaton_x1s/www/src/shared/hub-rules.ts
-var IP_HEAD_DEVICE_CLASSES = /* @__PURE__ */ new Set(["wifi_hue", "wifi_roku", "wifi_sonos"]);
-var IPV4_PATTERN = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
-function byteToSeconds(byteValue) {
-  return (Number(byteValue) * 0.5).toFixed(1).replace(/\.0$/, "");
-}
-function secondsToByte(value) {
-  const seconds = parseFloat(String(value));
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-  return Math.min(255, Math.max(0, Math.round(seconds * 2)));
-}
-function buttonTakeover(held, taking) {
-  const wanted = new Set(taking.map(String));
-  const shared = held.activities.filter((id) => wanted.has(String(id)));
-  if (!shared.length) return null;
-  return { shared, whole: held.favorite || shared.length === held.activities.length };
-}
-function hubSupportsPowerInput(hubVersion) {
-  const version = String(hubVersion ?? "").toUpperCase();
-  return !(version.includes("X1") && !version.includes("X1S"));
 }
 
 // server-panel/src/views/entity-editor-state.ts
@@ -21163,8 +21260,17 @@ function entityColor(hubVersion, colorId) {
   return entityColorsSupported(hubVersion) ? entityColorHex(colorId) : null;
 }
 
+// remote-card/src/entity-icons/matter-icon.ts
+var MATTER_ICON_PATH = "M8.925 9.888Q7.5 9.275 6.4 8.2l1.8-1.075q.6.5 1.3.825t1.5.45V3.1l1-.6l1 .6v5.3q.8-.125 1.5-.45t1.3-.825L17.6 8.2q-1.1 1.075-2.525 1.688T12 10.5t-3.075-.612m1.85 9.987l-1.85-.975q.05-.225.063-.45T9 18q0-.575-.1-1.137T8.6 15.8l-4.575 2.75L3 18v-1.175L7.55 14.1q-.5-.575-1.15-1.025T5 12.35v-2.1q2.6.675 4.3 2.813T11 18q0 .5-.05.963t-.175.912m2.45 0q-.125-.45-.175-.913T13 18q0-2.8 1.7-4.937T19 10.25v2.1q-.75.275-1.4.725T16.45 14.1L21 16.825V18l-1.025.55L15.4 15.8q-.2.5-.3 1.063T15 18q0 .225.013.45t.062.45z";
+function isMatterClass(deviceClass) {
+  return String(deviceClass ?? "").trim().toLowerCase() === "matter";
+}
+
 // remote-card/src/entity-icons/entity-tile.ts
-function entityTile(hubVersion, icon8, colorId) {
+function entityTile(hubVersion, icon8, colorId, deviceClass) {
+  if (isMatterClass(deviceClass) && iconHubLine(hubVersion)) {
+    return { path: MATTER_ICON_PATH, color: entityColor(hubVersion, colorId), name: "Matter" };
+  }
   if (typeof icon8 !== "number") return null;
   const path = entityIconPath(hubVersion, icon8);
   if (!path) return null;
@@ -21174,9 +21280,11 @@ var BADGE_IR = { icon: "mdi:led-outline", path: mdiLedOutline, nudge: [0, -2.5] 
 var BADGE_BLUETOOTH = { icon: "mdi:bluetooth", path: mdiBluetooth, nudge: [0.65, 0] };
 var BADGE_WIFI = { icon: "mdi:wifi", path: mdiWifi, nudge: [0, 0] };
 var BADGE_RF = { icon: "mdi:radio-tower", path: mdiRadioTower, nudge: [0, 0] };
+var BADGE_MATTER = { icon: "matter", path: MATTER_ICON_PATH, nudge: [0, 0] };
 function entityTileBadge(deviceClass) {
   const cls = String(deviceClass ?? "").toLowerCase();
   if (cls === "ir") return BADGE_IR;
+  if (isMatterClass(cls)) return BADGE_MATTER;
   if (cls.includes("bluetooth")) return BADGE_BLUETOOTH;
   if (cls.includes("wifi")) return BADGE_WIFI;
   if (cls.startsWith("rf")) return BADGE_RF;
@@ -22155,6 +22263,9 @@ function renderPanelIrPill(params) {
 var S4 = TOOLS_CARD_STRINGS.cache;
 var CATALOG_VIEW_TAG = "sb-panel-catalog";
 var REFRESH_ALL_KEY = "all";
+function isHubOwnedEntry(e6) {
+  return e6.kind === "device" && isHubOwnedDeviceClass(e6.device?.device_class);
+}
 function workingOrder(rows, ids) {
   return [
     ...ids.map((id) => rows.find((row) => row.id === id)).filter((row) => Boolean(row)),
@@ -22236,6 +22347,8 @@ function deviceClassIconPath(deviceClass) {
     case "wifi_ip":
     case "wifi_sonos":
       return mdiWifi;
+    case "matter":
+      return MATTER_ICON_PATH;
     default:
       return mdiRadioTower;
   }
@@ -22583,7 +22696,7 @@ var SbPanelCatalog = class extends i4 {
     if (this._locked) return;
     this._open = null;
     this._detailNotice = null;
-    this._reorder = { kind, ids: this._entries.filter((e6) => e6.kind === kind).map((e6) => e6.id), syncing: false, error: null };
+    this._reorder = { kind, ids: this._entries.filter((e6) => e6.kind === kind && !isHubOwnedEntry(e6)).map((e6) => e6.id), syncing: false, error: null };
   }
   _moveReorder(from, to) {
     const reorder = this._reorder;
@@ -22609,7 +22722,7 @@ var SbPanelCatalog = class extends i4 {
     const kind = this.kind ?? "activity";
     const listed = this._entries.filter((e6) => e6.kind === kind);
     const reordering = this._reorder?.kind === kind;
-    const rows = reordering ? workingOrder(listed, this._reorder.ids) : listed;
+    const rows = reordering ? workingOrder(listed.filter((e6) => !isHubOwnedEntry(e6)), this._reorder.ids) : listed;
     const snap = this._snapshot;
     const locked = this._locked;
     const allSpinning = this._refresh?.key === REFRESH_ALL_KEY;
@@ -22699,7 +22812,7 @@ var SbPanelCatalog = class extends i4 {
    *  corner badge on devices); the card's glyph before that. */
   _renderEntryIcon(e6) {
     const row = e6.kind === "device" ? e6.device : e6.activity;
-    const tile = entityTile(this._hubVersion, row?.icon, row?.color_id);
+    const tile = entityTile(this._hubVersion, row?.icon, row?.color_id, e6.kind === "device" ? e6.device?.device_class : void 0);
     if (tile) {
       return b2`<span class="entity-name-icon entity-name-icon--tile">${renderEntityTile(tile, { badge: e6.kind === "device" ? entityTileBadge(e6.device?.device_class) : null })}</span>`;
     }
@@ -23007,10 +23120,8 @@ function overlayMenuPosition(anchor, align) {
   const horizontal = align === "end" !== Boolean(anchor.rtl) ? `right: ${Math.round(frame.right - rect.right)}px; left: auto;` : `left: ${Math.round(rect.left - frame.left)}px; right: auto;`;
   return `position: fixed; ${vertical} ${horizontal}`;
 }
-function menuAnchorRect(event) {
-  const target = event.currentTarget;
-  if (!(target instanceof HTMLElement)) return null;
-  return { rect: target.getBoundingClientRect(), frame: fixedFrameBox(target), rtl: isRtl(target) };
+function menuAnchorOf(trigger) {
+  return { rect: trigger.getBoundingClientRect(), frame: fixedFrameBox(trigger), rtl: isRtl(trigger) };
 }
 function anchoredListPosition(trigger, menu = null) {
   return anchoredListStyle(
@@ -23019,6 +23130,87 @@ function anchoredListPosition(trigger, menu = null) {
     menu?.within?.getBoundingClientRect() ?? null,
     menu ? { minWidth: menu.minWidth, rtl: isRtl(trigger), maxHeight: menu.maxHeight, widthOnly: menu.widthOnly } : null
   );
+}
+function pillPopoverOptions(trigger) {
+  return { minWidth: 320, maxHeight: 560, within: trigger.closest(".detail-view"), widthOnly: true };
+}
+var boxKey = (box) => box ? `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.width)},${Math.round(box.height)}` : "-";
+var TriggerFollower = class {
+  constructor(_opts) {
+    this._opts = _opts;
+    this._trigger = null;
+    this._frame = null;
+    this._key = "";
+    this._tick = () => {
+      this._frame = null;
+      if (!this._trigger) return;
+      if (!this._trigger.isConnected) this._trigger = this._opts.find?.() ?? this._trigger;
+      const trigger = this._trigger;
+      if (trigger.isConnected && trigger.getClientRects().length) {
+        const key = this._keyOf(trigger);
+        if (key !== this._key) {
+          this._key = key;
+          const placement = this._opts.measure(trigger);
+          const last = this._placement;
+          if (!(this._opts.same ? this._opts.same(placement, last) : placement === last)) {
+            this._placement = placement;
+            this._opts.apply(placement);
+          }
+        }
+      }
+      if (this._trigger) this._schedule();
+    };
+  }
+  get following() {
+    return this._trigger !== null;
+  }
+  /** Measure the placement for `trigger` and follow it from here on. */
+  start(trigger) {
+    this.stop();
+    this._trigger = trigger;
+    this._key = this._keyOf(trigger);
+    const placement = this._opts.measure(trigger);
+    this._placement = placement;
+    this._schedule();
+    return placement;
+  }
+  stop() {
+    this._trigger = null;
+    this._placement = void 0;
+    if (this._frame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._frame);
+    this._frame = null;
+  }
+  _keyOf(trigger) {
+    const within = this._opts.within?.(trigger);
+    return `${boxKey(trigger.getBoundingClientRect())}|${boxKey(within?.getBoundingClientRect())}|${window.innerWidth}x${window.innerHeight}`;
+  }
+  _schedule() {
+    if (typeof requestAnimationFrame !== "function") return;
+    this._frame = requestAnimationFrame(this._tick);
+  }
+};
+var AnchoredListFollower = class extends TriggerFollower {
+  /**
+   * `options` is anchoredListPosition's for the trigger (null: as wide as
+   * the trigger); `apply` stores a re-measured style; `find` gives the
+   * trigger again when a render replaced it.
+   */
+  constructor(options, apply, find) {
+    super({
+      measure: (trigger) => anchoredListPosition(trigger, options(trigger)),
+      within: (trigger) => options(trigger)?.within,
+      apply,
+      find
+    });
+  }
+};
+function followMenuAnchor(align, apply, find) {
+  return new TriggerFollower({
+    measure: menuAnchorOf,
+    apply,
+    find,
+    same: (a4, b3) => overlayMenuPosition(a4, align) === overlayMenuPosition(b3, align)
+  });
 }
 function anchoredListStyle(anchor, bounds, inner, menu) {
   const room = inner ?? bounds;
@@ -24101,6 +24293,31 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       (from, to) => this._macroEditor ? this._moveStep(from, to - from) : this._moveShortcut(from, to - from),
       () => this._stickyOffset()
     );
+    /** Keep the open role menu, macro picker and "Copy shortcuts from" menu on their trigger when the page moves underneath. */
+    this._roleAnchor = followMenuAnchor(
+      "end",
+      (anchor) => {
+        if (!this._roleMenu) return this._roleAnchor.stop();
+        this._roleMenu = { ...this._roleMenu, anchor };
+      },
+      () => this.renderRoot.querySelector('.role-menu-anchor[data-open="true"] .role-trigger')
+    );
+    this._pickerAnchor = new AnchoredListFollower(
+      () => null,
+      (style) => {
+        if (!this._macroPicker) return this._pickerAnchor.stop();
+        this._macroPicker = { ...this._macroPicker, style };
+      },
+      () => this._macroPicker ? this.renderRoot.querySelector(`#${this._macroPicker.id}`) : null
+    );
+    this._copyAnchor = new AnchoredListFollower(
+      () => ({ minWidth: 260, within: this }),
+      (style) => {
+        if (this._shortcutCopyMenu === null) return this._copyAnchor.stop();
+        this._shortcutCopyMenu = style;
+      },
+      () => this.renderRoot.querySelector("#copy-shortcuts")
+    );
     /** The role menus are fixed to the viewport, so a scroll closes them (the card's rule). */
     this._onWindowScroll = () => {
       if (this._roleMenu) this._roleMenu = null;
@@ -24379,6 +24596,15 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     super.disconnectedCallback();
     this._sorter.cancel();
     window.removeEventListener("scroll", this._onWindowScroll);
+    this._roleAnchor.stop();
+    this._pickerAnchor.stop();
+    this._copyAnchor.stop();
+  }
+  updated(changed) {
+    super.updated(changed);
+    if (!this._roleMenu && this._roleAnchor.following) this._roleAnchor.stop();
+    if (!this._macroPicker && this._pickerAnchor.following) this._pickerAnchor.stop();
+    if (this._shortcutCopyMenu === null && this._copyAnchor.following) this._copyAnchor.stop();
   }
   _resetView() {
     this._rename = null;
@@ -24421,12 +24647,16 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
   _pickable(option) {
     return !WIFI_EVENTS_ENABLED || option.id !== this._callbackDeviceId;
   }
+  /** The hub's own Matter device is never offered in an activity (as in the vendor app). */
+  _activityDevice(option) {
+    return this._pickable(option) && !isHubOwnedDeviceClass(bundleDeviceClass(this._working, option.id));
+  }
   _deviceOptions() {
-    return bundleDeviceOptions(this._working).filter((option) => this._pickable(option));
+    return bundleDeviceOptions(this._working).filter((option) => this._activityDevice(option));
   }
   _addableMembers() {
     if (!this._working || this.activityId == null) return [];
-    return activityAddableDevices(this._working, this.activityId).filter((option) => this._pickable(option));
+    return activityAddableDevices(this._working, this.activityId).filter((option) => this._activityDevice(option));
   }
   _macroOptions() {
     if (!this._working || this.activityId == null) return [];
@@ -24573,6 +24803,13 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
   _commandOptions(deviceId) {
     if (deviceId == null || !this._working) return [];
     return deviceCommandItems(this._working, deviceId).map((command) => ({ value: command.commandId, label: command.label }));
+  }
+  /** The "Set input" choices: the configured inputs under their hub (user-renamed) names, then every other command. */
+  _inputOptions(deviceId) {
+    if (deviceId == null || !this._working) return { inputs: [], others: [] };
+    const choices = deviceInputChoices(this._working, deviceId);
+    const toOption = (command) => ({ value: command.commandId, label: command.label });
+    return { inputs: choices.inputs.map(toOption), others: choices.others.map(toOption) };
   }
   _openEditBinding(buttonId) {
     this._macroPicker = null;
@@ -24773,7 +25010,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
         return;
       }
       const root = this.renderRoot;
-      this._shortcutCopyMenu = anchoredListPosition(event.currentTarget, { minWidth: 260, within: this });
+      this._shortcutCopyMenu = this._copyAnchor.start(event.currentTarget);
       requestAnimationFrame(() => root.querySelector(".shortcut-copy .macro-picker-option:not(:disabled)")?.focus());
     }}>${icon4(mdiContentCopy)}<span>${B2.copyShortcutsButton}</span></button>
         ${open ? b2`<button class="macro-picker-backdrop" type="button" tabindex="-1" aria-hidden="true" @click=${this._closeShortcutCopyMenu} @wheel=${(event) => event.preventDefault()}></button>
@@ -24797,7 +25034,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       this._macroPicker = null;
       return;
     }
-    this._macroPicker = { id, style: anchoredListPosition(trigger) };
+    this._macroPicker = { id, style: this._pickerAnchor.start(trigger) };
     const root = this.renderRoot;
     requestAnimationFrame(() => (root.querySelector('.macro-picker-option[aria-selected="true"]') ?? root.querySelector(".macro-picker-option"))?.focus());
   }
@@ -25000,7 +25237,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
           <span class="member-add role-menu-anchor" data-open=${open ? "true" : "false"}>
             <button class="role-trigger" type="button" data-state=${role.state} aria-haspopup="listbox" aria-expanded=${open ? "true" : "false"} aria-label=${B2.roleMenuAria(label)}
               @click=${(event) => {
-      this._roleMenu = open ? null : { group: role.group, anchor: menuAnchorRect(event) };
+      this._roleMenu = open ? null : { group: role.group, anchor: this._roleAnchor.start(event.currentTarget) };
     }}>
               <span>${roleTriggerLabel(role)}</span>${icon4(mdiChevronDown)}
             </button>
@@ -25351,7 +25588,9 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     const isEdit = dialog.editIndex !== null;
     const isInput = dialog.kind === "input";
     const isWifiEvent = dialog.kind === "wifi_event";
-    const commands = this._commandOptions(dialog.deviceId);
+    const commands = isInput ? [] : this._commandOptions(dialog.deviceId);
+    const inputChoices = isInput ? this._inputOptions(dialog.deviceId) : { inputs: [], others: [] };
+    const inputOption = (command) => b2`<option value=${command.value} ?selected=${command.value === dialog.commandId}>${command.label}</option>`;
     const canSave = isInput || (isWifiEvent ? dialog.slot != null : dialog.commandId != null && dialog.deviceId != null);
     const title = isInput ? B2.inputStepTitle : isEdit ? B2.stepDialogEditTitle : B2.stepDialogAddTitle;
     const body = isInput ? b2`<div class="decoded-field">
@@ -25361,7 +25600,8 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       set({ commandId: raw === "" ? null : Number(raw) });
     }}>
             <option value="" ?selected=${dialog.commandId == null}>${B2.inputStepNone}</option>
-            ${commands.map((command) => b2`<option value=${command.value} ?selected=${command.value === dialog.commandId}>${command.label}</option>`)}
+            ${inputChoices.inputs.length ? b2`<optgroup label=${B2.inputStepGroupInputs}>${inputChoices.inputs.map(inputOption)}</optgroup>
+                  ${inputChoices.others.length ? b2`<optgroup label=${B2.inputStepGroupOthers}>${inputChoices.others.map(inputOption)}</optgroup>` : A}` : inputChoices.others.map(inputOption)}
           </select>
         </div>` : b2`
           ${this._wifiEventsAvailable ? this._kindSegments("sb-step-kind", isWifiEvent ? "wifi_event" : "command", ["command", "wifi_event"], (kind) => set(kind === "wifi_event" ? { kind, slot: this._wifiSlots[0]?.slot ?? null } : { kind: "command" })) : A}
@@ -25411,6 +25651,11 @@ var A3 = TOOLS_CARD_STRINGS.activities;
 var C4 = TOOLS_CARD_STRINGS.common;
 var S5 = {
   crumbDevices: B3.crumbDevices,
+  hubOwnedTitle: B3.hubOwnedTitle,
+  hubOwnedIntro: B3.hubOwnedIntro,
+  hubOwnedBody: B3.hubOwnedBody,
+  matterCommandsHelp: B3.matterCommandsHelp,
+  matterButtonNameTaken: B3.matterButtonNameTaken,
   renameDevice: B3.renameDevice,
   deleteDeviceAria: B3.deleteDeviceAria,
   syncToHub: TOOLS_CARD_STRINGS.wifiCommands.actionButtonSyncToHub,
@@ -25577,6 +25822,15 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     /** The IR pill's dropdown: open, where, the read running, a refused read's line. */
     this._irOpen = false;
     this._irStyle = "";
+    /** Keeps the open IR dropdown on its pill when the page moves underneath. */
+    this._irAnchor = new AnchoredListFollower(
+      pillPopoverOptions,
+      (style) => {
+        this._irStyle = style;
+        this.requestUpdate();
+      },
+      () => this.renderRoot.querySelector("#editor-ir-pill")
+    );
     this._irChecking = false;
     this._irError = null;
     this._irEscapeBound = false;
@@ -25605,13 +25859,14 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
         this._closeIr();
         return;
       }
-      this._irStyle = anchoredListPosition(trigger, { minWidth: 320, maxHeight: 560, within: trigger.closest(".detail-view"), widthOnly: true });
+      this._irStyle = this._irAnchor.start(trigger);
       this._irOpen = true;
       this._irListen(true);
       void this._readIr();
     };
     this._closeIr = () => {
       this._irListen(false);
+      this._irAnchor.stop();
       if (!this._irOpen) return;
       this._irOpen = false;
       void this.updateComplete.then(() => this.renderRoot.querySelector("#editor-ir-pill")?.focus());
@@ -25688,7 +25943,14 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
           icon: picked.icon != null && picked.icon !== base.icon ? picked.icon : null,
           colorId: picked.colorId != null && picked.colorId !== base.colorId ? picked.colorId : null
         }));
-      } else this._commit(renameBundleDeviceCommand(this._working, deviceId, dialog.target.commandId, next));
+      } else {
+        const commandId = dialog.target.commandId;
+        if (this._hubOwned && deviceCommandItems(this._working, deviceId).some((item) => item.commandId !== commandId && item.label.trim() === next.trim())) {
+          this._rename = { ...dialog, error: S5.matterButtonNameTaken };
+          return;
+        }
+        this._commit(renameBundleDeviceCommand(this._working, deviceId, commandId, next));
+      }
       this._rename = null;
     };
     // -- delete confirm ---------------------------------------------------------------------------------------
@@ -25764,6 +26026,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     this._clearSectionScroll();
     this._irOpen = false;
     this._irListen(false);
+    this._irAnchor.stop();
   }
   _resetView() {
     this._clearSectionScroll();
@@ -25780,6 +26043,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     this._activeSection = "power";
     this._irOpen = false;
     this._irListen(false);
+    this._irAnchor.stop();
     this._irChecking = false;
     this._irError = null;
   }
@@ -26064,6 +26328,12 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   _sectionItems() {
     const deviceClass = this.deviceId != null ? bundleDeviceClass(this._working, this.deviceId) ?? "" : "";
     const hasNetwork = IP_HEAD_DEVICE_CLASSES.has(deviceClass);
+    if (this._hubOwned) {
+      return [
+        { id: "commands", icon: mdiFormatListBulleted, label: S5.detailCommands },
+        { id: "bindings", icon: mdiGestureTapButton, label: S5.detailButtons }
+      ];
+    }
     return [
       { id: "power", icon: mdiPowerPlugOutline, label: S5.detailPower },
       ...hasNetwork ? [{ id: "network", icon: mdiLanConnect, label: S5.detailNetwork }] : [],
@@ -26111,6 +26381,10 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   // -- classification -----------------------------------------------------------------------------------
   get _brand() {
     return this.deviceId != null ? bundleDeviceBrand(this._working, this.deviceId) : "";
+  }
+  /** The hub's own device (the X2's Matter device): read-only here, as in the card. */
+  get _hubOwned() {
+    return isHubOwnedDeviceClass(this._deviceClass);
   }
   /** A Wifi Commands device deployed by Home Assistant: editable with a warning (plan decision 11). */
   get _managedByHa() {
@@ -26333,6 +26607,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   }
   _renderEditor() {
     const deviceId = this.deviceId;
+    const hubOwned = this._hubOwned;
     const sections = this._sectionItems();
     const dirty = this._dirty;
     const callback = this._isCallbackDevice;
@@ -26344,7 +26619,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             <div class="detail-title-row">
               <div class="detail-title-main">
                 <button class="back-btn" id="editor-back" type="button" aria-label=${S5.back} @click=${this._requestClose}>${icon4(mdiArrowLeft)}</button>
-                ${callback ? A : this._renderHeaderEdit()}
+                ${callback || hubOwned ? A : this._renderHeaderEdit()}
                 <div class="detail-title-stack">
                   <div class="detail-title" id="editor-title">${this._title}</div>
                   <div class="detail-title-meta">
@@ -26363,10 +26638,14 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             ${this._renderEditorBanners()}
             ${this._managedByHa ? b2`<div class="notice-banner" id="editor-managed-warning">${icon4(mdiWifiCog)}<span>${S5.managedWifiWarning}</span></div>` : A}
             ${callback ? b2`<div class="notice-banner notice-banner--info" id="editor-callback-note">${icon4(mdiInformationOutline)}<span>${this._isServerWifiDevice ? S5.serverWifiDeviceNote : S5.callbackDeviceNote}</span></div>` : A}
-            ${this._renderPowerSection(deviceId)}
-            ${this._renderNetworkSection(deviceId)}
-            ${this._renderCommandsSection(deviceId)}
-            ${this._renderBindingsSection(deviceId)}
+            ${hubOwned ? b2`<div class="notice-banner notice-banner--info" id="editor-hub-owned-note">${icon4(MATTER_ICON_PATH)}<span><strong>${S5.hubOwnedTitle}</strong> ${S5.hubOwnedIntro} ${S5.hubOwnedBody}</span></div>
+                ${this._renderCommandsSection(deviceId)}
+                ${this._renderBindingsSection(deviceId)}` : b2`
+                ${this._renderPowerSection(deviceId)}
+                ${this._renderNetworkSection(deviceId)}
+                ${this._renderCommandsSection(deviceId)}
+                ${this._renderBindingsSection(deviceId)}
+              `}
           </div>
         </div>
         ${this._renderRenameDialog()}
@@ -26449,12 +26728,13 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     const items = deviceCommandItems(this._working, deviceId);
     const element = this._workingElement;
     const callback = this._isCallbackDevice;
+    const nameOnly = this._hubOwned;
     const pendingAdd = (commandId) => Boolean((element?.commands ?? []).find((row) => Number(row?.command_id) === commandId)?.restore_data?.new);
     return b2`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
-          <div class="quick-access-head-main"><div class="quick-access-title">${S5.detailCommands}</div><div class="quick-access-sub">${this._offline ? S5.commandsBackupHelp : S5.commandsLiveHelp}</div></div>
-          ${callback || this._offline ? A : b2`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon4(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S5.addCommand}</span></button></div>`}
+          <div class="quick-access-head-main"><div class="quick-access-title">${S5.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S5.matterCommandsHelp : this._offline ? S5.commandsBackupHelp : S5.commandsLiveHelp}</div></div>
+          ${callback || this._offline || nameOnly ? A : b2`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon4(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S5.addCommand}</span></button></div>`}
         </div>
         ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">
               ${items.map((item) => b2`<div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
@@ -26465,8 +26745,8 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                   </div>
                   <div class="quick-access-actions">
                     ${callback ? A : b2`<button class="icon-btn command-rename" type="button" aria-label=${S5.renameCommandAria} title=${S5.renameCommandAria} @click=${() => this._openRename({ kind: "command", commandId: item.commandId })}>${icon4(mdiPencil)}</button>
-                          ${pendingAdd(item.commandId) || this._offline && !this._commandHasEditablePayload(item.commandId) ? A : b2`<button class="icon-btn command-payload ${this._payloadFetching === item.commandId ? "is-fetching" : ""}" type="button" aria-label=${S5.editPayloadAria} title=${S5.fetchEditCommandAria} ?disabled=${this._payloadFetching != null} @click=${() => void this._fetchAndEditPayload(item.commandId)}>${icon4(this._payloadFetching === item.commandId ? mdiLoading : mdiCodeBraces, this._payloadFetching === item.commandId ? "sb-spin" : "")}</button>`}
-                          ${isLongRecord(this._pairedRecords ? this._baselineEntity : null, item.commandId) ? A : b2`<button class="icon-btn icon-btn--danger command-delete" type="button" aria-label=${S5.deleteCommandAria} title=${S5.deleteCommandAria} @click=${() => this._openDeleteConfirm({ kind: "command", deviceId, commandId: item.commandId }, item.label)}>${icon4(mdiTrashCanOutline)}</button>`}`}
+                          ${nameOnly || pendingAdd(item.commandId) || this._offline && !this._commandHasEditablePayload(item.commandId) ? A : b2`<button class="icon-btn command-payload ${this._payloadFetching === item.commandId ? "is-fetching" : ""}" type="button" aria-label=${S5.editPayloadAria} title=${S5.fetchEditCommandAria} ?disabled=${this._payloadFetching != null} @click=${() => void this._fetchAndEditPayload(item.commandId)}>${icon4(this._payloadFetching === item.commandId ? mdiLoading : mdiCodeBraces, this._payloadFetching === item.commandId ? "sb-spin" : "")}</button>`}
+                          ${nameOnly || isLongRecord(this._pairedRecords ? this._baselineEntity : null, item.commandId) ? A : b2`<button class="icon-btn icon-btn--danger command-delete" type="button" aria-label=${S5.deleteCommandAria} title=${S5.deleteCommandAria} @click=${() => this._openDeleteConfirm({ kind: "command", deviceId, commandId: item.commandId }, item.label)}>${icon4(mdiTrashCanOutline)}</button>`}`}
                   </div>
                 </div>
               </div>`)}
@@ -27617,6 +27897,1931 @@ SbPanelEvents.styles = [
 ];
 function defineEventsView() {
   if (!customElements.get(EVENTS_VIEW_TAG)) customElements.define(EVENTS_VIEW_TAG, SbPanelEvents);
+}
+
+// node_modules/qrcode-generator/dist/qrcode.mjs
+var qrcode = function(typeNumber, errorCorrectionLevel) {
+  const PAD0 = 236;
+  const PAD1 = 17;
+  let _typeNumber = typeNumber;
+  const _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+  let _modules = null;
+  let _moduleCount = 0;
+  let _dataCache = null;
+  const _dataList = [];
+  const _this = {};
+  const makeImpl = function(test, maskPattern) {
+    _moduleCount = _typeNumber * 4 + 17;
+    _modules = (function(moduleCount) {
+      const modules = new Array(moduleCount);
+      for (let row = 0; row < moduleCount; row += 1) {
+        modules[row] = new Array(moduleCount);
+        for (let col = 0; col < moduleCount; col += 1) {
+          modules[row][col] = null;
+        }
+      }
+      return modules;
+    })(_moduleCount);
+    setupPositionProbePattern(0, 0);
+    setupPositionProbePattern(_moduleCount - 7, 0);
+    setupPositionProbePattern(0, _moduleCount - 7);
+    setupPositionAdjustPattern();
+    setupTimingPattern();
+    setupTypeInfo(test, maskPattern);
+    if (_typeNumber >= 7) {
+      setupTypeNumber(test);
+    }
+    if (_dataCache == null) {
+      _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+    }
+    mapData(_dataCache, maskPattern);
+  };
+  const setupPositionProbePattern = function(row, col) {
+    for (let r6 = -1; r6 <= 7; r6 += 1) {
+      if (row + r6 <= -1 || _moduleCount <= row + r6) continue;
+      for (let c7 = -1; c7 <= 7; c7 += 1) {
+        if (col + c7 <= -1 || _moduleCount <= col + c7) continue;
+        if (0 <= r6 && r6 <= 6 && (c7 == 0 || c7 == 6) || 0 <= c7 && c7 <= 6 && (r6 == 0 || r6 == 6) || 2 <= r6 && r6 <= 4 && 2 <= c7 && c7 <= 4) {
+          _modules[row + r6][col + c7] = true;
+        } else {
+          _modules[row + r6][col + c7] = false;
+        }
+      }
+    }
+  };
+  const getBestMaskPattern = function() {
+    let minLostPoint = 0;
+    let pattern = 0;
+    for (let i8 = 0; i8 < 8; i8 += 1) {
+      makeImpl(true, i8);
+      const lostPoint = QRUtil.getLostPoint(_this);
+      if (i8 == 0 || minLostPoint > lostPoint) {
+        minLostPoint = lostPoint;
+        pattern = i8;
+      }
+    }
+    return pattern;
+  };
+  const setupTimingPattern = function() {
+    for (let r6 = 8; r6 < _moduleCount - 8; r6 += 1) {
+      if (_modules[r6][6] != null) {
+        continue;
+      }
+      _modules[r6][6] = r6 % 2 == 0;
+    }
+    for (let c7 = 8; c7 < _moduleCount - 8; c7 += 1) {
+      if (_modules[6][c7] != null) {
+        continue;
+      }
+      _modules[6][c7] = c7 % 2 == 0;
+    }
+  };
+  const setupPositionAdjustPattern = function() {
+    const pos = QRUtil.getPatternPosition(_typeNumber);
+    for (let i8 = 0; i8 < pos.length; i8 += 1) {
+      for (let j3 = 0; j3 < pos.length; j3 += 1) {
+        const row = pos[i8];
+        const col = pos[j3];
+        if (_modules[row][col] != null) {
+          continue;
+        }
+        for (let r6 = -2; r6 <= 2; r6 += 1) {
+          for (let c7 = -2; c7 <= 2; c7 += 1) {
+            if (r6 == -2 || r6 == 2 || c7 == -2 || c7 == 2 || r6 == 0 && c7 == 0) {
+              _modules[row + r6][col + c7] = true;
+            } else {
+              _modules[row + r6][col + c7] = false;
+            }
+          }
+        }
+      }
+    }
+  };
+  const setupTypeNumber = function(test) {
+    const bits = QRUtil.getBCHTypeNumber(_typeNumber);
+    for (let i8 = 0; i8 < 18; i8 += 1) {
+      const mod = !test && (bits >> i8 & 1) == 1;
+      _modules[Math.floor(i8 / 3)][i8 % 3 + _moduleCount - 8 - 3] = mod;
+    }
+    for (let i8 = 0; i8 < 18; i8 += 1) {
+      const mod = !test && (bits >> i8 & 1) == 1;
+      _modules[i8 % 3 + _moduleCount - 8 - 3][Math.floor(i8 / 3)] = mod;
+    }
+  };
+  const setupTypeInfo = function(test, maskPattern) {
+    const data = _errorCorrectionLevel << 3 | maskPattern;
+    const bits = QRUtil.getBCHTypeInfo(data);
+    for (let i8 = 0; i8 < 15; i8 += 1) {
+      const mod = !test && (bits >> i8 & 1) == 1;
+      if (i8 < 6) {
+        _modules[i8][8] = mod;
+      } else if (i8 < 8) {
+        _modules[i8 + 1][8] = mod;
+      } else {
+        _modules[_moduleCount - 15 + i8][8] = mod;
+      }
+    }
+    for (let i8 = 0; i8 < 15; i8 += 1) {
+      const mod = !test && (bits >> i8 & 1) == 1;
+      if (i8 < 8) {
+        _modules[8][_moduleCount - i8 - 1] = mod;
+      } else if (i8 < 9) {
+        _modules[8][15 - i8 - 1 + 1] = mod;
+      } else {
+        _modules[8][15 - i8 - 1] = mod;
+      }
+    }
+    _modules[_moduleCount - 8][8] = !test;
+  };
+  const mapData = function(data, maskPattern) {
+    let inc = -1;
+    let row = _moduleCount - 1;
+    let bitIndex = 7;
+    let byteIndex = 0;
+    const maskFunc = QRUtil.getMaskFunction(maskPattern);
+    for (let col = _moduleCount - 1; col > 0; col -= 2) {
+      if (col == 6) col -= 1;
+      while (true) {
+        for (let c7 = 0; c7 < 2; c7 += 1) {
+          if (_modules[row][col - c7] == null) {
+            let dark = false;
+            if (byteIndex < data.length) {
+              dark = (data[byteIndex] >>> bitIndex & 1) == 1;
+            }
+            const mask = maskFunc(row, col - c7);
+            if (mask) {
+              dark = !dark;
+            }
+            _modules[row][col - c7] = dark;
+            bitIndex -= 1;
+            if (bitIndex == -1) {
+              byteIndex += 1;
+              bitIndex = 7;
+            }
+          }
+        }
+        row += inc;
+        if (row < 0 || _moduleCount <= row) {
+          row -= inc;
+          inc = -inc;
+          break;
+        }
+      }
+    }
+  };
+  const createBytes = function(buffer, rsBlocks) {
+    let offset = 0;
+    let maxDcCount = 0;
+    let maxEcCount = 0;
+    const dcdata = new Array(rsBlocks.length);
+    const ecdata = new Array(rsBlocks.length);
+    for (let r6 = 0; r6 < rsBlocks.length; r6 += 1) {
+      const dcCount = rsBlocks[r6].dataCount;
+      const ecCount = rsBlocks[r6].totalCount - dcCount;
+      maxDcCount = Math.max(maxDcCount, dcCount);
+      maxEcCount = Math.max(maxEcCount, ecCount);
+      dcdata[r6] = new Array(dcCount);
+      for (let i8 = 0; i8 < dcdata[r6].length; i8 += 1) {
+        dcdata[r6][i8] = 255 & buffer.getBuffer()[i8 + offset];
+      }
+      offset += dcCount;
+      const rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+      const rawPoly = qrPolynomial(dcdata[r6], rsPoly.getLength() - 1);
+      const modPoly = rawPoly.mod(rsPoly);
+      ecdata[r6] = new Array(rsPoly.getLength() - 1);
+      for (let i8 = 0; i8 < ecdata[r6].length; i8 += 1) {
+        const modIndex = i8 + modPoly.getLength() - ecdata[r6].length;
+        ecdata[r6][i8] = modIndex >= 0 ? modPoly.getAt(modIndex) : 0;
+      }
+    }
+    let totalCodeCount = 0;
+    for (let i8 = 0; i8 < rsBlocks.length; i8 += 1) {
+      totalCodeCount += rsBlocks[i8].totalCount;
+    }
+    const data = new Array(totalCodeCount);
+    let index = 0;
+    for (let i8 = 0; i8 < maxDcCount; i8 += 1) {
+      for (let r6 = 0; r6 < rsBlocks.length; r6 += 1) {
+        if (i8 < dcdata[r6].length) {
+          data[index] = dcdata[r6][i8];
+          index += 1;
+        }
+      }
+    }
+    for (let i8 = 0; i8 < maxEcCount; i8 += 1) {
+      for (let r6 = 0; r6 < rsBlocks.length; r6 += 1) {
+        if (i8 < ecdata[r6].length) {
+          data[index] = ecdata[r6][i8];
+          index += 1;
+        }
+      }
+    }
+    return data;
+  };
+  const createData = function(typeNumber2, errorCorrectionLevel2, dataList) {
+    const rsBlocks = QRRSBlock.getRSBlocks(typeNumber2, errorCorrectionLevel2);
+    const buffer = qrBitBuffer();
+    for (let i8 = 0; i8 < dataList.length; i8 += 1) {
+      const data = dataList[i8];
+      buffer.put(data.getMode(), 4);
+      buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber2));
+      data.write(buffer);
+    }
+    let totalDataCount = 0;
+    for (let i8 = 0; i8 < rsBlocks.length; i8 += 1) {
+      totalDataCount += rsBlocks[i8].dataCount;
+    }
+    if (buffer.getLengthInBits() > totalDataCount * 8) {
+      throw "code length overflow. (" + buffer.getLengthInBits() + ">" + totalDataCount * 8 + ")";
+    }
+    if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+      buffer.put(0, 4);
+    }
+    while (buffer.getLengthInBits() % 8 != 0) {
+      buffer.putBit(false);
+    }
+    while (true) {
+      if (buffer.getLengthInBits() >= totalDataCount * 8) {
+        break;
+      }
+      buffer.put(PAD0, 8);
+      if (buffer.getLengthInBits() >= totalDataCount * 8) {
+        break;
+      }
+      buffer.put(PAD1, 8);
+    }
+    return createBytes(buffer, rsBlocks);
+  };
+  _this.addData = function(data, mode) {
+    mode = mode || "Byte";
+    let newData = null;
+    switch (mode) {
+      case "Numeric":
+        newData = qrNumber(data);
+        break;
+      case "Alphanumeric":
+        newData = qrAlphaNum(data);
+        break;
+      case "Byte":
+        newData = qr8BitByte(data);
+        break;
+      case "Kanji":
+        newData = qrKanji(data);
+        break;
+      default:
+        throw "mode:" + mode;
+    }
+    _dataList.push(newData);
+    _dataCache = null;
+  };
+  _this.isDark = function(row, col) {
+    if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+      throw row + "," + col;
+    }
+    return _modules[row][col];
+  };
+  _this.getModuleCount = function() {
+    return _moduleCount;
+  };
+  _this.make = function() {
+    if (_typeNumber < 1) {
+      let typeNumber2 = 1;
+      for (; typeNumber2 < 40; typeNumber2++) {
+        const rsBlocks = QRRSBlock.getRSBlocks(typeNumber2, _errorCorrectionLevel);
+        const buffer = qrBitBuffer();
+        for (let i8 = 0; i8 < _dataList.length; i8++) {
+          const data = _dataList[i8];
+          buffer.put(data.getMode(), 4);
+          buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber2));
+          data.write(buffer);
+        }
+        let totalDataCount = 0;
+        for (let i8 = 0; i8 < rsBlocks.length; i8++) {
+          totalDataCount += rsBlocks[i8].dataCount;
+        }
+        if (buffer.getLengthInBits() <= totalDataCount * 8) {
+          break;
+        }
+      }
+      _typeNumber = typeNumber2;
+    }
+    makeImpl(false, getBestMaskPattern());
+  };
+  _this.createTableTag = function(cellSize, margin) {
+    cellSize = cellSize || 2;
+    margin = typeof margin == "undefined" ? cellSize * 4 : margin;
+    let qrHtml = "";
+    qrHtml += '<table style="';
+    qrHtml += " border-width: 0px; border-style: none;";
+    qrHtml += " border-collapse: collapse;";
+    qrHtml += " padding: 0px; margin: " + margin + "px;";
+    qrHtml += '">';
+    qrHtml += "<tbody>";
+    for (let r6 = 0; r6 < _this.getModuleCount(); r6 += 1) {
+      qrHtml += "<tr>";
+      for (let c7 = 0; c7 < _this.getModuleCount(); c7 += 1) {
+        qrHtml += '<td style="';
+        qrHtml += " border-width: 0px; border-style: none;";
+        qrHtml += " border-collapse: collapse;";
+        qrHtml += " padding: 0px; margin: 0px;";
+        qrHtml += " width: " + cellSize + "px;";
+        qrHtml += " height: " + cellSize + "px;";
+        qrHtml += " background-color: ";
+        qrHtml += _this.isDark(r6, c7) ? "#000000" : "#ffffff";
+        qrHtml += ";";
+        qrHtml += '"/>';
+      }
+      qrHtml += "</tr>";
+    }
+    qrHtml += "</tbody>";
+    qrHtml += "</table>";
+    return qrHtml;
+  };
+  _this.createSvgTag = function(cellSize, margin, alt, title) {
+    let opts = {};
+    if (typeof arguments[0] == "object") {
+      opts = arguments[0];
+      cellSize = opts.cellSize;
+      margin = opts.margin;
+      alt = opts.alt;
+      title = opts.title;
+    }
+    cellSize = cellSize || 2;
+    margin = typeof margin == "undefined" ? cellSize * 4 : margin;
+    alt = typeof alt === "string" ? { text: alt } : alt || {};
+    alt.text = alt.text || null;
+    alt.id = alt.text ? alt.id || "qrcode-description" : null;
+    title = typeof title === "string" ? { text: title } : title || {};
+    title.text = title.text || null;
+    title.id = title.text ? title.id || "qrcode-title" : null;
+    const size = _this.getModuleCount() * cellSize + margin * 2;
+    let c7, mc, r6, mr, qrSvg = "", rect;
+    rect = "l" + cellSize + ",0 0," + cellSize + " -" + cellSize + ",0 0,-" + cellSize + "z ";
+    qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+    qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : "";
+    qrSvg += ' viewBox="0 0 ' + size + " " + size + '" ';
+    qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+    qrSvg += title.text || alt.text ? ' role="img" aria-labelledby="' + escapeXml([title.id, alt.id].join(" ").trim()) + '"' : "";
+    qrSvg += ">";
+    qrSvg += title.text ? '<title id="' + escapeXml(title.id) + '">' + escapeXml(title.text) + "</title>" : "";
+    qrSvg += alt.text ? '<description id="' + escapeXml(alt.id) + '">' + escapeXml(alt.text) + "</description>" : "";
+    qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+    qrSvg += '<path d="';
+    for (r6 = 0; r6 < _this.getModuleCount(); r6 += 1) {
+      mr = r6 * cellSize + margin;
+      for (c7 = 0; c7 < _this.getModuleCount(); c7 += 1) {
+        if (_this.isDark(r6, c7)) {
+          mc = c7 * cellSize + margin;
+          qrSvg += "M" + mc + "," + mr + rect;
+        }
+      }
+    }
+    qrSvg += '" stroke="transparent" fill="black"/>';
+    qrSvg += "</svg>";
+    return qrSvg;
+  };
+  _this.createDataURL = function(cellSize, margin) {
+    cellSize = cellSize || 2;
+    margin = typeof margin == "undefined" ? cellSize * 4 : margin;
+    const size = _this.getModuleCount() * cellSize + margin * 2;
+    const min = margin;
+    const max = size - margin;
+    return createDataURL(size, size, function(x2, y3) {
+      if (min <= x2 && x2 < max && min <= y3 && y3 < max) {
+        const c7 = Math.floor((x2 - min) / cellSize);
+        const r6 = Math.floor((y3 - min) / cellSize);
+        return _this.isDark(r6, c7) ? 0 : 1;
+      } else {
+        return 1;
+      }
+    });
+  };
+  _this.createImgTag = function(cellSize, margin, alt) {
+    cellSize = cellSize || 2;
+    margin = typeof margin == "undefined" ? cellSize * 4 : margin;
+    const size = _this.getModuleCount() * cellSize + margin * 2;
+    let img = "";
+    img += "<img";
+    img += ' src="';
+    img += _this.createDataURL(cellSize, margin);
+    img += '"';
+    img += ' width="';
+    img += size;
+    img += '"';
+    img += ' height="';
+    img += size;
+    img += '"';
+    if (alt) {
+      img += ' alt="';
+      img += escapeXml(alt);
+      img += '"';
+    }
+    img += "/>";
+    return img;
+  };
+  const escapeXml = function(s7) {
+    let escaped = "";
+    for (let i8 = 0; i8 < s7.length; i8 += 1) {
+      const c7 = s7.charAt(i8);
+      switch (c7) {
+        case "<":
+          escaped += "&lt;";
+          break;
+        case ">":
+          escaped += "&gt;";
+          break;
+        case "&":
+          escaped += "&amp;";
+          break;
+        case '"':
+          escaped += "&quot;";
+          break;
+        default:
+          escaped += c7;
+          break;
+      }
+    }
+    return escaped;
+  };
+  const _createHalfASCII = function(margin) {
+    const cellSize = 1;
+    margin = typeof margin == "undefined" ? cellSize * 2 : margin;
+    const size = _this.getModuleCount() * cellSize + margin * 2;
+    const min = margin;
+    const max = size - margin;
+    let y3, x2, r1, r22, p4;
+    const blocks = {
+      "\u2588\u2588": "\u2588",
+      "\u2588 ": "\u2580",
+      " \u2588": "\u2584",
+      "  ": " "
+    };
+    const blocksLastLineNoMargin = {
+      "\u2588\u2588": "\u2580",
+      "\u2588 ": "\u2580",
+      " \u2588": " ",
+      "  ": " "
+    };
+    let ascii = "";
+    for (y3 = 0; y3 < size; y3 += 2) {
+      r1 = Math.floor((y3 - min) / cellSize);
+      r22 = Math.floor((y3 + 1 - min) / cellSize);
+      for (x2 = 0; x2 < size; x2 += 1) {
+        p4 = "\u2588";
+        if (min <= x2 && x2 < max && min <= y3 && y3 < max && _this.isDark(r1, Math.floor((x2 - min) / cellSize))) {
+          p4 = " ";
+        }
+        if (min <= x2 && x2 < max && min <= y3 + 1 && y3 + 1 < max && _this.isDark(r22, Math.floor((x2 - min) / cellSize))) {
+          p4 += " ";
+        } else {
+          p4 += "\u2588";
+        }
+        ascii += margin < 1 && y3 + 1 >= max ? blocksLastLineNoMargin[p4] : blocks[p4];
+      }
+      ascii += "\n";
+    }
+    if (size % 2 && margin > 0) {
+      return ascii.substring(0, ascii.length - size - 1) + Array(size + 1).join("\u2580");
+    }
+    return ascii.substring(0, ascii.length - 1);
+  };
+  _this.createASCII = function(cellSize, margin) {
+    cellSize = cellSize || 1;
+    if (cellSize < 2) {
+      return _createHalfASCII(margin);
+    }
+    cellSize -= 1;
+    margin = typeof margin == "undefined" ? cellSize * 2 : margin;
+    const size = _this.getModuleCount() * cellSize + margin * 2;
+    const min = margin;
+    const max = size - margin;
+    let y3, x2, r6, p4;
+    const white = Array(cellSize + 1).join("\u2588\u2588");
+    const black = Array(cellSize + 1).join("  ");
+    let ascii = "";
+    let line = "";
+    for (y3 = 0; y3 < size; y3 += 1) {
+      r6 = Math.floor((y3 - min) / cellSize);
+      line = "";
+      for (x2 = 0; x2 < size; x2 += 1) {
+        p4 = 1;
+        if (min <= x2 && x2 < max && min <= y3 && y3 < max && _this.isDark(r6, Math.floor((x2 - min) / cellSize))) {
+          p4 = 0;
+        }
+        line += p4 ? white : black;
+      }
+      for (r6 = 0; r6 < cellSize; r6 += 1) {
+        ascii += line + "\n";
+      }
+    }
+    return ascii.substring(0, ascii.length - 1);
+  };
+  _this.renderTo2dContext = function(context, cellSize) {
+    cellSize = cellSize || 2;
+    const length = _this.getModuleCount();
+    for (let row = 0; row < length; row++) {
+      for (let col = 0; col < length; col++) {
+        context.fillStyle = _this.isDark(row, col) ? "black" : "white";
+        context.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+      }
+    }
+  };
+  return _this;
+};
+qrcode.stringToBytes = function(s7) {
+  const bytes = [];
+  for (let i8 = 0; i8 < s7.length; i8 += 1) {
+    const c7 = s7.charCodeAt(i8);
+    bytes.push(c7 & 255);
+  }
+  return bytes;
+};
+qrcode.createStringToBytes = function(unicodeData, numChars) {
+  const unicodeMap = (function() {
+    const bin = base64DecodeInputStream(unicodeData);
+    const read = function() {
+      const b3 = bin.read();
+      if (b3 == -1) throw "eof";
+      return b3;
+    };
+    let count = 0;
+    const unicodeMap2 = {};
+    while (true) {
+      const b0 = bin.read();
+      if (b0 == -1) break;
+      const b1 = read();
+      const b22 = read();
+      const b3 = read();
+      const k2 = String.fromCharCode(b0 << 8 | b1);
+      const v3 = b22 << 8 | b3;
+      unicodeMap2[k2] = v3;
+      count += 1;
+    }
+    if (count != numChars) {
+      throw count + " != " + numChars;
+    }
+    return unicodeMap2;
+  })();
+  const unknownChar = "?".charCodeAt(0);
+  return function(s7) {
+    const bytes = [];
+    for (let i8 = 0; i8 < s7.length; i8 += 1) {
+      const c7 = s7.charCodeAt(i8);
+      if (c7 < 128) {
+        bytes.push(c7);
+      } else {
+        const b3 = unicodeMap[s7.charAt(i8)];
+        if (typeof b3 == "number") {
+          if ((b3 & 255) == b3) {
+            bytes.push(b3);
+          } else {
+            bytes.push(b3 >>> 8);
+            bytes.push(b3 & 255);
+          }
+        } else {
+          bytes.push(unknownChar);
+        }
+      }
+    }
+    return bytes;
+  };
+};
+var QRMode = {
+  MODE_NUMBER: 1 << 0,
+  MODE_ALPHA_NUM: 1 << 1,
+  MODE_8BIT_BYTE: 1 << 2,
+  MODE_KANJI: 1 << 3
+};
+var QRErrorCorrectionLevel = {
+  L: 1,
+  M: 0,
+  Q: 3,
+  H: 2
+};
+var QRMaskPattern = {
+  PATTERN000: 0,
+  PATTERN001: 1,
+  PATTERN010: 2,
+  PATTERN011: 3,
+  PATTERN100: 4,
+  PATTERN101: 5,
+  PATTERN110: 6,
+  PATTERN111: 7
+};
+var QRUtil = (function() {
+  const PATTERN_POSITION_TABLE = [
+    [],
+    [6, 18],
+    [6, 22],
+    [6, 26],
+    [6, 30],
+    [6, 34],
+    [6, 22, 38],
+    [6, 24, 42],
+    [6, 26, 46],
+    [6, 28, 50],
+    [6, 30, 54],
+    [6, 32, 58],
+    [6, 34, 62],
+    [6, 26, 46, 66],
+    [6, 26, 48, 70],
+    [6, 26, 50, 74],
+    [6, 30, 54, 78],
+    [6, 30, 56, 82],
+    [6, 30, 58, 86],
+    [6, 34, 62, 90],
+    [6, 28, 50, 72, 94],
+    [6, 26, 50, 74, 98],
+    [6, 30, 54, 78, 102],
+    [6, 28, 54, 80, 106],
+    [6, 32, 58, 84, 110],
+    [6, 30, 58, 86, 114],
+    [6, 34, 62, 90, 118],
+    [6, 26, 50, 74, 98, 122],
+    [6, 30, 54, 78, 102, 126],
+    [6, 26, 52, 78, 104, 130],
+    [6, 30, 56, 82, 108, 134],
+    [6, 34, 60, 86, 112, 138],
+    [6, 30, 58, 86, 114, 142],
+    [6, 34, 62, 90, 118, 146],
+    [6, 30, 54, 78, 102, 126, 150],
+    [6, 24, 50, 76, 102, 128, 154],
+    [6, 28, 54, 80, 106, 132, 158],
+    [6, 32, 58, 84, 110, 136, 162],
+    [6, 26, 54, 82, 110, 138, 166],
+    [6, 30, 58, 86, 114, 142, 170]
+  ];
+  const G15 = 1 << 10 | 1 << 8 | 1 << 5 | 1 << 4 | 1 << 2 | 1 << 1 | 1 << 0;
+  const G18 = 1 << 12 | 1 << 11 | 1 << 10 | 1 << 9 | 1 << 8 | 1 << 5 | 1 << 2 | 1 << 0;
+  const G15_MASK = 1 << 14 | 1 << 12 | 1 << 10 | 1 << 4 | 1 << 1;
+  const _this = {};
+  const getBCHDigit = function(data) {
+    let digit = 0;
+    while (data != 0) {
+      digit += 1;
+      data >>>= 1;
+    }
+    return digit;
+  };
+  _this.getBCHTypeInfo = function(data) {
+    let d5 = data << 10;
+    while (getBCHDigit(d5) - getBCHDigit(G15) >= 0) {
+      d5 ^= G15 << getBCHDigit(d5) - getBCHDigit(G15);
+    }
+    return (data << 10 | d5) ^ G15_MASK;
+  };
+  _this.getBCHTypeNumber = function(data) {
+    let d5 = data << 12;
+    while (getBCHDigit(d5) - getBCHDigit(G18) >= 0) {
+      d5 ^= G18 << getBCHDigit(d5) - getBCHDigit(G18);
+    }
+    return data << 12 | d5;
+  };
+  _this.getPatternPosition = function(typeNumber) {
+    return PATTERN_POSITION_TABLE[typeNumber - 1];
+  };
+  _this.getMaskFunction = function(maskPattern) {
+    switch (maskPattern) {
+      case QRMaskPattern.PATTERN000:
+        return function(i8, j3) {
+          return (i8 + j3) % 2 == 0;
+        };
+      case QRMaskPattern.PATTERN001:
+        return function(i8, j3) {
+          return i8 % 2 == 0;
+        };
+      case QRMaskPattern.PATTERN010:
+        return function(i8, j3) {
+          return j3 % 3 == 0;
+        };
+      case QRMaskPattern.PATTERN011:
+        return function(i8, j3) {
+          return (i8 + j3) % 3 == 0;
+        };
+      case QRMaskPattern.PATTERN100:
+        return function(i8, j3) {
+          return (Math.floor(i8 / 2) + Math.floor(j3 / 3)) % 2 == 0;
+        };
+      case QRMaskPattern.PATTERN101:
+        return function(i8, j3) {
+          return i8 * j3 % 2 + i8 * j3 % 3 == 0;
+        };
+      case QRMaskPattern.PATTERN110:
+        return function(i8, j3) {
+          return (i8 * j3 % 2 + i8 * j3 % 3) % 2 == 0;
+        };
+      case QRMaskPattern.PATTERN111:
+        return function(i8, j3) {
+          return (i8 * j3 % 3 + (i8 + j3) % 2) % 2 == 0;
+        };
+      default:
+        throw "bad maskPattern:" + maskPattern;
+    }
+  };
+  _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+    let a4 = qrPolynomial([1], 0);
+    for (let i8 = 0; i8 < errorCorrectLength; i8 += 1) {
+      a4 = a4.multiply(qrPolynomial([1, QRMath.gexp(i8)], 0));
+    }
+    return a4;
+  };
+  _this.getLengthInBits = function(mode, type) {
+    if (1 <= type && type < 10) {
+      switch (mode) {
+        case QRMode.MODE_NUMBER:
+          return 10;
+        case QRMode.MODE_ALPHA_NUM:
+          return 9;
+        case QRMode.MODE_8BIT_BYTE:
+          return 8;
+        case QRMode.MODE_KANJI:
+          return 8;
+        default:
+          throw "mode:" + mode;
+      }
+    } else if (type < 27) {
+      switch (mode) {
+        case QRMode.MODE_NUMBER:
+          return 12;
+        case QRMode.MODE_ALPHA_NUM:
+          return 11;
+        case QRMode.MODE_8BIT_BYTE:
+          return 16;
+        case QRMode.MODE_KANJI:
+          return 10;
+        default:
+          throw "mode:" + mode;
+      }
+    } else if (type < 41) {
+      switch (mode) {
+        case QRMode.MODE_NUMBER:
+          return 14;
+        case QRMode.MODE_ALPHA_NUM:
+          return 13;
+        case QRMode.MODE_8BIT_BYTE:
+          return 16;
+        case QRMode.MODE_KANJI:
+          return 12;
+        default:
+          throw "mode:" + mode;
+      }
+    } else {
+      throw "type:" + type;
+    }
+  };
+  _this.getLostPoint = function(qrcode2) {
+    const moduleCount = qrcode2.getModuleCount();
+    let lostPoint = 0;
+    for (let row = 0; row < moduleCount; row += 1) {
+      for (let col = 0; col < moduleCount; col += 1) {
+        let sameCount = 0;
+        const dark = qrcode2.isDark(row, col);
+        for (let r6 = -1; r6 <= 1; r6 += 1) {
+          if (row + r6 < 0 || moduleCount <= row + r6) {
+            continue;
+          }
+          for (let c7 = -1; c7 <= 1; c7 += 1) {
+            if (col + c7 < 0 || moduleCount <= col + c7) {
+              continue;
+            }
+            if (r6 == 0 && c7 == 0) {
+              continue;
+            }
+            if (dark == qrcode2.isDark(row + r6, col + c7)) {
+              sameCount += 1;
+            }
+          }
+        }
+        if (sameCount > 5) {
+          lostPoint += 3 + sameCount - 5;
+        }
+      }
+    }
+    ;
+    for (let row = 0; row < moduleCount - 1; row += 1) {
+      for (let col = 0; col < moduleCount - 1; col += 1) {
+        let count = 0;
+        if (qrcode2.isDark(row, col)) count += 1;
+        if (qrcode2.isDark(row + 1, col)) count += 1;
+        if (qrcode2.isDark(row, col + 1)) count += 1;
+        if (qrcode2.isDark(row + 1, col + 1)) count += 1;
+        if (count == 0 || count == 4) {
+          lostPoint += 3;
+        }
+      }
+    }
+    for (let row = 0; row < moduleCount; row += 1) {
+      for (let col = 0; col < moduleCount - 6; col += 1) {
+        if (qrcode2.isDark(row, col) && !qrcode2.isDark(row, col + 1) && qrcode2.isDark(row, col + 2) && qrcode2.isDark(row, col + 3) && qrcode2.isDark(row, col + 4) && !qrcode2.isDark(row, col + 5) && qrcode2.isDark(row, col + 6)) {
+          lostPoint += 40;
+        }
+      }
+    }
+    for (let col = 0; col < moduleCount; col += 1) {
+      for (let row = 0; row < moduleCount - 6; row += 1) {
+        if (qrcode2.isDark(row, col) && !qrcode2.isDark(row + 1, col) && qrcode2.isDark(row + 2, col) && qrcode2.isDark(row + 3, col) && qrcode2.isDark(row + 4, col) && !qrcode2.isDark(row + 5, col) && qrcode2.isDark(row + 6, col)) {
+          lostPoint += 40;
+        }
+      }
+    }
+    let darkCount = 0;
+    for (let col = 0; col < moduleCount; col += 1) {
+      for (let row = 0; row < moduleCount; row += 1) {
+        if (qrcode2.isDark(row, col)) {
+          darkCount += 1;
+        }
+      }
+    }
+    const ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+    lostPoint += ratio * 10;
+    return lostPoint;
+  };
+  return _this;
+})();
+var QRMath = (function() {
+  const EXP_TABLE = new Array(256);
+  const LOG_TABLE = new Array(256);
+  for (let i8 = 0; i8 < 8; i8 += 1) {
+    EXP_TABLE[i8] = 1 << i8;
+  }
+  for (let i8 = 8; i8 < 256; i8 += 1) {
+    EXP_TABLE[i8] = EXP_TABLE[i8 - 4] ^ EXP_TABLE[i8 - 5] ^ EXP_TABLE[i8 - 6] ^ EXP_TABLE[i8 - 8];
+  }
+  for (let i8 = 0; i8 < 255; i8 += 1) {
+    LOG_TABLE[EXP_TABLE[i8]] = i8;
+  }
+  const _this = {};
+  _this.glog = function(n7) {
+    if (n7 < 1) {
+      throw "glog(" + n7 + ")";
+    }
+    return LOG_TABLE[n7];
+  };
+  _this.gexp = function(n7) {
+    while (n7 < 0) {
+      n7 += 255;
+    }
+    while (n7 >= 256) {
+      n7 -= 255;
+    }
+    return EXP_TABLE[n7];
+  };
+  return _this;
+})();
+var qrPolynomial = function(num, shift) {
+  if (typeof num.length == "undefined") {
+    throw num.length + "/" + shift;
+  }
+  const _num = (function() {
+    let offset = 0;
+    while (offset < num.length && num[offset] == 0) {
+      offset += 1;
+    }
+    const _num2 = new Array(num.length - offset + shift);
+    for (let i8 = 0; i8 < num.length - offset; i8 += 1) {
+      _num2[i8] = num[i8 + offset];
+    }
+    return _num2;
+  })();
+  const _this = {};
+  _this.getAt = function(index) {
+    return _num[index];
+  };
+  _this.getLength = function() {
+    return _num.length;
+  };
+  _this.multiply = function(e6) {
+    const num2 = new Array(_this.getLength() + e6.getLength() - 1);
+    for (let i8 = 0; i8 < _this.getLength(); i8 += 1) {
+      for (let j3 = 0; j3 < e6.getLength(); j3 += 1) {
+        num2[i8 + j3] ^= QRMath.gexp(QRMath.glog(_this.getAt(i8)) + QRMath.glog(e6.getAt(j3)));
+      }
+    }
+    return qrPolynomial(num2, 0);
+  };
+  _this.mod = function(e6) {
+    if (_this.getLength() - e6.getLength() < 0) {
+      return _this;
+    }
+    const ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e6.getAt(0));
+    const num2 = new Array(_this.getLength());
+    for (let i8 = 0; i8 < _this.getLength(); i8 += 1) {
+      num2[i8] = _this.getAt(i8);
+    }
+    for (let i8 = 0; i8 < e6.getLength(); i8 += 1) {
+      num2[i8] ^= QRMath.gexp(QRMath.glog(e6.getAt(i8)) + ratio);
+    }
+    return qrPolynomial(num2, 0).mod(e6);
+  };
+  return _this;
+};
+var QRRSBlock = (function() {
+  const RS_BLOCK_TABLE = [
+    // L
+    // M
+    // Q
+    // H
+    // 1
+    [1, 26, 19],
+    [1, 26, 16],
+    [1, 26, 13],
+    [1, 26, 9],
+    // 2
+    [1, 44, 34],
+    [1, 44, 28],
+    [1, 44, 22],
+    [1, 44, 16],
+    // 3
+    [1, 70, 55],
+    [1, 70, 44],
+    [2, 35, 17],
+    [2, 35, 13],
+    // 4
+    [1, 100, 80],
+    [2, 50, 32],
+    [2, 50, 24],
+    [4, 25, 9],
+    // 5
+    [1, 134, 108],
+    [2, 67, 43],
+    [2, 33, 15, 2, 34, 16],
+    [2, 33, 11, 2, 34, 12],
+    // 6
+    [2, 86, 68],
+    [4, 43, 27],
+    [4, 43, 19],
+    [4, 43, 15],
+    // 7
+    [2, 98, 78],
+    [4, 49, 31],
+    [2, 32, 14, 4, 33, 15],
+    [4, 39, 13, 1, 40, 14],
+    // 8
+    [2, 121, 97],
+    [2, 60, 38, 2, 61, 39],
+    [4, 40, 18, 2, 41, 19],
+    [4, 40, 14, 2, 41, 15],
+    // 9
+    [2, 146, 116],
+    [3, 58, 36, 2, 59, 37],
+    [4, 36, 16, 4, 37, 17],
+    [4, 36, 12, 4, 37, 13],
+    // 10
+    [2, 86, 68, 2, 87, 69],
+    [4, 69, 43, 1, 70, 44],
+    [6, 43, 19, 2, 44, 20],
+    [6, 43, 15, 2, 44, 16],
+    // 11
+    [4, 101, 81],
+    [1, 80, 50, 4, 81, 51],
+    [4, 50, 22, 4, 51, 23],
+    [3, 36, 12, 8, 37, 13],
+    // 12
+    [2, 116, 92, 2, 117, 93],
+    [6, 58, 36, 2, 59, 37],
+    [4, 46, 20, 6, 47, 21],
+    [7, 42, 14, 4, 43, 15],
+    // 13
+    [4, 133, 107],
+    [8, 59, 37, 1, 60, 38],
+    [8, 44, 20, 4, 45, 21],
+    [12, 33, 11, 4, 34, 12],
+    // 14
+    [3, 145, 115, 1, 146, 116],
+    [4, 64, 40, 5, 65, 41],
+    [11, 36, 16, 5, 37, 17],
+    [11, 36, 12, 5, 37, 13],
+    // 15
+    [5, 109, 87, 1, 110, 88],
+    [5, 65, 41, 5, 66, 42],
+    [5, 54, 24, 7, 55, 25],
+    [11, 36, 12, 7, 37, 13],
+    // 16
+    [5, 122, 98, 1, 123, 99],
+    [7, 73, 45, 3, 74, 46],
+    [15, 43, 19, 2, 44, 20],
+    [3, 45, 15, 13, 46, 16],
+    // 17
+    [1, 135, 107, 5, 136, 108],
+    [10, 74, 46, 1, 75, 47],
+    [1, 50, 22, 15, 51, 23],
+    [2, 42, 14, 17, 43, 15],
+    // 18
+    [5, 150, 120, 1, 151, 121],
+    [9, 69, 43, 4, 70, 44],
+    [17, 50, 22, 1, 51, 23],
+    [2, 42, 14, 19, 43, 15],
+    // 19
+    [3, 141, 113, 4, 142, 114],
+    [3, 70, 44, 11, 71, 45],
+    [17, 47, 21, 4, 48, 22],
+    [9, 39, 13, 16, 40, 14],
+    // 20
+    [3, 135, 107, 5, 136, 108],
+    [3, 67, 41, 13, 68, 42],
+    [15, 54, 24, 5, 55, 25],
+    [15, 43, 15, 10, 44, 16],
+    // 21
+    [4, 144, 116, 4, 145, 117],
+    [17, 68, 42],
+    [17, 50, 22, 6, 51, 23],
+    [19, 46, 16, 6, 47, 17],
+    // 22
+    [2, 139, 111, 7, 140, 112],
+    [17, 74, 46],
+    [7, 54, 24, 16, 55, 25],
+    [34, 37, 13],
+    // 23
+    [4, 151, 121, 5, 152, 122],
+    [4, 75, 47, 14, 76, 48],
+    [11, 54, 24, 14, 55, 25],
+    [16, 45, 15, 14, 46, 16],
+    // 24
+    [6, 147, 117, 4, 148, 118],
+    [6, 73, 45, 14, 74, 46],
+    [11, 54, 24, 16, 55, 25],
+    [30, 46, 16, 2, 47, 17],
+    // 25
+    [8, 132, 106, 4, 133, 107],
+    [8, 75, 47, 13, 76, 48],
+    [7, 54, 24, 22, 55, 25],
+    [22, 45, 15, 13, 46, 16],
+    // 26
+    [10, 142, 114, 2, 143, 115],
+    [19, 74, 46, 4, 75, 47],
+    [28, 50, 22, 6, 51, 23],
+    [33, 46, 16, 4, 47, 17],
+    // 27
+    [8, 152, 122, 4, 153, 123],
+    [22, 73, 45, 3, 74, 46],
+    [8, 53, 23, 26, 54, 24],
+    [12, 45, 15, 28, 46, 16],
+    // 28
+    [3, 147, 117, 10, 148, 118],
+    [3, 73, 45, 23, 74, 46],
+    [4, 54, 24, 31, 55, 25],
+    [11, 45, 15, 31, 46, 16],
+    // 29
+    [7, 146, 116, 7, 147, 117],
+    [21, 73, 45, 7, 74, 46],
+    [1, 53, 23, 37, 54, 24],
+    [19, 45, 15, 26, 46, 16],
+    // 30
+    [5, 145, 115, 10, 146, 116],
+    [19, 75, 47, 10, 76, 48],
+    [15, 54, 24, 25, 55, 25],
+    [23, 45, 15, 25, 46, 16],
+    // 31
+    [13, 145, 115, 3, 146, 116],
+    [2, 74, 46, 29, 75, 47],
+    [42, 54, 24, 1, 55, 25],
+    [23, 45, 15, 28, 46, 16],
+    // 32
+    [17, 145, 115],
+    [10, 74, 46, 23, 75, 47],
+    [10, 54, 24, 35, 55, 25],
+    [19, 45, 15, 35, 46, 16],
+    // 33
+    [17, 145, 115, 1, 146, 116],
+    [14, 74, 46, 21, 75, 47],
+    [29, 54, 24, 19, 55, 25],
+    [11, 45, 15, 46, 46, 16],
+    // 34
+    [13, 145, 115, 6, 146, 116],
+    [14, 74, 46, 23, 75, 47],
+    [44, 54, 24, 7, 55, 25],
+    [59, 46, 16, 1, 47, 17],
+    // 35
+    [12, 151, 121, 7, 152, 122],
+    [12, 75, 47, 26, 76, 48],
+    [39, 54, 24, 14, 55, 25],
+    [22, 45, 15, 41, 46, 16],
+    // 36
+    [6, 151, 121, 14, 152, 122],
+    [6, 75, 47, 34, 76, 48],
+    [46, 54, 24, 10, 55, 25],
+    [2, 45, 15, 64, 46, 16],
+    // 37
+    [17, 152, 122, 4, 153, 123],
+    [29, 74, 46, 14, 75, 47],
+    [49, 54, 24, 10, 55, 25],
+    [24, 45, 15, 46, 46, 16],
+    // 38
+    [4, 152, 122, 18, 153, 123],
+    [13, 74, 46, 32, 75, 47],
+    [48, 54, 24, 14, 55, 25],
+    [42, 45, 15, 32, 46, 16],
+    // 39
+    [20, 147, 117, 4, 148, 118],
+    [40, 75, 47, 7, 76, 48],
+    [43, 54, 24, 22, 55, 25],
+    [10, 45, 15, 67, 46, 16],
+    // 40
+    [19, 148, 118, 6, 149, 119],
+    [18, 75, 47, 31, 76, 48],
+    [34, 54, 24, 34, 55, 25],
+    [20, 45, 15, 61, 46, 16]
+  ];
+  const qrRSBlock = function(totalCount, dataCount) {
+    const _this2 = {};
+    _this2.totalCount = totalCount;
+    _this2.dataCount = dataCount;
+    return _this2;
+  };
+  const _this = {};
+  const getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+    switch (errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L:
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M:
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q:
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H:
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default:
+        return void 0;
+    }
+  };
+  _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+    const rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+    if (typeof rsBlock == "undefined") {
+      throw "bad rs block @ typeNumber:" + typeNumber + "/errorCorrectionLevel:" + errorCorrectionLevel;
+    }
+    const length = rsBlock.length / 3;
+    const list = [];
+    for (let i8 = 0; i8 < length; i8 += 1) {
+      const count = rsBlock[i8 * 3 + 0];
+      const totalCount = rsBlock[i8 * 3 + 1];
+      const dataCount = rsBlock[i8 * 3 + 2];
+      for (let j3 = 0; j3 < count; j3 += 1) {
+        list.push(qrRSBlock(totalCount, dataCount));
+      }
+    }
+    return list;
+  };
+  return _this;
+})();
+var qrBitBuffer = function() {
+  const _buffer = [];
+  let _length = 0;
+  const _this = {};
+  _this.getBuffer = function() {
+    return _buffer;
+  };
+  _this.getAt = function(index) {
+    const bufIndex = Math.floor(index / 8);
+    return (_buffer[bufIndex] >>> 7 - index % 8 & 1) == 1;
+  };
+  _this.put = function(num, length) {
+    for (let i8 = 0; i8 < length; i8 += 1) {
+      _this.putBit((num >>> length - i8 - 1 & 1) == 1);
+    }
+  };
+  _this.getLengthInBits = function() {
+    return _length;
+  };
+  _this.putBit = function(bit) {
+    const bufIndex = Math.floor(_length / 8);
+    if (_buffer.length <= bufIndex) {
+      _buffer.push(0);
+    }
+    if (bit) {
+      _buffer[bufIndex] |= 128 >>> _length % 8;
+    }
+    _length += 1;
+  };
+  return _this;
+};
+var qrNumber = function(data) {
+  const _mode = QRMode.MODE_NUMBER;
+  const _data = data;
+  const _this = {};
+  _this.getMode = function() {
+    return _mode;
+  };
+  _this.getLength = function(buffer) {
+    return _data.length;
+  };
+  _this.write = function(buffer) {
+    const data2 = _data;
+    let i8 = 0;
+    while (i8 + 2 < data2.length) {
+      buffer.put(strToNum(data2.substring(i8, i8 + 3)), 10);
+      i8 += 3;
+    }
+    if (i8 < data2.length) {
+      if (data2.length - i8 == 1) {
+        buffer.put(strToNum(data2.substring(i8, i8 + 1)), 4);
+      } else if (data2.length - i8 == 2) {
+        buffer.put(strToNum(data2.substring(i8, i8 + 2)), 7);
+      }
+    }
+  };
+  const strToNum = function(s7) {
+    let num = 0;
+    for (let i8 = 0; i8 < s7.length; i8 += 1) {
+      num = num * 10 + chatToNum(s7.charAt(i8));
+    }
+    return num;
+  };
+  const chatToNum = function(c7) {
+    if ("0" <= c7 && c7 <= "9") {
+      return c7.charCodeAt(0) - "0".charCodeAt(0);
+    }
+    throw "illegal char :" + c7;
+  };
+  return _this;
+};
+var qrAlphaNum = function(data) {
+  const _mode = QRMode.MODE_ALPHA_NUM;
+  const _data = data;
+  const _this = {};
+  _this.getMode = function() {
+    return _mode;
+  };
+  _this.getLength = function(buffer) {
+    return _data.length;
+  };
+  _this.write = function(buffer) {
+    const s7 = _data;
+    let i8 = 0;
+    while (i8 + 1 < s7.length) {
+      buffer.put(
+        getCode(s7.charAt(i8)) * 45 + getCode(s7.charAt(i8 + 1)),
+        11
+      );
+      i8 += 2;
+    }
+    if (i8 < s7.length) {
+      buffer.put(getCode(s7.charAt(i8)), 6);
+    }
+  };
+  const getCode = function(c7) {
+    if ("0" <= c7 && c7 <= "9") {
+      return c7.charCodeAt(0) - "0".charCodeAt(0);
+    } else if ("A" <= c7 && c7 <= "Z") {
+      return c7.charCodeAt(0) - "A".charCodeAt(0) + 10;
+    } else {
+      switch (c7) {
+        case " ":
+          return 36;
+        case "$":
+          return 37;
+        case "%":
+          return 38;
+        case "*":
+          return 39;
+        case "+":
+          return 40;
+        case "-":
+          return 41;
+        case ".":
+          return 42;
+        case "/":
+          return 43;
+        case ":":
+          return 44;
+        default:
+          throw "illegal char :" + c7;
+      }
+    }
+  };
+  return _this;
+};
+var qr8BitByte = function(data) {
+  const _mode = QRMode.MODE_8BIT_BYTE;
+  const _data = data;
+  const _bytes = qrcode.stringToBytes(data);
+  const _this = {};
+  _this.getMode = function() {
+    return _mode;
+  };
+  _this.getLength = function(buffer) {
+    return _bytes.length;
+  };
+  _this.write = function(buffer) {
+    for (let i8 = 0; i8 < _bytes.length; i8 += 1) {
+      buffer.put(_bytes[i8], 8);
+    }
+  };
+  return _this;
+};
+var qrKanji = function(data) {
+  const _mode = QRMode.MODE_KANJI;
+  const _data = data;
+  const stringToBytes2 = qrcode.stringToBytes;
+  !(function(c7, code) {
+    const test = stringToBytes2(c7);
+    if (test.length != 2 || (test[0] << 8 | test[1]) != code) {
+      throw "sjis not supported.";
+    }
+  })("\u53CB", 38726);
+  const _bytes = stringToBytes2(data);
+  const _this = {};
+  _this.getMode = function() {
+    return _mode;
+  };
+  _this.getLength = function(buffer) {
+    return ~~(_bytes.length / 2);
+  };
+  _this.write = function(buffer) {
+    const data2 = _bytes;
+    let i8 = 0;
+    while (i8 + 1 < data2.length) {
+      let c7 = (255 & data2[i8]) << 8 | 255 & data2[i8 + 1];
+      if (33088 <= c7 && c7 <= 40956) {
+        c7 -= 33088;
+      } else if (57408 <= c7 && c7 <= 60351) {
+        c7 -= 49472;
+      } else {
+        throw "illegal char at " + (i8 + 1) + "/" + c7;
+      }
+      c7 = (c7 >>> 8 & 255) * 192 + (c7 & 255);
+      buffer.put(c7, 13);
+      i8 += 2;
+    }
+    if (i8 < data2.length) {
+      throw "illegal char at " + (i8 + 1);
+    }
+  };
+  return _this;
+};
+var byteArrayOutputStream = function() {
+  const _bytes = [];
+  const _this = {};
+  _this.writeByte = function(b3) {
+    _bytes.push(b3 & 255);
+  };
+  _this.writeShort = function(i8) {
+    _this.writeByte(i8);
+    _this.writeByte(i8 >>> 8);
+  };
+  _this.writeBytes = function(b3, off, len) {
+    off = off || 0;
+    len = len || b3.length;
+    for (let i8 = 0; i8 < len; i8 += 1) {
+      _this.writeByte(b3[i8 + off]);
+    }
+  };
+  _this.writeString = function(s7) {
+    for (let i8 = 0; i8 < s7.length; i8 += 1) {
+      _this.writeByte(s7.charCodeAt(i8));
+    }
+  };
+  _this.toByteArray = function() {
+    return _bytes;
+  };
+  _this.toString = function() {
+    let s7 = "";
+    s7 += "[";
+    for (let i8 = 0; i8 < _bytes.length; i8 += 1) {
+      if (i8 > 0) {
+        s7 += ",";
+      }
+      s7 += _bytes[i8];
+    }
+    s7 += "]";
+    return s7;
+  };
+  return _this;
+};
+var base64EncodeOutputStream = function() {
+  let _buffer = 0;
+  let _buflen = 0;
+  let _length = 0;
+  let _base64 = "";
+  const _this = {};
+  const writeEncoded = function(b3) {
+    _base64 += String.fromCharCode(encode(b3 & 63));
+  };
+  const encode = function(n7) {
+    if (n7 < 0) {
+      throw "n:" + n7;
+    } else if (n7 < 26) {
+      return 65 + n7;
+    } else if (n7 < 52) {
+      return 97 + (n7 - 26);
+    } else if (n7 < 62) {
+      return 48 + (n7 - 52);
+    } else if (n7 == 62) {
+      return 43;
+    } else if (n7 == 63) {
+      return 47;
+    } else {
+      throw "n:" + n7;
+    }
+  };
+  _this.writeByte = function(n7) {
+    _buffer = _buffer << 8 | n7 & 255;
+    _buflen += 8;
+    _length += 1;
+    while (_buflen >= 6) {
+      writeEncoded(_buffer >>> _buflen - 6);
+      _buflen -= 6;
+    }
+  };
+  _this.flush = function() {
+    if (_buflen > 0) {
+      writeEncoded(_buffer << 6 - _buflen);
+      _buffer = 0;
+      _buflen = 0;
+    }
+    if (_length % 3 != 0) {
+      const padlen = 3 - _length % 3;
+      for (let i8 = 0; i8 < padlen; i8 += 1) {
+        _base64 += "=";
+      }
+    }
+  };
+  _this.toString = function() {
+    return _base64;
+  };
+  return _this;
+};
+var base64DecodeInputStream = function(str3) {
+  const _str = str3;
+  let _pos = 0;
+  let _buffer = 0;
+  let _buflen = 0;
+  const _this = {};
+  _this.read = function() {
+    while (_buflen < 8) {
+      if (_pos >= _str.length) {
+        if (_buflen == 0) {
+          return -1;
+        }
+        throw "unexpected end of file./" + _buflen;
+      }
+      const c7 = _str.charAt(_pos);
+      _pos += 1;
+      if (c7 == "=") {
+        _buflen = 0;
+        return -1;
+      } else if (c7.match(/^\s$/)) {
+        continue;
+      }
+      _buffer = _buffer << 6 | decode(c7.charCodeAt(0));
+      _buflen += 6;
+    }
+    const n7 = _buffer >>> _buflen - 8 & 255;
+    _buflen -= 8;
+    return n7;
+  };
+  const decode = function(c7) {
+    if (65 <= c7 && c7 <= 90) {
+      return c7 - 65;
+    } else if (97 <= c7 && c7 <= 122) {
+      return c7 - 97 + 26;
+    } else if (48 <= c7 && c7 <= 57) {
+      return c7 - 48 + 52;
+    } else if (c7 == 43) {
+      return 62;
+    } else if (c7 == 47) {
+      return 63;
+    } else {
+      throw "c:" + c7;
+    }
+  };
+  return _this;
+};
+var gifImage = function(width, height) {
+  const _width = width;
+  const _height = height;
+  const _data = new Array(width * height);
+  const _this = {};
+  _this.setPixel = function(x2, y3, pixel) {
+    _data[y3 * _width + x2] = pixel;
+  };
+  _this.write = function(out) {
+    out.writeString("GIF87a");
+    out.writeShort(_width);
+    out.writeShort(_height);
+    out.writeByte(128);
+    out.writeByte(0);
+    out.writeByte(0);
+    out.writeByte(0);
+    out.writeByte(0);
+    out.writeByte(0);
+    out.writeByte(255);
+    out.writeByte(255);
+    out.writeByte(255);
+    out.writeString(",");
+    out.writeShort(0);
+    out.writeShort(0);
+    out.writeShort(_width);
+    out.writeShort(_height);
+    out.writeByte(0);
+    const lzwMinCodeSize = 2;
+    const raster = getLZWRaster(lzwMinCodeSize);
+    out.writeByte(lzwMinCodeSize);
+    let offset = 0;
+    while (raster.length - offset > 255) {
+      out.writeByte(255);
+      out.writeBytes(raster, offset, 255);
+      offset += 255;
+    }
+    out.writeByte(raster.length - offset);
+    out.writeBytes(raster, offset, raster.length - offset);
+    out.writeByte(0);
+    out.writeString(";");
+  };
+  const bitOutputStream = function(out) {
+    const _out = out;
+    let _bitLength = 0;
+    let _bitBuffer = 0;
+    const _this2 = {};
+    _this2.write = function(data, length) {
+      if (data >>> length != 0) {
+        throw "length over";
+      }
+      while (_bitLength + length >= 8) {
+        _out.writeByte(255 & (data << _bitLength | _bitBuffer));
+        length -= 8 - _bitLength;
+        data >>>= 8 - _bitLength;
+        _bitBuffer = 0;
+        _bitLength = 0;
+      }
+      _bitBuffer = data << _bitLength | _bitBuffer;
+      _bitLength = _bitLength + length;
+    };
+    _this2.flush = function() {
+      if (_bitLength > 0) {
+        _out.writeByte(_bitBuffer);
+      }
+    };
+    return _this2;
+  };
+  const getLZWRaster = function(lzwMinCodeSize) {
+    const clearCode = 1 << lzwMinCodeSize;
+    const endCode = (1 << lzwMinCodeSize) + 1;
+    let bitLength = lzwMinCodeSize + 1;
+    const table = lzwTable();
+    for (let i8 = 0; i8 < clearCode; i8 += 1) {
+      table.add(String.fromCharCode(i8));
+    }
+    table.add(String.fromCharCode(clearCode));
+    table.add(String.fromCharCode(endCode));
+    const byteOut = byteArrayOutputStream();
+    const bitOut = bitOutputStream(byteOut);
+    bitOut.write(clearCode, bitLength);
+    let dataIndex = 0;
+    let s7 = String.fromCharCode(_data[dataIndex]);
+    dataIndex += 1;
+    while (dataIndex < _data.length) {
+      const c7 = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+      if (table.contains(s7 + c7)) {
+        s7 = s7 + c7;
+      } else {
+        bitOut.write(table.indexOf(s7), bitLength);
+        if (table.size() < 4095) {
+          if (table.size() == 1 << bitLength) {
+            bitLength += 1;
+          }
+          table.add(s7 + c7);
+        }
+        s7 = c7;
+      }
+    }
+    bitOut.write(table.indexOf(s7), bitLength);
+    bitOut.write(endCode, bitLength);
+    bitOut.flush();
+    return byteOut.toByteArray();
+  };
+  const lzwTable = function() {
+    const _map = {};
+    let _size = 0;
+    const _this2 = {};
+    _this2.add = function(key) {
+      if (_this2.contains(key)) {
+        throw "dup key:" + key;
+      }
+      _map[key] = _size;
+      _size += 1;
+    };
+    _this2.size = function() {
+      return _size;
+    };
+    _this2.indexOf = function(key) {
+      return _map[key];
+    };
+    _this2.contains = function(key) {
+      return typeof _map[key] != "undefined";
+    };
+    return _this2;
+  };
+  return _this;
+};
+var createDataURL = function(width, height, getPixel) {
+  const gif = gifImage(width, height);
+  for (let y3 = 0; y3 < height; y3 += 1) {
+    for (let x2 = 0; x2 < width; x2 += 1) {
+      gif.setPixel(x2, y3, getPixel(x2, y3));
+    }
+  }
+  const b3 = byteArrayOutputStream();
+  gif.write(b3);
+  const base64 = base64EncodeOutputStream();
+  const bytes = b3.toByteArray();
+  for (let i8 = 0; i8 < bytes.length; i8 += 1) {
+    base64.writeByte(bytes[i8]);
+  }
+  base64.flush();
+  return "data:image/gif;base64," + base64;
+};
+var qrcode_default = qrcode;
+var stringToBytes = qrcode.stringToBytes;
+
+// server-panel/src/components/setup-qr.ts
+function qrModules(payload) {
+  const code = qrcode_default(0, "M");
+  code.addData(payload, /^[0-9A-Z $%*+\-./:]*$/.test(payload) ? "Alphanumeric" : "Byte");
+  code.make();
+  const size = code.getModuleCount();
+  return Array.from({ length: size }, (_row, r6) => Array.from({ length: size }, (_col, c7) => code.isDark(r6, c7)));
+}
+var SETUP_QR_CSS = i`
+  .qr { width: 168px; height: 168px; padding: 10px; border-radius: 10px; background: #fff; flex: none; box-sizing: content-box; }
+  .qr svg { display: block; width: 100%; height: 100%; }
+`;
+function renderSetupQr(payload) {
+  let modules;
+  try {
+    modules = qrModules(payload);
+  } catch {
+    return b2`<div class="qr" aria-label="Setup QR code unavailable"></div>`;
+  }
+  const size = modules.length;
+  const quiet = 2;
+  const cells = [];
+  for (let r6 = 0; r6 < size; r6++) {
+    for (let c7 = 0; c7 < size; c7++) {
+      if (modules[r6][c7]) cells.push(`M${c7 + quiet} ${r6 + quiet}h1v1h-1z`);
+    }
+  }
+  const box = size + quiet * 2;
+  return b2`<div class="qr"><svg viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges" role="img" aria-label=${payload}>
+    ${w`<path d=${cells.join("")} fill="#000"></path>`}
+  </svg></div>`;
+}
+
+// server-panel/src/components/beta-badge.ts
+var FEEDBACK_URL = "https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues";
+var BETA_BADGE_CSS = i`
+  .beta-badge { display: inline-block; vertical-align: middle; padding: 1px 6px; border-radius: 9px;
+    background: rgba(var(--sbp-accent-rgb), 0.16); color: var(--sbp-accent); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.5; }
+`;
+function betaBadge() {
+  return b2`<span class="beta-badge" title="Beta: still being tried out, feedback welcome">Beta</span>`;
+}
+function betaFeedback(feature) {
+  return b2`${feature} is in beta. Please
+    <a href=${FEEDBACK_URL} target="_blank" rel="noopener">report what works and what does not</a>.`;
+}
+
+// server-panel/src/views/homekit-view.ts
+var HOMEKIT_VIEW_TAG = "sb-panel-homekit";
+var PAIRING_POLL_MS = 4e3;
+function homekitStateText(view) {
+  if (!view.enabled) return { text: "Off", tone: "off" };
+  if (view.running) {
+    const inputs = `${view.inputs} ${view.inputs === 1 ? "activity" : "activities"}`;
+    return { text: `In Apple Home on port ${view.port ?? "?"} (${inputs})`, tone: "ok" };
+  }
+  if (view.last_error) {
+    const retry = view.next_retry_at ? `; next try at ${formatWhen(view.next_retry_at)}` : "";
+    return { text: `Could not start: ${view.last_error}${retry}`, tone: "err" };
+  }
+  if (view.waiting) return { text: "Starts once the hub has shown its activities", tone: "warn" };
+  return { text: "Starting\u2026", tone: "warn" };
+}
+function pairingText(view) {
+  if (!view.paired) return "Not paired yet";
+  return view.controllers === 1 ? "Paired with Apple Home" : `Paired with Apple Home (${view.controllers} controllers)`;
+}
+var SbPanelHomeKit = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.ctx = null;
+    /** The server offers HomeKit (`homekit` in `GET /server` features). */
+    this.available = true;
+    this._view = null;
+    this._setup = null;
+    this._setupError = "";
+    this._busy = false;
+    this._confirmReset = false;
+    this._error = "";
+    this._hubId = "";
+    this._seq = 0;
+    this._timer = null;
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._stopPolling();
+  }
+  willUpdate(changed) {
+    const hubId = this.ctx?.hub?.hub_id ?? "";
+    if (hubId !== this._hubId || changed.has("api")) {
+      this._hubId = hubId;
+      this._view = null;
+      this._setup = null;
+      this._setupError = "";
+      this._confirmReset = false;
+      this._error = "";
+      this._stopPolling();
+      if (hubId && this.api && this.available) void this._load();
+    }
+  }
+  // -- reads -----------------------------------------------------------------
+  async _load() {
+    const hubId = this._hubId;
+    const seq = ++this._seq;
+    try {
+      const response = await this.api.homekit(hubId);
+      if (seq !== this._seq || hubId !== this._hubId) return;
+      if (!response.ok) {
+        this._error = problemText(response);
+        return;
+      }
+      this._error = "";
+      this._view = response.body;
+      if (this._view && this._view.enabled && !this._view.paired && !this._setup && !this._setupError) await this._loadSetup();
+    } catch (err) {
+      if (seq === this._seq) this._error = String(err);
+    } finally {
+      if (seq === this._seq) this._schedulePoll();
+    }
+  }
+  async _loadSetup() {
+    const hubId = this._hubId;
+    const response = await this.api.homekitSetup(hubId);
+    if (hubId !== this._hubId) return;
+    if (response.ok && response.body) {
+      this._setup = response.body;
+      this._setupError = "";
+    } else if (response.status === 401 || response.status === 403) {
+      this._setupError = "Sign in to see the setup code.";
+    } else {
+      this._setupError = problemText(response);
+    }
+  }
+  /** While the TV waits for a pairing (or for its hub), re-read so the page moves on by itself. */
+  _schedulePoll() {
+    this._stopPolling();
+    const view = this._view;
+    if (!view || !view.enabled || view.running && view.paired) return;
+    this._timer = setTimeout(() => {
+      this._timer = null;
+      void this._load();
+    }, PAIRING_POLL_MS);
+  }
+  _stopPolling() {
+    if (this._timer !== null) {
+      clearTimeout(this._timer);
+      this._timer = null;
+    }
+  }
+  // -- actions ---------------------------------------------------------------
+  _message(text, ok = true) {
+    this.dispatchEvent(new CustomEvent("sb-message", { detail: { text, ok }, bubbles: true, composed: true }));
+  }
+  async _setEnabled(enabled) {
+    const hubId = this._hubId;
+    if (!hubId || this._busy) return;
+    this._busy = true;
+    try {
+      const response = await this.api.setHomeKit(hubId, enabled);
+      if (response.ok && response.body) {
+        this._view = response.body;
+        this._message(`${hubId}: ${enabled ? "shown in Apple Home" : "no longer shown in Apple Home (pairings kept)"}`);
+        if (enabled && !response.body.paired && !this._setup) await this._loadSetup();
+      } else this._message(`${hubId}: ${problemText(response)}`, false);
+    } catch (err) {
+      this._message(String(err), false);
+    } finally {
+      this._busy = false;
+      this._schedulePoll();
+    }
+  }
+  async _reset() {
+    const hubId = this._hubId;
+    if (!hubId || this._busy) return;
+    if (!this._confirmReset) {
+      this._confirmReset = true;
+      return;
+    }
+    this._busy = true;
+    try {
+      const response = await this.api.resetHomeKit(hubId);
+      if (response.ok && response.body) {
+        this._view = response.body;
+        this._setup = null;
+        this._setupError = "";
+        this._message(`${hubId}: Apple Home pairings forgotten`);
+        if (response.body.enabled) await this._loadSetup();
+      } else this._message(`${hubId}: ${problemText(response)}`, false);
+    } catch (err) {
+      this._message(String(err), false);
+    } finally {
+      this._busy = false;
+      this._confirmReset = false;
+      this._schedulePoll();
+    }
+  }
+  // -- render ----------------------------------------------------------------
+  render() {
+    return b2`<div class="panel" id="homekit">${this._renderBody()}</div>`;
+  }
+  _renderBody() {
+    const hub = this.ctx?.hub ?? null;
+    if (!hub) return b2`<div class="hint">No hub selected. Pick one in the hub picker.</div>`;
+    if (!this.available) {
+      return b2`<div class="hint" id="homekit-unavailable">Apple Home needs the server's HomeKit support, which this installation does not have. The Docker image includes it. A pipx install adds it with <code>pipx install --force "sofabaton-x-server[homekit]"</code>, a pip install with <code>python -m pip install "sofabaton-x-server[homekit]"</code>; then restart the server.</div>`;
+    }
+    const view = this._view;
+    const intro = b2`<p class="note beta-note" id="homekit-beta">${betaBadge()} ${betaFeedback("Apple Home")}</p><p class="intro">Show <b>${hubDisplayName(hub)}</b> in Apple Home as a TV. Its activities become the TV's inputs, the power button starts the last activity used or powers the activity off, and the iPhone's Control Center Remote and volume buttons control the activity that is running. What the physical remote starts shows in Apple Home too.</p>`;
+    if (!view) {
+      return b2`${intro}${this._error ? b2`<div class="hint tone-err" id="homekit-error">${this._error}</div>` : b2`<div class="hint">Loading…</div>`}`;
+    }
+    const { text, tone } = homekitStateText(view);
+    const facts = [
+      ["state", b2`<span class="tone-${tone}" id="homekit-state">${text}</span>`],
+      ["pairing", b2`<span id="homekit-pairing">${pairingText(view)}</span>`],
+      ["name in Apple Home", view.name ?? hubDisplayName(hub)]
+    ];
+    return b2`
+      ${intro}
+      <dl class="facts">${facts.map(([k2, v3]) => b2`<div><dt>${k2}</dt><dd>${v3}</dd></div>`)}</dl>
+      ${view.enabled && !view.paired ? this._renderPairing() : A}
+      <div class="actions" id="homekit-actions">
+        ${this._confirmReset ? b2`
+          <p class="confirm" id="homekit-reset-question">Forget every Apple Home pairing of this hub? The TV gets a new identity: Apple Home shows the old one as not responding, so remove it there and add the TV again with the same setup code.</p>
+          <button class="danger" id="homekit-reset-confirm" ?disabled=${this._busy} @click=${() => this._reset()}>${this._busy ? "Resetting\u2026" : "Forget pairings"}</button>
+          <button ?disabled=${this._busy} @click=${() => {
+      this._confirmReset = false;
+    }}>Cancel</button>
+        ` : b2`
+          <button class=${view.enabled ? "" : "primary"} id="homekit-toggle" ?disabled=${this._busy}
+            @click=${() => this._setEnabled(!view.enabled)}>${view.enabled ? "Stop showing in Apple Home" : "Show in Apple Home"}</button>
+          ${view.paired ? b2`<button class="danger" id="homekit-reset" ?disabled=${this._busy} @click=${() => this._reset()}>Forget pairings…</button>` : A}
+        `}
+      </div>
+      <p class="note">Apple devices connect to this server on TCP port ${view.port || "21064 or the next free one"}; allow it through the firewall of the machine the server runs on. Apple Home calls the TV an "Uncertified Accessory"; that is expected, choose Add Anyway. Automations and control away from home need an Apple TV or HomePod as a home hub.</p>
+    `;
+  }
+  _renderPairing() {
+    const setup = this._setup;
+    if (!setup) {
+      return this._setupError ? b2`<div class="hint" id="homekit-setup-error">${this._setupError}</div>` : b2`<div class="hint">Loading the setup code…</div>`;
+    }
+    return b2`
+      <div class="pairing" id="homekit-pairing-card">
+        ${renderSetupQr(setup.setup_uri)}
+        <div>
+          <div class="code mono" id="homekit-setup-code">${setup.setup_code}</div>
+          <ol class="steps">
+            <li>Open the Home app on an iPhone or iPad on the same network.</li>
+            <li>Tap <b>+</b>, then <b>Add Accessory</b>, and scan this QR code. If the code cannot be scanned, choose <b>More options</b> and type the 8 digits.</li>
+            <li>When Apple Home warns about an uncertified accessory, choose <b>Add Anyway</b>.</li>
+          </ol>
+        </div>
+      </div>
+    `;
+  }
+};
+SbPanelHomeKit.properties = {
+  api: { attribute: false },
+  ctx: { attribute: false },
+  available: { attribute: false },
+  _view: { state: true },
+  _setup: { state: true },
+  _setupError: { state: true },
+  _busy: { state: true },
+  _confirmReset: { state: true },
+  _error: { state: true }
+};
+SbPanelHomeKit.styles = [
+  PANEL_BASE_CSS,
+  SETUP_QR_CSS,
+  BETA_BADGE_CSS,
+  i`
+      :host { display: block; }
+      .note.beta-note { margin: 0 0 10px; }
+      .intro { margin: 0 0 12px; font-size: 13px; line-height: 1.55; max-width: 720px; }
+      .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; margin: 6px 0 14px; padding: 0; }
+      .facts dt { color: var(--sbp-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+      .facts dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+      .pairing { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin: 4px 0 14px; }
+      .steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 460px; }
+      .code { font-size: 26px; font-weight: 650; letter-spacing: 0.08em; margin: 2px 0 8px; }
+      .confirm { flex: 1 0 100%; margin: 0 0 4px; font-size: 13px; line-height: 1.5; }
+      .note { color: var(--sbp-muted); font-size: 12px; line-height: 1.5; margin: 10px 0 0; max-width: 720px; }
+    `
+];
+function defineHomeKitView() {
+  if (!customElements.get(HOMEKIT_VIEW_TAG)) customElements.define(HOMEKIT_VIEW_TAG, SbPanelHomeKit);
 }
 
 // server-panel/src/views/hubs-view.ts
@@ -29258,8 +31463,17 @@ var PORT_FIELDS = [
     name: "callback_port",
     label: "Wi-Fi command HTTP listener port",
     description: "HTTP port used to receive Wi-Fi device button presses. Changing it breaks X1 compatibility and requires existing Wi-Fi devices and commands to be synchronized again."
+  },
+  {
+    name: "homekit_port",
+    label: "Apple Home TCP ports, from",
+    description: "Each Apple Home accessory (a hub's TV, the Wifi Commands bridge) takes the next free port from here once and keeps it. A change reaches only accessories that get a port after the next start."
   }
 ];
+function homekitPortText(holder) {
+  const what = holder.kind === "bridge" ? "bridge" : "TV";
+  return `${holder.port} ${holder.name} (${what}${holder.running ? "" : ", not running"})`;
+}
 var PORT_PATTERN = /^\d+$/;
 function localTime2(iso) {
   if (!iso) return "";
@@ -29315,6 +31529,11 @@ var SbPanelServer = class extends i4 {
     this._portStatus = text;
     this._portError = error;
   }
+  /** The port fields this server reports (one without Apple Home has no homekit_port). */
+  get _portFields() {
+    const ports = this._ports;
+    return ports ? PORT_FIELDS.filter(({ name }) => name in ports) : PORT_FIELDS;
+  }
   _portValue(name) {
     return this._portDraft[name] ?? String(this._ports?.[name].configured ?? "");
   }
@@ -29323,7 +31542,7 @@ var SbPanelServer = class extends i4 {
     const ports = this._ports;
     if (!ports) return {};
     const changes = {};
-    for (const { name } of PORT_FIELDS) {
+    for (const { name } of this._portFields) {
       const raw = this._portDraft[name]?.trim();
       if (raw === void 0) continue;
       const value = Number(raw);
@@ -29364,12 +31583,12 @@ var SbPanelServer = class extends i4 {
     const changes = this._portChanges();
     const invalid = changes === null;
     const dirty = invalid || Object.keys(changes).length > 0;
-    const pending = ports ? PORT_FIELDS.some(({ name }) => ports[name].running !== ports[name].configured) : false;
+    const pending = ports ? this._portFields.some(({ name }) => ports[name].running !== ports[name].configured) : false;
     return b2`
       <div class="panel" id="server-ports">
         <h2>Ports</h2>
         <div class="hint" style="margin-bottom: 4px">These ports are shared by all Sofabaton hubs configured in this server. Most users can keep the defaults.</div>
-        ${PORT_FIELDS.map(({ name, label, description }) => {
+        ${this._portFields.map(({ name, label, description }) => {
       const setting = ports?.[name];
       const inputId = `port-${name.replace(/_/g, "-")}`;
       return b2`
@@ -29388,6 +31607,7 @@ var SbPanelServer = class extends i4 {
               ${setting?.pinned ? b2`<span class="note">set by an environment variable or command-line flag</span>` : ""}
               ${setting && setting.running !== setting.configured ? b2`<span class="note">running on ${setting.running}</span>` : ""}
               <div class="hint">${description}</div>
+              ${name === "homekit_port" && ports?.homekit_ports?.length ? b2`<div class="hint" id="homekit-ports">In use: ${ports.homekit_ports.map(homekitPortText).join(", ")}.</div>` : ""}
             </div>
           `;
     })}
@@ -29596,6 +31816,8 @@ var DOC_URLS = {
   // (listener and direct delivery), and for MQTT delivery.
   networkingWifi: `${DOCS_BASE}/networking.md#optional--wifi-commands-and-wifi-events`,
   networkingMqtt: `${DOCS_BASE}/networking.md#optional--mqtt-delivery-x2`,
+  // What each listener port is for, and what moving it off its default breaks.
+  networkingPorts: `${DOCS_BASE}/networking.md#-complete-port-reference`,
   backup: `${DOCS_BASE}/backup.md`,
   commandPayloads: `${DOCS_BASE}/command_payloads.md`
 };
@@ -30101,8 +32323,28 @@ var T2 = {
   // A real press settles a check without a latency.
   staleStatus: "The hub no longer has this device.",
   staleHint: "Redeploy it, then test again.",
-  brokerSettings: "Broker settings"
+  brokerSettings: "Broker settings",
+  // Apple Home Wifi Devices (server HomeKit plan, H5).
+  kindHomekit: "Apple Home",
+  kindHomekitHint: (transport) => `Its 10 commands are also buttons in Apple Home: a short press is a single press, a long press a long press. Presses reach the server over ${transport.toUpperCase()}.`,
+  homekitTitle: "Apple Home buttons",
+  homekitIntro: "Each command of this device is a button in Apple Home, under this device's name: a short press is a single press, a long press a long press. Use them as triggers in Apple Home automations.",
+  homekitShared: (name) => `Every Apple Home Wifi Device of this server is on one bridge, "${name}", so it is paired once.`,
+  homekitPaired: (count) => count === 1 ? "Paired with Apple Home." : `Paired with Apple Home (${count} controllers).`,
+  homekitNotRunning: "The bridge starts once the device is on the hub.",
+  homekitFailed: (error) => `The bridge could not start: ${error}`,
+  homekitSignIn: "Sign in to see the setup code.",
+  homekitStep1: "Open the Home app on an iPhone or iPad on the same network.",
+  homekitStep2: "Tap +, then Add Accessory, and scan this QR code, or choose More options and type the 8 digits.",
+  homekitStep3: "When Apple Home warns about an uncertified accessory, choose Add Anyway.",
+  homekitHub: "Automations need an Apple TV or HomePod as a home hub.",
+  homekitReset: "Forget pairings\u2026",
+  homekitResetQuestion: "Forget every Apple Home pairing of the bridge? Apple Home shows the old bridge as not responding: remove it there and add the bridge again with the same code.",
+  homekitResetConfirm: "Forget pairings",
+  homekitResetDone: "Apple Home pairings of the bridge forgotten",
+  homekitCallback: "Each command is also a button in Apple Home."
 };
+var BRIDGE_POLL_MS = 4e3;
 var BUTTON_ICONS = {
   up: mdiArrowUpBold,
   down: mdiArrowDownBold,
@@ -30176,9 +32418,17 @@ var SbPanelWifiDevices = class extends i4 {
     this._workingKind = null;
     /** The device being deleted: the confirm is closed, its row says "Deleting…" (the card's way). */
     this._deletingKey = null;
-    /** The delivery pill's dropdown is open, at `_deliveryStyle` (measured when it opened). */
+    /** The delivery pill's dropdown is open, at `_deliveryStyle` (measured when it opened, then kept on the pill by `_deliveryAnchor`). */
     this._deliveryOpen = false;
     this._deliveryStyle = "";
+    this._deliveryAnchor = new AnchoredListFollower(
+      pillPopoverOptions,
+      (style) => {
+        this._deliveryStyle = style;
+        this.requestUpdate();
+      },
+      () => this.renderRoot.querySelector("#wifi-delivery-pill")
+    );
     /** Why the last Test run from the dropdown could not run. */
     this._testError = null;
     this._syncError = null;
@@ -30200,11 +32450,19 @@ var SbPanelWifiDevices = class extends i4 {
     /** The shell's stream; set by the shell, read for the server's device events. */
     this.stream = null;
     this._offStream = null;
+    // The Wifi Commands bridge (Apple Home), read while an Apple Home device is listed.
+    this._bridge = null;
+    this._bridgeSetup = null;
+    this._bridgeSetupError = "";
+    this._bridgeConfirmReset = false;
+    this._bridgeBusy = false;
+    this._bridgeTimer = null;
+    this._bridgeSeq = 0;
     this._reportedCanSync = false;
     // -- create ------------------------------------------------------------------------------------------
     this._openCreate = () => {
       if (this._locked) return;
-      this._create = { name: "", transport: this._transports[0], busy: false, error: "" };
+      this._create = { name: "", option: this._createOptions[0], busy: false, error: "" };
       void this.updateComplete.then(() => this.renderRoot.querySelector("#wifi-new-name")?.focus());
     };
     this._closeCreate = () => {
@@ -30221,7 +32479,9 @@ var SbPanelWifiDevices = class extends i4 {
         return;
       }
       this._create = { ...state, busy: true, error: "" };
-      const { job, error } = await this._runJob(S7.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), state.transport), "create");
+      const homekit = state.option === "homekit";
+      const transport = homekit ? this._transports[0] : state.option;
+      const { job, error } = await this._runJob(S7.createDeviceBusy, () => this.api.createWifiDevice(hubId, specFromDraft({ ...draftFromSpec(null), name }), transport, homekit ? "homekit" : "commands"), "create");
       if (error) {
         this._create = { ...state, busy: false, error: `${S7.createDeviceFailed}: ${error}` };
         await this._load();
@@ -30370,7 +32630,7 @@ var SbPanelWifiDevices = class extends i4 {
         this._closeDelivery();
         return;
       }
-      this._deliveryStyle = anchoredListPosition(trigger, { minWidth: 320, maxHeight: 560, within: trigger.closest(".detail-view"), widthOnly: true });
+      this._deliveryStyle = this._deliveryAnchor.start(trigger);
       this._deliveryOpen = true;
     };
     this._closeDelivery = () => {
@@ -30431,10 +32691,12 @@ var SbPanelWifiDevices = class extends i4 {
     this._follow.cancel();
     document.removeEventListener("keydown", this._onDocumentKeydown);
     this._deliveryOpen = false;
+    this._deliveryAnchor.stop();
     if (this._flashTimer) clearTimeout(this._flashTimer);
     this._flashTimer = null;
     this._flashFor = null;
     this._reportDirty(false);
+    this._stopBridgePoll();
   }
   // -- state ---------------------------------------------------------------------------------
   get _hubId() {
@@ -30454,6 +32716,10 @@ var SbPanelWifiDevices = class extends i4 {
   }
   get _transports() {
     return this._list?.transports?.length ? this._list.transports : ["http"];
+  }
+  /** The create dialog's choices: the hub's transports, then Apple Home when the server has HomeKit. */
+  get _createOptions() {
+    return [...this._transports, ...this._list?.kinds?.includes("homekit") ? ["homekit"] : []];
   }
   hasUnsyncedChanges() {
     const device = this._device;
@@ -30480,6 +32746,73 @@ var SbPanelWifiDevices = class extends i4 {
   }
   _say(text, ok) {
     this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok } }));
+  }
+  // -- the Apple Home bridge -------------------------------------------------------------------
+  /** Read the shared bridge, and its setup code while nothing is paired; re-reads while it waits. */
+  async _loadBridge() {
+    const seq = ++this._bridgeSeq;
+    this._stopBridgePoll();
+    try {
+      const response = await this.api.homekitBridge();
+      if (seq !== this._bridgeSeq || !response.ok || !response.body) return;
+      this._bridge = response.body;
+      if (!response.body.paired && !this._bridgeSetup && !this._bridgeSetupError) await this._loadBridgeSetup();
+    } catch {
+    } finally {
+      if (seq === this._bridgeSeq) this._scheduleBridgePoll();
+    }
+  }
+  async _loadBridgeSetup() {
+    const response = await this.api.homekitBridgeSetup();
+    if (response.ok && response.body) {
+      this._bridgeSetup = response.body;
+      this._bridgeSetupError = "";
+    } else if (response.status === 401 || response.status === 403) {
+      this._bridgeSetupError = T2.homekitSignIn;
+    } else {
+      this._bridgeSetupError = problemText(response);
+    }
+  }
+  /** While the bridge is wanted but not yet running and paired, re-read so the card moves on by itself. */
+  _scheduleBridgePoll() {
+    this._stopBridgePoll();
+    const bridge = this._bridge;
+    if (!this.isConnected || !bridge || !bridge.wanted || bridge.running && bridge.paired) return;
+    if (!this._list?.devices.some((device) => device.kind === "homekit")) return;
+    this._bridgeTimer = setTimeout(() => {
+      this._bridgeTimer = null;
+      void this._loadBridge();
+    }, BRIDGE_POLL_MS);
+  }
+  _stopBridgePoll() {
+    if (this._bridgeTimer !== null) {
+      clearTimeout(this._bridgeTimer);
+      this._bridgeTimer = null;
+    }
+  }
+  async _resetBridge() {
+    if (this._bridgeBusy) return;
+    if (!this._bridgeConfirmReset) {
+      this._bridgeConfirmReset = true;
+      return;
+    }
+    this._bridgeBusy = true;
+    try {
+      const response = await this.api.resetHomeKitBridge();
+      if (response.ok && response.body) {
+        this._bridge = response.body;
+        this._bridgeSetup = null;
+        this._bridgeSetupError = "";
+        this._say(T2.homekitResetDone, true);
+        await this._loadBridgeSetup();
+      } else this._say(problemText(response), false);
+    } catch (err) {
+      this._say(String(err), false);
+    } finally {
+      this._bridgeBusy = false;
+      this._bridgeConfirmReset = false;
+      this._scheduleBridgePoll();
+    }
   }
   _navigate(key) {
     this.dispatchEvent(new CustomEvent("sb-navigate", { bubbles: true, composed: true, detail: { tab: "wifi", sub: "devices", item: key ?? void 0 } }));
@@ -30525,7 +32858,10 @@ var SbPanelWifiDevices = class extends i4 {
   updated(changed) {
     if (changed.has("_deliveryOpen")) {
       if (this._deliveryOpen) document.addEventListener("keydown", this._onDocumentKeydown);
-      else document.removeEventListener("keydown", this._onDocumentKeydown);
+      else {
+        document.removeEventListener("keydown", this._onDocumentKeydown);
+        this._deliveryAnchor.stop();
+      }
     }
     this._reportDirty(this.hasUnsyncedChanges());
     if (this.deviceKey && this._list !== null && !this._device && !this._working) this._navigate(null);
@@ -30568,6 +32904,7 @@ var SbPanelWifiDevices = class extends i4 {
       if (devices.ok && devices.body) this._hubAppearance = new Map(devices.body.map((d5) => [d5.device_id, { icon: d5.icon ?? null, colorId: d5.color_id ?? null }]));
       this._listener = listener.ok ? listener.body : this._listener;
       this._mqtt = mqtt.ok ? mqtt.body : this._mqtt;
+      if (list.body.devices.some((device) => device.kind === "homekit")) void this._loadBridge();
       if (!dirty) this._draftFor = null;
     } catch (err) {
       if (this._loadedFor === hubId && seq === this._loadSeq) this._error = String(err);
@@ -30781,7 +33118,7 @@ var SbPanelWifiDevices = class extends i4 {
         }
       }}>
                       <div class="device-card-main">
-                        <span class="device-card-lead">${icon7(mdiWifi)}</span>
+                        <span class="device-card-lead">${icon7(device.kind === "homekit" ? mdiApple : mdiWifi)}</span>
                         <div class="device-card-copy">
                           <div class="device-card-name">${device.spec.name}</div>
                           <div class="device-card-count">${S7.configuredSlots(configuredCount(draftFromSpec(device.spec)))}</div>
@@ -30812,6 +33149,54 @@ var SbPanelWifiDevices = class extends i4 {
     if (externallyLocked) return button("wifi-sync", "", S7.actionButtonBusy, mdiTimerSand, true);
     if (!dirty) return button("wifi-sync", "detail-sync-btn--state-ok", S7.actionButtonUpToDate, mdiCheck, true);
     return button("wifi-sync", "sync-btn-primary", S7.actionButtonSyncToHub, mdiSync, !this._canSync(device), () => void this._sync());
+  }
+  /** An Apple Home device's card: the shared bridge, its pairing, and the reset. */
+  _renderAppleHome(device) {
+    if (device.kind !== "homekit") return A;
+    const bridge = this._bridge;
+    return b2`
+      <section class="homekit-card" id="wifi-homekit">
+        <div class="homekit-head">${icon7(mdiApple)}<span>${T2.homekitTitle}</span>${betaBadge()}</div>
+        <p class="homekit-intro">${T2.homekitIntro}${bridge ? b2` ${T2.homekitShared(bridge.name)}` : A}</p>
+        <p class="homekit-intro" id="wifi-homekit-beta">${betaFeedback("Apple Home")}</p>
+        ${bridge ? this._renderBridgeState(bridge) : b2`<div class="homekit-line hint">Loading…</div>`}
+        <p class="homekit-intro" id="wifi-homekit-hub">${T2.homekitHub}</p>
+      </section>`;
+  }
+  _renderBridgeState(bridge) {
+    if (bridge.paired) {
+      return b2`
+        <div class="homekit-line tone-ok" id="wifi-homekit-state">${T2.homekitPaired(bridge.controllers)}</div>
+        ${bridge.running ? A : b2`<div class="homekit-line">${bridge.last_error ? T2.homekitFailed(bridge.last_error) : T2.homekitNotRunning}</div>`}
+        <div class="homekit-actions" id="wifi-homekit-actions">
+          ${this._bridgeConfirmReset ? b2`
+            <div class="homekit-line" id="wifi-homekit-reset-question">${T2.homekitResetQuestion}</div>
+            <button class="dialog-btn dialog-btn-danger" id="wifi-homekit-reset-confirm" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T2.homekitResetConfirm}</button>
+            <button class="dialog-btn" type="button" ?disabled=${this._bridgeBusy} @click=${() => {
+        this._bridgeConfirmReset = false;
+      }}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+          ` : b2`<button class="dialog-btn" id="wifi-homekit-reset" type="button" ?disabled=${this._bridgeBusy} @click=${() => this._resetBridge()}>${T2.homekitReset}</button>`}
+        </div>`;
+    }
+    if (!bridge.running) {
+      return bridge.last_error ? b2`<div class="homekit-line tone-err" id="wifi-homekit-state">${T2.homekitFailed(bridge.last_error)}</div>` : b2`<div class="homekit-line tone-warn" id="wifi-homekit-state">${T2.homekitNotRunning}</div>`;
+    }
+    const setup = this._bridgeSetup;
+    if (!setup) {
+      return this._bridgeSetupError ? b2`<div class="homekit-line hint" id="wifi-homekit-setup-error">${this._bridgeSetupError}</div>` : b2`<div class="homekit-line hint">Loading the setup code…</div>`;
+    }
+    return b2`
+      <div class="homekit-pairing" id="wifi-homekit-pairing">
+        ${renderSetupQr(setup.setup_uri)}
+        <div>
+          <div class="homekit-code mono" id="wifi-homekit-code">${setup.setup_code}</div>
+          <ol class="homekit-steps">
+            <li>${T2.homekitStep1}</li>
+            <li>${T2.homekitStep2}</li>
+            <li>${T2.homekitStep3}</li>
+          </ol>
+        </div>
+      </div>`;
   }
   _renderPowerLines(draft) {
     if (!supportsPowerInput(this._hubVersion)) return A;
@@ -30926,11 +33311,12 @@ var SbPanelWifiDevices = class extends i4 {
               ${targetMoved(device) ? b2`<div class="wifi-notice" id="wifi-moved">${icon7(mdiAlertCircleOutline)}<span class="wifi-notice-copy">${T2.movedNotice(target, now)}</span></div>` : A}
               ${device.transport === "mqtt" ? A : this._renderListenerNotice()}
             </div>
+            ${this._renderAppleHome(device)}
             ${this._renderPowerLines(draft)}
             <div class="command-grid" id="wifi-slots">
               ${draft.slots.map((_slot, index) => this._renderSlot(draft, index, this._flash(Boolean(press && pressMatchesSlot(press, device, index)), press?.at ?? 0)))}
             </div>
-            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T2.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T2.callsBack(target)}${device.device_id != null ? b2` DevID <code>${device.device_id}</code>.` : A}${supportsPowerInput(this._hubVersion) ? A : b2` ${T2.x1Note}`}</div>
+            <div class="callback-line" id="wifi-callback-line">${device.transport === "mqtt" ? T2.arrivesOverMqtt(device.mqtt_topic ?? "<MAC>/up") : T2.callsBack(target)}${device.device_id != null ? b2` DevID <code>${device.device_id}</code>.` : A}${supportsPowerInput(this._hubVersion) ? A : b2` ${T2.x1Note}`}${device.kind === "homekit" ? b2` ${T2.homekitCallback}` : A}</div>
           </div>
     `;
   }
@@ -30957,23 +33343,23 @@ var SbPanelWifiDevices = class extends i4 {
   _renderCreateDialog() {
     const state = this._create;
     if (!state) return A;
-    const transports = this._transports;
+    const options = this._createOptions;
     return b2`
       <div class="modal-backdrop" @click=${this._closeCreate}>
         <div class="dialog small" id="wifi-create-dialog" role="dialog" aria-modal="true" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header"><div class="dialog-title">${S7.addDevice}</div><button class="dialog-close" type="button" aria-label=${S7.createModalCancel} @click=${this._closeCreate}>${icon7(mdiClose)}</button></div>
           <div class="dialog-body">
             ${this._nameInput("wifi-new-name", state.name, S7.deviceName, state.busy, (name) => {
-      this._create = { ...state, name, error: "" };
+      if (this._create) this._create = { ...this._create, name, error: "" };
     }, () => void this._submitCreate())}
-            ${transports.length > 1 ? b2`<div class="transport-choice">
+            ${options.length > 1 ? b2`<div class="transport-choice">
                   <div class="transport-choice-label">${S7.transportLabel}</div>
-                  ${transports.map((option) => b2`
-                    <label class="transport-option ${state.transport === option ? "selected" : ""}">
-                      <input type="radio" name="wifi-new-transport" .checked=${state.transport === option} ?disabled=${state.busy} @change=${() => {
-      this._create = { ...state, transport: option };
+                  ${options.map((option) => b2`
+                    <label class="transport-option ${state.option === option ? "selected" : ""}" data-option=${option}>
+                      <input type="radio" name="wifi-new-transport" .checked=${state.option === option} ?disabled=${state.busy} @change=${() => {
+      if (this._create) this._create = { ...this._create, option };
     }} />
-                      <span class="transport-option-copy"><span class="transport-option-name">${option.toUpperCase()}</span><span class="transport-option-hint">${option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
+                      <span class="transport-option-copy"><span class="transport-option-name">${option === "homekit" ? b2`${T2.kindHomekit} ${betaBadge()}` : option.toUpperCase()}</span><span class="transport-option-hint">${option === "homekit" ? T2.kindHomekitHint(this._transports[0]) : option === "http" ? T2.transportHttpHint : T2.transportMqttHint}</span></span>
                     </label>`)}
                   <div class="transport-choice-note">${S7.transportLockedNote}</div>
                 </div>` : A}
@@ -31223,7 +33609,12 @@ SbPanelWifiDevices.properties = {
   _testError: { state: true },
   stream: { attribute: false },
   _syncError: { state: true },
-  _flashTick: { state: true }
+  _flashTick: { state: true },
+  _bridge: { state: true },
+  _bridgeSetup: { state: true },
+  _bridgeSetupError: { state: true },
+  _bridgeConfirmReset: { state: true },
+  _bridgeBusy: { state: true }
 };
 SbPanelWifiDevices.styles = [
   PANEL_BASE_CSS,
@@ -31234,6 +33625,20 @@ SbPanelWifiDevices.styles = [
   FIRMWARE_BLOCK_CSS,
   OPERATION_PROGRESS_CSS,
   DELIVERY_PILL_CSS,
+  SETUP_QR_CSS,
+  BETA_BADGE_CSS,
+  i`
+      /* -- the Apple Home card of a homekit Wifi Device -------------------------------------- */
+      .homekit-card { border: 1px solid var(--sbp-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+      .homekit-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+      .homekit-head svg { width: 18px; height: 18px; }
+      .homekit-intro { margin: 6px 0 10px; font-size: 13px; line-height: 1.5; color: var(--sbp-muted); }
+      .homekit-line { font-size: 13px; line-height: 1.5; }
+      .homekit-pairing { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .homekit-code { font-size: 24px; font-weight: 650; letter-spacing: 0.08em; margin: 0 0 6px; }
+      .homekit-steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-width: 440px; }
+      .homekit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    `,
   i`
       /* -- the roster (the card's .list-header / .device-card rules) --------------------------- */
       .list-header { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 16px; row-gap: 8px; margin-bottom: 14px; }
@@ -31391,6 +33796,7 @@ function bootstrapServerPanel() {
   logPillsOnce();
   if (!customElements.get(TYPE)) customElements.define(TYPE, SofabatonRemoteCard);
   defineHubsView();
+  defineHomeKitView();
   defineCatalogView();
   defineDeviceEditor();
   defineActivityEditor();

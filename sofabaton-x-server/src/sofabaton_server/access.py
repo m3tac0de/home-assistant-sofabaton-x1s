@@ -2,7 +2,8 @@
 
 Every route has one access class, decided here and nowhere else:
 
-* ``read``: every GET/HEAD and the events WebSocket. Free.
+* ``read``: every GET/HEAD and the events WebSocket. Free. The GETs that
+  serve a credential (``SECRET_READ_OPERATIONS``) are ``write`` instead.
 * ``control``: the explicit allowlist below (send, activities, find /
   resync remote, play a payload, the discovery scan). Free.
 * ``public``: signing in and out, and claiming an unclaimed server.
@@ -69,6 +70,11 @@ ADMIN_OPERATIONS = frozenset({
     "removeMqttConfig",
     "testMqttConfig",
 })
+# GETs that serve a credential: write class, so a claimed server shows them
+# to a token or the panel's session only, and an open one to anyone (as it
+# is open for every write). The HomeKit setup code lets a phone pair with a
+# hub's Apple Home TV (homekit.py).
+SECRET_READ_OPERATIONS = frozenset({"getHomeKitSetup", "getHomeKitBridgeSetup"})
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 TOKEN_HEADER = "x-sofabaton-token"
@@ -85,6 +91,8 @@ def route_class(route: Any) -> str:
         return PUBLIC
     if operation in CONTROL_OPERATIONS:
         return CONTROL
+    if operation in SECRET_READ_OPERATIONS:
+        return WRITE
     methods = set(getattr(route, "methods", None) or ())
     if methods and methods <= {"GET", "HEAD"}:
         return READ

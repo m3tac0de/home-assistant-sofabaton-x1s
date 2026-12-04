@@ -1148,6 +1148,72 @@ def test_deploy_wifi_device_creates_bare_then_applies_the_references(monkeypatch
     asyncio.run(main())
 
 
+def test_a_facade_write_sends_its_remote_syncs_after_its_read_back(monkeypatch) -> None:
+    """#328: every facade write runs as one flow. The syncs the engine asks
+    for during it go out once at its end, after the facade's read-back;
+    they used to go out from inside the engine call, before it."""
+
+    async def main():
+        engine = _engine("X2")
+        _hub_link(engine, True)
+        rereads = _record_rereads(monkeypatch)
+        syncs: list = []
+        monkeypatch.setattr(engine, "_send_step", lambda **kw: syncs.append(
+            (kw["family"], bytes(kw["payload"]), len(rereads))) or types.SimpleNamespace(ok=True))
+
+        def create_activity(name, **kw):
+            # The engine's create asks for its remote syncs right away.
+            assert engine.sync_remotes_after_write(created=(0x6A,), origin="activity-create")
+            return {"status": "success", "activity_id": 0x6A}
+
+        monkeypatch.setattr(engine, "create_activity", create_activity)
+        proxy = aio.AsyncXProxy.wrap(engine)
+
+        assert await proxy.add_activity("Read") == 0x6A
+
+        assert rereads == [((), (0x6A,), False)]
+        assert syncs == [(0x64, bytes.fromhex("00 00 ff 00"), 1), (0x65, b"\x6a", 1)]
+        assert not engine.write_batch_open
+
+    asyncio.run(main())
+
+
+def test_batch_writes_waits_for_a_write_in_flight(monkeypatch) -> None:
+    """A write's flow holds the engine batch; a batch_writes() block opened
+    meanwhile waits for it instead of failing with "already open"."""
+
+    async def main():
+        engine = _engine("X2")
+        _hub_link(engine, True)
+        _record_rereads(monkeypatch)
+        monkeypatch.setattr(engine, "_send_step", lambda **kw: types.SimpleNamespace(ok=True))
+        gate = threading.Event()
+
+        def create_activity(name, **kw):
+            gate.wait(5)
+            return {"status": "success", "activity_id": 0x6A}
+
+        monkeypatch.setattr(engine, "create_activity", create_activity)
+        proxy = aio.AsyncXProxy.wrap(engine)
+        write = asyncio.ensure_future(proxy.add_activity("Read"))
+        await asyncio.sleep(0.1)
+        assert engine.write_batch_open                     # the write's own batch
+
+        async def batch() -> bool:
+            async with proxy.batch_writes():
+                return engine.write_batch_open
+
+        opened = asyncio.ensure_future(batch())
+        await asyncio.sleep(0.1)
+        assert not opened.done()
+        gate.set()
+        assert await asyncio.wait_for(write, 5) == 0x6A
+        assert await asyncio.wait_for(opened, 5) is True
+        assert not engine.write_batch_open
+
+    asyncio.run(main())
+
+
 def test_deploy_wifi_device_over_mqtt_is_x2_only_and_names_no_address(monkeypatch) -> None:
     async def main():
         engine = _engine("X2")
@@ -1158,14 +1224,20 @@ def test_deploy_wifi_device_over_mqtt_is_x2_only_and_names_no_address(monkeypatc
         rereads = _record_rereads(monkeypatch)
         resyncs: list = []
         monkeypatch.setattr(engine, "resync_remote", lambda *a, **kw: resyncs.append(len(rereads)) or True)
+        syncs: list = []
+        monkeypatch.setattr(engine, "_send_step", lambda **kw: syncs.append(
+            (kw["family"], bytes(kw["payload"]), len(rereads))) or types.SimpleNamespace(ok=True))
         proxy = aio.AsyncXProxy.wrap(engine)
         spec = _WifiDeviceSpec(name="Lights", slots=(_WifiSlotSpec("On"), _WifiSlotSpec("Scene")), power_on_slot=1,
                                input_slots=(2,), brand="c0-a1b2c3d4")
 
         dep = await proxy.deploy_wifi_device(spec, transport="mqtt")
 
-        # The mqtt create sends no remote-sync trigger of its own: the deploy closes with one.
-        assert resyncs == [1]
+        # The mqtt create sends no remote-sync trigger of its own: the deploy
+        # closes with the X2's create syncs (order-only, then the new
+        # device's per-item sync), after the read-back; never the full sync.
+        assert syncs == [(0x64, bytes.fromhex("00 00 ff 00"), 1), (0x65, b"\x0c", 1)]
+        assert resyncs == []
 
         assert dep.transport == "mqtt" and dep.target is None and dep.device_id == 12 and dep.hub_version == "X2"
         assert dep.labels[1] == "On" and dep.labels[1 + _N] == "On Long"

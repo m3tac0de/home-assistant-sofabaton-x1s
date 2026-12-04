@@ -1945,10 +1945,13 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
     def _sync_step_wifi_power_config(self, payload: Mapping[str, Any]) -> bool:
         """Rewrite a wifi device's POWER_ON/POWER_OFF command rows (chunk 1).
 
-        A bare single family-0x12 macro-row write per changed button — no head
-        write, no 0x41 enable, no activity write. The activity power macros
-        resolve ``(dev, 0xC6)/(dev, 0xC7)`` through these device-side rows, so
-        the rewrite propagates without touching any activity.
+        A bare family-0x12 macro-row write for both buttons — no head write,
+        no 0x41 enable, no activity write. The activity power macros resolve
+        ``(dev, 0xC6)/(dev, 0xC7)`` through these device-side rows, so the
+        rewrite propagates without touching any activity. An unset button is
+        written as an empty row, never skipped: that clears a command set
+        before, and the hub needs a POWER_ON row to track the device as on,
+        or an activity off skips its POWER_OFF (#335).
         """
         dev_lo = int(payload.get("device_id") or 0) & 0xFF
         if not dev_lo:
@@ -1959,10 +1962,10 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
             (ButtonName.POWER_OFF, "power_off_command_id"),
         ):
             command_id = payload.get(key)
-            if command_id is None:
-                continue
             body = self._build_device_power_binding_payload(
-                device_id=dev_lo, button_id=button_id, command_id=int(command_id)
+                device_id=dev_lo,
+                button_id=button_id,
+                command_id=None if command_id is None else int(command_id),
             )
             self.reset_ack_queues()
             step = self._send_step(

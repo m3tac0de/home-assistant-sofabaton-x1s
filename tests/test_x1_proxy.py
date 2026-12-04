@@ -473,7 +473,8 @@ def test_device_class_registry_normalizes_public_sonos_and_rf_aliases() -> None:
     assert normalize_device_class("wifi/sonos") == DEVICE_CLASS_WIFI_SONOS
     assert normalize_device_class("315") == DEVICE_CLASS_RF_315
     assert normalize_device_class("rf_433") == DEVICE_CLASS_RF_433
-    assert "matter" not in known_public_device_classes()
+    # The X2's own Matter device (class 0x1F, bench 2026-11-01) is modelled.
+    assert "matter" in known_public_device_classes()
 
 
 def test_import_cache_state_preserves_known_public_class_without_code_mapping() -> None:
@@ -2385,6 +2386,69 @@ def test_create_wifi_device_x1s_can_assign_power_on_and_power_off_commands(monke
     assert off_payload[:19] == bytes.fromhex("01 00 01 01 00 01 09 c7 01 09 04 00 00 00 00 00 00 00 ff")
     assert on_payload[19:79].startswith("POWER_ON".encode("utf-16be"))
     assert off_payload[19:79].startswith("POWER_OFF".encode("utf-16be"))
+
+
+def test_create_wifi_device_x1s_off_only_writes_an_empty_power_on_row(monkeypatch) -> None:
+    """#335: without a POWER_ON row the hub skips the device's POWER_OFF on activity off."""
+    proxy = X1Proxy(
+        "127.0.0.1",
+        proxy_enabled=False,
+        diag_dump=False,
+        diag_parse=False,
+        hub_version=HUB_VERSION_X1S,
+    )
+
+    monkeypatch.setattr(proxy, "can_issue_commands", lambda: True)
+    monkeypatch.setattr(proxy, "wait_for_assigned_device_id", lambda timeout=5.0: 0x09)
+    monkeypatch.setattr(
+        proxy,
+        "wait_for_ack_any",
+        lambda candidates, timeout=5.0, not_before=None: (candidates[0][0], b"\x00"),
+    )
+    monkeypatch.setattr(proxy, "get_routed_local_ip", lambda: "10.0.0.7")
+
+    sent: list[tuple[int, bytes]] = []
+    monkeypatch.setattr(proxy, "_send_cmd_frame", lambda opcode, payload: sent.append((opcode, payload)))
+
+    result = proxy.create_wifi_device(
+        device_name="Macros",
+        commands=[f"Command {idx}" for idx in range(1, 11)],
+        request_port=8765,
+        power_off_command_id=6,
+    )
+
+    assert result == {"device_id": 0x09, "status": "success"}
+    power_payloads = [payload for opcode, payload in sent if (opcode & 0xFF) == 0x12]
+    assert len(power_payloads) == 2
+    on_payload, off_payload = power_payloads
+    # The ON row: device 9, key 0xC6, zero entries, then the label.
+    assert on_payload[6:9] == bytes([0x09, 0xC6, 0x00])
+    assert on_payload[9:69].startswith("POWER_ON".encode("utf-16be"))
+    assert off_payload[:19] == bytes.fromhex("01 00 01 01 00 01 09 c7 01 09 06 00 00 00 00 00 00 00 ff")
+
+
+def test_wifi_power_sync_step_writes_an_unset_button_as_an_empty_row(monkeypatch) -> None:
+    """The in-place power step never skips a button: None clears it on the hub (#335)."""
+    proxy = X1Proxy(
+        "127.0.0.1",
+        proxy_enabled=False,
+        diag_dump=False,
+        diag_parse=False,
+        hub_version=HUB_VERSION_X1S,
+    )
+    steps: list[dict] = []
+    monkeypatch.setattr(
+        proxy, "_send_step", lambda **kw: steps.append(kw) or types.SimpleNamespace(ok=True)
+    )
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": None, "power_off_command_id": 6}
+    ) is True
+
+    assert [step["ack_first_byte"] for step in steps] == [0xC6, 0xC7]
+    on_payload, off_payload = (step["payload"] for step in steps)
+    assert on_payload[6:9] == bytes([0x09, 0xC6, 0x00])
+    assert off_payload[6:11] == bytes([0x09, 0xC7, 0x01, 0x09, 0x06])
 
 
 def test_create_wifi_device_x1s_without_power_commands_skips_power_edit_flow(monkeypatch) -> None:

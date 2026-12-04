@@ -6,6 +6,11 @@
 # depends on sofabaton-x from PyPI (see pyproject.toml), so the library must be
 # published first.
 #
+# A pre-release (a version that is not plain X.Y.Z, such as 0.3.0b1 or
+# 0.3.0rc1) goes to PyPI as one, where pip and the server's update check
+# skip it unless asked, and to the registries under its own tag only:
+# "latest" and the X.Y line stay on the last final release.
+#
 # PyPI trusted publishing (OIDC), no tokens. One-time setup on pypi.org
 # -> Publishing -> pending publisher: project sofabaton-x-server, owner
 # m3tac0de, repo home-assistant-sofabaton-x1s, workflow
@@ -35,16 +40,18 @@ jobs:
   test:
     name: test before publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: pip install pytest zeroconf "websockets>=12" -r sofabaton-x-server/openapi-toolchain.txt
+      # As server CI: HAP-python is a server dependency the toolchain file does not pin.
+      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       - name: Server tests
-        run: pytest sofabaton-x-server/tests -q
+        run: pytest sofabaton-x-server/tests -q -o faulthandler_timeout=120
       - name: OpenAPI document is current
         run: |
           PYTHONPATH=sofabaton-x-server/src python -m sofabaton_server.openapi /tmp/openapi.json
@@ -104,7 +111,8 @@ jobs:
   # library comes from PyPI as the wheel requires it). GHCR always; Docker
   # Hub when the DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets are set
   # (Synology Container Manager only notices updates for Docker Hub
-  # images on the latest tag). Tags: X.Y.Z, X.Y, latest.
+  # images on the latest tag). Tags: X.Y.Z, X.Y, latest; a pre-release
+  # gets its own version tag only.
   publish-image:
     name: publish container image
     needs: [test, build, publish]
@@ -133,7 +141,14 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             VERSION="${GITHUB_REF_NAME#sofabaton-x-server-v}"
-            TAGS="type=raw,value=${VERSION}"$'\n'"type=raw,value=${VERSION%.*}"$'\n'"type=raw,value=latest"
+            if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              # A final release: its own tag, its X.Y line and latest.
+              TAGS="type=raw,value=${VERSION}"$'\n'"type=raw,value=${VERSION%.*}"$'\n'"type=raw,value=latest"
+            else
+              # A pre-release (0.3.0b1, 0.3.0rc1, ...): its own tag only, so
+              # latest and the X.Y line stay on the last final release.
+              TAGS="type=raw,value=${VERSION}"
+            fi
           else
             VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' sofabaton-x-server/src/sofabaton_server/__init__.py)"
             TAGS="type=raw,value=${DRY_RUN_TAG}"
@@ -159,7 +174,7 @@ jobs:
           docker build -f sofabaton-x-server/Dockerfile --build-arg WHEEL_SOURCE=release -t sofabaton-x-server:release .
           docker run -d --name sbx --network host -e SOFABATON_PORT=8482 sofabaton-x-server:release
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8482/api/v1/server && break; sleep 1; done
-          curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; print(d['version'], d['update']['install_kind'])"
+          curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; assert 'homekit' in d['features'], d; print(d['version'], d['update']['install_kind'], d['features'])"
           docker logs sbx | tail -5
           docker rm -f sbx
       - name: Log in to GHCR

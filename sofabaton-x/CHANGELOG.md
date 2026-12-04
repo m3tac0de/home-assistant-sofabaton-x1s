@@ -11,6 +11,120 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+## 0.2.8 (2026-12-04)
+
+A fix release for the remote syncs that follow a write (issue #328). No
+API change needs migration.
+
+### Changed
+
+- A write batch logs its close at INFO only when the batch had remote-sync
+  requests, and names the entities that got a per-item sync. Opening a
+  batch logs at DEBUG.
+- On the X2, a per-item or order-only remote sync the hub does not
+  acknowledge no longer falls back to the full sync, which rebuilds the
+  remote for about 4.5 minutes (issue #328). A WARNING says the remote was
+  not updated, `sync_remotes_after_write` still reports the write as done,
+  and a write batch reports its `remote_sync` as `failed`; the remote keeps
+  its old state until the next sync or `resync_remote`. The X1 and X1S
+  still fall back to the full sync.
+- Each `AsyncXProxy` write that can reach the remotes (`sync_activity`,
+  `sync_device`, `add_device`, `add_activity`, `remove_device`,
+  `remove_activity`, `deploy_wifi_device`, `update_wifi_device`,
+  `reorder_devices`, `reorder_activities`) runs as one flow: it holds the
+  hub from its engine call through its read-back, in one engine write
+  batch, so its remote syncs go out once at its end, one per changed device
+  or activity, after its last write and read (issue #328). Before, a sync
+  went out after each favorite, binding or key write, and the read-back
+  followed while the remote was syncing. Inside `batch_writes()` a write
+  joins that batch as before, and a `batch_writes()` block opened while
+  another task's write runs now waits for it.
+
+### Fixed
+
+- A closing write batch waits for the reads its work queued, up to 15 s,
+  before it sends its remote syncs. A read-back that was queued rather than
+  awaited, such as `command_to_button`'s, used to be overtaken by the sync,
+  so the hub got the sync between the work's own reads (issue #328).
+
+## 0.2.7 (2026-12-01)
+
+A fix release with the X2's Matter device. No API change needs
+migration.
+
+### Fixed
+
+- A Wifi device with only an OFF command (or only an ON command) on an X1S
+  or X2 is written with both power rows, the unset one empty, as the X1
+  path and the Sofabaton app write them. The hub counts a device as on
+  only after its POWER_ON row ran, and skips the POWER_OFF of a device it
+  thinks is off, so an activity's power-off never sent a lone OFF command
+  (issue #335). Clearing a power command now clears it on the hub too;
+  the old row used to stay and keep firing. A device deployed before this
+  fix is repaired on its next sync: the baseline read notes a device with
+  one power row, and the planner rewrites both.
+- `backup_hub_bundle(device_ids=...)` refuses activity ids with a
+  `ValueError` that names them, before anything is sent. A device read of
+  an activity id used to wait out every timeout and then fail, with hub
+  traffic the whole time (issue #331). Omit `device_ids` to back up the
+  whole hub, activities included.
+- A hub that closes its session (family `0x67`) is no longer locked out for
+  five minutes. The X2 sends this frame when its back button starts
+  Bluetooth setup and dials straight back in; the transport refused every
+  one of those connections until the pause ran out (about ten a second).
+  The pause now only stops CALL_ME, and the hub's own reconnect ends it.
+
+- An idle-mode reply for a device the catalog doesn't list no longer adds
+  a nameless device to it. The vendor app asks the X2's Matter device for
+  its idle mode, which put a "Device 51" without a class in the catalog,
+  where the hub-owned guards didn't recognise it.
+
+### Added
+
+- The X2's Matter device joins the device catalog once a Matter controller
+  has linked the hub. REQ_DEVICES never lists it, so every devices read on
+  an X2 is followed by `REQ_MATTER_DEVICE` (`0x0072`, the new
+  `X1Proxy.refresh_matter_device`): the linked reply (`0xD572`, one row in
+  the device-row layout) puts device 51 in the catalog by its Matter class,
+  which keeps it read-only, out of activities and out of the device order;
+  an unlinked reply (`0x0103 07`) removes it. Committed devices snapshots
+  carry it over. `X1Proxy.matter_device` holds the last linked row.
+- The Matter device's button names and device-level button bindings can be
+  edited, the two things the vendor app allows: `build_device_sync_plan`
+  admits only `command_rename`, `binding_write` and `binding_delete` steps
+  on it and refuses everything else (its name, icon, commands, power and
+  inputs stay the hub's). Button names must be non-empty and unique.
+  Binding rows that target a Matter button carry the button's own code.
+  A read of the device counts as complete without the key sort, idle byte
+  and macros it skips, so a snapshot of it is editable.
+- Activities can't use the Matter device, as in the vendor app. An activity
+  edit that adds a Matter button as a binding, long press, shortcut, macro
+  step or power step is refused, both by `build_activity_sync_plan` and by
+  `validate_hub_bundle_for_model` ("the hub's own Matter device can't be
+  used in an activity"). The hub refuses the device as an activity member.
+  A Matter reference the hub already holds passes through untouched and
+  never asks for power rows.
+- The Matter device (class `matter`) belongs to the hub. A restore never
+  creates it: it asks the destination hub for the device (after the erase
+  of a replacing restore), keeps the activities' references to it when the
+  hub has it, and skips and reports them when it does not. A backup reads
+  only its button names and bindings. Debug wire dumps mask the hub's
+  Matter pairing reply (family `0x81`), as they mask the MQTT broker setup.
+
+### Changed
+
+- Every lost hub session logs one INFO line: the reason (the hub closed
+  the connection, a socket error by name, a failed send, or the hub
+  closing its session), how long the connection lasted and how long ago
+  the hub last sent data. A hub that dials in while its old session still
+  looks alive logs the old one at WARNING. Each session ends with exactly
+  one line. The transport's `get_bridge_stats()` includes
+  `hub_connection_age_s`.
+- The shared hub listener and the app's UDP listener take a new port once
+  no hub is registered on them, so an application can change those ports
+  without restarting its process. A listener in use keeps its port, since
+  the hubs were told to dial back to it.
+
 ## 0.2.6 (2026-10-28)
 
 Changes since `sofabaton-x-v0.2.5`. Backward-compatible additions and

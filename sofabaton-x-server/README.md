@@ -29,6 +29,7 @@ platforms and build your own integrations.
 | Create, edit or restore a backup | **Backup → Make / Edit / Restore** |
 | Control equipment and customize your web remote | **Remote → Card / Layout** |
 | Set up remote buttons for an integration to use | **Wifi Commands** |
+| Show a hub in Apple Home as a TV, or Wifi Commands as Apple Home buttons (beta) | **Hub settings → Apple Home** in the cog menu, or **Wifi Commands**; see [Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md) |
 | Require a sign-in for changes, and make tokens for integrations | **Server settings → Access** in the cog menu |
 | Configure and test the X2 MQTT broker | **Server settings → MQTT broker** (admin sign-in required) |
 
@@ -64,7 +65,7 @@ Pick the way that fits where it will run:
   server in its own Python environment and upgrades with one command:
 
   ```sh
-  pipx install "sofabaton-x-server>=0.2.7,<0.3"
+  pipx install "sofabaton-x-server>=0.3.0,<0.4"
   sofabaton-x-server --data-dir <a folder for its data>
   ```
 
@@ -182,14 +183,15 @@ For a bug report, [open an issue](https://github.com/m3tac0de/home-assistant-sof
 with your server version, hub model and firmware, installation method,
 relevant logs and steps to reproduce the problem.
 
-This README describes **0.2.7**, using **API 1** and
-**sofabaton-x >=0.2.6,<0.3**. Read the
+This README describes **0.3.0**, using **API 1** and
+**sofabaton-x >=0.2.8,<0.3**. Read the
 [changelog and upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/CHANGELOG.md)
-when updating. This release edits activity and device icons (and X2
-colors) and X2 IR emitter routing, tests that Wifi Device presses reach
-the server, opens X2 Wifi commands made in the Sofabaton app in the HTTP
-form, and sends the cheapest remote sync after each write. Existing access settings, hub
-registrations, Wifi Devices and saved layouts carry forward without conversion.
+when updating. This release adds Apple Home, in beta: a hub as a TV, and
+Wifi Commands as Apple Home buttons. The container image includes it; a
+pipx or pip install adds it with the `homekit` extra, see
+[Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md#before-you-start). Existing access
+settings, hub registrations, Wifi Devices and saved layouts carry forward
+without conversion.
 
 ## Development
 

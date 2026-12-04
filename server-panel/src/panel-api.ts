@@ -45,6 +45,18 @@ export type UpdateStatus = Schemas["UpdateStatus"];
 
 export type ServerInfo = Schemas["ServerInfo"];
 
+/** `GET /hubs/{id}/homekit` (openapi `HomeKitView`): the hub's Apple Home TV, its switch and pairings. */
+export type HomeKitView = Schemas["HomeKitView"];
+
+/** `GET /hubs/{id}/homekit/setup` (openapi `HomeKitSetup`): the setup code and the QR payload. Write class. */
+export type HomeKitSetup = Schemas["HomeKitSetup"];
+
+/** `GET /server/homekit` (openapi `HomeKitBridgeView`): the shared bridge of the Apple Home Wifi Devices. */
+export type HomeKitBridgeView = Schemas["HomeKitBridgeView"];
+
+/** `GET /server/homekit/setup` (openapi `HomeKitBridgeSetup`): the bridge's setup code. Write class. */
+export type HomeKitBridgeSetup = Schemas["HomeKitBridgeSetup"];
+
 /** `GET /auth` (openapi `AuthStatus`). */
 export type AuthStatus = Schemas["AuthStatus"];
 
@@ -64,7 +76,7 @@ export const SIGNED_OUT_PROBLEMS = new Set(["auth_required", "invalid_credential
 export type WifiSlot = Schemas["CallbackSlot"];
 
 /** A Wifi Device's spec: what `POST` and `PUT /wifi-devices` take, whole (openapi `WifiDeviceRequest`). Hook slots are 1-based. */
-export type WifiDeviceSpec = Required<Omit<Schemas["WifiDeviceRequest"], "transport">> & { brand?: string };
+export type WifiDeviceSpec = Required<Omit<Schemas["WifiDeviceRequest"], "transport" | "kind">> & { brand?: string };
 
 /** One managed Wifi Device as the server keeps it (openapi `CallbackDeviceView`). */
 // The document types the stored spec as an open object: it is the deploy
@@ -91,7 +103,10 @@ export type MqttTestResult = Schemas["MqttTestResult"];
 /** One port in `GET /server/settings` (openapi `PortSetting`). */
 export type PortSetting = Schemas["PortSetting"];
 
-export type ServerPortName = "hub_listen_port" | "app_discovery_port" | "callback_port";
+export type ServerPortName = "hub_listen_port" | "app_discovery_port" | "callback_port" | "homekit_port";
+
+/** An Apple Home accessory and its port, in `GET /server/settings` (openapi `HomeKitPort`). */
+export type HomeKitPort = Schemas["HomeKitPort"];
 
 /** `allowed_origins` in `GET|PUT /server/settings` (openapi `OriginsSetting`); applied live. */
 export type OriginsSetting = Schemas["OriginsSetting"];
@@ -466,6 +481,40 @@ export class PanelApi {
     return this.request<never>("DELETE", `hubs/${encodeURIComponent(hubId)}`);
   }
 
+  // -- Apple Home (the server's HomeKit plan) ------------------------------------------
+
+  homekit(hubId: string): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("GET", `hubs/${encodeURIComponent(hubId)}/homekit`);
+  }
+
+  /** The hub's "Apple Home TV" switch; pairings survive it going off. */
+  setHomeKit(hubId: string, enabled: boolean): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("PUT", `hubs/${encodeURIComponent(hubId)}/homekit`, { body: { enabled } });
+  }
+
+  /** The setup code (write class: a claimed server answers a signed-in panel only). */
+  homekitSetup(hubId: string): Promise<ApiResponse<HomeKitSetup>> {
+    return this.request<HomeKitSetup>("GET", `hubs/${encodeURIComponent(hubId)}/homekit/setup`);
+  }
+
+  /** The Wifi Commands bridge: every Apple Home Wifi Device of every hub, one pairing. */
+  homekitBridge(): Promise<ApiResponse<HomeKitBridgeView>> {
+    return this.request<HomeKitBridgeView>("GET", "server/homekit");
+  }
+
+  homekitBridgeSetup(): Promise<ApiResponse<HomeKitBridgeSetup>> {
+    return this.request<HomeKitBridgeSetup>("GET", "server/homekit/setup");
+  }
+
+  resetHomeKitBridge(): Promise<ApiResponse<HomeKitBridgeView>> {
+    return this.request<HomeKitBridgeView>("POST", "server/homekit/reset");
+  }
+
+  /** Forget every Apple Home pairing of the hub; the setup code stays. */
+  resetHomeKit(hubId: string): Promise<ApiResponse<HomeKitView>> {
+    return this.request<HomeKitView>("POST", `hubs/${encodeURIComponent(hubId)}/homekit/reset`);
+  }
+
   // -- discovery ---------------------------------------------------------------
 
   discoveredHubs(): Promise<ApiResponse<SeenHub[]>> {
@@ -609,8 +658,9 @@ export class PanelApi {
   }
 
   /** Deploy a new Wifi Device (a job); the result is its record, with the key. */
-  createWifiDevice(hubId: string, spec: Omit<WifiDeviceSpec, "brand">, transport: string): Promise<ApiResponse<JobView>> {
-    return this.request<JobView>("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport } });
+  /** `kind` "homekit" makes every slot an Apple Home button too; the server then picks the transport. */
+  createWifiDevice(hubId: string, spec: Omit<WifiDeviceSpec, "brand">, transport: string, kind: "commands" | "homekit" = "commands"): Promise<ApiResponse<JobView>> {
+    return this.request<JobView>("POST", `${this._hub(hubId)}/wifi-devices`, { body: { ...spec, transport, kind } });
   }
 
   /** Write a Wifi Device's whole spec in place (a job); the bindings made in the activity editor survive. */

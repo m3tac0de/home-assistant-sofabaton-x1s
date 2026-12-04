@@ -24,7 +24,7 @@
  * (_binding) and the macro step editor (_steps).
  */
 import { LitElement, html, nothing } from "lit";
-import { IP_HEAD_DEVICE_CLASSES, IPV4_PATTERN } from "../shared/hub-rules";
+import { IP_HEAD_DEVICE_CLASSES, IPV4_PATTERN, isHubOwnedDeviceClass } from "../shared/hub-rules";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import {
   activityEditorStyles,
@@ -116,13 +116,14 @@ import { hubBrokerFormStyles } from "../components/hub-broker-form";
 import { IrEmitterPillController, irEmitterStyles } from "../components/ir-emitter-pill";
 import { extrasOfRouting, routingFromExtras, sameRouting, type EmitterRouting } from "../../../../../remote-card/src/ir-emitters/emitter-routing";
 import { renderKindSegments } from "./edit-detail/kind-segments";
-import { anchoredListPosition, moveListFocus, type MenuAnchor } from "../shared/utils/overlay-menu";
+import { AnchoredListFollower, followMenuAnchor, moveListFocus, type MenuAnchor } from "../shared/utils/overlay-menu";
 import { bundleIsX2, editorErrorMessage, sanitizeBundleName, useLegacyTextField } from "./edit-detail/names";
 import { editDetailViewStyles } from "./edit-detail/styles";
 import { iconHubLine } from "../../../../../remote-card/src/entity-icons/entity-icons";
 import { entityPickerStyles } from "../../../../../remote-card/src/entity-icons/entity-picker";
 import { appearanceEditorStyles, appearanceLabelsFrom, renderAppearanceEditor, renderDetailEntityTile, type AppearanceDraft, type AppearanceTab } from "../../../../../remote-card/src/entity-icons/appearance-editor";
-import { entityTile, entityTileStyles } from "../../../../../remote-card/src/entity-icons/entity-tile";
+import { entityTile, entityTileStyles, renderEntityTile } from "../../../../../remote-card/src/entity-icons/entity-tile";
+import { renderMatterGlyph } from "../../../../../remote-card/src/entity-icons/matter-icon";
 import { IrLearnController } from "./edit-detail/ir-learn-controller";
 import { PayloadDialogController } from "./edit-detail/payload-dialog-controller";
 import { WifiEventTargets } from "./edit-detail/wifi-event-targets";
@@ -194,9 +195,27 @@ export class SofabatonEditDetailView extends LitElement {
   // The open "Copy shortcuts from" menu: its fixed position (anchoredListPosition), null when closed.
   private _shortcutCopyMenu: string | null = null;
   // Trigger rects for the fixed-position overlay menus (overlayMenuPosition).
-  // Captured at click time; not reactive — they change only together with
-  // the open-state fields above/below.
+  // Captured at click time, then again by _roleAnchor when the trigger moves
+  // (a resize, a layout shift); not reactive: the follower re-renders.
   private _roleMenuAnchor: MenuAnchor | null = null;
+  // Keep the open role menu and "Copy shortcuts from" menu on their trigger.
+  private readonly _roleAnchor = followMenuAnchor(
+    "end",
+    (anchor) => {
+      if (this._roleMenuOpen === null) return this._roleAnchor.stop();
+      this._roleMenuAnchor = anchor;
+      this.requestUpdate();
+    },
+    () => this.renderRoot.querySelector<HTMLElement>('.role-menu-anchor[data-open="true"] .role-trigger'),
+  );
+  private readonly _copyAnchor = new AnchoredListFollower(
+    (trigger) => ({ minWidth: 260, within: trigger.closest<HTMLElement>(".detail-scroll") }),
+    (style) => {
+      if (this._shortcutCopyMenu === null) return this._copyAnchor.stop();
+      this._shortcutCopyMenu = style;
+    },
+    () => this.renderRoot.querySelector<HTMLElement>("#sb-copy-shortcuts"),
+  );
   private _roleConfirm: { group: ActivityRoleGroupId; deviceId: number | null } | null = null;
   // Full sub-view for individual button bindings (never an accordion).
   _bindingsView = false;
@@ -281,6 +300,16 @@ export class SofabatonEditDetailView extends LitElement {
     // Leaving the editor (Back, sidebar, tab switch) ends learn mode: the
     // hub window is released and the inbox and ticker stop (CR-F2-4).
     this._learn.exit();
+    this._roleAnchor.stop();
+    this._copyAnchor.stop();
+  }
+
+  // Every way a menu closes (a pick, the backdrop, a scroll, another entity)
+  // ends in a render: stop following it there.
+  protected updated(changed: Map<string, unknown>) {
+    super.updated(changed);
+    if (this._roleMenuOpen === null && this._roleAnchor.following) this._roleAnchor.stop();
+    if (this._shortcutCopyMenu === null && this._copyAnchor.following) this._copyAnchor.stop();
   }
 
   // Lit reuses the element instance when the host re-renders with a
@@ -359,6 +388,14 @@ export class SofabatonEditDetailView extends LitElement {
   // the normal Sync (a bundle mutation → dirty → Sync).
   private _renderDetailEdit(kind: BackupEditTargetKind) {
     if (this.entityId == null) return nothing;
+    if (this._isHubOwnedDevice()) {
+      // Nothing to edit: the tile (or the class glyph) without its button.
+      const own = bundleEntityAppearance(this.bundle, kind, this.entityId);
+      const ownTile = entityTile(
+        this.bundle?.hub?.version, own.icon, own.colorId, bundleDeviceClass(this.bundle, Number(this.entityId)),
+      );
+      return ownTile ? renderEntityTile(ownTile) : renderMatterGlyph();
+    }
     const S = TOOLS_CARD_STRINGS.backup;
     const label = iconHubLine(this.bundle?.hub?.version) != null
       ? (kind === "activity" ? S.editActivity : S.editDevice)
@@ -382,6 +419,19 @@ export class SofabatonEditDetailView extends LitElement {
           ? pill
           : html`<div class="detail-crumbs"><button class="detail-crumb" type="button" @click=${this._requestClose}>${this._entityKindCrumbLabel(kind)}</button></div>`}
         ${this._renderDirtyChip()}
+      </div>
+    `;
+  }
+
+  private _renderHubOwnedLockNotice() {
+    const S = TOOLS_CARD_STRINGS.backup;
+    return html`
+      <div class="managed-wifi-lock">
+        <div class="managed-wifi-lock-chip">
+          ${renderMatterGlyph()}
+          <span>${S.hubOwnedTitle}</span>
+        </div>
+        <p class="managed-wifi-lock-copy">${S.hubOwnedIntro} ${S.hubOwnedBody}</p>
       </div>
     `;
   }
@@ -454,7 +504,13 @@ export class SofabatonEditDetailView extends LitElement {
                   ${this._renderButtonBindingsSection("activity")}
                   ${this._renderActivityQuickAccessSection(activityQuickAccess)}
                 `
-              : this._isManagedWifiLiveDevice()
+              : this._isHubOwnedDevice()
+                ? html`
+                    ${this._renderHubOwnedLockNotice()}
+                    ${this._renderDeviceCommandsSection(deviceCommands)}
+                    ${this._renderButtonBindingsSection("device")}
+                  `
+                : this._isManagedWifiLiveDevice()
                 ? this._renderManagedWifiLockNotice()
                 : html`
                     ${this._renderPowerSetupSection("device", Number(this.entityId))}
@@ -558,6 +614,19 @@ export class SofabatonEditDetailView extends LitElement {
     this._commitEditBundleEdit(setBundleDeviceExtras(this.bundle, deviceId, extras));
   }
 
+  /** The hub's own device (the X2's Matter device): the hub creates and
+   *  removes it. Like the vendor app, every editor offers only its button
+   *  names and its button assignments, live and offline alike; the device
+   *  itself (name, icon, commands, power) stays the hub's. Activities still
+   *  bind its buttons. */
+  private _isHubOwnedDevice(): boolean {
+    return (
+      this.kind === "device" &&
+      this.entityId != null &&
+      isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, Number(this.entityId)))
+    );
+  }
+
   private _isManagedWifiLiveDevice(): boolean {
     // The reserved Wifi Events device is carved out: this editor is its
     // ONLY hub-side editing UI (it never appears in the Wifi Commands
@@ -577,13 +646,16 @@ export class SofabatonEditDetailView extends LitElement {
   }
 
   /**
-   * Device options for pickers/dialogs. In LIVE mode the reserved Wifi
-   * Events device is filtered out — its commands are offered through the
-   * dedicated "Wifi Event" kind, so listing the device too would present
-   * every event twice. The offline Backup editor keeps showing everything.
+   * Device options for the activity pickers (bindings, shortcuts, macro
+   * steps, button roles). The hub's own Matter device never appears: as in
+   * the vendor app, its buttons are not for activities. In LIVE mode the
+   * reserved Wifi Events device is filtered out too — its commands are
+   * offered through the dedicated "Wifi Event" kind, so listing the device
+   * would present every event twice. The offline Backup editor keeps it.
    */
   _editableDeviceOptions() {
-    const options = bundleDeviceOptions(this.bundle);
+    const options = bundleDeviceOptions(this.bundle)
+      .filter((option) => !isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, option.id)));
     if (this.mode !== "live") return options;
     return options.filter(
       (option) => !isWifiEventsBrand(bundleDeviceBrand(this.bundle, option.id)),
@@ -601,6 +673,12 @@ export class SofabatonEditDetailView extends LitElement {
     if (this._isManagedWifiLiveDevice()) {
       // Locked: no editable sections, so no section nav.
       return [];
+    }
+    if (this._isHubOwnedDevice()) {
+      return [
+        { id: "commands", icon: "mdi:format-list-bulleted", label: TOOLS_CARD_STRINGS.backup.detailCommands },
+        { id: "bindings", icon: "mdi:gesture-tap-button", label: TOOLS_CARD_STRINGS.backup.detailButtons },
+      ];
     }
 
     const hasNetworkSection = this.entityId != null && this.bundle
@@ -817,8 +895,8 @@ export class SofabatonEditDetailView extends LitElement {
       })),
       openGroup: this._roleMenuOpen,
       menuAnchor: this._roleMenuAnchor,
-      onToggleMenu: (group, anchor) => {
-        this._roleMenuAnchor = group == null ? null : anchor ?? null;
+      onToggleMenu: (group, anchor, trigger) => {
+        this._roleMenuAnchor = group == null ? null : trigger ? this._roleAnchor.start(trigger) : anchor ?? null;
         this._roleMenuOpen = group;
       },
       onAssign: this._handleRoleAssign,
@@ -983,12 +1061,14 @@ export class SofabatonEditDetailView extends LitElement {
           <div class="quick-access-head-main">
             <div class="quick-access-title">${TOOLS_CARD_STRINGS.backup.detailCommands}</div>
             <div class="quick-access-sub">
-              ${this.mode === "live"
+              ${this._isHubOwnedDevice()
+                ? TOOLS_CARD_STRINGS.backup.matterCommandsHelp
+                : this.mode === "live"
                 ? TOOLS_CARD_STRINGS.backup.commandsLiveHelp
                 : TOOLS_CARD_STRINGS.backup.commandsBackupHelp}
             </div>
           </div>
-          ${this.mode === "live"
+          ${this.mode === "live" && !this._isHubOwnedDevice()
             ? html`
                 <div class="quick-access-head-actions">
                   <button
@@ -1029,6 +1109,8 @@ export class SofabatonEditDetailView extends LitElement {
 
   private _renderDeviceCommandRow(item: BackupDeviceCommandItem) {
     const pendingAdd = this._commandIsPendingAdd(item.commandId);
+    // The hub's own Matter buttons: a name is all a user may change.
+    const nameOnly = this._isHubOwnedDevice();
     return html`
       <div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
         <div class="quick-access-row quick-access-row--no-drag">
@@ -1051,7 +1133,7 @@ export class SofabatonEditDetailView extends LitElement {
             >
               <ha-icon icon="mdi:pencil"></ha-icon>
             </button>
-            ${this.mode !== "live" && this._commandHasEditablePayload(item.commandId)
+            ${!nameOnly && this.mode !== "live" && this._commandHasEditablePayload(item.commandId)
               ? html`
                   <button
                     class="icon-btn"
@@ -1063,7 +1145,7 @@ export class SofabatonEditDetailView extends LitElement {
                   </button>
                 `
               : nothing}
-            ${this.mode === "live" && !pendingAdd
+            ${!nameOnly && this.mode === "live" && !pendingAdd
               ? html`
                   <button
                     class="icon-btn"
@@ -1079,13 +1161,17 @@ export class SofabatonEditDetailView extends LitElement {
                   </button>
                 `
               : nothing}
-            <button
-              class="icon-btn icon-btn--danger"
-              @click=${() => this._openCommandDeleteConfirm(item.commandId, item.label)}
-              aria-label=${TOOLS_CARD_STRINGS.backup.deleteCommandAria}
-            >
-              <ha-icon icon="mdi:trash-can-outline"></ha-icon>
-            </button>
+            ${nameOnly
+              ? nothing
+              : html`
+                  <button
+                    class="icon-btn icon-btn--danger"
+                    @click=${() => this._openCommandDeleteConfirm(item.commandId, item.label)}
+                    aria-label=${TOOLS_CARD_STRINGS.backup.deleteCommandAria}
+                  >
+                    <ha-icon icon="mdi:trash-can-outline"></ha-icon>
+                  </button>
+                `}
           </div>
         </div>
       </div>
@@ -1261,7 +1347,7 @@ export class SofabatonEditDetailView extends LitElement {
   // none: removing it belongs in the Wifi Commands tab, which also clears its
   // stored configuration.
   private _renderEditDialogDelete() {
-    if (this._editRenameDialogTarget?.kind !== "detail" || this._isManagedWifiLiveDevice()) return nothing;
+    if (this._editRenameDialogTarget?.kind !== "detail" || this._isManagedWifiLiveDevice() || this._isHubOwnedDevice()) return nothing;
     const S = TOOLS_CARD_STRINGS.backup;
     const label = this._editRenameDialogTarget.entityKind === "activity" ? S.deleteActivityAria : S.deleteDeviceAria;
     return html`<button class="dialog-btn dialog-btn-danger dialog-footer-delete" aria-label=${label} title=${label} @click=${this._deleteFromEditDialog}>${S.deleteConfirm}</button>`;
@@ -1711,7 +1797,8 @@ export class SofabatonEditDetailView extends LitElement {
    */
   private _addableMemberDevices() {
     if (!this.bundle || this.entityId == null) return [];
-    const options = activityAddableDevices(this.bundle, Number(this.entityId));
+    const options = activityAddableDevices(this.bundle, Number(this.entityId))
+      .filter((option) => !isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, option.id)));
     if (this.mode !== "live") return options;
     return options.filter(
       (option) => !isManagedWifiBrand(bundleDeviceBrand(this.bundle, option.id)),
@@ -1864,7 +1951,7 @@ export class SofabatonEditDetailView extends LitElement {
     const root = this.renderRoot as ParentNode;
     const trigger = event.currentTarget as HTMLElement;
     // Kept inside the editor's own scroll area: never over the page beside the card or under the dock.
-    this._shortcutCopyMenu = anchoredListPosition(trigger, { minWidth: 260, within: trigger.closest<HTMLElement>(".detail-scroll") });
+    this._shortcutCopyMenu = this._copyAnchor.start(trigger);
     requestAnimationFrame(() => root.querySelector<HTMLElement>(".shortcut-copy .macro-picker-option:not(:disabled)")?.focus());
   };
 
@@ -2146,6 +2233,16 @@ export class SofabatonEditDetailView extends LitElement {
       return;
     }
     if (target.kind === "command") {
+      // The hub's own Matter buttons never share a name (as in the app).
+      if (
+        isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, target.deviceId)) &&
+        deviceCommandItems(this.bundle, target.deviceId).some(
+          (item) => item.commandId !== target.commandId && item.label.trim() === next.trim(),
+        )
+      ) {
+        this._editRenameDialogError = TOOLS_CARD_STRINGS.backup.matterButtonNameTaken;
+        return;
+      }
       // Name only (both modes): payload edits live in the dedicated payload
       // dialog. In live mode this flows through a command_rename sync step.
       this._commitEditBundleEdit(

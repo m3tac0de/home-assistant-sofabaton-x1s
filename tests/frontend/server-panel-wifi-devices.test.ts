@@ -344,6 +344,17 @@ test("the API client's wifi-devices calls and the job labels", async () => {
   await api.redeployWifiDevice("aabb", "a1b2c3d4");
   await api.mqttState();
   assert.equal(calls.pop()!.url, "http://host:8480/api/v1/server/mqtt");
+  // The Apple Home buttons: a create with the kind, and the shared bridge's reads and reset.
+  await api.createWifiDevice("aabb", body, "mqtt", "homekit");
+  await api.homekitBridge();
+  await api.homekitBridgeSetup();
+  await api.resetHomeKitBridge();
+  const bridgeCalls = calls.splice(-4);
+  assert.deepEqual(bridgeCalls.map((c) => `${c.init?.method} ${c.url.replace("http://host:8480/api/v1/", "")}`), [
+    "POST hubs/aabb/wifi-devices", "GET server/homekit", "GET server/homekit/setup", "POST server/homekit/reset",
+  ]);
+  const homekit = JSON.parse(String(bridgeCalls[0].init?.body));
+  assert.deepEqual([homekit.transport, homekit.kind], ["mqtt", "homekit"]);
   assert.deepEqual(calls.map((c) => `${c.init?.method} ${c.url.replace("http://host:8480/api/v1/", "")}`), [
     "GET hubs/aa%20bb/wifi-devices",
     "POST hubs/aabb/wifi-devices",
@@ -354,6 +365,7 @@ test("the API client's wifi-devices calls and the job labels", async () => {
   ]);
   const created = JSON.parse(String(calls[1].init?.body));
   assert.equal(created.transport, "http");
+  assert.equal(created.kind, "commands");                                             // a plain device unless asked
   assert.equal(created.slots.length, WIFI_SLOT_COUNT);
   assert.equal("transport" in JSON.parse(String(calls[2].init?.body)), false);         // a deployed device's transport is fixed
   assert.equal(jobLabel("deploy_wifi_device"), "Deploying the Wifi Device");

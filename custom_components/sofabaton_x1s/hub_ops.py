@@ -8,6 +8,7 @@ favorites and bindings, and the send, activate and remote helpers.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from functools import partial
 from typing import Any, Iterable
 
@@ -453,8 +454,9 @@ class HubOpsMixin:
         # only record the trigger, so the remotes no longer start syncing
         # while the hub name is written and the cache read (issue #307).
         # Opened before the erase, which sends no trigger: nothing is
-        # erased unless the batch is in place.
-        await self.hass.async_add_executor_job(self._proxy.begin_write_batch)
+        # erased unless the batch is in place. A restore run as hub work
+        # joins the work's batch, which closes right after it.
+        batch_owner = self._open_write_batch()
         result: Any = None
         try:
             if use_replace_mode:
@@ -589,12 +591,7 @@ class HubOpsMixin:
                     completed_steps=completed_steps,
                     total_steps=total_steps,
                 )
-            batch = await self.hass.async_add_executor_job(self._proxy.end_write_batch)
-            if batch.get("remote_sync") == "failed":
-                self._log.warning(
-                    "[%s] restore finished, but the remote-sync trigger was not sent",
-                    self.entry_id,
-                )
+            await self._async_close_write_batch(batch_owner)
 
         if isinstance(result, dict):
             result = dict(result)
@@ -1142,6 +1139,60 @@ class HubOpsMixin:
     async def async_find_remote(self) -> None:
         self._log.debug("[%s] Triggering find-remote signal", self.entry_id)
         await self.hass.async_add_executor_job(self._proxy.find_remote, self.version)
+
+    # ------------------------------------------------------------------
+    # One write batch per piece of hub work (issue #328)
+    # ------------------------------------------------------------------
+    def _open_write_batch(self) -> bool:
+        """Join the engine's write batch, or open it. True when this call
+        opened it and so must close it.
+
+        Runs on the event loop on purpose: ``begin_write_batch`` only sets a
+        field under a short lock, and opening it here (not in the executor)
+        means no write of this work can reach the hub before the batch is
+        in place.
+        """
+
+        proxy = getattr(self, "_proxy", None)
+        if proxy is None or getattr(proxy, "write_batch_open", False) is True:
+            return False
+        try:
+            proxy.begin_write_batch()
+        except RuntimeError:  # opened by someone else meanwhile: join it
+            return False
+        return True
+
+    async def _async_close_write_batch(self, owner: bool) -> None:
+        """Close the batch this work opened: the engine sends the remote
+        syncs its writes asked for, once, after every write and read."""
+
+        if not owner:
+            return
+        summary = await self.hass.async_add_executor_job(self._proxy.end_write_batch)
+        if isinstance(summary, dict) and summary.get("remote_sync") == "failed":
+            self._log.warning(
+                "[%s] the hub work finished, but the remotes were not updated (Sync Remote repairs them)",
+                self.entry_id,
+            )
+
+    @contextlib.asynccontextmanager
+    async def async_write_batch(self):
+        """Hold every remote sync until the outermost hub work ends.
+
+        A keymap or favorite write, a create, a reorder and an editor run
+        each ask the hub to sync its remotes. Sent at once, the next write
+        or read of the same work lands while the remote is syncing, which
+        can leave the X2 remote with a short activity list (#328). Inside
+        this scope the engine records those requests and sends the cheapest
+        set that covers them when the scope closes. Nested scopes join the
+        open batch.
+        """
+
+        owner = self._open_write_batch()
+        try:
+            yield
+        finally:
+            await self._async_close_write_batch(owner)
 
     async def async_resync_remote(self) -> None:
         self._log.debug("[%s] Triggering remote resync", self.entry_id)

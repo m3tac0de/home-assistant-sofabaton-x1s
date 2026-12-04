@@ -89,6 +89,22 @@ def test_put_writes_server_json_and_keeps_other_keys(tmp_path: Path) -> None:
     assert load_settings(environ={}, data_dir=tmp_path).hub_listen_port == 8210
 
 
+def test_the_apple_home_port_is_editable_and_the_view_says_who_holds_which(tmp_path: Path) -> None:
+    from sofabaton_server.homekit import HomeKitStore
+
+    HomeKitStore(tmp_path).save_meta("_bridge", {"port": 21065})          # a stopped bridge keeps its port
+    with TestClient(_app(Settings(data_dir=tmp_path))) as client:
+        body = client.get(URL).json()
+        assert body["homekit_port"] == {"running": 21064, "configured": 21064, "default": 21064, "pinned": False}
+        assert body["homekit_ports"] == [{"kind": "bridge", "hub_id": None, "name": "Sofabaton Wifi Commands",
+                                          "port": 21065, "running": False}]
+        saved = client.put(URL, json={"homekit_port": 21100})
+        assert saved.status_code == 200 and saved.json()["homekit_port"]["configured"] == 21100
+        clash = client.put(URL, json={"homekit_port": 8060})            # the callback listener's
+        assert clash.status_code == 422 and clash.json()["type"] == "port_conflict"
+    assert json.loads((tmp_path / "server.json").read_text(encoding="utf-8")) == {"homekit_port": 21100}
+
+
 def test_put_refuses_pinned_and_conflicting_ports(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path, pinned=frozenset({"callback_port"}))
     with TestClient(_app(settings)) as client:

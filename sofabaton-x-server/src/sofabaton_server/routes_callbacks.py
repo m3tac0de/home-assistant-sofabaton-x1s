@@ -25,6 +25,8 @@ from sofabaton import WIFI_SLOT_COUNT, AsyncXProxy, WifiDeviceSpec, validate_app
 from . import API_PREFIX
 from .callbacks import (
     DEFAULT_DEVICE_KEY,
+    KIND_COMMANDS,
+    KIND_HOMEKIT,
     MAX_WIFI_DEVICES,
     TRANSPORT_MQTT,
     CallbackDeviceExists,
@@ -165,6 +167,7 @@ class CallbackDeviceView(BaseModel):
     key: str = Field(DEFAULT_DEVICE_KEY, description="the record's key under /wifi-devices; the callback device is 'default'")
     transport: str = Field("http", description="how its presses reach the server: http or mqtt")
     mqtt_topic: Optional[str] = Field(None, description="an mqtt device's press topic on the broker, `<MAC>/up`")
+    kind: str = Field(KIND_COMMANDS, description="commands, or homekit: its slots are also Apple Home buttons")
 
 
 class WifiDeviceRequest(CallbackDeviceRequest):
@@ -178,6 +181,11 @@ class WifiDeviceRequest(CallbackDeviceRequest):
     """
 
     transport: Literal["http", "mqtt"] = Field("http", description="one of the list's `transports`")
+    kind: Literal["commands", "homekit"] = Field(
+        KIND_COMMANDS,
+        description="one of the list's `kinds`. homekit: every slot is also a button in Apple Home "
+                    "(a short press a single press, a long press a long press), and the server picks the "
+                    "transport (the first of `transports`); `transport` is ignored. Fixed once created")
 
 
 class WifiDeviceList(BaseModel):
@@ -187,6 +195,8 @@ class WifiDeviceList(BaseModel):
     devices: list[CallbackDeviceView]
     max_devices: int
     transports: list[str]
+    kinds: list[str] = Field(default_factory=lambda: [KIND_COMMANDS],
+                             description="what a new device may be: commands, and homekit when the server has HomeKit")
     effective_destination: Optional[EffectiveDestination] = None
 
 
@@ -354,7 +364,7 @@ def _check_appearance(spec: WifiDeviceSpec, hub_version: Optional[str], hub_id: 
 
 
 async def _deploy(request: Request, hub_id: str, body: CallbackDeviceRequest, *, key: str, transport: str,
-                  kind: str) -> JobView:
+                  kind: str, device_kind: str = KIND_COMMANDS) -> JobView:
     service = _service(request)
     proxy = _proxy(request, hub_id)
     existing = service.record(hub_id, key)
@@ -389,7 +399,7 @@ async def _deploy(request: Request, hub_id: str, body: CallbackDeviceRequest, *,
             # One batch: the test press runs before the batch's one remote
             # sync, so no write lands mid-sync.
             async with proxy.batch_writes():
-                record = await service.deploy(hub_id, proxy, spec, key=key, transport=transport)
+                record = await service.deploy(hub_id, proxy, spec, key=key, transport=transport, kind=device_kind)
                 await _test_delivery_quietly(service, hub_id, proxy, key, progress)
         except CallbackDeviceExists as err:
             raise ApiProblem(409, "callback_device_exists", "A callback device is already deployed",
@@ -583,16 +593,37 @@ async def list_wifi_devices(request: Request, hub_id: str) -> WifiDeviceList:
         devices=[_record_view(service, hub_id, record, destination) for record in service.records(hub_id)],
         max_devices=MAX_WIFI_DEVICES,
         transports=service.transports_for(hub_id, hub_version),
+        kinds=_kinds(request),
         effective_destination=destination,
     )
+
+
+def _kinds(request: Request) -> list[str]:
+    homekit = getattr(request.app.state, "homekit", None)
+    return [KIND_COMMANDS, KIND_HOMEKIT] if homekit is not None and homekit.available else [KIND_COMMANDS]
 
 
 @router.post("/wifi-devices", operation_id="deployWifiDevice", response_model=JobView, status_code=202,
              summary="Deploy a new Wifi Device (a job); the result is its record, with the key", responses=_ERRORS)
 async def deploy_wifi_device(request: Request, hub_id: str, body: WifiDeviceRequest) -> JobView:
     _known_hub(request, hub_id)
-    key = _service(request).new_key(hub_id)
-    return await _deploy(request, hub_id, body, key=key, transport=body.transport, kind="deploy_wifi_device")
+    service = _service(request)
+    key = service.new_key(hub_id)
+    transport = body.transport
+    if body.kind == KIND_HOMEKIT:
+        if KIND_HOMEKIT not in _kinds(request):
+            raise ApiProblem(409, "homekit_unavailable", "HomeKit is not available",
+                             detail="the server was installed without its homekit extra (HAP-python)", hub_id=hub_id)
+        # An Apple Home device takes the hub's preferred transport, as the list offers it.
+        manager = request.app.state.hub_manager
+        hub_version = manager.record(hub_id).config.hub_version
+        try:
+            hub_version = (await manager.proxy(hub_id).status()).hub_version or hub_version
+        except (HubNotFound, HubDisabled):
+            pass
+        transport = service.transports_for(hub_id, hub_version)[0]
+    return await _deploy(request, hub_id, body, key=key, transport=transport, kind="deploy_wifi_device",
+                         device_kind=body.kind)
 
 
 @router.get("/wifi-devices/{key}", operation_id="getWifiDevice", response_model=CallbackDeviceView,

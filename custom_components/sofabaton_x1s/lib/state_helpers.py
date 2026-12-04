@@ -626,6 +626,13 @@ class BurstScheduler:
             self.start(kind, now=now)
             return True
 
+    def idle(self) -> bool:
+        """No read in flight and none queued: every read asked for so far
+        has been answered or given up on."""
+
+        with self._lock:
+            return not self.active and not self.queue
+
     @contextlib.contextmanager
     def claimant(self):
         """Scope in which the caller waits for the wire ahead of the queue."""

@@ -2266,3 +2266,36 @@ def test_wifi_sync_repairs_x1_quick_access_order_per_known_activity():
         assert calls == []
     finally:
         loop.close()
+
+
+def test_sync_command_config_runs_in_one_write_batch(monkeypatch):
+    """Issue #328: the deploy's favorite, keymap, order and create syncs
+    wait in one write batch that closes after the deploy's last write and
+    read, so none of its writes lands while the remote is syncing."""
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
+    call_order: list[str] = []
+    hub = _make_sync_order_hub(monkeypatch, loop, call_order)
+    real_begin, real_end = hub._proxy.begin_write_batch, hub._proxy.end_write_batch
+
+    def _begin():
+        call_order.append("batch:open")
+        real_begin()
+
+    def _end(**kwargs):
+        call_order.append("batch:close")
+        return real_end(**kwargs)
+
+    monkeypatch.setattr(hub._proxy, "begin_write_batch", _begin)
+    monkeypatch.setattr(hub._proxy, "end_write_batch", _end)
+
+    try:
+        result = loop.run_until_complete(
+            hub.async_sync_command_config(command_payload=dict(_SYNC_ORDER_PAYLOAD), request_port=8060)
+        )
+        assert result["status"] == "success"
+        assert call_order == ["batch:open", "create", "add:101:9", "delete:11", "backup:9", "batch:close"]
+        assert not hub._proxy.write_batch_open
+    finally:
+        loop.close()

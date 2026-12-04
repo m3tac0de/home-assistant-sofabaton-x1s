@@ -9,6 +9,8 @@ import {
   roleMappableButtonCount,
   setActivityRoleDevice,
   activityMacroStepItems,
+  deviceCommandItems,
+  deviceInputChoices,
   activityMemberRemovalImpact,
   activityMemberViews,
   addActivityMemberDevice,
@@ -889,6 +891,40 @@ test("synthesizeCommandCode mirrors the X1 formula", () => {
 test("activityMemberViews lists members with their input", () => {
   const devices = activityMemberViews(powerEditorBundle(), 101);
   assert.deepEqual(devices.map((d) => [d.deviceId, d.inputOrdinal]), [[1, 0], [2, 0]]);
+});
+
+test("deviceInputChoices groups configured inputs under their hub (renamed) names, then other commands", () => {
+  const bundle = {
+    kind: "hub_bundle",
+    schema_version: 5,
+    hub: { version: "X1S" },
+    devices: [{
+      device: { device_id: 4, name: "Stereo" },
+      commands: [
+        { command_id: 10, name: "Power" },
+        { command_id: 21, name: "Input 1" },
+        { command_id: 22, name: "Input 2" },
+        { command_id: 23, name: "Input 3" },
+      ],
+      input_record: { entries: [
+        { command_id: 22, input_index: 2, name: "Turntable" },
+        { command_id: 21, input_index: 1, name: "Input 1" },
+      ] },
+    }],
+    activities: [],
+  };
+  const choices = deviceInputChoices(bundle, 4);
+  assert.deepEqual(
+    choices.inputs.map((item) => [item.commandId, item.label]),
+    [[21, "Input 1"], [22, "Turntable (Input 2)"]],
+  );
+  assert.deepEqual(choices.others.map((item) => [item.commandId, item.label]), [[10, "Power"], [23, "Input 3"]]);
+  // A device without an inputs page has no input group: every command is an "other".
+  const plain = { ...bundle, devices: [{ ...bundle.devices[0], input_record: undefined }] };
+  assert.deepEqual(deviceInputChoices(plain, 4), { inputs: [], others: deviceCommandItems(plain, 4) });
+  // A device whose every command is an input leaves the other group empty.
+  const allInputs = { ...bundle, devices: [{ ...bundle.devices[0], commands: bundle.devices[0].commands.slice(1, 3) }] };
+  assert.deepEqual(deviceInputChoices(allInputs, 4).others, []);
 });
 
 test("setActivityDeviceInput reuses an existing device input", () => {
@@ -2018,4 +2054,27 @@ test("an entity's icon and color are read from and written to its block, untouch
   const iconed = setBundleEntityAppearance(bundle, "activity", 101, { icon: 34 });
   assert.equal(iconed.activities?.[0].device?.icon, 34);
   assert.equal("color_id" in (iconed.activities?.[0].device ?? {}), false);
+});
+
+test("binding a Matter button in an activity makes no member and no power steps", () => {
+  // The hub refuses its own Matter device as an activity member (live X2,
+  // 2026-11-06): the binding alone runs the button.
+  const bundle = bindingBundle() as unknown as BackupBundlePayload;
+  bundle.devices = [
+    ...(bundle.devices ?? []),
+    {
+      device: { device_id: 51, name: "Matter", device_class: "matter", device_class_code: 0x1f },
+      commands: Array.from({ length: 8 }, (_, i) => ({ command_id: i + 1, name: `Button ${i + 1}` })),
+    },
+  ] as BackupBundlePayload["devices"];
+
+  const next = upsertActivityButtonBinding(bundle, 101, { buttonId: 0xAE, deviceId: 51, commandId: 2 });
+  const activity = (next.activities ?? []).find((a) => Number(a?.device?.device_id) === 101)!;
+
+  assert.ok((activity.button_bindings ?? []).some((row) => row.button_id === 0xAE && row.device_id === 51));
+  assert.ok(!(activity.referenced_source_device_ids ?? []).includes(51));
+  for (const macro of activity.macros ?? []) {
+    assert.ok(!(macro.steps ?? []).some((step) => Number(step?.device_id) === 51), `macro ${macro.button_id}`);
+  }
+  assert.ok(!activityMemberViews(next, 101).some((view) => Number(view.deviceId) === 51));
 });

@@ -49,7 +49,13 @@ LABEL org.opencontainers.image.title="sofabaton-x-server" \
       org.opencontainers.image.source="https://github.com/m3tac0de/home-assistant-sofabaton-x1s" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=wheels /wheels /wheels
-RUN pip install --no-cache-dir /wheels/*.whl && rm -rf /wheels
+# The server with its homekit extra (Apple Home); any other wheel (the
+# library, when built from the checkout) as it is.
+RUN set -e; \
+    server="$(ls /wheels/sofabaton_x_server-*.whl)"; \
+    others="$(ls /wheels/*.whl | grep -v '/sofabaton_x_server-' || true)"; \
+    pip install --no-cache-dir $others "${server}[homekit]"; \
+    rm -rf /wheels
 # SOFABATON_INSTALL tells the update check how this server was installed,
 # so the panel says "pull the new image" instead of a pip line.
 ENV SOFABATON_DATA_DIR=/data \
@@ -59,8 +65,10 @@ ENV SOFABATON_DATA_DIR=/data \
     PYTHONUNBUFFERED=1
 VOLUME ["/data"]
 # Host networking makes EXPOSE informational; listed for the record:
-# API 8480/tcp, hub dial-back 8200/tcp, app discovery 8102/udp, mDNS 5353/udp.
-EXPOSE 8480/tcp 8200/tcp 8102/udp 5353/udp
+# API 8480/tcp, hub dial-back 8200/tcp, app discovery 8102/udp, mDNS 5353/udp,
+# and from 21064/tcp one port per Apple Home accessory (each hub's TV, and
+# the bridge of the Apple Home Wifi Devices).
+EXPOSE 8480/tcp 8200/tcp 8102/udp 5353/udp 21064/tcp
 # The probe follows the scheme: https (certificate unchecked) with built-in TLS.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD python -c "import os, ssl, urllib.request; p = os.environ.get('SOFABATON_PORT', '8480'); tls = bool(os.environ.get('SOFABATON_TLS_CERT')); s = 'https' if tls else 'http'; c = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT) if tls else None; c and setattr(c, 'check_hostname', False); c and setattr(c, 'verify_mode', ssl.CERT_NONE); urllib.request.urlopen(f'{s}://127.0.0.1:{p}/api/v1/server', timeout=3, context=c)" || exit 1

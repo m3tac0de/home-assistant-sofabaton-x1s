@@ -11,6 +11,7 @@ import type {
   HassLike,
   HubAction,
   HubEventActionsResponse,
+  MatterEventsResponse,
   HubClickAction,
   HubMqttLinkState,
   SidebarPanelMode,
@@ -20,6 +21,8 @@ import type {
   IrLearnEvent,
   IrPayloadConvertResponse,
   IrPayloadForeignFormat,
+  ListenerPorts,
+  ListenerPortsResult,
   LogsResponse,
   RefreshKind,
   RfBand,
@@ -113,6 +116,17 @@ export class ControlPanelApi {
       entry_id: entryId,
       setting: "sidebar_panel_title",
       title,
+    });
+  }
+
+  // Global setting: the listener ports every hub shares. Hubs whose
+  // listeners move reconnect before this answers.
+  setListenerPorts(ports: ListenerPorts) {
+    return this.hass.callWS<ListenerPortsResult>({
+      type: "sofabaton_x1s/control_panel/set_listener_ports",
+      hub_listen_base: ports.hub_listen_base,
+      proxy_udp_port: ports.proxy_udp_port,
+      roku_listen_port: ports.roku_listen_port,
     });
   }
 
@@ -513,6 +527,25 @@ export class ControlPanelApi {
       entry_id: hubEntryId,
       actions,
       activity_actions: activityActions,
+    });
+  }
+
+  /** The X2's Matter buttons for the Events subtab. */
+  getMatterEvents(hubEntryId: string) {
+    return this.hass.callWS<MatterEventsResponse>({
+      type: "sofabaton_x1s/matter_events/get",
+      entry_id: hubEntryId,
+    });
+  }
+
+  /** The actions map is stored wholesale; an empty device id forgets the
+   *  hub's picked Matter device. */
+  setMatterEvents(hubEntryId: string, change: { actions?: Record<string, unknown>; deviceId?: string }) {
+    return this.hass.callWS<MatterEventsResponse>({
+      type: "sofabaton_x1s/matter_events/set",
+      entry_id: hubEntryId,
+      ...(change.actions ? { actions: change.actions } : {}),
+      ...(change.deviceId !== undefined ? { device_id: change.deviceId } : {}),
     });
   }
 

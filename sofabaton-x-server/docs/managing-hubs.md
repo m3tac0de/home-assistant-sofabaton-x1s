@@ -156,6 +156,10 @@ uses 8060. X2 can use MQTT when the server is configured with the same
 broker as the hub in the official app. Set it in **Server settings →
 MQTT broker**, or use [startup settings](running-server.md#settings).
 
+Choose **Apple Home** (beta) as the device type to make its ten commands
+buttons in Apple Home as well, for Apple Home automations. The server then
+picks how presses reach it. See [Apple Home](apple-home.md#wifi-commands-as-buttons).
+
 You can manage up to five Wifi Devices per hub, including the legacy
 callback device used by the Hubitat example. A device missing from the
 hub shows **Missing from hub** and offers **Redeploy**. For HTTP devices,
@@ -191,6 +195,10 @@ proxy on** offers it again. The choice is kept per hub. An app that is
 already connected stays until it disconnects. With the proxy off for
 every hub, the server stops listening for the app altogether (its UDP
 discovery port, 8102 by default, is closed).
+
+**Hub settings → Apple Home** (beta) shows the selected hub in Apple Home
+as a TV, with its activities as inputs. It is off until you turn it on; see
+[Apple Home](apple-home.md).
 
 **Server IP address** in **Hub settings** is the address of the server the
 hub is told to connect back to. The server chooses it: normally the address

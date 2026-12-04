@@ -1007,6 +1007,12 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "default": "commands",
+            "description": "commands, or homekit: its slots are also Apple Home buttons",
+            "title": "Kind",
+            "type": "string"
+          },
           "labels": {
             "additionalProperties": {
               "type": "string"
@@ -1847,6 +1853,283 @@
           "order"
         ],
         "title": "FavoritesOrderRequest",
+        "type": "object"
+      },
+      "HomeKitBridgeSetup": {
+        "description": "``GET /server/homekit/setup``: the bridge's setup code and QR payload.",
+        "properties": {
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "setup_code": {
+            "title": "Setup Code",
+            "type": "string"
+          },
+          "setup_uri": {
+            "title": "Setup Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_code",
+          "setup_uri",
+          "paired"
+        ],
+        "title": "HomeKitBridgeSetup",
+        "type": "object"
+      },
+      "HomeKitBridgeView": {
+        "description": "``GET /server/homekit``: the shared bridge of Apple Home buttons.\n\n``wanted`` while any enabled hub has an Apple Home Wifi Device;\n``running`` once it is bound and advertised. ``devices`` counts the\nWifi Devices on it. The pairing survives the bridge stopping.",
+        "properties": {
+          "controllers": {
+            "title": "Controllers",
+            "type": "integer"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "wanted": {
+            "title": "Wanted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wanted",
+          "running",
+          "paired",
+          "controllers",
+          "name",
+          "devices",
+          "port",
+          "last_error",
+          "next_retry_at"
+        ],
+        "title": "HomeKitBridgeView",
+        "type": "object"
+      },
+      "HomeKitPort": {
+        "description": "An Apple Home accessory and the TCP port it holds.",
+        "properties": {
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the TV's hub; null for the bridge",
+            "title": "Hub Id"
+          },
+          "kind": {
+            "description": "tv (a hub's TV) or bridge (the Wifi Commands bridge)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "running": {
+            "description": "listening now; a stopped accessory keeps its port for when it runs again",
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "port",
+          "running"
+        ],
+        "title": "HomeKitPort",
+        "type": "object"
+      },
+      "HomeKitSetup": {
+        "description": "``GET /hubs/{id}/homekit/setup``: what Apple Home asks for when adding\nthe TV (the code, or the QR code built from ``setup_uri``).",
+        "properties": {
+          "hub_id": {
+            "title": "Hub Id",
+            "type": "string"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "setup_code": {
+            "title": "Setup Code",
+            "type": "string"
+          },
+          "setup_uri": {
+            "title": "Setup Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hub_id",
+          "setup_code",
+          "setup_uri",
+          "paired"
+        ],
+        "title": "HomeKitSetup",
+        "type": "object"
+      },
+      "HomeKitUpdate": {
+        "description": "Body of ``PUT /hubs/{hub_id}/homekit``.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "HomeKitUpdate",
+        "type": "object"
+      },
+      "HomeKitView": {
+        "description": "``GET /hubs/{id}/homekit``: the TV switch and what runs for it.\n\n``enabled`` is the switch. ``running`` once the accessory is bound and\nadvertised; ``waiting`` while it is wanted but the hub has not shown\nits activities yet (it starts on its own then). ``paired`` and\n``controllers`` count the Apple Home pairings, which survive the\nswitch going off. ``port`` is the TCP port the accessory listens on;\n``last_error`` and ``next_retry_at`` describe a start that failed.",
+        "properties": {
+          "controllers": {
+            "title": "Controllers",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hub_id": {
+            "title": "Hub Id",
+            "type": "string"
+          },
+          "inputs": {
+            "title": "Inputs",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hub_id",
+          "enabled",
+          "running",
+          "waiting",
+          "paired",
+          "controllers",
+          "name",
+          "inputs",
+          "port",
+          "last_error",
+          "next_retry_at"
+        ],
+        "title": "HomeKitView",
         "type": "object"
       },
       "HubConfig": {
@@ -4166,6 +4449,19 @@
             ],
             "title": "Callback Port"
           },
+          "homekit_port": {
+            "anyOf": [
+              {
+                "maximum": 65535.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Homekit Port"
+          },
           "hub_listen_port": {
             "anyOf": [
               {
@@ -4194,6 +4490,18 @@
           "callback_port": {
             "$ref": "#/components/schemas/PortSetting"
           },
+          "homekit_port": {
+            "$ref": "#/components/schemas/PortSetting",
+            "description": "the first port of the Apple Home accessories"
+          },
+          "homekit_ports": {
+            "description": "which Apple Home accessory holds which port",
+            "items": {
+              "$ref": "#/components/schemas/HomeKitPort"
+            },
+            "title": "Homekit Ports",
+            "type": "array"
+          },
           "hub_listen_port": {
             "$ref": "#/components/schemas/PortSetting"
           },
@@ -4206,6 +4514,7 @@
           "hub_listen_port",
           "app_discovery_port",
           "callback_port",
+          "homekit_port",
           "allowed_origins",
           "restart_required"
         ],
@@ -4812,6 +5121,14 @@
               }
             ]
           },
+          "kinds": {
+            "description": "what a new device may be: commands, and homekit when the server has HomeKit",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
           "max_devices": {
             "title": "Max Devices",
             "type": "integer"
@@ -4870,6 +5187,16 @@
             },
             "title": "Input Slots",
             "type": "array"
+          },
+          "kind": {
+            "default": "commands",
+            "description": "one of the list's `kinds`. homekit: every slot is also a button in Apple Home (a short press a single press, a long press a long press), and the server picks the transport (the first of `transports`); `transport` is ignored. Fixed once created",
+            "enum": [
+              "commands",
+              "homekit"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "name": {
             "default": "Server",
@@ -5312,7 +5639,7 @@
   "info": {
     "description": "REST + WebSocket over the sofabaton-x library for Sofabaton X1 / X1S / X2 hubs. LAN service. Reads and control calls are free; once the admin account exists, every other write needs a token (Authorization: Bearer, or X-Sofabaton-Token) made in the control panel.\n\nWebSocket: `/api/v1/events` (optional `?hub_id=` filter, repeatable) streams WsHello once, then WsHubEvent / WsServerEvent / WsJobEvent / WsPress / WsDropped messages (see components).",
     "title": "sofabaton-x-server",
-    "version": "0.2.7"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -11812,6 +12139,358 @@
         ]
       }
     },
+    "/api/v1/hubs/{hub_id}/homekit": {
+      "get": {
+        "operationId": "getHomeKit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [],
+        "summary": "The hub's Apple Home TV: switch, pairing and status",
+        "tags": [
+          "homekit"
+        ]
+      },
+      "put": {
+        "description": "On, the hub's activities become the TV's inputs and the TV starts once the hub has shown its activities; off stops it. Pairings are kept either way (`POST .../reset` forgets them).",
+        "operationId": "setHomeKit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeKitUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Show the hub in Apple Home as a TV, or stop",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/hubs/{hub_id}/homekit/reset": {
+      "post": {
+        "description": "The TV gets a new identity (Apple Home shows the old one as unresponsive; remove it there) and keeps its setup code.",
+        "operationId": "resetHomeKit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget every Apple Home pairing of this hub",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/hubs/{hub_id}/homekit/setup": {
+      "get": {
+        "operationId": "getHomeKitSetup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The setup code Apple Home asks for",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
     "/api/v1/hubs/{hub_id}/info": {
       "get": {
         "operationId": "getHubInfo",
@@ -15004,6 +15683,164 @@
         ]
       }
     },
+    "/api/v1/server/homekit": {
+      "get": {
+        "description": "Every Wifi Device of kind `homekit` is a 10-button switch on this one bridge. It runs while any enabled hub has one; its pairing survives it stopping.",
+        "operationId": "getHomeKitBridge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [],
+        "summary": "The Apple Home bridge of the Wifi Commands buttons",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/server/homekit/reset": {
+      "post": {
+        "description": "The bridge gets a new identity (remove the old one in Apple Home) and keeps its setup code.",
+        "operationId": "resetHomeKitBridge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget every Apple Home pairing of the bridge",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
+    "/api/v1/server/homekit/setup": {
+      "get": {
+        "operationId": "getHomeKitBridgeSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeKitBridgeSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The bridge's setup code Apple Home asks for",
+        "tags": [
+          "homekit"
+        ]
+      }
+    },
     "/api/v1/server/mqtt": {
       "get": {
         "operationId": "getMqtt",
@@ -15251,7 +16088,7 @@
           }
         },
         "security": [],
-        "summary": "The hub listener, app discovery and callback ports",
+        "summary": "The hub listener, app discovery, callback and Apple Home ports",
         "tags": [
           "server"
         ]

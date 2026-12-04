@@ -98,7 +98,7 @@ import {
 import { problemText, type ApiResponse, type JobView, type PayloadView, type SnapshotEntity } from "../panel-api";
 import { OPERATION_PROGRESS_CSS } from "../components/operation-progress";
 import { irEmitterLastRead, irEmitterLastReadKnown, irEmitterStyles, loadIrEmitterLastRead, readIrEmitters, renderPanelIrPill } from "../components/ir-emitter-pill";
-import { anchoredListPosition } from "../../../custom_components/sofabaton_x1s/www/src/shared/utils/overlay-menu";
+import { AnchoredListFollower, pillPopoverOptions } from "../../../custom_components/sofabaton_x1s/www/src/shared/utils/overlay-menu";
 import { extrasOfRouting, routingFromExtras, sameRouting, type EmitterRouting } from "../../../remote-card/src/ir-emitters/emitter-routing";
 import { PANEL_BASE_CSS } from "../panel-styles";
 import { EDITOR_CSS } from "./editor-styles";
@@ -109,6 +109,8 @@ import { appearanceEditorStyles, appearanceLabelsFrom, renderAppearanceEditor, r
 import { iconHubLine } from "../../../remote-card/src/entity-icons/entity-icons";
 import { entityPickerStyles } from "../../../remote-card/src/entity-icons/entity-picker";
 import { entityTile, entityTileStyles } from "../../../remote-card/src/entity-icons/entity-tile";
+import { MATTER_ICON_PATH } from "../../../remote-card/src/entity-icons/matter-icon";
+import { isHubOwnedDeviceClass } from "../../../custom_components/sofabaton_x1s/www/src/shared/hub-rules";
 import { PointerReorder } from "../pointer-reorder";
 import type { PayloadSaveDetail } from "./payload-dialog";
 import {
@@ -130,6 +132,11 @@ const C = TOOLS_CARD_STRINGS.common;
 
 const S = {
   crumbDevices: B.crumbDevices,
+  hubOwnedTitle: B.hubOwnedTitle,
+  hubOwnedIntro: B.hubOwnedIntro,
+  hubOwnedBody: B.hubOwnedBody,
+  matterCommandsHelp: B.matterCommandsHelp,
+  matterButtonNameTaken: B.matterButtonNameTaken,
   renameDevice: B.renameDevice,
   deleteDeviceAria: B.deleteDeviceAria,
   syncToHub: TOOLS_CARD_STRINGS.wifiCommands.actionButtonSyncToHub,
@@ -351,6 +358,12 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
   /** The IR pill's dropdown: open, where, the read running, a refused read's line. */
   private _irOpen = false;
   private _irStyle = "";
+  /** Keeps the open IR dropdown on its pill when the page moves underneath. */
+  private readonly _irAnchor = new AnchoredListFollower(
+    pillPopoverOptions,
+    (style) => { this._irStyle = style; this.requestUpdate(); },
+    () => this.renderRoot.querySelector<HTMLElement>("#editor-ir-pill"),
+  );
   private _irChecking = false;
   private _irError: string | null = null;
   private _irEscapeBound = false;
@@ -393,6 +406,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     this._clearSectionScroll();
     this._irOpen = false;
     this._irListen(false);
+    this._irAnchor.stop();
   }
 
   protected _resetView(): void {
@@ -410,6 +424,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     this._activeSection = "power";
     this._irOpen = false;
     this._irListen(false);
+    this._irAnchor.stop();
     this._irChecking = false;
     this._irError = null;
   }
@@ -611,7 +626,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
       this._closeIr();
       return;
     }
-    this._irStyle = anchoredListPosition(trigger, { minWidth: 320, maxHeight: 560, within: trigger.closest<HTMLElement>(".detail-view"), widthOnly: true });
+    this._irStyle = this._irAnchor.start(trigger);
     this._irOpen = true;
     this._irListen(true);
     void this._readIr();
@@ -619,6 +634,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
 
   private _closeIr = (): void => {
     this._irListen(false);
+    this._irAnchor.stop();
     if (!this._irOpen) return;
     this._irOpen = false;
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>("#editor-ir-pill")?.focus());
@@ -775,6 +791,13 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
   private _sectionItems(): Array<{ id: SectionId; icon: string; label: string }> {
     const deviceClass = this.deviceId != null ? bundleDeviceClass(this._working, this.deviceId) ?? "" : "";
     const hasNetwork = IP_HEAD_DEVICE_CLASSES.has(deviceClass);
+    if (this._hubOwned) {
+      // The hub's own Matter device: its button names and assignments only.
+      return [
+        { id: "commands", icon: mdiFormatListBulleted, label: S.detailCommands },
+        { id: "bindings", icon: mdiGestureTapButton, label: S.detailButtons },
+      ];
+    }
     return [
       { id: "power", icon: mdiPowerPlugOutline, label: S.detailPower },
       ...(hasNetwork ? [{ id: "network" as const, icon: mdiLanConnect, label: S.detailNetwork }] : []),
@@ -828,6 +851,11 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
 
   private get _brand(): string {
     return this.deviceId != null ? bundleDeviceBrand(this._working, this.deviceId) : "";
+  }
+
+  /** The hub's own device (the X2's Matter device): read-only here, as in the card. */
+  private get _hubOwned(): boolean {
+    return isHubOwnedDeviceClass(this._deviceClass);
   }
 
   /** A Wifi Commands device deployed by Home Assistant: editable with a warning (plan decision 11). */
@@ -933,7 +961,15 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
         colorId: picked.colorId != null && picked.colorId !== base.colorId ? picked.colorId : null,
       }));
     }
-    else this._commit(renameBundleDeviceCommand(this._working, deviceId, dialog.target.commandId, next));
+    else {
+      const commandId = dialog.target.commandId;
+      // The hub's own Matter buttons never share a name (as in the app).
+      if (this._hubOwned && deviceCommandItems(this._working, deviceId).some((item) => item.commandId !== commandId && item.label.trim() === next.trim())) {
+        this._rename = { ...dialog, error: S.matterButtonNameTaken };
+        return;
+      }
+      this._commit(renameBundleDeviceCommand(this._working, deviceId, commandId, next));
+    }
     this._rename = null;
   };
 
@@ -1171,6 +1207,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
 
   private _renderEditor(): TemplateResult {
     const deviceId = this.deviceId!;
+    const hubOwned = this._hubOwned;
     const sections = this._sectionItems();
     const dirty = this._dirty;
     const callback = this._isCallbackDevice;
@@ -1182,7 +1219,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
             <div class="detail-title-row">
               <div class="detail-title-main">
                 <button class="back-btn" id="editor-back" type="button" aria-label=${S.back} @click=${this._requestClose}>${icon(mdiArrowLeft)}</button>
-                ${callback ? nothing : this._renderHeaderEdit()}
+                ${callback || hubOwned ? nothing : this._renderHeaderEdit()}
                 <div class="detail-title-stack">
                   <div class="detail-title" id="editor-title">${this._title}</div>
                   <div class="detail-title-meta">
@@ -1207,10 +1244,16 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
             ${this._renderEditorBanners()}
             ${this._managedByHa ? html`<div class="notice-banner" id="editor-managed-warning">${icon(mdiWifiCog)}<span>${S.managedWifiWarning}</span></div>` : nothing}
             ${callback ? html`<div class="notice-banner notice-banner--info" id="editor-callback-note">${icon(mdiInformationOutline)}<span>${this._isServerWifiDevice ? S.serverWifiDeviceNote : S.callbackDeviceNote}</span></div>` : nothing}
-            ${this._renderPowerSection(deviceId)}
-            ${this._renderNetworkSection(deviceId)}
-            ${this._renderCommandsSection(deviceId)}
-            ${this._renderBindingsSection(deviceId)}
+            ${hubOwned
+              ? html`<div class="notice-banner notice-banner--info" id="editor-hub-owned-note">${icon(MATTER_ICON_PATH)}<span><strong>${S.hubOwnedTitle}</strong> ${S.hubOwnedIntro} ${S.hubOwnedBody}</span></div>
+                ${this._renderCommandsSection(deviceId)}
+                ${this._renderBindingsSection(deviceId)}`
+              : html`
+                ${this._renderPowerSection(deviceId)}
+                ${this._renderNetworkSection(deviceId)}
+                ${this._renderCommandsSection(deviceId)}
+                ${this._renderBindingsSection(deviceId)}
+              `}
           </div>
         </div>
         ${this._renderRenameDialog()}
@@ -1296,12 +1339,14 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     const items = deviceCommandItems(this._working, deviceId);
     const element = this._workingElement;
     const callback = this._isCallbackDevice;
+    // The hub's own Matter buttons: a name is all a user may change.
+    const nameOnly = this._hubOwned;
     const pendingAdd = (commandId: number) => Boolean((element?.commands ?? []).find((row) => Number(row?.command_id) === commandId)?.restore_data?.new);
     return html`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
-          <div class="quick-access-head-main"><div class="quick-access-title">${S.detailCommands}</div><div class="quick-access-sub">${this._offline ? S.commandsBackupHelp : S.commandsLiveHelp}</div></div>
-          ${callback || this._offline
+          <div class="quick-access-head-main"><div class="quick-access-title">${S.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S.matterCommandsHelp : this._offline ? S.commandsBackupHelp : S.commandsLiveHelp}</div></div>
+          ${callback || this._offline || nameOnly
             ? nothing
             : html`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S.addCommand}</span></button></div>`}
         </div>
@@ -1317,10 +1362,10 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
                     ${callback
                       ? nothing
                       : html`<button class="icon-btn command-rename" type="button" aria-label=${S.renameCommandAria} title=${S.renameCommandAria} @click=${() => this._openRename({ kind: "command", commandId: item.commandId })}>${icon(mdiPencil)}</button>
-                          ${pendingAdd(item.commandId) || (this._offline && !this._commandHasEditablePayload(item.commandId))
+                          ${nameOnly || pendingAdd(item.commandId) || (this._offline && !this._commandHasEditablePayload(item.commandId))
                             ? nothing
                             : html`<button class="icon-btn command-payload ${this._payloadFetching === item.commandId ? "is-fetching" : ""}" type="button" aria-label=${S.editPayloadAria} title=${S.fetchEditCommandAria} ?disabled=${this._payloadFetching != null} @click=${() => void this._fetchAndEditPayload(item.commandId)}>${icon(this._payloadFetching === item.commandId ? mdiLoading : mdiCodeBraces, this._payloadFetching === item.commandId ? "sb-spin" : "")}</button>`}
-                          ${isLongRecord(this._pairedRecords ? (this._baselineEntity as BackupBundleDevicePayload | null) : null, item.commandId)
+                          ${nameOnly || isLongRecord(this._pairedRecords ? (this._baselineEntity as BackupBundleDevicePayload | null) : null, item.commandId)
                             ? nothing
                             : html`<button class="icon-btn icon-btn--danger command-delete" type="button" aria-label=${S.deleteCommandAria} title=${S.deleteCommandAria} @click=${() => this._openDeleteConfirm({ kind: "command", deviceId, commandId: item.commandId }, item.label)}>${icon(mdiTrashCanOutline)}</button>`}`}
                   </div>

@@ -538,7 +538,9 @@ class WifiDeployMixin:
         is harmless — the point of the delete is the reference cascade.
         """
 
-        async with self._command_sync_lock:
+        # One write batch (joins the caller's hub work when there is one):
+        # remote syncs wait until every write of the run has landed (#328).
+        async with self._command_sync_lock, self.async_write_batch():
             ok = True
             for command_id in command_ids:
                 result = await self.hass.async_add_executor_job(
@@ -1113,7 +1115,10 @@ class WifiDeployMixin:
         if self._command_sync_lock.locked():
             raise WifiSyncError("sync_in_progress", "sync_in_progress")
 
-        async with self._command_sync_lock:
+        # One write batch for the whole deploy (joins the caller's hub work
+        # when there is one): the favorite, keymap, order and create syncs
+        # go out once, after the last write and read (#328).
+        async with self._command_sync_lock, self.async_write_batch():
             commands = list(command_payload.get("commands") or [])
             normalized_device_key = "".join(ch for ch in str(device_key or DEFAULT_WIFI_DEVICE_KEY).lower() if ch.isalnum()) or DEFAULT_WIFI_DEVICE_KEY
             # Per-record slot count (store payloads carry it; default 10).

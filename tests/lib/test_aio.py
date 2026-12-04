@@ -2212,12 +2212,19 @@ def test_add_and_remove_device_rebase_and_announce() -> None:
             assert removed == models.DeviceRemoved(device_id=5, confirmed_activity_ids=(101,), impacted_activity_ids=(101,))
             await proxy.remove_activity(101)
 
-        asyncio.ensure_future(fire())
+        writes = asyncio.ensure_future(fire())
         added, removed_ev, act_removed = await _collect(proxy, 3)
+        await asyncio.wait_for(writes, 2)   # the last write closes its batch after its event
         assert added.kind == "snapshot_changed" and added.payload.device_ids == (8,)
         assert removed_ev.payload.device_ids == (5,) and removed_ev.payload.activity_ids == (101,)
         assert act_removed.payload.activity_ids == (101,) and act_removed.payload.device_ids == ()
-        assert fake.write_calls == [("create_device", "Lamp", "ir"), ("delete_device", 5), ("delete_device", 101)]
+        # Each write runs in its own engine batch (#328): the remote syncs it
+        # asks for go out at its end, after the read-back.
+        assert fake.write_calls == [
+            ("begin_write_batch",), ("create_device", "Lamp", "ir"), ("end_write_batch",),
+            ("begin_write_batch",), ("delete_device", 5), ("end_write_batch",),
+            ("begin_write_batch",), ("delete_device", 101), ("end_write_batch",),
+        ]
         # Each write reads back what it left behind: the created device,
         # then the activity the hub cascaded the delete into.
         assert fake.backup_calls == [("device", 8, False), ("activity", 101, False)]
@@ -2338,8 +2345,13 @@ def test_reorder_rename_erase_go_through_the_engine_and_announce() -> None:
         await proxy.set_hub_name("Den")
         await proxy.erase()
         await asyncio.wait_for(task, 2)
-        assert fake.write_calls == [("reorder_devices", [7, 5]), ("reorder_activities", [101]),
-                                    ("set_hub_name", "Den"), ("erase",)]
+        # A reorder runs in its own engine batch (#328); a rename or an erase
+        # asks for no remote sync and needs none.
+        assert fake.write_calls == [
+            ("begin_write_batch",), ("reorder_devices", [7, 5]), ("end_write_batch",),
+            ("begin_write_batch",), ("reorder_activities", [101]), ("end_write_batch",),
+            ("set_hub_name", "Den"), ("erase",),
+        ]
         assert events[0].payload.device_ids == (7, 5) and events[1].payload.activity_ids == (101,)
         assert (await proxy.snapshot()).devices == []
 

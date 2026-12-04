@@ -171,6 +171,12 @@ class ManagedWifiSnapshot:
     ``icon`` / ``color_id`` are the head record's icon and X2 color. On the
     desired side ``None`` keeps the baseline's (the Home Assistant path
     never names them); a value that differs is written by the head commit.
+
+    ``power_row_missing`` is baseline-only: the hub has one of the device's
+    POWER_ON / POWER_OFF rows and not the other. Deploys from before #335
+    wrote no row for an unset button. Without a POWER_ON row the hub skips
+    the device's POWER_OFF, so the diff rewrites both rows even when the
+    command ids already match.
     """
 
     device_id: int
@@ -178,6 +184,7 @@ class ManagedWifiSnapshot:
     brand: str
     power_on_command_id: int | None = None
     power_off_command_id: int | None = None
+    power_row_missing: bool = False
     input_command_ids: tuple[int, ...] = ()
     slots: Mapping[int, WifiCommandSlot] = field(default_factory=dict)
     activities: Mapping[int, WifiActivityRefs] = field(default_factory=dict)
@@ -382,9 +389,11 @@ def build_wifi_inplace_plan(
         )
 
     # ── 2. power on/off command ids ──────────────────────────────────────
-    if (baseline.power_on_command_id, baseline.power_off_command_id) != (
-        desired.power_on_command_id,
-        desired.power_off_command_id,
+    # A lone power row (a deploy from before #335) is repaired whenever the
+    # config sets a power command, even with the ids unchanged.
+    desired_power = (desired.power_on_command_id, desired.power_off_command_id)
+    if (baseline.power_on_command_id, baseline.power_off_command_id) != desired_power or (
+        baseline.power_row_missing and desired_power != (None, None)
     ):
         power_steps.append(
             SyncStep(
@@ -875,10 +884,13 @@ def baseline_snapshot_from_bundle(
     # power ids: the device-scope 198/199 macros' single row
     power_on: int | None = None
     power_off: int | None = None
+    power_rows: set[int] = set()
     for macro in device_entry.get("macros") or []:
         if not isinstance(macro, Mapping):
             continue
         button = int(macro.get("button_id", macro.get("key_id", 0)) or 0)
+        if button in (POWER_ON_MACRO_BUTTON_ID, POWER_OFF_MACRO_BUTTON_ID):
+            power_rows.add(button)
         steps = [s for s in macro.get("steps") or [] if isinstance(s, Mapping)]
         first_cmd = int(steps[0].get("command_id") or 0) if steps else 0
         if button == POWER_ON_MACRO_BUTTON_ID and first_cmd:
@@ -952,6 +964,7 @@ def baseline_snapshot_from_bundle(
         brand=str(dev_block.get("brand") or ""),
         power_on_command_id=power_on,
         power_off_command_id=power_off,
+        power_row_missing=len(power_rows) == 1,
         input_command_ids=tuple(input_command_ids),
         slots=slots,
         activities=activities,

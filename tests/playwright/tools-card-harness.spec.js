@@ -147,6 +147,30 @@ test.describe("tools-card browser harness", () => {
     expect(emitted).toEqual([{ card_height: 500, admin_only: true }, { card_height: 500 }]);
   });
 
+  test("Chinese Matter phrases use local punctuation and keep names escaped and actions clickable", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    await page.evaluate(async () => {
+      await window.__toolsCardHarness.setLanguage("zh-hans");
+      await window.__toolsCardHarness.loadScenario("automation-events");
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      tab._applyMatterEventsResult({
+        available: true,
+        buttons: [{ button: 1, name: "<b>客厅</b>", entity_id: "event.matter_button_1", event_types: ["multi_press_1", "long_press"] }],
+        actions: {},
+      });
+      tab._matterEventsShowUnconfigured = true;
+      await tab.updateComplete;
+    });
+    const row = page.locator(".matter-events .hub-event-text");
+    await expect(row.locator(".phrase-name")).toHaveText("<b>客厅</b>");
+    await expect(row.locator(".phrase-name b")).toHaveCount(0);
+    await expect(row).toContainText("：按下，");
+    await expect(row).toContainText("；长按，");
+    await expect(row).toHaveText(/。$/);
+    await row.locator(".hub-event-action-link").last().click();
+    await expect(page.locator(".dialog-title").last()).toContainText("<b>客厅</b>，长按");
+  });
+
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/tests/tools-card-harness.html?width=360");
@@ -155,7 +179,7 @@ test.describe("tools-card browser harness", () => {
       () => window.__toolsCardHarness.supportedLanguages,
     );
     const scenarios = ["1", "add-device", "activities-capture", "backup-edit", "automation-events", "18", "21", "24",
-      "wifi-delivery-failed", "wifi-create-mqtt-no-broker", "settings-x2-broker"];
+      "wifi-delivery-failed", "wifi-create-mqtt-no-broker", "settings-x2-broker", "settings-global-ports"];
     const failures = [];
 
     for (const language of languages) {
@@ -168,12 +192,29 @@ test.describe("tools-card browser harness", () => {
           await window.__toolsCardHarness.loadScenario(scenarioId);
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+          if (scenarioId === "automation-events") {
+            // Include the longer translated release label and a localized name fallback.
+            const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+            tab._applyMatterEventsResult({
+              available: true,
+              buttons: [{ button: 1, name: null, entity_id: "event.matter_button_1", event_types: ["multi_press_1", "multi_press_2", "long_press", "long_release"] }],
+              actions: {},
+            });
+            tab._matterEventsShowUnconfigured = true;
+            await tab.updateComplete;
+          }
           if (scenarioId === "settings-x2-broker") {
             const card = window.__toolsCardHarness.getCard();
             // Wait for the broker status before opening its form.
             await card._brokerForm.load("hub-1");
             await card.updateComplete;
             card.shadowRoot.querySelector(".setting-broker").click();
+            await card.updateComplete;
+          }
+          if (scenarioId === "settings-global-ports") {
+            // The ports dialog, open: three labelled fields and Save.
+            const card = window.__toolsCardHarness.getCard();
+            card.shadowRoot.querySelector(".setting-ports").click();
             await card.updateComplete;
           }
           if (scenarioId === "wifi-delivery-failed") {
@@ -195,7 +236,7 @@ test.describe("tools-card browser harness", () => {
 
           const failures = [];
           for (const root of roots) {
-            for (const element of root.querySelectorAll("button, select, [role='tab'], .chip, .pill, .delivery-pop, .delivery-head, .delivery-choice, .broker-dialog, .broker-fields, .broker-login-option, .broker-dialog .dialog-footer-actions")) {
+            for (const element of root.querySelectorAll("button, select, [role='tab'], .chip, .pill, .delivery-pop, .delivery-head, .delivery-choice, .broker-dialog, .broker-fields, .broker-login-option, .broker-dialog .dialog-footer-actions, .ports-dialog, .ports-fields, .matter-events, .matter-events .hub-event-text")) {
               const text = element.textContent?.replace(/\s+/g, " ").trim();
               if (!text || !element.getClientRects().length) continue;
               if (element.scrollWidth > element.clientWidth + 1) {
@@ -745,6 +786,86 @@ test.describe("tools-card browser harness", () => {
     });
   });
 
+  test("Settings splits into a This Hub and an All Hubs subtab, and remembers the choice", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("1"));
+    const view = () => page.evaluate(() => {
+      const root = window.__toolsCardHarness.getCard().shadowRoot;
+      return {
+        tabs: [...root.querySelectorAll(".settings-panel .secondary-tab-btn")].map((tab) => ({
+          label: tab.textContent.replace(/\s+/g, " ").trim(),
+          active: tab.classList.contains("active"),
+        })),
+        hubCard: Boolean(root.querySelector(".settings-body .hub-compact-card")),
+        rows: [...root.querySelectorAll(".settings-list .setting-title")].map((title) => title.textContent.trim()),
+        pills: root.querySelectorAll(".setting-global-tag").length,
+      };
+    });
+    await expect.poll(async () => (await view()).rows.length).toBeGreaterThan(0);
+    // The hub's own settings, under its card, on the left subtab.
+    expect(await view()).toEqual({
+      tabs: [{ label: "This Hub", active: true }, { label: "All Hubs", active: false }],
+      hubCard: true,
+      rows: ["Hex Logging", "Proxy", "Wifi Device", "Find Remote", "Sync Remote"],
+      pills: 0,
+    });
+    await page.locator(".settings-panel .secondary-tab-btn", { hasText: "All Hubs" }).click();
+    expect(await view()).toEqual({
+      tabs: [{ label: "This Hub", active: false }, { label: "All Hubs", active: true }],
+      hubCard: false,
+      rows: ["Persistent Cache", "Hub Tab Clicks", "Sidebar Panel", "Network Ports"],
+      pills: 0,
+    });
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("sofabaton_x1s:tools_card:view_state:v1") || "{}").selectedSettingsSection);
+    expect(saved).toBe("global");
+  });
+
+  test("Network Ports: the dialog checks the ports, shows one in use, and saves all three", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("settings-global-ports"));
+    const tile = page.locator(".setting-ports");
+    await expect(tile).toContainText("Hubs connect on TCP 8200, the Sofabaton app finds Home Assistant on UDP 8102, and HTTP-delivered Wifi Commands arrive on TCP 8060.");
+    await tile.click();
+    const dialog = page.locator(".ports-dialog");
+    await expect(dialog).toBeVisible();
+    const field = (key) => dialog.locator(`#sb-ports-${key} input`);
+    const setPort = async (key, value) => {
+      await field(key).fill(value);
+      await field(key).dispatchEvent("change");
+    };
+    const portCalls = () => page.evaluate(() => window.__toolsCardHarness.getCalls()
+      .filter((call) => call.message?.type === "sofabaton_x1s/control_panel/set_listener_ports")
+      .map(({ message: { type: _type, ...ports } }) => ports));
+
+    // Checked here: a number in range, and two TCP listeners on one port.
+    await setPort("hub_listen_base", "70000");
+    await dialog.locator(".ports-save").click();
+    await expect(dialog.locator("#sb-ports-hub_listen_base-error")).toHaveText("Enter a port number from 1 to 65535.");
+    await setPort("hub_listen_base", "8060");
+    await dialog.locator(".ports-save").click();
+    await expect(dialog.locator("#sb-ports-hub_listen_base-error")).toHaveText("The hub port and the Wifi Commands port need to differ.");
+    expect(await portCalls()).toEqual([]);
+
+    // Checked by Home Assistant: a port another program holds.
+    await setPort("hub_listen_base", "8201");
+    await dialog.locator(".ports-save").click();
+    await expect(dialog.locator("#sb-ports-hub_listen_base-error"))
+      .toHaveText("Port 8201 is already in use on the Home Assistant host. Port 8202 is free.");
+    await expect(dialog).toBeVisible();
+
+    await setPort("hub_listen_base", "8300");
+    await setPort("roku_listen_port", "8061");
+    await dialog.locator(".ports-save").click();
+    await expect(dialog).toBeHidden();
+    expect(await portCalls()).toEqual([
+      { hub_listen_base: 8201, proxy_udp_port: 8102, roku_listen_port: 8060 },
+      { hub_listen_base: 8300, proxy_udp_port: 8102, roku_listen_port: 8061 },
+    ]);
+    await expect(tile).toContainText("TCP 8300");
+    await expect(tile).toContainText("TCP 8061");
+  });
+
   test("the X2 Settings tab shows the hub's broker, and Change warns before replacing it", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("settings-x2-broker"));
@@ -800,7 +921,6 @@ test.describe("tools-card browser harness", () => {
     const rows = () => page.evaluate(() =>
       [...window.__toolsCardHarness.getCard().shadowRoot.querySelectorAll(".settings-list .setting-tile")].map((row) => ({
         broker: row.classList.contains("setting-broker"),
-        global: Boolean(row.querySelector(".setting-global-tag")),
         text: row.textContent.replace(/\s+/g, " ").trim(),
       })));
     await expect.poll(async () => (await rows()).length).toBeGreaterThan(0);
@@ -813,7 +933,10 @@ test.describe("tools-card browser harness", () => {
     await expect.poll(async () => (await rows()).find((row) => row.broker)?.text ?? "")
       .toContain("The hub is connected to an MQTT broker.");
     const tile = (await rows()).find((row) => row.broker);
-    expect(tile.global).toBe(false);
+    // A hub row: on the left (This Hub) subtab, next to the hub's own settings.
+    expect(await page.evaluate(() =>
+      window.__toolsCardHarness.getCard().shadowRoot.querySelector(".settings-panel .secondary-tab-btn.active")?.textContent.trim()))
+      .toBe("This Hub");
     expect(tile.text).not.toContain("Basement X2");
     expect(tile.text).toContain("Change");
   });
@@ -834,6 +957,82 @@ test.describe("tools-card browser harness", () => {
     let el = document.activeElement;
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
     return { cls: String(el?.className ?? ""), row: el?.closest?.(".ir-row")?.dataset?.row ?? null, choice: el?.dataset?.choice ?? null };
+  });
+
+  // An open dropdown is fixed: it re-measures when its trigger moves (a
+  // resize, a layout shift above the card), instead of staying where it opened.
+  // Under or above the trigger, and lined up with the edges it was lined up
+  // with when it opened (the end edge, or both for a list as wide as its trigger).
+  const fitOf = (p, d) => ({
+    side: Math.abs(d.top - (p.bottom + 4)) <= 1 || Math.abs(d.bottom - (p.top - 4)) <= 1,
+    left: Math.abs(d.left - p.left) <= 1,
+    right: Math.abs(d.right - p.right) <= 1,
+    overlap: d.left < p.right && d.right > p.left,
+  });
+  const followsPill = async (pill, pop, opened) => {
+    await expect.poll(async () => {
+      const fit = fitOf(await irBox(pill), await irBox(pop));
+      return fit.side && fit.overlap && (!opened?.left || fit.left) && (!opened?.right || fit.right);
+    }).toBe(true);
+  };
+  const movePage = async (page, pill, pop, { shift = true, width = 900, height = 1200 } = {}) => {
+    await followsPill(pill, pop);
+    const opened = fitOf(await irBox(pill), await irBox(pop));
+    const before = await irBox(pill);
+    if (shift) {
+      await page.evaluate(() => { document.body.style.paddingTop = "140px"; });
+      await expect.poll(async () => (await irBox(pill)).top).toBeGreaterThan(before.top + 100);
+      await followsPill(pill, pop, opened);
+    }
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await irBox(pill)).left).not.toBe(before.left);
+    await followsPill(pill, pop, opened);
+  };
+
+  test("the role menu and the macro picker follow their trigger when the page moves underneath", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto("/tests/tools-card-harness.html?scenario=macro-add-step&width=900");
+    const detail = page.locator("sofabaton-control-panel sofabaton-backup-tab sofabaton-edit-detail-view");
+    await expect(detail.locator(".dialog")).toBeVisible();
+    await detail.locator(".dialog button", { hasText: "Cancel" }).click();
+    await detail.locator(".back-btn").click();
+    // The role menu in the activity editor: a layout shift, then a narrower window.
+    const roleTrigger = detail.locator(".role-trigger").first();
+    await roleTrigger.click();
+    const roleMenu = detail.locator(".role-menu");
+    await expect(roleMenu).toBeVisible();
+    await movePage(page, roleTrigger, roleMenu, { width: 800, height: 900 });
+    await detail.locator(".member-add-backdrop").click();
+    await expect(roleMenu).toHaveCount(0);
+    await page.evaluate(() => { document.body.style.paddingTop = ""; });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // The macro picker in the assignment dialog: a resize re-centers the dialog.
+    await detail.locator(".edit-selection-row--footer").click();
+    await detail.locator(".quick-access-add-btn").first().click();
+    await expect(detail.locator(".dialog")).toBeVisible();
+    await detail.locator(".kind-seg-btn", { hasText: "Macro" }).first().click();
+    const pickerTrigger = detail.locator(".macro-picker-trigger").first();
+    await pickerTrigger.click();
+    const picker = detail.locator(".macro-picker-menu");
+    await expect(picker).toBeVisible();
+    await movePage(page, pickerTrigger, picker, { shift: false, width: 800, height: 900 });
+  });
+
+  test("an open IR dropdown follows its pill when the page moves underneath", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("device-editor-ir-repeaters"));
+    await irPill(page).click();
+    await expect(irPop(page).locator('[data-status="checking"]')).toHaveCount(0);
+    await movePage(page, irPill(page), irPop(page));
+    await page.screenshot({ path: test.info().outputPath("ir-pop-follows.png") });
+  });
+
+  test("an open delivery dropdown follows its pill when the page moves underneath", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-delivery-failed"));
+    await wifiPill(page).click();
+    await expect(wifiPop(page)).toContainText("The test command did not reach Home Assistant.");
+    await movePage(page, wifiPill(page), wifiPop(page));
   });
 
   test("the IR pill reads the paired list when it opens; a pick waits for Sync and Undo takes it back", async ({ page }) => {

@@ -597,7 +597,7 @@ above is one of them, under the reserved key `default`; the others are
 panel's Wifi Commands tab is built on them:
 
 ```
-GET  /hubs/{id}/wifi-devices                  {devices, max_devices, transports, effective_destination}
+GET  /hubs/{id}/wifi-devices                  {devices, max_devices, transports, kinds, effective_destination}
 POST /hubs/{id}/wifi-devices                  deploy a new one (a job); the result is its record, with its `key`
 GET  /hubs/{id}/wifi-devices/{key}            one record
 PUT  /hubs/{id}/wifi-devices/{key}            the complete desired spec, in place (a job)
@@ -646,6 +646,14 @@ the callback device's, per key; `/wifi-devices/default` and
   `"http"`, even when `transports` lists MQTT first; send `"transport":
   "mqtt"` explicitly. PUT ignores `transport` and retains the deployed one.
   `POST /callback-device` always deploys HTTP.
+- Every record and the create body also carry `kind`: `"commands"` (the
+  default) or `"homekit"`, a device whose ten slots are also the ten
+  buttons of a switch in [Apple Home](#apple-home). The list's `kinds`
+  says what a new device may be; `"homekit"` only when the server has
+  HomeKit (`homekit` in `GET /server`'s `features`), otherwise a create
+  asking for it is a `409 homekit_unavailable`. For a `homekit` device the
+  server picks the transport, the first of `transports`, and ignores the
+  body's. Like the transport, the kind is fixed at deploy.
 
 ### MQTT
 
@@ -727,6 +735,49 @@ offers **Redeploy**. The line under the slots says which address the
 device calls; when the server's address has changed since the deploy, or
 the listener is not running, the view says so there.
 
+## Apple Home
+
+The server can run HomeKit accessories in-process (HAP-python, the
+server's `homekit` extra; the container image has it): a TV per
+hub, and one bridge for every `homekit` Wifi Device. The user guide is
+[Apple Home](apple-home.md). `GET /server` lists `homekit` in `features`
+when the server has it.
+
+```
+GET  /hubs/{id}/homekit            the hub's TV: {hub_id, enabled, running, waiting, paired, controllers, name, inputs, port, last_error, next_retry_at}
+PUT  /hubs/{id}/homekit            {"enabled": true|false}: the TV switch; answers the view
+GET  /hubs/{id}/homekit/setup      {hub_id, setup_code, setup_uri, paired}
+POST /hubs/{id}/homekit/reset      forget every pairing of the TV; answers the view
+GET  /server/homekit               the bridge: {wanted, running, paired, controllers, name, devices, port, last_error, next_retry_at}
+GET  /server/homekit/setup         {setup_code, setup_uri, paired}
+POST /server/homekit/reset         forget every pairing of the bridge; answers the view
+```
+
+- **The TV** runs while its switch is on and the hub is enabled. `waiting`
+  is true until the hub has shown its activities, which become the
+  inputs. Pairings survive the switch going off.
+- **The bridge** has no switch. It carries the `homekit` Wifi Devices
+  (with a hub device id) of every registered hub, a disabled hub's
+  included, so disabling a hub leaves its switches and their automations
+  in Apple Home; it runs while any enabled hub has one. `devices` counts
+  them. A
+  device's switch has ten `StatelessProgrammableSwitch` services, named
+  after its slot labels, in slot order; a `press` with `press_type:
+  "short"` fires a single press of its slot's button, `"long"` a long
+  press. Accessory ids are kept per device, so automations stay bound
+  across renames and restarts.
+- **Setup codes are credentials.** Both `setup` routes are write class:
+  once access is set up they answer a token or the panel's session only.
+  The server never logs or prints a setup code. `setup_uri` is the
+  `X-HM://` payload of the QR code.
+- **Ports:** each accessory takes the next free TCP port from
+  `homekit_port` (21064) once and keeps it; `port` says which.
+  `last_error` and `next_retry_at` describe a start that failed and its
+  next try.
+- `server_event` says `homekit_enabled`, `homekit_disabled` and
+  `homekit_reset` with the hub's id, and `homekit_bridge_reset` with an
+  empty `hub_id`.
+
 ## Discovery
 
 The physical hub stops advertising while the official app is connected
@@ -771,7 +822,7 @@ JSON objects discriminated by `type`:
 | --- | --- |
 | `hello` | once on connect: `server_version`, `api_version`, `instance_id`, `hubs` (`hub_id`, `enabled`) |
 | `hub_event` | `hub_id` and the library `event` (`seq`, `kind`, `payload`): `activity_changed`, `activity_list_updated`, `hub_state`, `app_state`, `status_changed`, `catalog_ready`, `snapshot_changed`, `ota` |
-| `server_event` | `hub_id` and `kind`: hub lifecycle/discovery events (`hub_added`, `hub_removed`, `hub_enabled`, `hub_disabled`, `hub_proxy_enabled`, `hub_proxy_disabled`, `hub_local_address_changed`, `hub_rekeyed`, `hub_host_changed`, `hub_discovered`, `hub_lost`) and callback events (`callback_device_stale`, `callback_device_restored`, `callback_listener_started`, `callback_listener_failed`); `update_check` with an empty `hub_id` says an update check finished (re-read `GET /server` or `GET /server/updates`); `auth` with an empty `hub_id` says access was set up, the admin account changed or sessions were signed out (re-read `GET /auth`); `mqtt_config` with an empty `hub_id` says the broker was saved or removed (re-read `GET /server/mqtt/config` and `GET /server/mqtt`) |
+| `server_event` | `hub_id` and `kind`: hub lifecycle/discovery events (`hub_added`, `hub_removed`, `hub_enabled`, `hub_disabled`, `hub_proxy_enabled`, `hub_proxy_disabled`, `hub_local_address_changed`, `hub_rekeyed`, `hub_host_changed`, `hub_discovered`, `hub_lost`), callback events (`callback_device_stale`, `callback_device_restored`, `callback_listener_started`, `callback_listener_failed`) and Apple Home events (`homekit_enabled`, `homekit_disabled`, `homekit_reset`, and `homekit_bridge_reset` with an empty `hub_id`); `update_check` with an empty `hub_id` says an update check finished (re-read `GET /server` or `GET /server/updates`); `auth` with an empty `hub_id` says access was set up, the admin account changed or sessions were signed out (re-read `GET /auth`); `mqtt_config` with an empty `hub_id` says the broker was saved or removed (re-read `GET /server/mqtt/config` and `GET /server/mqtt`) |
 | `job_event` | `hub_id` and the `job` record, excluding a backup's `result.bundle`, on every transition: queued, running, each progress report, done / failed / cancelled |
 | `press` | a button press delivered over HTTP or MQTT: `device_key`, `seq` (the server-instance press sequence, shared with `GET /hubs/{id}/presses`), `hub_id`, `device_id`, `command_id`, `slot`, `label`, `press_type` (`short` / `long`), `resolution`, `transport`, `source`, `received_at` (see Button events) |
 | `hub_update` | only with `?hub_updates=true`: `hub_id`, `seq` and `hub`, the hub's whole view as `GET /hubs/{id}` returns it (`cache` included); one per hub right after `hello`, then whenever the hub, its jobs or its cache changed, coalesced per hub (0.15 s after the last change, at most 0.5 s after the first). `seq` counts across the connection's hub updates: drop one older than the last seen for its hub |

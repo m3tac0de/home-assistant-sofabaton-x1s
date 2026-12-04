@@ -55,6 +55,11 @@ DEFAULT_ROKU_LISTEN_PORT = 8060
 WIFI_DEVICE_ENABLE_DOCS_URL = (
     "https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/docs/wifi_commands.md"
 )
+# The port table: what each port is for and what moving it off its default breaks.
+PORTS_DOCS_URL = (
+    "https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/docs/networking.md"
+    "#-complete-port-reference"
+)
 
 PLATFORMS = [
     "select",
@@ -93,10 +98,6 @@ def signal_commands(entry_id: str) -> str:
 
 def signal_macros(entry_id: str) -> str:
     return f"sofabaton_x1s_macros_{entry_id}"
-
-
-def signal_app_activations(entry_id: str) -> str:
-    return f"sofabaton_x1s_app_activations_{entry_id}"
 
 
 def signal_ip_commands(entry_id: str) -> str:

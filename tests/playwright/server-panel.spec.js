@@ -299,6 +299,46 @@ const actions = (page) => page.locator("#hub-actions");
 const msg = (page) => page.locator("#hubs-msg");
 const shot = (testInfo, name) => `test-results/server-panel-${name}-${testInfo.project.name}.png`;
 
+/** An open dropdown is fixed: when the page moves underneath (a layout shift,
+ *  a resize) it re-measures and stays on its trigger, under it or above it.
+ *  Scroll anchoring is off meanwhile: these menus close on a window scroll by
+ *  design, and the shift must move the trigger, not scroll the page. Puts the
+ *  page back. */
+async function expectPopFollowsPill(page, pill, pop, { shift = true } = {}) {
+  const rect = (locator) => locator.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+  });
+  // Under or above the trigger, lined up with the edges it was lined up with when it opened.
+  const fitOf = (p, d) => ({
+    side: Math.abs(d.top - (p.bottom + 4)) <= 1 || Math.abs(d.bottom - (p.top - 4)) <= 1,
+    left: Math.abs(d.left - p.left) <= 1,
+    right: Math.abs(d.right - p.right) <= 1,
+    overlap: d.left < p.right && d.right > p.left,
+  });
+  const opened = fitOf(await rect(pill), await rect(pop));
+  const under = async () => {
+    await expect.poll(async () => {
+      const fit = fitOf(await rect(pill), await rect(pop));
+      return fit.side && fit.overlap && (!opened.left || fit.left) && (!opened.right || fit.right);
+    }).toBe(true);
+  };
+  const viewport = page.viewportSize();
+  const before = await rect(pill);
+  await under();
+  if (shift) {
+    await page.evaluate(() => { document.documentElement.style.overflowAnchor = "none"; document.body.style.paddingTop = "120px"; });
+    await expect.poll(async () => (await rect(pill)).top).toBeGreaterThan(before.top + 80);
+    await under();
+  }
+  // Wider, not narrower: a narrower window may rightly clamp a menu off its trigger's edge.
+  await page.setViewportSize({ width: viewport.width + 60, height: viewport.height });
+  await under();
+  await page.evaluate(() => { document.body.style.paddingTop = ""; document.documentElement.style.overflowAnchor = ""; });
+  await page.setViewportSize(viewport);
+  await under();
+}
+
 async function selectRemoteLayout(select, value) {
   await select.locator(".trigger").click();
   await select.locator(`.option[data-value="${value}"]`).click();
@@ -791,6 +831,34 @@ test.describe("control panel, shell", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.click("#theme-toggle");
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+  });
+
+  test("the Server page's ports: the first Apple Home port is a fourth row, and the line under it says which accessory holds which port", async ({ page }) => {
+    await mockServer(page, { hubs: [LIVING], seen: [] });
+    const port = (running, configured = running) => ({ running, configured, default: running, pinned: false });
+    const puts = [];
+    let homekit = port(21064);
+    await page.route(`**${API}/server/settings`, async (route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        puts.push(body);
+        homekit = port(21064, body.homekit_port);
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        hub_listen_port: port(8200), app_discovery_port: port(8102), callback_port: port(8060), homekit_port: homekit,
+        homekit_ports: [{ kind: "tv", hub_id: LIVING.hub_id, name: "Living room", port: 21064, running: true },
+                        { kind: "bridge", hub_id: null, name: "Sofabaton Wifi Commands", port: 21065, running: false }],
+        allowed_origins: { value: [], pinned: false }, restart_required: homekit.running !== homekit.configured }) });
+    });
+    await page.goto(PAGE);
+    await openPage(page, "server");
+    const ports = page.locator("#server-ports");
+    await expect(ports.locator(".port label")).toHaveText(["App UDP listener port", "Hub TCP listener port", "Wi-Fi command HTTP listener port", "Apple Home TCP ports, from"]);
+    await expect(page.locator("#homekit-ports")).toHaveText("In use: 21064 Living room (TV), 21065 Sofabaton Wifi Commands (bridge, not running).");
+    await page.locator("#port-homekit-port").fill("21100");
+    await page.click("#ports-save");
+    await expect(page.locator("#ports-status")).toHaveText("Saved. Restart the server to apply.");
+    expect(puts).toEqual([{ homekit_port: 21100 }]);
   });
 
   test("a running job locks the view's controls and narrates in the dock, with no scrim; the finish leaves a notice", async ({ page }, testInfo) => {
@@ -2248,6 +2316,7 @@ test.describe("control panel, views", () => {
     // Its own macros are never offered here; another activity's macro can be copied.
     await editor.locator("#sb-add-macro-target").click();
     await expect(editor.locator(".macro-picker-option .macro-picker-name")).toHaveText(["Create new macro", "Party", "Chill"]);
+    await expectPopFollowsPill(page, editor.locator("#sb-add-macro-target"), editor.locator(".macro-picker-menu"), { shift: false });
     await expect(editor.locator(".macro-picker-group")).toHaveText("Copy from another activity");
     await expect(editor.locator(".macro-picker-option .macro-picker-chip")).toHaveText(["Music", "Music"]);
     await page.screenshot({ path: shot(testInfo, "activity-macro-picker") });
@@ -2301,8 +2370,16 @@ test.describe("control panel, views", () => {
     await expect(editor.locator('[data-step-kind="power"]').filter({ hasText: "Amp" })).toHaveCount(1);
     await editor.locator('[data-step-kind="input"]').nth(0).locator(".step-edit").click();
     await expect(editor.locator("#step-dialog .dialog-title")).toHaveText("Set input");
+    // The TV has no inputs yet: one plain list, no groups.
+    await expect(editor.locator("#sb-step-input optgroup")).toHaveCount(0);
     await editor.locator("#sb-step-input").selectOption("20");
     await editor.locator("#step-save").click();
+    // HDMI 1 is an input now: reopened, the dialog lists it apart from the other commands.
+    await editor.locator('[data-step-kind="input"]').nth(0).locator(".step-edit").click();
+    await expect(editor.locator("#sb-step-input optgroup")).toHaveCount(2);
+    await expect(editor.locator('#sb-step-input optgroup[label="Inputs"] option')).toHaveText(["HDMI 1"]);
+    await expect(editor.locator('#sb-step-input optgroup[label="Other commands"] option[value="20"]')).toHaveCount(0);
+    await editor.locator("#step-dialog .dialog-btn", { hasText: "Cancel" }).click();
     await expect(editor.locator('[data-step-kind="input"]').nth(0).locator(".quick-access-label")).toContainText("HDMI 1");
     await page.screenshot({ path: shot(testInfo, "activity-power-sequence"), fullPage: true });
     // Removing the Roku from the activity takes its shortcut along.
@@ -2394,6 +2471,7 @@ test.describe("control panel, views", () => {
     await editor.locator("#bindings-back").click();
     await expect(volume.locator(".role-trigger")).toHaveText("TV (customized)");
     await volume.locator(".role-trigger").click();
+    await expectPopFollowsPill(page, volume.locator(".role-trigger"), volume.locator(".role-menu"));
     await volume.locator('.member-add-option[data-device=""]').click();
     await expect(editor.locator("#role-confirm-dialog .dialog-title")).toHaveText("Replace custom button setup?");
     await editor.locator("#role-confirm").click();
@@ -2414,6 +2492,7 @@ test.describe("control panel, views", () => {
     await expect(editor.locator('[data-edit-section="quick_access"]')).toContainText("Vol up");
     await editor.locator("#copy-shortcuts").click();
     await expect(copyRow).toBeDisabled();
+    await expectPopFollowsPill(page, editor.locator("#copy-shortcuts"), editor.locator("#copy-shortcuts-menu"));
     await expect(copyRow.locator(".macro-picker-chip")).toHaveText("Nothing new");
     await page.keyboard.press("Escape");
     await expect(editor.locator("#copy-shortcuts-menu")).toHaveCount(0);
@@ -3437,7 +3516,7 @@ test.describe("control panel, wifi commands", () => {
   const pressFrame = (overrides = {}) => JSON.stringify({ type: "press", seq: 1, hub_id: LIVING.hub_id, device_id: 7, device_key: "a1b2c3d4", command_id: 2, slot: 2, label: "Lights off", press_type: "short", resolution: "deployed", transport: "http", source: "192.168.1.50", received_at: "t", ...overrides });
 
   // An in-memory /wifi-devices: jobs finish at once, the list follows the writes.
-  async function wifiServer(page, devices, { listener = { wanted: true, bound: true, port: 8060, bound_port: 8060, last_error: null, next_retry_at: null }, transports = ["http"], max = 5,
+  async function wifiServer(page, devices, { listener = { wanted: true, bound: true, port: 8060, bound_port: 8060, last_error: null, next_retry_at: null }, transports = ["http"], kinds = ["commands"], max = 5,
     mqtt = { configured: false, wanted: false, connected: false, host: null, port: null, tls: false, username: null, topics: [], last_error: null, connected_at: null, next_retry_at: null } } = {}) {
     const state = { hubs: [LIVING, OFFICE], seen: [] };
     const server = await mockServer(page, state);
@@ -3452,11 +3531,11 @@ test.describe("control panel, wifi commands", () => {
     await page.route(`**${API}/server/callback-listener`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(listener) }));
     await page.route(`**${API}/server/mqtt`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(world.mqtt) }));
     await page.route(`${H}/wifi-devices`, (route) => {
-      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: world.devices, max_devices: max, transports, effective_destination: { host: "192.168.1.10", port: 8060 } }) });
+      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: world.devices, max_devices: max, transports, kinds, effective_destination: { host: "192.168.1.10", port: 8060 } }) });
       const body = route.request().postDataJSON();
       calls.push({ key: "create", body });
       const overMqtt = body.transport === "mqtt";
-      const created = wifiDevice({ key: "0badf00d", device_id: 8, transport: body.transport, ...(overMqtt ? { target: null, effective_destination: null, mqtt_topic: "E26A44861B45/up" } : {}),
+      const created = wifiDevice({ key: "0badf00d", device_id: 8, transport: body.transport, kind: body.kind ?? "commands", ...(overMqtt ? { target: null, effective_destination: null, mqtt_topic: "E26A44861B45/up" } : {}),
         spec: { ...body, brand: "c0-0badf00d", slots: body.slots.map((s) => ({ ...s, long_label: s.long_label || `${s.label} Long` })) } });
       world.devices = [...world.devices, created];
       accept(route, "deploy_wifi_device", created);
@@ -3848,6 +3927,8 @@ test.describe("control panel, wifi commands", () => {
     expect(box.x).toBeGreaterThanOrEqual(viewBox.x);
     expect(box.x + box.width).toBeLessThanOrEqual(viewBox.x + viewBox.width + 1);
     await page.screenshot({ path: shot(testInfo, "wifi-delivery-failed") });
+    // The page moves underneath: the open dropdown re-measures and stays on the pill.
+    await expectPopFollowsPill(page, pill, delivery);
 
     await delivery.locator("#wifi-test-delivery").click();
     await expect(status).toHaveAttribute("data-status", "delivered");
@@ -3996,6 +4077,69 @@ test.describe("control panel, wifi commands", () => {
     await dialog.locator("#wifi-create-submit").click();
     await expect.poll(() => calls.filter((c) => c.key === "create").length).toBe(2);
     expect(calls.filter((c) => c.key === "create")[1].body.transport).toBe("http");
+  });
+
+  // The server HomeKit plan, H5: an Apple Home device's commands are buttons on one shared bridge.
+  test("Apple Home: offered next to the transports, the device shows the bridge's pairing, which moves on by itself, and a reset asks first", async ({ page }, testInfo) => {
+    const { calls } = await wifiServer(page, [], { kinds: ["commands", "homekit"] });
+    const unpaired = { wanted: true, running: true, paired: false, controllers: 0, name: "Sofabaton Wifi Commands", devices: 1, port: 21065, last_error: null, next_retry_at: null };
+    const home = { bridge: unpaired, resets: 0, setups: 0 };
+    const json = (route, body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await page.route(`**${API}/server/homekit`, (route) => json(route, home.bridge));
+    await page.route(`**${API}/server/homekit/setup`, (route) => { home.setups += 1; json(route, { setup_code: "123-45-678", setup_uri: "X-HM://0023ISYWYABCD", paired: home.bridge.paired }); });
+    await page.route(`**${API}/server/homekit/reset`, (route) => { home.resets += 1; home.bridge = unpaired; json(route, home.bridge); });
+    await page.goto(`${PAGE}#/e26a44861b45/wifi/devices`);
+    await view(page).locator("#wifi-add").click();
+    const dialog = view(page).locator("#wifi-create-dialog");
+    // Apple Home is a beta feature: its choice carries the badge.
+    await expect(dialog.locator(".transport-option-name")).toHaveText(["HTTP", "Apple Home Beta"]);
+    await expect(dialog.locator('.transport-option[data-option="homekit"] .beta-badge')).toHaveText("Beta");
+    await expect(dialog.locator(".transport-option.selected .transport-option-name")).toHaveText("HTTP");
+    await expect(dialog.locator('.transport-option[data-option="homekit"] .transport-option-hint')).toContainText("reach the server over HTTP");
+    await dialog.locator('.transport-option[data-option="homekit"]').click();
+    await dialog.locator("#wifi-new-name").fill("Scenes");
+    await page.screenshot({ path: shot(testInfo, "wifi-create-homekit") });
+    await dialog.locator("#wifi-create-submit").click();
+    await expect(page).toHaveURL(/wifi\/devices\/0badf00d$/);
+    const created = calls.find((c) => c.key === "create").body;
+    expect([created.transport, created.kind]).toEqual(["http", "homekit"]);
+
+    // Not paired yet: the shared bridge's code and QR code, and the steps.
+    const detail = view(page).locator("#wifi-device-detail");
+    const card = detail.locator("#wifi-homekit");
+    await expect(card).toContainText('one bridge, "Sofabaton Wifi Commands"');
+    await expect(card.locator(".homekit-head .beta-badge")).toHaveText("Beta");
+    await expect(card.locator("#wifi-homekit-beta a")).toHaveAttribute("href", /\/issues$/);
+    await expect(card.locator("#wifi-homekit-code")).toHaveText("123-45-678");
+    await expect(card.locator(".qr svg")).toHaveCount(1);
+    await expect(card.locator(".homekit-steps li")).toHaveCount(3);
+    await expect(detail.locator("#wifi-callback-line")).toContainText("also a button in Apple Home");
+    await page.screenshot({ path: shot(testInfo, "wifi-homekit-pairing") });
+    // Apple Home pairs: the card's next read says so without a reload.
+    home.bridge = { ...unpaired, paired: true, controllers: 1 };
+    await expect(card.locator("#wifi-homekit-state")).toHaveText("Paired with Apple Home.", { timeout: 10000 });
+    await expect(card.locator("#wifi-homekit-code")).toHaveCount(0);
+    // The reset asks first, then the code is back.
+    await card.locator("#wifi-homekit-reset").click();
+    await expect(card.locator("#wifi-homekit-reset-question")).toContainText("Forget every Apple Home pairing of the bridge?");
+    expect(home.resets).toBe(0);
+    await card.locator("#wifi-homekit-reset-confirm").click();
+    await expect(card.locator("#wifi-homekit-code")).toHaveText("123-45-678");
+    expect(home.resets).toBe(1);
+    // The roster row wears the Apple mark.
+    await detail.locator("#wifi-back").click();
+    await expect(view(page).locator('.device-card[data-key="0badf00d"] .device-card-lead path')).toHaveAttribute("d", /^M18\.71,19\.5/);
+  });
+
+  test("Apple Home: a bridge that could not start says why; a server without HomeKit offers no Apple Home", async ({ page }) => {
+    await wifiServer(page, [wifiDevice({ kind: "homekit" })], { kinds: ["commands"] });
+    await page.route(`**${API}/server/homekit`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ wanted: true, running: false, paired: false, controllers: 0, name: "Sofabaton Wifi Commands", devices: 1, port: null, last_error: "address already in use", next_retry_at: null }) }));
+    await page.goto(`${PAGE}#/e26a44861b45/wifi/devices/a1b2c3d4`);
+    await expect(view(page).locator("#wifi-homekit-state")).toHaveText("The bridge could not start: address already in use");
+    await view(page).locator("#wifi-back").click();
+    await expect(view(page).locator('.device-card[data-key="a1b2c3d4"] .device-card-lead path')).toHaveAttribute("d", /^M18\.71,19\.5/);
+    await view(page).locator("#wifi-add").click();
+    await expect(view(page).locator("#wifi-create-dialog .transport-choice")).toHaveCount(0);   // HTTP only: no chooser
   });
 
   test("the limit, a second transport and a listener that is not running", async ({ page }) => {
@@ -4254,6 +4398,7 @@ test.describe("control panel, IR pill", () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     await page.screenshot({ path: shot(testInfo, "ir-pill") });
+    await expectPopFollowsPill(page, pill, pop);
     // Untick Bedroom and pick port 2: a pending edit, Sync on.
     await pop.locator('.ir-row[data-row="repeater:2"] .ir-row-head').click();
     await expect(pill).not.toHaveClass(/attention/);

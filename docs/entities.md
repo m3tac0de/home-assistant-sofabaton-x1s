@@ -1,17 +1,23 @@
 # Entity reference
 
-Each configured hub provides entities for controlling Sofabaton from Home Assistant, using remote and hub activity in automations, and managing the integration. Home Assistant generates default entity IDs from the hub name; the tables use `<hub>` as a placeholder. Entity IDs can be renamed in Home Assistant.
+Each configured hub provides entities for controlling Sofabaton from Home Assistant, using remote and hub activity in automations, and managing the integration.
+
+## ◇ Names and entity IDs
+
+The tables show **example entity IDs**, with `<hub>` as a placeholder. Home Assistant generates the actual IDs, and yours can differ from these examples, for instance by including an area. Copy your own from **Settings → Devices & services → Entities** when adapting YAML. How Home Assistant names and displays entities is described in its [entity customization docs](https://www.home-assistant.io/docs/configuration/customizing-entities/).
+
+The Sofabaton X sidebar and Control Panel show the hub's own name, which can differ from a device name you have changed in Home Assistant.
 
 ## ◇ Control the hub from Home Assistant
 
 Use these entities in dashboards or custom UIs, automations, and scripts.
 
-| Platform | Default entity                                   | Purpose                                                                                                                     |
-| -------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Remote   | `remote.<hub>_remote`                            | Send commands and control Activities                                                                                        |
-| Infrared | `infrared.<hub>_ir_emitter`                      | Let compatible Home Assistant infrared integrations send commands through the hub; requires a recent Home Assistant release |
-| Select   | `select.<hub>_activity`                          | View or change the current Activity                                                                                         |
-| Button   | `button.<hub>_volume_up`, `button.<hub>_mute`, … | Send Activity-aware commands                                                                                                |
+| Platform | Example entity                                          | Purpose                                                                                                                     |
+| -------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Remote   | `remote.<hub>_remote`                                   | Send commands and control Activities                                                                                        |
+| Infrared | `infrared.<hub>_ir_emitter`                             | Let compatible Home Assistant infrared integrations send commands through the hub; requires a recent Home Assistant release |
+| Select   | `select.<hub>_activity`                                 | View or change the current Activity                                                                                         |
+| Button   | `button.<hub>_volume_up`, `button.<hub>_volume_mute`, … | Send Activity-aware commands                                                                                                |
 
 For `remote.send_command`, `remote.turn_on`, and `remote.turn_off` examples, see the [remote entity guide](remote_entity.md).
 
@@ -19,7 +25,7 @@ For `remote.send_command`, `remote.turn_on`, and `remote.turn_off` examples, see
 
 These entities expose state changes and received commands to Home Assistant.
 
-| Platform      | Default entity                      | Purpose                                                |
+| Platform      | Example entity                      | Purpose                                                |
 | ------------- | ----------------------------------- | ------------------------------------------------------ |
 | Sensor        | `sensor.<hub>_activity`             | Current Activity, including while the app is connected |
 | Sensor        | `sensor.<hub>_wifi_commands`        | Latest Wifi Command or Wifi Event press                |
@@ -30,17 +36,17 @@ For Wifi Commands, Wifi Events, Hub Events, Activity Events, and a sensor automa
 
 ## ◇ Configuration, maintenance, and diagnostics
 
-| Platform | Default entity                         | Purpose                                                                                                                             |
-| -------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Sensor   | `sensor.<hub>_index`                   | Diagnostic Activity, Device, command, macro, and favorite index                                                                     |
-| Switch   | `switch.<hub>_proxy_enabled`           | Enable or disable proxy discovery and listening                                                                                     |
-| Switch   | `switch.<hub>_hex_logging`             | Enable detailed protocol logging                                                                                                    |
-| Switch   | `switch.<hub>_wifi_device`             | Control the shared HTTP callback listener; re-enables itself while an HTTP-delivered Wifi Device or the Wifi Events device needs it |
-| Button   | `button.<hub>_find_remote`             | Sound the physical remote's buzzer                                                                                                  |
-| Button   | `button.<hub>_resync_remote`           | Synchronize the physical remote                                                                                                     |
-| Text     | `text.<hub>_ip_address`                | Override the stored hub IP; disabled by default                                                                                     |
-| Text     | `text.<hub>_home_assistant_ip_address` | View or override the Home Assistant IPv4 address advertised to this hub; disabled by default                                        |
-| Sensor   | `sensor.<hub>_ir_intercept`            | Last command intercepted by the infrared emitter entity (HA 2026.8 or newer); disabled by default                                   |
+| Platform | Example entity                             | Purpose                                                                                                                             |
+| -------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Sensor   | `sensor.<hub>_index`                       | Diagnostic Activity, Device, command, macro, and favorite index                                                                     |
+| Switch   | `switch.<hub>_proxy`                       | Enable or disable proxy discovery and listening                                                                                     |
+| Switch   | `switch.<hub>_hex_logging`                 | Enable detailed protocol logging                                                                                                    |
+| Switch   | `switch.<hub>_wifi_device`                 | Control the shared HTTP callback listener; re-enables itself while an HTTP-delivered Wifi Device or the Wifi Events device needs it |
+| Button   | `button.<hub>_find_remote`                 | Sound the physical remote's buzzer                                                                                                  |
+| Button   | `button.<hub>_synchronize_remote`          | Synchronize the physical remote                                                                                                     |
+| Text     | `text.<hub>_hub_ip_address`                | Override the stored hub IP; disabled by default                                                                                     |
+| Text     | `text.<hub>_home_assistant_ip_address`     | View or override the Home Assistant IPv4 address advertised to this hub; disabled by default                                        |
+| Sensor   | `sensor.<hub>_last_intercepted_ir_command` | Last command intercepted by the infrared emitter entity; disabled by default                                                        |
 
 The **Home Assistant IP address** entity shows the local address selected for
 that hub. Enable it on the hub's device page to set an override; the address

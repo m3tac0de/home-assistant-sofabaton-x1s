@@ -1,11 +1,12 @@
 # sofabaton-x — Python Library
 
-> **This README describes 0.2.6.** Every write now ends with the cheapest
-> remote sync that reaches the remotes. This release adds activity and
-> device icons (and X2 colors), X2 IR emitter routing, a Wifi delivery
-> test, X2 URL Wifi commands and MQTT broker setup, and a typed error for
-> writes refused while the hub updates its remote.
-> See the [0.2.6 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#026-2026-10-28).
+> **This README describes 0.2.8.** Each write now sends its remote syncs
+> once, after its last write and read-back, and an X2 sync the hub does
+> not acknowledge no longer falls back to the full sync (issue #328). See
+> the [0.2.8 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#028-2026-12-04);
+> 0.2.7 added the X2's Matter device to the catalog and fixed Wifi devices
+> with a single power command
+> ([0.2.7 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#027-2026-12-01)).
 > Consumers upgrading from before 0.2.3 must also read the
 > [0.2.3 upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#023-2026-10-02).
 > Consumers on 0.2.1 also need the [0.2.2 migration notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#022-2026-09-25);
@@ -80,7 +81,7 @@ Home Assistant integration provide their own listeners on top.
 ## Install
 
 ```
-python -m pip install "sofabaton-x>=0.2.6,<0.3"
+python -m pip install "sofabaton-x>=0.2.8,<0.3"
 ```
 
 From a checkout, run `python -m pip install .` from the repository root
@@ -646,6 +647,15 @@ as an `IrEmitterStatus` of `IrEmitterDevice` rows; it takes a few seconds
 while the hub polls them, and `refresh=False` returns the last read. It
 is `None` on the X1 and X1S.
 
+### The X2's Matter device
+
+On an X2 that a Matter controller has linked, `devices()` lists the hub's
+own Matter device (id 51, `device_class` `"matter"`), one command per
+Matter button. It belongs to the hub, as in the Sofabaton app: a device
+sync accepts only button renames and button bindings on it, deleting it
+is refused, activities cannot use it, and a restore never creates it.
+When the hub is unlinked, it leaves the catalog.
+
 ### Intents
 
 Whole-entity writes a bundle diff cannot express are explicit coroutines.
@@ -702,8 +712,13 @@ the X1 and X1S; the X2 uses the order-only sync and per-item syncs.
 Reorders send the order-only sync on the X2, none on the X1 (its remote
 takes the new order on its own) and the full sync on the X1S. A
 per-item or order-only sync the hub does not acknowledge falls back to
-the full sync. Inside one batch the syncs are deferred and the batch
-sends the smallest set that covers every write.
+the full sync on the X1 and X1S; on the X2 it logs a WARNING instead, and
+the remote keeps its old state until the next sync or `resync_remote()`.
+Each `AsyncXProxy` write that can reach the remotes runs as one batch,
+from its engine call through its read-back, so its syncs go out once, at
+its end. Inside `batch_writes()` the syncs are deferred, and the batch
+sends the smallest set that covers every write, after the reads its work
+queued.
 
 For a few seconds after a sync starts the hub still takes writes; then
 it refuses them until its remote has the update. A write refused that

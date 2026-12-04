@@ -50,10 +50,11 @@ from .wifi_ingress import WifiIngressMixin
 from .hub_fetch import HubFetchMixin
 from .hub_ops import HubOpsMixin
 from .hub_proxy_events import HubProxyEventsMixin
+from .hub_matter_events import HubMatterEventsMixin
 _LOGGER = logging.getLogger(__name__)
 
 
-class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMixin, WifiIngressMixin, HubIdentityMixin, HubCacheViewMixin):
+class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMixin, WifiIngressMixin, HubIdentityMixin, HubCacheViewMixin):
     def __init__(
         self,
         hass: HomeAssistant,
@@ -111,13 +112,20 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
         self.production_batch: str | None = None
         self.activities_ready: bool = False
         self.devices_ready: bool = False
-        # Set while the hub is doing a firmware OTA (opcode 0x0167); we
-        # suppress reconnect attempts and post a persistent notification
-        # so the user knows to come back in a few minutes. Cleared on the
-        # next successful hub connection.
+        # Set after the hub's session-close push (family 0x67), sent before
+        # a firmware update and on the back-button Bluetooth setup. The
+        # transport stops soliciting the hub; the notification waits
+        # _ota_notice_delay_s, so a hub that comes straight back never
+        # shows one. Cleared on the next successful hub connection.
         self._ota_in_progress: bool = False
         self._ota_notification_id = f"sofabaton_x1s_ota_{entry_id}"
         self._ota_pause_seconds: float = 300.0
+        self._ota_notice_delay_s: float = 60.0
+        self._ota_notice_unsub: Any = None
+        # One REQ_MATTER_DEVICE exchange at a time (X2 only, after each
+        # committed devices read; see _async_refresh_matter_device).
+        self._matter_refresh_running: bool = False
+        self._matter_events_init()
         self._devices_generation: int = 0
         self._activities_generation: int = 0
         self._cache_generation: int = 0
@@ -138,7 +146,6 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
         self._command_entities: set[int] = set()
         self._buttons_ready_for: set[int] = set()
         self._commands_in_flight: set[int] = set()    # entities we are currently fetching
-        self._app_activations: list[dict[str, Any]] = []
         self._last_ip_command: dict[str, Any] | None = None
         self._ir_emissions: deque[dict[str, Any]] = deque(maxlen=20)
         # MQTT press ingress: one subscription on
@@ -190,6 +197,13 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
         return getattr(self, "_cache_epoch", 0)
 
     @property
+    def listener_ports(self) -> tuple[str, str]:
+        """The app UDP and hub TCP listener ports this hub's proxy was made
+        with, as strings (options may hold either type)."""
+
+        return (str(self._proxy_udp_port), str(self._hub_listen_base))
+
+    @property
     def bridge_stats(self) -> dict[str, Any] | None:
         """Bridge-loop health counters for diagnostics (issue #279)."""
 
@@ -239,7 +253,6 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
         proxy.on_burst_end("devices", self._on_devices_burst)
         proxy.on_burst_end("commands", self._on_commands_burst)
         proxy.on_burst_end("macros", self._on_macros_burst)
-        proxy.on_app_activation(self._on_app_activation)
         proxy.on_redundant_off_press(self._on_redundant_off_press)
         proxy.transport.set_busy_gate(self.is_long_running_task_active)
         self._hub_event_hooks_armed = False
@@ -250,9 +263,12 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
         zc = await async_get_instance(self.hass)
         self._proxy.set_zeroconf(zc)
         await self.hass.async_add_executor_job(self._proxy.start)
+        self._start_matter_events()
 
     async def async_stop(self) -> None:
         self._log.debug("[%s] Stopping proxy", self.entry_id)
+        self._cancel_ota_notice()
+        self._stop_matter_events()
         await self.hass.async_add_executor_job(self._proxy.stop)
 
     async def async_apply_new_settings(
@@ -371,7 +387,12 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
 
     @contextlib.asynccontextmanager
     async def async_hub_work(self):
-        """Mark the hub busy for one operation, write or write service."""
+        """Mark the hub busy for one operation, write or write service.
+
+        The work also runs in one write batch (``async_write_batch``): the
+        remote syncs its writes ask for go out once, at the end, while the
+        hub still counts as busy, so no other work starts mid-sync.
+        """
 
         self._hub_work += 1
         self._hub_idle.clear()
@@ -379,7 +400,8 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
             # Open control panels lock while the hub works (hub_state).
             async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
         try:
-            yield
+            async with self.async_write_batch():
+                yield
         finally:
             self._hub_work -= 1
             if self._hub_work == 0:
@@ -414,10 +436,6 @@ class SofabatonHub(HubProxyEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMi
             else:
                 await asyncio.sleep(min(remaining, 0.25))
         return True
-
-    def get_app_activations(self) -> list[dict[str, Any]]:
-        """Return recent app-originated activation requests."""
-        return list(self._app_activations)
 
     def get_activity_name_by_id(self, act_id: int) -> Optional[str]:
         act = self.activities.get(act_id)

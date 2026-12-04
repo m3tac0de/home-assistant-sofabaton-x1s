@@ -111,22 +111,33 @@ These triggers need no Wifi Device, callback listener, or hub sync. Configure th
 
 Activity Actions are stored by numeric Activity ID and removed when an authoritative refresh shows that the Activity was deleted.
 
+### Matter Buttons (X2)
+
+An X2 linked to Matter offers 8 Matter buttons. When the hub is also added to Home Assistant's own [Matter integration](https://www.home-assistant.io/integrations/matter/), that integration creates one event entity per button, and the Events page gains a **Matter Buttons** section with one line per button, under the name the hub gives it.
+
+- Choose an Action for each press type the button reports: pressed, pressed twice, held, and released after a long press.
+- The section appears only when the integration finds the hub's Matter device. With more than one X2, it matches the Matter device to its hub through the hub's own Matter network announcement; if that does not settle it, the section asks which Matter device belongs to the hub.
+- Actions are stored by button number and press type, so they survive pairing the hub to Matter again.
+- Every Matter button press also updates the Wifi Commands sensor (below).
+
 ## ◇ Wifi Commands sensor
 
-Every Wifi Command and Wifi Event activated from the physical remote, Sofabaton app, or virtual remote updates `sensor.<hub>_wifi_commands`. This happens whether or not an Action is configured; a configured Action runs in addition to the sensor update.
+Every Wifi Command and Wifi Event activated from the physical remote, Sofabaton app, or virtual remote updates `sensor.<hub>_wifi_commands`, and so does every press of an X2's Matter button. This happens whether or not an Action is configured; a configured Action runs in addition to the sensor update.
 
-The state is `<device>/<command>` (or `<device>/<command>/longpress` for a long press on a Wifi Device command; a Wifi Event always reports `<device>/<event>`) and returns to `Waiting for button press` after about 0.3 seconds. Automations should trigger on a change away from the waiting, `unknown`, and `unavailable` states instead of one fixed command name.
+The state is `<device>/<command>` (or `<device>/<command>/longpress` for a long press on a Wifi Device command; a Wifi Event always reports `<device>/<event>`; a Matter button adds `/doublepress`, `/longpress` or `/release` for its other press types) and returns to `Waiting for button press` after about 0.3 seconds. Automations should trigger on a change away from the waiting, `unknown`, and `unavailable` states instead of one fixed command name.
 
 | Attribute          | Meaning                                      |
 | ------------------ | -------------------------------------------- |
 | `received_command` | Command or event name                        |
 | `from_device`      | Wifi Device name; `Wifi Events` for an event |
-| `press_type`       | `short` or `long`                            |
+| `press_type`       | `short` or `long`; a Matter button also `double` or `release` |
 | `timestamp`        | ISO 8601 receipt time                        |
-| `source_ip`        | Hub IP for HTTP; empty for MQTT              |
-| `transport`        | `http` or `mqtt`                             |
+| `source_ip`        | Hub IP for HTTP; empty for MQTT and Matter   |
+| `transport`        | `http`, `mqtt`, or `matter`                  |
 
 ### Sensor automation example
+
+Replace `sensor.living_room_wifi_commands` and the scene IDs with your own entity IDs; see [names and entity IDs](entities.md#-names-and-entity-ids).
 
 ```yaml
 triggers:
@@ -178,7 +189,7 @@ The choice is made when a Wifi Device is created and applied at its first deploy
 
 HTTP is available on every supported hub and selected automatically when MQTT is unavailable. HTTP Wifi Commands and HTTP-delivered Wifi Events share one callback listener, using port `8060` by default.
 
-Emulated Roku commonly uses the same port. If `8060` is already bound, change the Sofabaton listener port in the integration's global options on X1S or X2. X1 cannot use a different port.
+Emulated Roku commonly uses the same port. On X1S or X2, use another port: setup offers one when it finds `8060` in use while adding your first hub, and the integration's cogwheel changes it later. X1 cannot use a different port, so for X1 HTTP Wifi Commands free `8060` by moving or stopping the other service. After changing the listener port, synchronize existing HTTP Wifi Devices and Wifi Commands again.
 
 See the [networking and listener security model](networking.md#-security--listener-model) for listener lifecycle, validation, security, and firewall guidance.
 
@@ -234,6 +245,6 @@ X1 firmware sends only one power and one Activity-start callback per Activity tr
 | `binary_sensor.<hub>_hub_connected` | Physical hub connection state; use it to gate automations that send commands to the hub |
 | `binary_sensor.<hub>_app_connected` | Official app proxy connection state; detects when the app owns the hub connection       |
 | `switch.<hub>_wifi_device`          | Shared HTTP callback listener; MQTT devices do not need it                              |
-| `button.<hub>_resync_remote`        | Manually resynchronizes the physical remote; deployments also call it automatically     |
+| `button.<hub>_synchronize_remote`   | Manually resynchronizes the physical remote; deployments also call it automatically     |
 
 See the complete [entity reference](entities.md), [networking guide](networking.md), and [Wifi Commands protocol notes](protocol/wifi-commands.md). If a problem persists, [open an issue](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues) and include [detailed logs](logging.md).

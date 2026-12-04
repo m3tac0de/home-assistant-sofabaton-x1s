@@ -19,6 +19,7 @@ import { defineActivityEditor } from "./views/activity-editor";
 import { defineDeviceEditor } from "./views/device-editor";
 import { definePayloadDialog } from "./views/payload-dialog";
 import { defineEventsView } from "./views/events-view";
+import { defineHomeKitView } from "./views/homekit-view";
 import { defineHubsView } from "./views/hubs-view";
 import { defineRemoteEditor } from "./views/remote-editor";
 import { defineRemoteView } from "./views/remote-view";
@@ -30,6 +31,7 @@ export function bootstrapServerPanel(): void {
   logPillsOnce();
   if (!customElements.get(TYPE)) customElements.define(TYPE, SofabatonRemoteCard);
   defineHubsView();
+  defineHomeKitView();
   defineCatalogView();
   defineDeviceEditor();
   defineActivityEditor();

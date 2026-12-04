@@ -123,6 +123,67 @@ def test_entity_sync_is_deferred_to_the_batch_end(monkeypatch) -> None:
     assert summary["remote_sync_requests"] == 0 and summary["remote_sync_kind"] == "item"
 
 
+def test_batch_sync_waits_for_the_reads_the_work_queued(monkeypatch) -> None:
+    """#328, X1S bench 2026-12-03: command_to_button's read-back reads the
+    key map and queues the buttons behind it. The batch's sync is an
+    exchange, which takes the wire ahead of queued reads: it went out
+    between the two reads. It now waits for both."""
+
+    import threading
+    import time
+
+    engine, sent = _engine("X1S", monkeypatch)
+    wire: list[str] = []
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: wire.append(f"sync 0x{kw['family']:02X}") or _Step())
+    burst = engine._burst
+
+    def read(op: int, _payload: bytes) -> None:
+        wire.append(f"read 0x{op:04X}")
+
+    engine.begin_write_batch()
+    assert engine._send_entity_sync_step(0x67, "keymap-commit-65[act=0x67]") is True
+    burst.queue_or_send(opcode=0x016C, payload=b"\x67", expects_burst=True, burst_kind="activity_map",
+                        can_issue=lambda: True, sender=read)
+    burst.queue_or_send(opcode=0x023C, payload=b"\x67\x00", expects_burst=True, burst_kind="buttons",
+                        can_issue=lambda: True, sender=read)
+    assert wire == ["read 0x016C"]
+
+    closer = threading.Thread(target=engine.end_write_batch)
+    closer.start()
+    time.sleep(0.2)
+    assert wire == ["read 0x016C"], "the sync waits while the key-map read runs"
+    burst.finish("activity_map", can_issue=lambda: True, sender=read)
+    time.sleep(0.2)
+    assert wire == ["read 0x016C", "read 0x023C"], "the queued read goes first"
+    burst.finish("buttons", can_issue=lambda: True, sender=read)
+    closer.join(timeout=5)
+    assert not closer.is_alive()
+    assert wire == ["read 0x016C", "read 0x023C", "sync 0x65"]
+
+
+def test_batch_without_syncs_does_not_wait_for_reads(monkeypatch) -> None:
+    import time
+
+    engine, sent = _engine("X1S", monkeypatch)
+    engine._burst.start("activity_map")
+    engine.begin_write_batch()
+    t0 = time.monotonic()
+    assert engine.end_write_batch()["remote_sync"] == "not_needed"
+    assert time.monotonic() - t0 < 0.1 and sent == []
+
+
+def test_batch_read_wait_is_capped(monkeypatch) -> None:
+    """A hub that stops answering still gets its sync."""
+
+    import time
+
+    engine, _sent = _engine("X1S", monkeypatch)
+    engine._burst.start("activity_map")
+    t0 = time.monotonic()
+    engine._wait_for_queued_reads(timeout=0.2)
+    assert 0.2 <= time.monotonic() - t0 < 1.0
+
+
 @pytest.mark.parametrize("hub_version, payload", [("X1S", b""), ("X2", bytes.fromhex("00 00 ff 00"))])
 def test_order_trigger_default_is_the_x2_order_sync(monkeypatch, hub_version, payload) -> None:
     engine, sent = _engine(hub_version, monkeypatch)
@@ -244,11 +305,65 @@ def test_content_edits_get_per_item_syncs_on_every_model(monkeypatch, hub_versio
     assert sent == [(0x65, b"\x0a"), (0x65, b"\x65")] and full == []
 
 
-def test_an_unacked_partial_sync_falls_back_to_the_full_sync(monkeypatch) -> None:
-    engine, _sent, full = _rule_engine("X2", monkeypatch)
+@pytest.mark.parametrize("hub_version", ["X1", "X1S"])
+def test_an_unacked_partial_sync_falls_back_to_the_full_sync(monkeypatch, hub_version) -> None:
+    engine, _sent, full = _rule_engine(hub_version, monkeypatch)
     monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
     assert engine.sync_remotes_after_write(touched=(0x0A,)) is True
     assert full == ["full"]
+
+
+def _warnings(engine, monkeypatch) -> list[str]:
+    seen: list[str] = []
+    real = engine._log
+
+    class _Log:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def warning(self, msg, *args, **kw):
+            seen.append(msg % args)
+
+    monkeypatch.setattr(engine, "_log", _Log())
+    return seen
+
+
+@pytest.mark.parametrize("created", [(), (0x0A,)])
+def test_x2_unacked_partial_sync_is_logged_not_escalated(monkeypatch, created) -> None:
+    """#328, decided 2026-12-03: no 4.5 min full sync on the X2 when a
+    per-item or order-only sync is not acknowledged. The write landed, so
+    it is not reported as failed; the missed remote update is logged."""
+
+    engine, _sent, full = _rule_engine("X2", monkeypatch)
+    warnings = _warnings(engine, monkeypatch)
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
+    assert engine.sync_remotes_after_write(created=created, touched=(0x6B,)) is True
+    assert full == []
+    assert len(warnings) == 1 and "remote was not updated" in warnings[0]
+
+
+def test_x2_batch_with_an_unacked_sync_reports_failed_without_a_full_sync(monkeypatch) -> None:
+    engine, _sent, full = _rule_engine("X2", monkeypatch)
+    warnings = _warnings(engine, monkeypatch)
+    tried: list[int] = []
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: tried.append(kw["family"]) or _Step(ok=False))
+    engine.begin_write_batch()
+    assert engine.sync_remotes_after_write(created=(0x0A,), touched=(0x6B,)) is True
+    summary = engine.end_write_batch()
+    # The order-only sync was not acknowledged: no per-item syncs after it, no full sync.
+    assert tried == [0x64] and full == []
+    assert summary["remote_sync"] == "failed" and summary["remote_sync_kind"] == "order"
+    assert any("remote was not updated" in w for w in warnings)
+
+
+def test_x1s_batch_with_an_unacked_item_sync_still_falls_back(monkeypatch) -> None:
+    engine, _sent, full = _rule_engine("X1S", monkeypatch)
+    monkeypatch.setattr(engine, "_send_step", lambda **kw: _Step(ok=False))
+    engine.begin_write_batch()
+    assert engine._send_entity_sync_step(0x6B, "keymap-commit-65[act=0x6B]") is True
+    summary = engine.end_write_batch()
+    assert full == ["full"]
+    assert summary["remote_sync"] == "sent" and summary["remote_sync_kind"] == "full"
 
 
 def test_editor_close_skips_entities_a_step_already_synced(monkeypatch) -> None:

@@ -386,6 +386,33 @@ class _ProgressReporter:
 _HUB_HOLDER: contextvars.ContextVar[bool] = contextvars.ContextVar("sofabaton_hub_holder", default=False)
 
 
+# The write flow of the current task (see ``AsyncXProxy._write_flow``).
+_WRITE_FLOW: contextvars.ContextVar[Optional["_WriteFlow"]] = contextvars.ContextVar(
+    "sofabaton_write_flow", default=None
+)
+
+
+@dataclass
+class _WriteFlow:
+    what: str
+    opened: bool = False      # _open_flow_batch ran
+    own_batch: bool = False   # this flow opened the engine batch and closes it
+
+
+def _write_flow_method(what: str) -> Callable:
+    """Run a facade write as one write flow (:meth:`AsyncXProxy._write_flow`)."""
+
+    def wrap(method: Callable) -> Callable:
+        @functools.wraps(method)
+        async def run(self: "AsyncXProxy", *args: Any, **kwargs: Any) -> Any:
+            async with self._write_flow(what):
+                return await method(self, *args, **kwargs)
+
+        return run
+
+    return wrap
+
+
 class AsyncXProxy:
     """Asyncio proxy for a Sofabaton X1/X1S/X2 hub — the library's entry point.
 
@@ -544,6 +571,8 @@ class AsyncXProxy:
             "fetch_banner_info",
             "get_banner_info",
             "get_proxy_status",
+            # the X2's own Matter device, after every devices read
+            "refresh_matter_device",
             # the X2's IR emitter routing targets (ir_emitter_status)
             "read_ir_emitter_status",
             "last_ir_emitter_status",
@@ -989,6 +1018,8 @@ class AsyncXProxy:
         await self._catalog_rows(
             self._proxy.get_devices, "devices", refresh=refresh, timeout=timeout
         )
+        if refresh:
+            await self._refresh_matter_device()
         # The getter returns the JSON export view, which strips the stored
         # record body on purpose; the power-state byte lives in that body,
         # so project from the engine's own state rows instead.
@@ -1359,6 +1390,7 @@ class AsyncXProxy:
                 self._proxy.get_devices, "devices",
                 timeout=DEFAULT_FETCH_TIMEOUT, fetch_kw="force_refresh",
             )
+            await self._refresh_matter_device()
             await self._await_fetch(
                 self._proxy.get_activities, "activities",
                 timeout=DEFAULT_FETCH_TIMEOUT, fetch_kw="force_refresh",
@@ -1367,6 +1399,19 @@ class AsyncXProxy:
             return
         if session_gen == self._session_gen and self._proxy.transport.is_hub_connected:
             self._set_catalog_ready(True)
+
+    async def _refresh_matter_device(self) -> None:
+        """Follow a devices read with REQ_MATTER_DEVICE (X2 only).
+
+        The hub's device list never holds its own Matter device; this puts
+        it in the catalog when a controller has linked the hub and takes it
+        out when none has. Best effort: no answer leaves the catalog alone.
+        """
+
+        refresh = getattr(self._proxy, "refresh_matter_device", None)
+        if getattr(self._proxy, "hub_version", None) != HUB_VERSION_X2 or not callable(refresh):
+            return
+        await self.run(refresh)
 
     def _set_catalog_ready(self, ready: bool) -> None:
         if ready == self._catalog_ready:
@@ -1456,7 +1501,11 @@ class AsyncXProxy:
         pause = getattr(getattr(self._proxy, "transport", None), "pause_for_ota", None)
         if not callable(pause):
             return
-        _LOG.warning("hub announced a firmware update; pausing reconnects for %.0fs", OTA_PAUSE_S)
+        _LOG.warning(
+            "hub closed the session (firmware update or Bluetooth setup); "
+            "pausing CALL_ME for up to %.0fs, a hub reconnect is still accepted",
+            OTA_PAUSE_S,
+        )
         try:
             pause(OTA_PAUSE_S)
         except Exception:  # noqa: BLE001  (never let the pause break the loop)
@@ -1598,6 +1647,7 @@ class AsyncXProxy:
     # ``progress_callback`` is marshaled onto the event loop instead of
     # firing on the engine thread.
 
+    @_write_flow_method("a sync")
     async def sync_activity(
         self,
         *,
@@ -1641,6 +1691,7 @@ class AsyncXProxy:
             baseline, edited, kind="activity", entity_id=activity_id,
             hub_version=getattr(self._proxy, "hub_version", None),
         )
+        await self._open_flow_batch()
         started = time.monotonic()
         async with self._holding_hub("a sync"):
             result = await self._run_draining(
@@ -1659,6 +1710,7 @@ class AsyncXProxy:
         )
         return self._sync_result(result, new_id, started)
 
+    @_write_flow_method("a sync")
     async def sync_device(
         self,
         *,
@@ -1692,6 +1744,7 @@ class AsyncXProxy:
         )
         # Asked before the write: the cache's references are what the scan reads.
         referencing = await self._activities_referencing(dev_lo)
+        await self._open_flow_batch()
         started = time.monotonic()
         async with self._holding_hub("a sync"):
             result = await self._run_draining(
@@ -1954,7 +2007,10 @@ class AsyncXProxy:
         if self._batch is not None:
             raise RuntimeError("a write batch is already open on this proxy")
         try:
-            await self._run_draining(self._proxy.begin_write_batch)
+            # A write of another task holds the hub with its own engine
+            # batch open (see _write_flow): open this one after it ends.
+            async with self._holding_hub("a write batch"):
+                await self._run_draining(self._proxy.begin_write_batch)
         except asyncio.CancelledError:
             # The engine may have opened its batch before the cancel landed;
             # left open, it would defer every later remote sync forever.
@@ -2041,6 +2097,59 @@ class AsyncXProxy:
                 self._hub_held_by = None
                 self._hub_free.set()
 
+    @contextlib.asynccontextmanager
+    async def _write_flow(self, what: str) -> AsyncIterator[None]:
+        """One write, from its engine call to its read-back, as one flow (#328).
+
+        Holds the hub throughout and runs the write in one engine write
+        batch, opened before its first engine write
+        (:meth:`_open_flow_batch`), so the remote syncs it asks for (a
+        per-item sync per favorite, binding or key write, the order sync of
+        a create or reorder) go out once at its end: one per changed device
+        or activity, after the write's last write and read. Its read-back
+        no longer lands while a remote syncs. Inside :meth:`batch_writes`,
+        or when the engine already has a batch open, the write joins that
+        batch. The batch closes even when the write fails: what landed
+        reaches the remotes. A nested flow of the same task joins its own.
+        """
+
+        if _WRITE_FLOW.get() is not None:
+            yield
+            return
+        async with self._holding_hub(what):
+            flow = _WriteFlow(what)
+            token = _WRITE_FLOW.set(flow)
+            try:
+                yield
+            finally:
+                _WRITE_FLOW.reset(token)
+                if flow.own_batch:
+                    summary = await self._run_draining(self._proxy.end_write_batch)
+                    if isinstance(summary, dict) and summary.get("remote_sync") == "failed":
+                        _LOG.warning("%s finished, but the remotes were not updated", what)
+
+    async def _open_flow_batch(self) -> None:
+        """Open the current write flow's engine batch, right before its first
+        engine write. Lazy, so a write refused by its own checks (bad input,
+        a hub that cannot be written) makes no engine call at all."""
+
+        flow = _WRITE_FLOW.get()
+        if flow is None or flow.opened:
+            return
+        flow.opened = True
+        begin = getattr(self._proxy, "begin_write_batch", None)
+        if begin is None or self._batch is not None or getattr(self._proxy, "write_batch_open", False):
+            return  # an engine without batches; or inside batch_writes / an engine batch: join it
+        try:
+            await self._run_draining(begin)
+        except RuntimeError:
+            return  # opened by an engine caller meanwhile: join it
+        except asyncio.CancelledError:
+            # Opened before the cancel landed: the flow's end closes it.
+            flow.own_batch = bool(getattr(self._proxy, "write_batch_open", False))
+            raise
+        flow.own_batch = True
+
     async def _run_draining(self, func: Callable, /, *args: Any, **kwargs: Any) -> Any:
         """Run an engine call that a cancellation cannot abandon mid-flight.
 
@@ -2087,6 +2196,7 @@ class AsyncXProxy:
         """Run an engine write: typed refusal before, typed rejection after."""
 
         self._raise_if_cannot_fetch(what)
+        await self._open_flow_batch()
         started = time.monotonic()
         async with self._holding_hub(what):
             result = await self._run_draining(func, *args, **kwargs)
@@ -2120,6 +2230,7 @@ class AsyncXProxy:
                 "wait until the remote is done, then try again"
             )
 
+    @_write_flow_method("a create")
     async def add_device(
         self,
         name: str,
@@ -2166,6 +2277,7 @@ class AsyncXProxy:
         await self._rebase_after_write(result, reread_devices=(device_id,), force=True)
         return device_id
 
+    @_write_flow_method("a create")
     async def add_activity(
         self,
         name: str,
@@ -2222,6 +2334,7 @@ class AsyncXProxy:
             ) from err
         raise err
 
+    @_write_flow_method("a delete")
     async def remove_device(self, device_id: int) -> DeviceRemoved:
         """Delete a device; the hub cascades the removal into its activities."""
 
@@ -2244,6 +2357,7 @@ class AsyncXProxy:
         )
         return removed
 
+    @_write_flow_method("a delete")
     async def remove_activity(self, activity_id: int) -> None:
         """Delete an activity. The hub's delete keys purely by id (devices
         and activities share one table), so this is the device delete
@@ -2278,6 +2392,7 @@ class AsyncXProxy:
 
         return self._proxy.local_address is not None
 
+    @_write_flow_method("a Wifi Device deploy")
     async def deploy_wifi_device(
         self,
         spec: WifiDeviceSpec,
@@ -2401,6 +2516,7 @@ class AsyncXProxy:
 
         if self._proxy.hub_version != HUB_VERSION_X1:
             return ()
+        await self._open_flow_batch()
         repaired: list[int] = []
         for act in sorted({int(a) & 0xFF for a in activity_ids if (int(a) & 0xFF) >= 101}):
             try:
@@ -2546,6 +2662,7 @@ class AsyncXProxy:
         )
         return bool(result.get("connected"))
 
+    @_write_flow_method("a Wifi Device update")
     async def update_wifi_device(
         self,
         deployment: WifiDeployment,
@@ -2684,6 +2801,7 @@ class AsyncXProxy:
 
         # Asked before the write, on the cache the baseline read just filled.
         referencing = await self._activities_referencing(dev_lo)
+        await self._open_flow_batch()
         plan_started = time.monotonic()
         async with self._holding_hub("a callback device write"):
             result = await self._run_draining(
@@ -2746,6 +2864,7 @@ class AsyncXProxy:
         created, touched, deleted = tuple(created), tuple(touched), tuple(deleted)
         if not (created or touched or deleted):
             return
+        await self._open_flow_batch()
         try:
             sent = bool(await self._run_draining(
                 functools.partial(self._proxy.sync_remotes_after_write,
@@ -2777,6 +2896,7 @@ class AsyncXProxy:
                 )
         return ids
 
+    @_write_flow_method("a reorder")
     async def reorder_devices(self, ordered_ids: Sequence[int]) -> None:
         """Store ``ordered_ids`` as the hub's device display order (all devices, once each)."""
 
@@ -2784,6 +2904,7 @@ class AsyncXProxy:
         result = await self._write("reorder_devices", self._proxy.reorder_devices, list(ids))
         await self._rebase_after_write(result, device_ids=ids, force=True)
 
+    @_write_flow_method("a reorder")
     async def reorder_activities(self, ordered_ids: Sequence[int]) -> None:
         """Store ``ordered_ids`` as the hub's activity display order (all activities, once each)."""
 
@@ -3652,6 +3773,7 @@ ENGINE_ONLY: dict[str, str] = {
             "notify_ota_in_progress",
             "note_ack_ready_refresh",
             "note_catalog_status_ack",
+            "note_matter_device",
             "ingest_activity_row",
             "ingest_device_row",
             "record_app_activation",

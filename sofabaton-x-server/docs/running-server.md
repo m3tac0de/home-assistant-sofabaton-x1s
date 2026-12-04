@@ -43,7 +43,7 @@ recommended way: it gives the server its own Python environment and
 upgrades it with one command.
 
 ```
-pipx install "sofabaton-x-server>=0.2.7,<0.3"
+pipx install "sofabaton-x-server>=0.3.0,<0.4"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
@@ -51,11 +51,13 @@ Upgrade later with `pipx upgrade sofabaton-x-server`. With plain pip, in
 the Python environment of your choice:
 
 ```
-python -m pip install "sofabaton-x-server>=0.2.7,<0.3"
+python -m pip install "sofabaton-x-server>=0.3.0,<0.4"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
-Either way the protocol library comes with it. The server runs in the
+Either way the protocol library comes with it. For
+[Apple Home](apple-home.md) (beta), install `"sofabaton-x-server[homekit]>=0.3.0,<0.4"`
+instead: the `homekit` extra adds HomeKit support. The server runs in the
 foreground until Ctrl+C. Give it a fixed `--data-dir` (or
 `SOFABATON_DATA_DIR`), so every start finds the same registrations and
 settings; without one it uses `./data` in the directory you start from.
@@ -69,8 +71,11 @@ does not supply unit files.
 Every release is published as a container image for `linux/amd64` and
 `linux/arm64`, on Docker Hub as `m3tac0de/sofabaton-x-server` and on
 GitHub as `ghcr.io/m3tac0de/sofabaton-x-server`. Tags: the release
-(`0.2.7`), its minor line (`0.2`) and `latest`. The image runs the same
-wheel the release put on PyPI.
+(`0.3.0`), its minor line (`0.3`) and `latest`. A pre-release, such as a
+beta, gets only its own tag, so `latest` stays on the last final release
+(see [beta releases](#beta-releases)).
+The image runs the same wheel the release put on PyPI, with the `homekit`
+extra for [Apple Home](apple-home.md).
 
 ```
 docker run -d --name sofabaton-x-server --network host -v ./data:/data \
@@ -85,8 +90,13 @@ cd sofabaton-x-server && docker compose up -d
 
 The supplied Compose file uses Linux **host networking** so mDNS, the
 app's UDP broadcast and the hub's TCP dial-back can reach the LAN interface.
-Docker Desktop compatibility with this project's discovery and dial-back
-requirements is unverified; this is a Linux deployment recipe.
+[Apple Home](apple-home.md) needs it too: every accessory listens on a port
+of its own, from 21064 up.
+This is a Linux deployment recipe. Docker Desktop (Windows, macOS) does
+not work: it runs containers in a virtual machine with no place on your
+local network, so even with its host networking turned on the hub cannot
+dial back to the server and mDNS does not reach the container. On those
+computers, install with [pipx](#on-a-computer-pipx-or-pip) instead.
 
 To upgrade, pull the new image and recreate the container with the same
 data directory: `docker compose pull && docker compose up -d`, or
@@ -310,6 +320,7 @@ variables, then flags; each layer overrides the one before.
 | `--callback-port` | `SOFABATON_CALLBACK_PORT` | `8060` | port of the callback listener; the X1 can call no other |
 | `--hub-listen-port` | `SOFABATON_HUB_LISTEN_PORT` | `8200` | TCP port the hubs connect back to, shared by every hub |
 | `--app-discovery-port` | `SOFABATON_APP_DISCOVERY_PORT` | `8102` | UDP port the official app discovers and calls the proxies on; keep it for iOS |
+| `--homekit-port` | `SOFABATON_HOMEKIT_PORT` | `21064` | first TCP port of the [Apple Home](apple-home.md#ports-and-network) accessories; each hub's TV and the Wifi Commands bridge take the first free port from here once and keep it, moving on only when another program took it |
 | no flag (`server.json`: `apply_keep`) | `SOFABATON_APPLY_KEEP` | `20` | retained terminal apply records per hub, including stopped/cancelled ones |
 | no flag (`server.json`: `update_check`) | `SOFABATON_UPDATE_CHECK` | `false` | check PyPI once a day for a newer server release, see [Update check](#update-check); the control panel's Server page writes it |
 | `--log-level` | `SOFABATON_LOG_LEVEL` | `info` | |
@@ -367,9 +378,11 @@ not re-added. `--print-settings` prints effective settings and exits.
 `--reset-password` sets a new admin password and exits; see
 [Recovery](#recovery).
 
-The three host-side ports (`hub_listen_port`, `app_discovery_port`,
-`callback_port`) are also editable from the control panel's Server page,
-over `GET /server/settings` and `PUT /server/settings`. A change is
+The host-side ports (`hub_listen_port`, `app_discovery_port`,
+`callback_port`, and `homekit_port` for Apple Home) are also editable from
+the control panel's Server page, over `GET /server/settings` and
+`PUT /server/settings`; the view's `homekit_ports` lists which Apple Home
+accessory holds which port. A change is
 written to `server.json` and applies on the next start. A port set by an
 environment variable or a flag wins over the file, so it shows as pinned
 and the API refuses to change it (409 `setting_pinned`). The server ports
@@ -393,7 +406,7 @@ write tokens. The API uses these access classes:
 | read | `GET`/`HEAD` except the admin routes below, and the `/api/v1/events` stream | nothing |
 | control | start or stop an activity, send a command, find remote, resync remote, play an IR payload, the discovery scan | nothing |
 | public | access setup, sign-in and sign-out | setup/login validate the submitted account details; setup is local-network only |
-| write | edits and their plan previews, snapshot refresh, backup, restore, erase, IR learn, hub registration, enable/disable and the app-proxy switch, server settings and update checks, Wifi Devices and the callback device, job cancel, apply records, the web remote's layout | a token or the control panel's sign-in, once access is set up |
+| write | edits and their plan previews, snapshot refresh, backup, restore, erase, IR learn, hub registration, enable/disable and the app-proxy switch, server settings and update checks, Wifi Devices and the callback device, the Apple Home switch, pairing resets and setup codes, job cancel, apply records, the web remote's layout | a token or the control panel's sign-in, once access is set up |
 | admin | account changes, token/session management (including their lists), and MQTT broker changes/removal/tests | the control panel's sign-in; a token is refused (`403 admin_required`); unavailable before access setup (`409 not_claimed`) |
 
 **Access setup is optional.** A new installation, or one upgraded from
@@ -558,7 +571,8 @@ replacing the container.
 
 The data directory holds hub registrations, server settings, the admin
 account and write tokens (`auth.json`), the MQTT broker set in the panel
-with its password in plain text (`mqtt.json`), saved remote layouts, cached hub
+with its password in plain text (`mqtt.json`), the Apple Home pairings and
+setup codes (`homekit/`), saved remote layouts, cached hub
 data and retained configuration-write records. Copy it
 while the server is stopped when moving the installation or saving its
 state. **It is not a hub backup.** Use **Backup → Make** and download the
@@ -572,7 +586,7 @@ the server, install the selected release in the same Python environment
 then restart with the same data directory and settings. Confirm your
 hubs reconnect and test the web remote.
 
-For the 0.2.7 release, after stopping the server, with pipx:
+For the 0.3.0 release, after stopping the server, with pipx:
 
 ```sh
 pipx upgrade sofabaton-x-server
@@ -581,24 +595,28 @@ pipx upgrade sofabaton-x-server
 or with pip, in the same Python environment:
 
 ```sh
-python -m pip install --upgrade "sofabaton-x-server>=0.2.7,<0.3"
+python -m pip install --upgrade "sofabaton-x-server>=0.3.0,<0.4"
 ```
 
 A container is replaced by pulling the new image (see [Docker](#docker)).
 
-The library requirement becomes `sofabaton-x>=0.2.6,<0.3`; pip installs
+The library requirement becomes `sofabaton-x>=0.2.8,<0.3`; pip installs
 it with the server. Existing registrations, callback devices and saved
 layouts require no manual conversion. Reload open browser pages after
-restarting. The API prefix remains `/api/v1`; 0.2.7 adds icon and color
-fields, the X2 IR emitter routes and the Wifi delivery test, and a write
-refused while the hub updates its remote answers 409 `remote_syncing`
-instead of 502 `hub_rejected` (see the
-[changelog](../CHANGELOG.md#027-2026-10-28)). Integrations should
+restarting. Apple Home, new in 0.3.0 and in beta, needs the `homekit`
+extra: the container image includes it, and a pipx or pip install adds it
+as [Apple Home](apple-home.md#before-you-start) describes. Without it the
+server runs as before. To go back to 0.2.7 later, restore the data
+directory copied before upgrading: 0.2.7 refuses settings it does not
+know, such as the Apple Home port. The API prefix remains `/api/v1`;
+0.3.0 adds the Apple Home routes and fields (see the
+[changelog](../CHANGELOG.md#030-2026-12-04)). Integrations should
 regenerate clients from the release's OpenAPI document. If upgrading
-from before 0.2.6, also review its hub view `cache` field and opt-in
-`hub_update` stream message; from before 0.2.5, its per-hub
-local-address route, fields and event; from before 0.2.4, its
-name-validation and response changes.
+from before 0.2.7, also review its icon and color fields, X2 IR emitter
+routes, Wifi delivery test and 409 `remote_syncing` answer; from before
+0.2.6, its hub view `cache` field and opt-in `hub_update` stream message;
+from before 0.2.5, its per-hub local-address route, fields and event;
+from before 0.2.4, its name-validation and response changes.
 
 The [embeddable remote](web-remote.md#embed-the-remote-in-your-own-dashboard)
 is served from 0.2.3 onward at `/ui/embed/sofabaton-remote.js`. Existing iframe
@@ -612,6 +630,28 @@ upgrading from before 0.2.2, the [browser-origin checks](#browser-origins)
 apply immediately, including to control calls and unclaimed servers. List the origins of
 browser clients that call the API directly; embedding the server's web
 remote in an iframe needs no change.
+
+### Beta releases
+
+A beta (a version such as `0.4.0b1`) is installed only when you name it: pip and pipx
+skip pre-releases, and the [update check](#update-check) never offers one.
+Before trying one, save a hub backup, and copy the data directory while the
+server is stopped. Then, with pipx:
+
+```sh
+pipx install --force "sofabaton-x-server==<version>"
+```
+
+or with pip, in the same Python environment:
+
+```sh
+python -m pip install "sofabaton-x-server==<version>"
+```
+
+With Docker, use the beta's version as the image tag in place of `latest` (see
+[Docker](#docker)). To go back, stop the server, restore the copy of the
+data directory, and install the last final release the same way, or use
+the `latest` tag: a beta may save settings an older release refuses.
 
 ### Update check
 

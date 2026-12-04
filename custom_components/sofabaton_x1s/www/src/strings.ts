@@ -188,16 +188,17 @@ export const TOOLS_CARD_STRINGS_EN = {
     loading: "Loading…",
     noHubsFound: "No hubs found.",
     unknownHubName: "Unknown",
+    // The Settings tab's subtabs: the selected hub's settings, and the
+    // ones shared by every hub.
+    sectionHub: "This Hub",
+    sectionGlobal: "All Hubs",
     activities: "Activities",
     devices: "Devices",
     persistentCacheTitle: "Persistent Cache",
     persistentCacheDescription: "Store activity and device data locally for faster access.",
-    persistentCacheFooter: "GLOBAL",
-    // Draft copy — tweak freely. Shown directly under the Persistent Cache row.
     hubClickActionTitle: "Hub Tab Clicks",
     hubClickActionDescription:
       "Choose what happens when you click a command, favorite, macro, or button in the Hub tab lists.",
-    hubClickActionFooter: "GLOBAL",
     hubClickActionOptionNone: "Do nothing",
     hubClickActionOptionSend: "Send the command",
     hubClickActionOptionCopy: "Copy the command",
@@ -205,7 +206,6 @@ export const TOOLS_CARD_STRINGS_EN = {
     // The name is the panel's sidebar name (renameable while it is shown).
     sidebarPanelDescription: (name: string) =>
       `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators.`,
-    sidebarPanelFooter: "GLOBAL",
     sidebarPanelOptionOff: "Off",
     sidebarPanelOptionAll: "All users",
     sidebarPanelOptionAdmin: "Admins only",
@@ -226,6 +226,34 @@ export const TOOLS_CARD_STRINGS_EN = {
     findRemoteDescription: "Make the remote beep so you can locate it.",
     syncRemoteTitle: "Sync Remote",
     syncRemoteDescription: "Push the latest configuration to the physical remote.",
+    // The listener ports every hub shares (All Hubs subtab, and its dialog).
+    portsTitle: "Network Ports",
+    portsDescription: (hub: number, app: number, wifi: number) =>
+      `Hubs connect on TCP ${hub}, the Sofabaton app finds Home Assistant on UDP ${app}, and HTTP-delivered Wifi Commands arrive on TCP ${wifi}.`,
+    portsChange: "Change",
+    portsDialogTitle: "Network ports",
+    portsIntro: "These ports are shared by all your hubs. Saving reconnects every hub whose port changes.",
+    portsDocsLink: "What each port is for",
+    portsHubLabel: "Hub TCP listener port",
+    portsHubHelper: (defaultPort: number) =>
+      `Your hubs connect to Home Assistant on this port. The default is ${defaultPort}.`,
+    portsAppLabel: "App UDP listener port",
+    portsAppHelper: (defaultPort: number) =>
+      `The Sofabaton app finds Home Assistant on this port. The iOS app only looks on ${defaultPort}.`,
+    portsWifiLabel: "Wifi command HTTP listener port",
+    portsWifiHelper: (defaultPort: number) =>
+      `This HTTP listener receives HTTP-delivered Wifi Commands and Wifi Events. MQTT delivery does not use it. X1 requires port ${defaultPort}: changing it stops X1 HTTP Wifi Commands from working. After changing the port, sync existing HTTP Wifi Devices again.`,
+    portsInvalid: "Enter a port number from 1 to 65535.",
+    portsSamePort: "The hub port and the Wifi Commands port need to differ.",
+    portsInUse: (port: number, free: number | null) => free != null
+      ? `Port ${port} is already in use on the Home Assistant host. Port ${free} is free.`
+      : `Port ${port} is already in use on the Home Assistant host. Enter another port.`,
+    portsSave: "Save",
+    portsSaving: "Saving…",
+    portsSavingNote: "Saving network ports…",
+    portsSaved: "Network ports saved.",
+    portsFailed: "The ports could not be saved.",
+    portsBusy: "A hub is busy with a backup, restore, sync, or another change. Wait for it to finish and try again.",
   },
   cache: {
     loading: "Loading…",
@@ -291,6 +319,8 @@ export const TOOLS_CARD_STRINGS_EN = {
       wifi_mqtt: "MQTT",
       rf_433mhz: "RF 433 MHz",
       rf_315mhz: "RF 315 MHz",
+      // A brand name: the locales inherit it.
+      matter: "Matter",
     } as Record<string, string>,
   },
   // Hub-tab row clicks ("send the command" / "copy the command" modes).
@@ -639,6 +669,8 @@ export const TOOLS_CARD_STRINGS_EN = {
     inputStepTitle: "Set input",
     inputStepCommand: "Input command",
     inputStepNone: "— no input —",
+    inputStepGroupInputs: "Inputs",
+    inputStepGroupOthers: "Other commands",
     macroStepsCount: (count: number) => `${count} step${count === 1 ? "" : "s"}`,
     noMacroSteps: "No steps yet.",
     addStep: "Add step",
@@ -731,6 +763,13 @@ export const TOOLS_CARD_STRINGS_EN = {
     unsaved: "Unsaved",
     unsavedTooltip: "You have unsaved changes. Download the backup to save them.",
     renameKind: (kind: "activity" | "device") => `Rename ${kind}`,
+    hubOwnedTitle: "Managed by the hub",
+    hubOwnedIntro: "This is the hub's own Matter device, with a command for each Matter button.",
+    hubOwnedBody:
+      "The hub creates and manages this device. You can rename its Matter buttons and assign them to remote buttons. You cannot rename or delete the device, change its other settings, or use it in activities. Restoring a backup keeps the Matter device already on the hub; its backed-up names and button assignments are not restored.",
+    matterCommandsHelp:
+      "Use the pencil to rename a Matter button. Enter a non-empty name that is not used by another Matter button.",
+    matterButtonNameTaken: "Another Matter button already has this name.",
     managedWifiTitle: "Managed by Wifi Commands",
     managedWifiIntro: "This device was deployed from the Wifi Commands tab.",
     managedWifiBody:
@@ -1215,6 +1254,22 @@ export const TOOLS_CARD_STRINGS_EN = {
     activityEventStopModalTitle: (name: string) => `When ${name} stops`,
     activityEventFallbackName: (id: string) => `Activity ${id}`,
     noActivitiesForEvents: "No activities on this hub yet.",
+    matterEventsTitle: "Matter Buttons",
+    matterEventsSubtitle:
+      "Perform a Home Assistant Action when Home Assistant's Matter integration receives an event from one of this hub's Matter buttons. Each event also updates the Wifi Commands sensor.",
+    // Home Assistant's press types for a Matter button, in the order shown.
+    matterPressLabels: {
+      multi_press_1: "pressed",
+      multi_press_2: "pressed twice",
+      long_press: "held",
+      long_release: "released after a long press",
+    } as Record<string, string>,
+    matterEventRow: (name: string, events: string) => `${name}: ${events}.`,
+    matterEventPress: (press: string, action: string) => `${press}, ${action}`,
+    matterEventSeparator: "; ",
+    matterEventModalTitle: (name: string, press: string) => `${name}, ${press}`,
+    matterDevicePickTitle: "Which Matter device belongs to this hub?",
+    matterDevicePickPlaceholder: "Choose…",
     favorite: "Set as favorite",
     physicalButtonAssignment: "Physical button assignment",
     enableLongPress: "Enable long press",
