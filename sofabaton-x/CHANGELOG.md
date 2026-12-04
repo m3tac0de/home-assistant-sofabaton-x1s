@@ -11,6 +11,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+## 0.2.8 (2026-12-04)
+
+A fix release for the remote syncs that follow a write (issue #328). No
+API change needs migration.
+
 ### Changed
 
 - A write batch logs its close at INFO only when the batch had remote-sync

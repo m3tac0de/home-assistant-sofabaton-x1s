@@ -6,11 +6,11 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
-## 0.3.0 (2026-12-02)
+## 0.3.0 (2026-12-04)
 
 Changes since `sofabaton-x-server-v0.2.7`; 0.3.0b1 was a beta of this
-release. Requires **sofabaton-x >=0.2.7,<0.3** (the X2's Matter device,
-and the library fixes listed under Changed); publish the library first.
+release. Requires **sofabaton-x >=0.2.8,<0.3** (the X2's Matter device,
+and the library changes listed under Changed); publish the library first.
 The API prefix and advertised API generation remain `/api/v1` and `1`.
 
 Apple Home is new in this release and in beta. It is off until you turn
@@ -103,13 +103,21 @@ it on, and the control panel marks it Beta, with a link for reports.
 
 ### Changed
 
-- Requires sofabaton-x 0.2.7, which brings these fixes to the server: a
-  Wifi Device with only a power-off (or only a power-on) command now
-  powers off (or on) with its activity, and one deployed earlier is
-  repaired the next time it is updated (issue #335); an X2 that starts
-  Bluetooth setup from its back button is no longer locked out for five
-  minutes; and every lost hub session logs one INFO line with the reason
-  and how long the connection lasted.
+- Requires sofabaton-x 0.2.8, which brings these changes to the server:
+  - Each write's remote syncs go out once, after its last write and
+    read-back, one per changed device or activity, instead of after every
+    favorite, binding or key write (issue #328).
+  - On the X2, a remote sync the hub does not acknowledge no longer falls
+    back to the full sync, which rebuilds the remote for about 4.5
+    minutes; the remote keeps its old state until the next sync
+    (issue #328).
+  - A Wifi Device with only a power-off (or only a power-on) command now
+    powers off (or on) with its activity, and one deployed earlier is
+    repaired the next time it is updated (issue #335).
+  - An X2 that starts Bluetooth setup from its back button is no longer
+    locked out for five minutes.
+  - Every lost hub session logs one INFO line with the reason and how
+    long the connection lasted.
 
 ### Fixed
 

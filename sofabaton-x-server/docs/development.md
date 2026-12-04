@@ -57,16 +57,17 @@ presses, rename, restart and deletion. They do not cover every route or firmware
 
 ## Release order
 
-The 0.3.0 server requires `sofabaton-x>=0.2.7,<0.3`: it lists the X2's
-Matter device as library 0.2.7 does, and that library's power row,
-session-close and logging fixes reach server users through it. The
+The 0.3.0 server requires `sofabaton-x>=0.2.8,<0.3`: it lists the X2's
+Matter device as library 0.2.7 does, and the remote-sync changes of
+library 0.2.8 (issue #328) and the fixes of 0.2.7 reach server users
+through it. The
 library must be on PyPI first. The library, server, npm remote package and Home
 Assistant integration are versioned independently.
 
 1. Set the server version in `src/sofabaton_server/__init__.py` to `0.3.0`.
-   Set the library dependency in `pyproject.toml` to `sofabaton-x>=0.2.7,<0.3`.
+   Set the library dependency in `pyproject.toml` to `sofabaton-x>=0.2.8,<0.3`.
    Do not bump the library solely to match the server version.
-2. Finalize the 0.3.0 date in the server changelog (and the 0.2.7 date in
+2. Finalize the 0.3.0 date in the server changelog (and the 0.2.8 date in
    the library changelog) for the actual release day, leaving a fresh
    **Unreleased** section. Update README notices, installation pins and
    guides. Keep the API generation at `1`. The release notes cover Apple
@@ -82,7 +83,7 @@ Assistant integration are versioned independently.
    Review `git status` before committing so new modules and tests are
    included; `git commit -a` does not include untracked files.
 4. Commit the library's release preparation, then tag and push
-   `sofabaton-x-v0.2.7`. Wait for the library workflow to succeed and
+   `sofabaton-x-v0.2.8`. Wait for the library workflow to succeed and
    confirm that PyPI has a library version satisfying the dependency.
 5. Commit the server's release preparation (the library's commit or a
    later one), then tag and push `sofabaton-x-server-v0.3.0`. Its

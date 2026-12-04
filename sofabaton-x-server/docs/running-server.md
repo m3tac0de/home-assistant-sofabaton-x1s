@@ -600,7 +600,7 @@ python -m pip install --upgrade "sofabaton-x-server>=0.3.0,<0.4"
 
 A container is replaced by pulling the new image (see [Docker](#docker)).
 
-The library requirement becomes `sofabaton-x>=0.2.7,<0.3`; pip installs
+The library requirement becomes `sofabaton-x>=0.2.8,<0.3`; pip installs
 it with the server. Existing registrations, callback devices and saved
 layouts require no manual conversion. Reload open browser pages after
 restarting. Apple Home, new in 0.3.0 and in beta, needs the `homekit`
@@ -610,7 +610,7 @@ server runs as before. To go back to 0.2.7 later, restore the data
 directory copied before upgrading: 0.2.7 refuses settings it does not
 know, such as the Apple Home port. The API prefix remains `/api/v1`;
 0.3.0 adds the Apple Home routes and fields (see the
-[changelog](../CHANGELOG.md#030-2026-12-02)). Integrations should
+[changelog](../CHANGELOG.md#030-2026-12-04)). Integrations should
 regenerate clients from the release's OpenAPI document. If upgrading
 from before 0.2.7, also review its icon and color fields, X2 IR emitter
 routes, Wifi delivery test and 409 `remote_syncing` answer; from before

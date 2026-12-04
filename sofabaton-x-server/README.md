@@ -184,7 +184,7 @@ with your server version, hub model and firmware, installation method,
 relevant logs and steps to reproduce the problem.
 
 This README describes **0.3.0**, using **API 1** and
-**sofabaton-x >=0.2.7,<0.3**. Read the
+**sofabaton-x >=0.2.8,<0.3**. Read the
 [changelog and upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/CHANGELOG.md)
 when updating. This release adds Apple Home, in beta: a hub as a TV, and
 Wifi Commands as Apple Home buttons. The container image includes it; a
