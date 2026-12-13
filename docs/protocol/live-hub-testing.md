@@ -2873,3 +2873,33 @@ or logged by the bench; only its shape is.
 - **Not tested.** Anything on a linked hub: the `0x0072` row, writes to
   device 51, whether an erase keeps the link. The library treats device 51
   as hub-owned until then (data-structures.md, class `0x1F`).
+
+## ◇ Validated: the delay after a device power sequence's last step (X1S + X2 via HA, 2026-12-13)
+
+`journeys/probes/power_delay_341.py` (issue #341), against `dev` c39cc5fb
+deployed to HA, through HA's own WebSocket API and the real card in
+headless Chromium. A sandbox `J 341 Power` IR device with two commands was
+created and deleted again; all three entries stayed enabled. X1S 15/15,
+X2 15/15.
+
+- **The hub stores a delay row at the end of a device power-on macro.**
+  A, wait 1 s, B, wait 4 s written through a device sync reads back with
+  the 4 s row last, on both hubs.
+- **The card shows and keeps it.** The step editor shows a Delay on the
+  last step (4 s). Changing only the first wait and syncing leaves the
+  trailing 4 s on the hub; setting it to 5 s through the card stores 5 s.
+  The delete dialog counts B and its delay as one power sequence step.
+- **A device's power macros are only read once its power is set up**
+  (record-tail power byte, or idle mode 1-3; `_device_power_set_up`). A
+  fresh device at idle mode 0 skips the macro read, so an acked power-on
+  write reads back empty. The probe turns idle mode 1 on first, as the
+  Power section does.
+- **On an X2 a device create returns before its follow-up reads and remote
+  sync end.** The next write is refused as busy for a few seconds; the
+  probe waits for an idle hub between steps.
+- **Nothing else changes.** Full exports before and after match (payloads
+  and display order) on both hubs. A first X2 attempt stopped at that busy
+  refusal and left the sandbox device for about two minutes before it was
+  deleted. Its only writes were the device record, the device-order
+  append, a remote sync and the delete: the same writes the clean rerun
+  shows leave the hub identical.
