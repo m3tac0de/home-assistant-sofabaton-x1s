@@ -11,6 +11,15 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Changed
+
+- A read that ends on the burst scheduler's silence window (5 s with no
+  frame from the hub) instead of on its own end detection now logs one
+  line at INFO, with the read, how long the hub was silent, how long since
+  the request, and whether the hub sent anything at all. A healthy hub
+  never logs it; the line is evidence of a slow hub, or of a read whose
+  end detection missed a case. No timeout values changed.
+
 ### Fixed
 
 - An activity's input step selects the input at its position in the

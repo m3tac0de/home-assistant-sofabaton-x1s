@@ -481,6 +481,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         self.on_burst_end("activities", self.handle_active_state)
         self._burst.on_any_burst_end(lambda _key: self.bump_cache_generation())  # W0 generation
         self._burst.on_dropped(self._on_read_dropped)
+        self._burst.on_silence_end(self._on_read_silence_end)
         self._hub_connected: bool = False
         self._client_connected: bool = False
 

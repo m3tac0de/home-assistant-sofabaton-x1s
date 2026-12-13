@@ -523,6 +523,31 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             sender=self._send_cmd_frame,
         )
 
+    def _on_read_silence_end(self, kind: str, elapsed_s: float, silent_s: float, replied: bool) -> None:
+        """A read ended on the scheduler's silence window instead of on its
+        own end detection. A healthy hub never gets here, so log it: it is
+        evidence of a slow hub, or of a read whose end detection missed a
+        case."""
+
+        window = self._burst.response_grace
+        if replied:
+            self._log.info(
+                "[BURST] %s ended on the %gs silence window: no frame for %.1fs, %.1fs after the "
+                "request. The reply may be partial, and anything the hub still sends arrives "
+                "during the next request.",
+                kind,
+                window,
+                silent_s,
+                elapsed_s,
+            )
+        else:
+            self._log.info(
+                "[BURST] %s ended on the %gs silence window with no reply, %.1fs after the request.",
+                kind,
+                window,
+                elapsed_s,
+            )
+
     def forget_idle_behavior(self, device_id: int | None = None) -> None:
         """Drop what is known about a device's idle record (every device when
         ``device_id`` is None). The hub reuses freed device ids, and a new
