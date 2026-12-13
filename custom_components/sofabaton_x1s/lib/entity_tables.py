@@ -136,6 +136,7 @@ ENTITY_TABLES: tuple[EntityTable, ...] = (
     EntityTable("_pending_macro_requests", BOTH, "macros", _proxy("_pending_macro_requests"), cached=False),
     # Device records read on demand.
     EntityTable("state.device_input_records", DEVICE, "inputs", _state("device_input_records"), persisted="device_input_records"),
+    EntityTable("_input_records_absent", DEVICE, "inputs", _proxy("_input_records_absent"), cached=False),
     EntityTable("state.ip_buttons", DEVICE, "ip", _state("ip_buttons"), persisted="ip_buttons"),
     EntityTable("_idle_behavior_values", DEVICE, "idle", _proxy("_idle_behavior_values"), lock="_idle_behavior_lock"),
     EntityTable("_idle_behavior_absent", DEVICE, "idle", _proxy("_idle_behavior_absent"), lock="_idle_behavior_lock", cached=False),

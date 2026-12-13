@@ -300,3 +300,68 @@ def test_structural_bundle_from_state_is_rejected_by_restore() -> None:
     )
     with pytest.raises(ValueError, match="structural cache bundles"):
         proxy.restore_hub_bundle(bundle)
+
+
+# ---------------------------------------------------------------------------
+# an inputs page that was never read is not the same as one the hub lacks
+# ---------------------------------------------------------------------------
+
+
+def _complete_device() -> X1Proxy:
+    proxy = _proxy()
+    _populate(proxy)
+    proxy.state.devices[7].pop("idle_behavior")
+    proxy.record_idle_behavior_value(7, 3)
+    assert proxy.assemble_device_backup_from_state(7)["complete"]
+    return proxy
+
+
+def test_a_device_whose_inputs_read_timed_out_is_not_complete() -> None:
+    proxy = _complete_device()
+
+    # What backup_device leaves behind when the inputs read times out.
+    proxy.state.device_input_records.pop(7)
+
+    payload = proxy.assemble_device_backup_from_state(7)
+    assert payload["input_record"] is None
+    assert not payload["complete"]
+
+
+def test_a_device_the_hub_holds_no_inputs_page_for_is_complete() -> None:
+    proxy = _complete_device()
+    proxy.state.device_input_records.pop(7)
+    proxy._input_records_absent.add(7)
+
+    payload = proxy.assemble_device_backup_from_state(7)
+    assert payload["input_record"] is None
+    assert payload["complete"]
+
+
+def test_an_inputs_read_records_an_absent_page_but_not_a_timeout(monkeypatch) -> None:
+    from custom_components.sofabaton_x1s.lib.ack import AckOutcome, InputsBurstResult
+
+    proxy = _proxy()
+    outcomes = iter([AckOutcome.rejected, AckOutcome.timeout])
+    monkeypatch.setattr(
+        proxy, "_read_inputs_burst",
+        lambda device_id, name, *, timeout: InputsBurstResult(outcome=next(outcomes)),
+    )
+
+    assert proxy.fetch_device_input_record(7) is None
+    assert 7 in proxy._input_records_absent
+
+    # A later read that times out no longer knows the page is absent.
+    assert proxy.fetch_device_input_record(7) is None
+    assert 7 not in proxy._input_records_absent
+
+
+def test_export_import_round_trips_an_absent_inputs_page() -> None:
+    source = _complete_device()
+    source.state.device_input_records.pop(7)
+    source._input_records_absent.add(7)
+
+    target = _proxy()
+    target.import_cache_state(json.loads(json.dumps(source.export_cache_state())))
+
+    assert 7 in target._input_records_absent
+    assert target.assemble_device_backup_from_state(7)["complete"]

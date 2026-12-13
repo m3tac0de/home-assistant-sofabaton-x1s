@@ -448,6 +448,14 @@ class BackupExportMixin(_ProxyHost if TYPE_CHECKING else object):
                 hub_owned or skip_macros or dev_lo in self._macros_complete,
                 blobs_complete,
                 hub_owned or key_sort_row is not None,
+                # An inputs read that timed out leaves no record, exactly
+                # like a device with no inputs page. Only the second is a
+                # known value; calling the first complete would have a
+                # restore or sync treat the missing inputs as intended.
+                hub_owned
+                or skip_inputs
+                or isinstance(input_record, dict)
+                or dev_lo in getattr(self, "_input_records_absent", ()),
                 # A device with no idle record on the hub (0x07 to the read)
                 # is complete without the byte: absent is a known value.
                 hub_owned

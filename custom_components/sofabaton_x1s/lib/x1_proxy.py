@@ -431,6 +431,9 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
         self._idle_behavior_events: dict[int, threading.Event] = {}
         self._idle_behavior_values: dict[int, int] = {}
         self._idle_behavior_absent: set[int] = set()  # hub answered 0x07: no idle record
+        # Devices whose inputs read the hub refused: it holds no inputs page.
+        # A read that timed out is in neither this set nor the records.
+        self._input_records_absent: set[int] = set()
         self._idle_behavior_pending: int | None = None
         # Settling gate for externally-learned activity changes (MQTT
         # push on X2): armed by apply_external_activity_state, released

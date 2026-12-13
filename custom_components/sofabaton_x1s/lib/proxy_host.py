@@ -148,6 +148,7 @@ class _CacheHost(Protocol):
     _devices_catalog_ready: bool
     _favorite_label_requests: dict[tuple[int, int], set[int]]
     _idle_behavior_absent: set[int]
+    _input_records_absent: set[int]
     _idle_behavior_events: dict[int, threading.Event]
     _idle_behavior_lock: threading.Lock
     _idle_behavior_values: dict[int, int]

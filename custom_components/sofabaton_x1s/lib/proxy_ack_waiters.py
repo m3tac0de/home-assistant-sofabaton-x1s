@@ -644,14 +644,20 @@ class AckWaitersMixin(_ProxyHost if TYPE_CHECKING else object):
         has to tell the two apart passes ``absent_as_empty`` and gets a
         record without entries for the known-absent page.
 
+        ``_input_records_absent`` keeps that difference for a capture: a
+        refused read adds the device, any other outcome removes it, so a
+        device with neither a record nor an entry there was never read.
+
         ``entries`` keep the hub's order; as in
         :meth:`fetch_device_input_entries`, an entry's position is what an
         activity selects and ``input_index`` is its opaque ordinal byte.
         """
 
         burst = self._read_inputs_burst(device_id, "inputs_record", timeout=timeout)
+        self._input_records_absent.discard(device_id & 0xFF)
 
         if burst.outcome is AckOutcome.rejected:
+            self._input_records_absent.add(device_id & 0xFF)
             self._log.info(
                 "[INPUT_QUERY] hub returned non-success status for dev=0x%02X; "
                 "treating as no inputs configured",
