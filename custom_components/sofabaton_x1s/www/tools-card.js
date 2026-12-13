@@ -3013,6 +3013,11 @@ var TOOLS_CARD_STRINGS_EN = {
     devicesToInclude: "Devices to include",
     selectedCount: (count) => `${count} selected`,
     backupResultSummary: (activities, devices) => `${activities} ${activities === 1 ? "activity" : "activities"} and ${devices} ${devices === 1 ? "device" : "devices"} backed up`,
+    // Commands the hub did not hand over, not even asked for one at a
+    // time: their names follow, one line per device.
+    missingCommands: (count) => count === 1 ? "1 command could not be read from the hub, so this backup does not include it:" : `${count} commands could not be read from the hub, so this backup does not include them:`,
+    missingCommandsRetry: "Start the backup again to try once more.",
+    unnamedCommand: (id) => `Command ${id}`,
     linkedDevices: (count) => `${count} linked ${count === 1 ? "device" : "devices"}`,
     deselectAll: "Deselect all",
     selectAll: "Select all",
@@ -10793,6 +10798,37 @@ var backupTabStyles = i`
     .backup-expired-note ha-icon {
       --mdc-icon-size: 16px;
     }
+    .backup-missing-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning-color, #ff9800) 14%, transparent);
+      text-align: start;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .backup-missing-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .backup-missing-head ha-icon {
+      --mdc-icon-size: 18px;
+      flex: 0 0 auto;
+      color: var(--warning-color, #ff9800);
+    }
+    .backup-missing-list {
+      margin: 6px 0 0;
+      padding-inline-start: 24px;
+    }
+    .backup-missing-list li {
+      overflow-wrap: anywhere;
+    }
+    .backup-missing-retry {
+      margin-top: 6px;
+      color: var(--secondary-text-color);
+    }
 
     .restore-action-row {
       display: flex;
@@ -11726,6 +11762,15 @@ function bundleActivityOptions(bundle) {
       )
     };
   }).filter((option) => option.id > 0).sort(compareByHubOrder).map(({ id, label, meta }) => ({ id, label, meta }));
+}
+function missingCommandLines(missing) {
+  const byDevice = /* @__PURE__ */ new Map();
+  for (const command of missing ?? []) {
+    const device = String(command.device_name || command.device_id || "").trim();
+    const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.backup.unnamedCommand(Number(command.command_id || 0));
+    byDevice.set(device, [...byDevice.get(device) ?? [], name]);
+  }
+  return [...byDevice].map(([device, names]) => ({ device, names }));
 }
 function bundleDeviceOptions(bundle) {
   return [...bundle?.devices ?? []].map((device) => {
@@ -20742,6 +20787,7 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
                     <div class="backup-complete-icon"><ha-icon icon="mdi:check-decagram-outline"></ha-icon></div>
                     <div class="backup-complete-title">${TOOLS_CARD_STRINGS.backup.completedTitle}</div>
                     <div class="backup-complete-sub">${summary}</div>
+                    ${this._renderMissingCommands(this._backupProgress)}
                     ${expired ? b2`<div class="backup-expired-note">
                           <ha-icon icon="mdi:clock-alert-outline"></ha-icon>
                           ${TOOLS_CARD_STRINGS.backup.expired}
@@ -21458,6 +21504,24 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     const activityCount = Array.isArray(bundle?.activities) ? bundle.activities.length : Number(counts?.activities || 0);
     const deviceCount = Array.isArray(bundle?.devices) ? bundle.devices.length : Number(counts?.devices || 0);
     return TOOLS_CARD_STRINGS.backup.backupResultSummary(activityCount, deviceCount);
+  }
+  _renderMissingCommands(progress) {
+    const missing = progress?.backup?.missing_commands ?? progress?.backup_summary?.missing_commands ?? [];
+    if (!missing.length) return A;
+    return b2`
+      <div class="backup-missing-note" role="status">
+        <div class="backup-missing-head">
+          <ha-icon icon="mdi:alert-outline"></ha-icon>
+          <span>${TOOLS_CARD_STRINGS.backup.missingCommands(missing.length)}</span>
+        </div>
+        <ul class="backup-missing-list">
+          ${missingCommandLines(missing).map(
+      ({ device, names }) => b2`<li>${device ? b2`<strong>${device}</strong>: ` : A}${names.join(", ")}</li>`
+    )}
+        </ul>
+        <div class="backup-missing-retry">${TOOLS_CARD_STRINGS.backup.missingCommandsRetry}</div>
+      </div>
+    `;
   }
   async _completeBackupResult() {
     const operationId = String(this._backupProgress?.operation_id || "").trim();

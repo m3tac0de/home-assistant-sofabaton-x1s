@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { renderSecondaryTabContent, renderSecondaryTabShell, secondaryTabStyles, type SecondaryTabItem } from "../components/secondary-tab";
 import type {
   BackupBundlePayload,
+  BackupMissingCommand,
   BackupProgressEvent,
   BackupSectionId,
   CacheHubState,
@@ -26,6 +27,7 @@ import {
   backupDeviceOptions,
   bundleActivityOptions,
   bundleDeviceOptions,
+  missingCommandLines,
   pruneBackupBundle,
   reconcileRestoreSelection,
   renameBundleHub,
@@ -456,6 +458,7 @@ class SofabatonBackupTab extends LitElement {
                     <div class="backup-complete-icon"><ha-icon icon="mdi:check-decagram-outline"></ha-icon></div>
                     <div class="backup-complete-title">${TOOLS_CARD_STRINGS.backup.completedTitle}</div>
                     <div class="backup-complete-sub">${summary}</div>
+                    ${this._renderMissingCommands(this._backupProgress)}
                     ${expired
                       ? html`<div class="backup-expired-note">
                           <ha-icon icon="mdi:clock-alert-outline"></ha-icon>
@@ -1449,6 +1452,28 @@ class SofabatonBackupTab extends LitElement {
     const activityCount = Array.isArray(bundle?.activities) ? bundle.activities.length : Number(counts?.activities || 0);
     const deviceCount = Array.isArray(bundle?.devices) ? bundle.devices.length : Number(counts?.devices || 0);
     return TOOLS_CARD_STRINGS.backup.backupResultSummary(activityCount, deviceCount);
+  }
+
+  private _renderMissingCommands(progress: BackupProgressEvent | null | undefined) {
+    // The progress event carries the bundle; backup/state sends the list
+    // in its summary.
+    const missing: BackupMissingCommand[] =
+      progress?.backup?.missing_commands ?? progress?.backup_summary?.missing_commands ?? [];
+    if (!missing.length) return nothing;
+    return html`
+      <div class="backup-missing-note" role="status">
+        <div class="backup-missing-head">
+          <ha-icon icon="mdi:alert-outline"></ha-icon>
+          <span>${TOOLS_CARD_STRINGS.backup.missingCommands(missing.length)}</span>
+        </div>
+        <ul class="backup-missing-list">
+          ${missingCommandLines(missing).map(
+            ({ device, names }) => html`<li>${device ? html`<strong>${device}</strong>: ` : nothing}${names.join(", ")}</li>`,
+          )}
+        </ul>
+        <div class="backup-missing-retry">${TOOLS_CARD_STRINGS.backup.missingCommandsRetry}</div>
+      </div>
+    `;
   }
 
   private _resetBackupComposer = () => {

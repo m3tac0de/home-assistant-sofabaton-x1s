@@ -1362,6 +1362,37 @@ export const backupTabStyles = css`
     .backup-expired-note ha-icon {
       --mdc-icon-size: 16px;
     }
+    .backup-missing-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning-color, #ff9800) 14%, transparent);
+      text-align: start;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .backup-missing-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .backup-missing-head ha-icon {
+      --mdc-icon-size: 18px;
+      flex: 0 0 auto;
+      color: var(--warning-color, #ff9800);
+    }
+    .backup-missing-list {
+      margin: 6px 0 0;
+      padding-inline-start: 24px;
+    }
+    .backup-missing-list li {
+      overflow-wrap: anywhere;
+    }
+    .backup-missing-retry {
+      margin-top: 6px;
+      color: var(--secondary-text-color);
+    }
 
     .restore-action-row {
       display: flex;

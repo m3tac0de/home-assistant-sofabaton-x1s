@@ -543,6 +543,14 @@ export const TOOLS_CARD_STRINGS_EN = {
     selectedCount: (count: number) => `${count} selected`,
     backupResultSummary: (activities: number, devices: number) =>
       `${activities} ${activities === 1 ? "activity" : "activities"} and ${devices} ${devices === 1 ? "device" : "devices"} backed up`,
+    // Commands the hub did not hand over, not even asked for one at a
+    // time: their names follow, one line per device.
+    missingCommands: (count: number) =>
+      count === 1
+        ? "1 command could not be read from the hub, so this backup does not include it:"
+        : `${count} commands could not be read from the hub, so this backup does not include them:`,
+    missingCommandsRetry: "Start the backup again to try once more.",
+    unnamedCommand: (id: number) => `Command ${id}`,
     linkedDevices: (count: number) =>
       `${count} linked ${count === 1 ? "device" : "devices"}`,
     deselectAll: "Deselect all",

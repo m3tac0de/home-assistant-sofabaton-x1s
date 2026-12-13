@@ -684,6 +684,17 @@ Observed assembly rules:
 - a full-device snapshot is complete only when all observed response indexes
   have been matched to page-1 metadata and each record has received its full
   page count
+- a continuation page whose response index never had a page 1 carries no
+  command id; the response index is not one. The reference implementation
+  drops such a page rather than file it under that number, where it would
+  add a phantom command or replace a page of the real command with that id
+- the stored record ends in a 1-byte replay tail, so a record shorter than 2
+  bytes holds no body (seen in a reported X1 backup, issue #339); treat it as
+  incomplete
+- a full-device snapshot can come back without some records while a
+  single-record request (`[dev_lo, cmd_lo]`) for each of them works
+  (issue #331); the reference implementation requests every record the
+  snapshot missed on its own
 
 ---
 

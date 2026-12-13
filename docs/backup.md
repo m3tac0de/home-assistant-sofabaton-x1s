@@ -41,6 +41,11 @@ When the backup is ready, download it within **5 minutes**. That limit applies
 only to the integration's temporary copy; the JSON file you downloaded does not
 expire. If the temporary copy expires, create another backup.
 
+Sometimes the hub leaves commands out when it sends a Device's commands. The
+backup then asks for each missing command again, one at a time. A command that
+still does not come through is named on the finished backup, by Device, and the
+backup holds only its name. Start the backup again to try once more.
+
 ## ◇ Edit a backup
 
 Open **Backup → Edit** and choose a backup file. Editing works on an in-memory

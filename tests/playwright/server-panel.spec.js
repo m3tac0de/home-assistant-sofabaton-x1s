@@ -3162,6 +3162,15 @@ test.describe("control panel, backup", () => {
     push({ status: "done", finished_at: new Date().toISOString(), result: result() });
     await expect(view.locator("#backup-complete")).toContainText("Backup completed");
     await expect(view.locator("#backup-complete")).toContainText("0 activities and 1 device");
+    await expect(view.locator("#backup-missing")).toHaveCount(0);
+    // A backup the hub left commands out of names them, by device.
+    push({ result: result({ missing_commands: [{ device_id: 1, device_name: "TV", command_id: 2, name: "Mute" }, { device_id: 1, device_name: "TV", command_id: 5, name: null }] }) });
+    await expect(view.locator("#backup-missing")).toContainText("2 commands could not be read from the hub");
+    await expect(view.locator("#backup-missing li")).toHaveText(["TV: Mute, Command 5"]);
+    await expect(view.locator("#backup-missing")).toContainText("Start the backup again to try once more.");
+    await page.screenshot({ path: shot(testInfo, "backup-make-missing") });
+    push({ result: result() });
+    await expect(view.locator("#backup-missing")).toHaveCount(0);
     await expect(view.locator("#backup-download")).toHaveText("Download backup");
     await view.locator("#backup-download").click();
     const downloads = await page.evaluate(() => window.__downloads);

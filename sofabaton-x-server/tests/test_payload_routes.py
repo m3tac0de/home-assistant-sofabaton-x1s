@@ -332,3 +332,12 @@ def test_disable_and_remove_are_refused_while_a_job_holds_the_hub(tmp_path: Path
         assert _wait(client, job_id)["status"] == "done"
         assert client.post(f"{H}/resync-remote").status_code == 200
         assert client.post(f"{H}/disable").status_code == 200
+
+
+def test_backup_result_names_the_commands_the_bundle_lacks() -> None:
+    from sofabaton_server.backup_stage import backup_result
+
+    missing = [{"device_id": 7, "device_name": "TV", "command_id": 2, "name": "Mute"}]
+    result = backup_result({"kind": "hub_bundle", "devices": [{}], "activities": [], "missing_commands": missing})
+    assert result["missing_commands"] == missing
+    assert backup_result({"kind": "hub_bundle", "devices": [], "activities": []})["missing_commands"] == []

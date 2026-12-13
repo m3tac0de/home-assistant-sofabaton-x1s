@@ -20,6 +20,7 @@ import {
   saveResultAcks,
   sectionJob,
 } from "../../server-panel/src/views/backup-view-state";
+import { missingCommandLines } from "../../custom_components/sofabaton_x1s/www/src/tabs/backup-state";
 
 class MemoryStorage {
   readonly items = new Map<string, string>();
@@ -50,9 +51,23 @@ function bundle(): Record<string, unknown> {
 }
 
 test("a backup result is read from the job, with the card's fallback file name", () => {
-  assert.deepEqual(backupResultFacts(job()), { filename: "f.json", activities: 2, devices: 3, available: true, downloaded: false, expired: false });
-  assert.deepEqual(backupResultFacts(job({ result: null })), { filename: "sofabaton_backup.json", activities: 0, devices: 0, available: false, downloaded: false, expired: false });
+  assert.deepEqual(backupResultFacts(job()), { filename: "f.json", activities: 2, devices: 3, available: true, downloaded: false, expired: false, missingCommands: [] });
+  assert.deepEqual(backupResultFacts(job({ result: null })), { filename: "sofabaton_backup.json", activities: 0, devices: 0, available: false, downloaded: false, expired: false, missingCommands: [] });
   assert.deepEqual(backupResultFacts(null).available, false);
+});
+
+test("a backup result carries the commands the hub did not hand over, grouped by device for the note", () => {
+  const missing = [
+    { device_id: 7, device_name: "TV", command_id: 2, name: "Mute" },
+    { device_id: 3, device_name: "Amp", command_id: 4, name: "Input" },
+    { device_id: 7, device_name: "TV", command_id: 9, name: null },
+  ];
+  const facts = backupResultFacts(job({ result: { ...job().result, missing_commands: missing } }));
+  assert.deepEqual(facts.missingCommands, missing);
+  assert.deepEqual(missingCommandLines(facts.missingCommands), [
+    { device: "TV", names: ["Mute", "Command 9"] },
+    { device: "Amp", names: ["Input"] },
+  ]);
 });
 
 test("a section shows the newest job of its kind: running always, finished while recent, staged and not acknowledged", () => {

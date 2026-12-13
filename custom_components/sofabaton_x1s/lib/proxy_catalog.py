@@ -11,7 +11,8 @@ The IR-dump assembly helpers (``_record_ir_dump_frame``,
 ``_build_ir_dump_result``, ``_ir_dump_snapshot_complete``,
 ``try_finish_ir_dump_burst``) live here because they share the same
 "per-frame ingest, finish-on-completion" shape as the device/activity
-ingest path.
+ingest path, and so does ``request_device_command_dump``, which fills in
+the commands a whole-device dump missed.
 """
 
 from __future__ import annotations
@@ -260,8 +261,22 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             response_index_map = pending.setdefault("response_index_to_command_id", {})
             if parsed.is_page_one:
                 response_index_map[parsed.response_index] = parsed.command_id
+            elif parsed.response_index not in response_index_map:
+                # A later page whose first page never arrived carries no
+                # command id; its response index is not one either. Filed
+                # under that number it would add a phantom command or
+                # overwrite a page of the real command with that id (#339).
+                # Leave it out: the command reads as missing and is asked
+                # for again on its own.
+                pending["orphan_pages"] = int(pending.get("orphan_pages") or 0) + 1
+                self._log.debug(
+                    "[BACKUP] dump page %d of response %d arrived without its first page; dropped",
+                    parsed.page_no,
+                    parsed.response_index,
+                )
+                return
 
-            effective_command_id = response_index_map.get(parsed.response_index, parsed.command_id)
+            effective_command_id = response_index_map[parsed.response_index]
             commands = pending.setdefault("commands", {})
             command_entry = commands.setdefault(
                 effective_command_id,
@@ -344,7 +359,7 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             )
             overall_complete = overall_complete and bool(requested_entry and requested_entry["complete"])
 
-        return {
+        result = {
             "device_id": pending.get("device_id"),
             "requested_command_id": requested_command_id,
             "total_commands": total_commands,
@@ -352,6 +367,10 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             "complete": overall_complete,
             "commands": commands_out,
         }
+        if pending.get("orphan_pages"):
+            # Pages that came without their command's first page (dropped).
+            result["orphan_pages"] = int(pending["orphan_pages"])
+        return result
 
     def _ir_dump_snapshot_complete(self, pending: dict[str, Any]) -> bool:
         requested_command_id = pending.get("requested_command_id")
@@ -388,6 +407,119 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             can_issue=self.can_issue_commands,
             sender=self._send_cmd_frame,
         )
+
+    def request_device_command_dump(
+        self,
+        device_id: int,
+        *,
+        timeout: float = 10.0,
+    ) -> dict[str, Any] | None:
+        """Dump every command record of a device, then fill in what it missed.
+
+        The whole-device dump (``0x020C [dev, 0xFF]``) can come back short:
+        a command never arrives, or arrives without all its pages, while a
+        read of that one command works (#331). After the dump, every
+        command of the device's cached command list without a whole record
+        is read again on its own, one request at a time. Without a complete
+        cached command list only the commands the dump started are asked
+        again. Two single reads in a row that bring nothing at all end the
+        fill: the hub has stopped answering.
+
+        Returns the :meth:`request_ir_command_dump` result with the single
+        reads merged in, plus ``refetched_command_ids`` (read again and
+        received whole) and ``missing_command_ids`` (still without a whole
+        record). With a command list, ``complete`` means nothing is missing.
+        Returns ``None`` when the dump could not be sent.
+        """
+
+        dev_lo = device_id & 0xFF
+        dump = self.request_ir_command_dump(dev_lo, None, timeout=timeout)
+        if dump is None:
+            return None
+
+        def _whole(command: dict[str, Any]) -> bool:
+            # A record shorter than 2 bytes has no room for its body next
+            # to the replay tail byte (#339): it is not a usable record.
+            if command.get("complete") is False:
+                return False
+            try:
+                size = len(bytes.fromhex(str(command.get("ir_blob_hex") or "")))
+            except ValueError:
+                return False
+            return size >= 2
+
+        by_id: dict[int, dict[str, Any]] = {}
+        for command in dump.get("commands") or []:
+            if isinstance(command, dict) and command.get("command_id") is not None:
+                by_id[int(command["command_id"]) & 0xFF] = command
+
+        labels, list_complete = self.get_commands_for_entity(dev_lo, fetch_if_missing=False)
+        expected = {int(cmd) & 0xFF for cmd in labels} if list_complete else set(by_id)
+        wanted = sorted(cmd for cmd in expected if cmd not in by_id or not _whole(by_id[cmd]))
+
+        refetched: list[int] = []
+        if wanted:
+            self._log.info(
+                "[BACKUP] the command dump of dev=0x%02X is missing %d of %d command(s) (%s); "
+                "reading them one at a time",
+                dev_lo,
+                len(wanted),
+                len(expected),
+                ", ".join(str(cmd) for cmd in wanted),
+            )
+            silent = 0
+            for cmd in wanted:
+                if not self.can_issue_commands():
+                    break
+                single = self.request_ir_command_dump(dev_lo, cmd, timeout=timeout)
+                got = next(
+                    (
+                        command
+                        for command in (single or {}).get("commands") or []
+                        if isinstance(command, dict)
+                        and int(command.get("command_id") or 0) & 0xFF == cmd
+                    ),
+                    None,
+                )
+                if got is not None and _whole(got):
+                    by_id[cmd] = got
+                    refetched.append(cmd)
+                silent = silent + 1 if not (single or {}).get("commands") else 0
+                if silent >= 2:
+                    self._log.warning(
+                        "[BACKUP] dev=0x%02X: two single command reads in a row got no answer; "
+                        "not asking for the rest",
+                        dev_lo,
+                    )
+                    break
+
+        missing = sorted(cmd for cmd in expected if cmd not in by_id or not _whole(by_id[cmd]))
+        if wanted:
+            log = self._log.warning if missing else self._log.info
+            log(
+                "[BACKUP] dev=0x%02X: %d of %d command(s) read again on their own%s",
+                dev_lo,
+                len(refetched),
+                len(wanted),
+                f"; still missing {', '.join(str(cmd) for cmd in missing)}" if missing else "",
+            )
+
+        result = dict(dump)
+        result["commands"] = [by_id[cmd] for cmd in sorted(by_id)]
+        result["received_command_count"] = len(result["commands"])
+        result["refetched_command_ids"] = refetched
+        result["missing_command_ids"] = missing
+        if list_complete:
+            result["complete"] = not missing
+        else:
+            # Without the list, the dump's own count is all there is to
+            # tell whether a command never arrived at all.
+            total = dump.get("total_commands")
+            result["complete"] = not missing and (
+                bool(dump.get("complete"))
+                or (total is not None and len(result["commands"]) >= int(total))
+            )
+        return result
 
     def get_buttons_for_entity(self, ent_id: int, *, fetch_if_missing: bool = True) -> tuple[list[int], bool]:
         ent_lo = ent_id & 0xFF

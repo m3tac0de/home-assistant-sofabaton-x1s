@@ -25,6 +25,24 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 - `HubNotIdentifiedError`, a subclass of `HubNotConnectedError`: the hub is
   connected but did not name its model on this connection. Code that
   catches `HubNotConnectedError` keeps working.
+- `X1Proxy.request_device_command_dump()`: dumps every command record of a
+  device, then reads each command the dump missed, or got without all its
+  pages, again on its own, one request at a time (issue #331). It works
+  from the device's cached command list; without one, only the commands
+  the dump started are read again. Two single reads in a row that bring
+  nothing end it. The result adds `refetched_command_ids` and
+  `missing_command_ids`, and with a command list `complete` means nothing
+  is missing. `backup_device` (and so `backup_hub_bundle` and the facade's
+  `backup`) uses it.
+- A device backup that still lacks commands lists them as
+  `missing_commands` (`command_id`, `name`), and the hub bundle collects
+  them, with each device's id and name, as `missing_commands`. Those
+  command rows keep their name only. Both keys are left out when nothing
+  is missing.
+- `normalize_dump_to_blobs` marks each command `complete`: every page
+  arrived and the record is long enough to hold a body next to its replay
+  tail byte. It passes `refetched_command_ids` and `missing_command_ids`
+  through.
 
 ### Changed
 
@@ -45,6 +63,22 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ### Fixed
 
+- A command record of 1 byte no longer aborts a whole backup with "blob is
+  too short to contain a replay-tail checksum" (issue #339).
+  `normalize_dump_to_blobs` keeps such a record without a `command_blob`
+  and marks it incomplete, and a device backup leaves out every record
+  that is incomplete or missing pages instead of writing a broken payload
+  into the backup.
+- A dump page that arrives without its command's first page is dropped.
+  Before, it was filed under its response index as if that were a command
+  id, which added a phantom command or replaced a page of the real command
+  with that id. The dump result counts dropped pages as `orphan_pages`.
+- A device whose inputs read timed out no longer counts as complete in a
+  backup. A timed-out read and a device without an inputs page both
+  stored nothing; now the engine records the pages the hub refuses
+  (`_input_records_absent`, kept in the cache document like the absent
+  idle records), and a device with neither a record nor that mark is
+  incomplete. By jhsimms.
 - An activity's input step selects the input at its position in the
   device's inputs list, which is how the hub reads it. The library used
   each entry's own number on the X1S and X2 instead (`input_index` in a

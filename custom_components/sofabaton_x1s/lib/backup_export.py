@@ -247,9 +247,15 @@ def normalize_dump_to_blobs(
 ) -> dict[str, Any] | None:
     """Turn a raw IR-dump result into ``play_ir_blob``-shaped command blobs.
 
-    Mirrors the integration's ``async_fetch_blob`` normalization: splits
-    the replay tail, runs the uniform decoder for classes that carry
-    structure, and exposes ``command_blob`` (body hex) + ``decoded``.
+    Splits the replay tail, runs the uniform decoder for classes that
+    carry structure, and exposes ``command_blob`` (body hex) + ``decoded``.
+    The integration's ``async_fetch_blob`` uses it too.
+
+    Each command carries ``complete``: every page arrived and the record
+    is long enough to hold a body next to its tail byte. A record that is
+    not (a 1-byte record, #339) keeps ``command_blob`` None instead of
+    failing the whole result. The fill lists of
+    :meth:`X1Proxy.request_device_command_dump` pass through.
     """
 
     if dump_result is None:
@@ -271,7 +277,8 @@ def normalize_dump_to_blobs(
         )
         cached_device_class = resolve_device_class(normalized_device_id)
 
-        if blob_bytes:
+        whole = bool(command.get("complete", True)) and len(blob_bytes) >= 2
+        if len(blob_bytes) >= 2:
             blob_body, replay_tail_checksum = split_play_blob_tail(blob_bytes)
             if blob_body and is_decodable_class(cached_device_class):
                 candidate = try_decode_blob(cached_device_class, blob_body)
@@ -295,10 +302,11 @@ def normalize_dump_to_blobs(
                 "decoded": decoded_block,
                 "replay_tail_checksum": replay_tail_checksum,
                 "command_checksum": replay_tail_checksum,
+                "complete": whole,
             }
         )
 
-    return {
+    result = {
         "device_id": dump_result.get("device_id"),
         "requested_command_id": dump_result.get("requested_command_id"),
         "total_commands": dump_result.get("total_commands"),
@@ -306,6 +314,10 @@ def normalize_dump_to_blobs(
         "complete": dump_result.get("complete"),
         "commands": commands_out,
     }
+    for key in ("refetched_command_ids", "missing_command_ids"):
+        if key in dump_result:
+            result[key] = list(dump_result[key])
+    return result
 
 
 def build_device_command_rows(
@@ -653,4 +665,34 @@ def assemble_hub_bundle(
         bundle["_progress_total_steps"] = total_steps
     if dropped:
         bundle["skipped_macro_steps"] = dropped
+    missing = missing_commands_of(device_payloads)
+    if missing:
+        bundle["missing_commands"] = missing
     return bundle
+
+
+def missing_commands_of(device_payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every command a backup holds without its payload, with its device.
+
+    A device payload lists them as ``missing_commands`` (the hub did not
+    hand them over, not even asked for one at a time); this flattens them
+    for the bundle so a user interface can name them.
+    """
+
+    rows: list[dict[str, Any]] = []
+    for payload in device_payloads:
+        if not isinstance(payload, dict):
+            continue
+        device = payload.get("device") or {}
+        for command in payload.get("missing_commands") or []:
+            if not isinstance(command, dict):
+                continue
+            rows.append(
+                {
+                    "device_id": device.get("device_id"),
+                    "device_name": device.get("name"),
+                    "command_id": command.get("command_id"),
+                    "name": command.get("name"),
+                }
+            )
+    return rows

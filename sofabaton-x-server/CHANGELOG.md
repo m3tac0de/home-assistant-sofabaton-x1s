@@ -6,8 +6,20 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+### Added
+
+- A finished backup names, by device, the commands the hub did not hand
+  over even when asked for them one at a time; the backup holds only
+  their names. The `backup` job's result lists them as
+  `missing_commands` (`device_id`, `device_name`, `command_id`, `name`),
+  empty when nothing is missing.
+
 ### Fixed
 
+- One odd command record no longer stops a whole backup (issue #339), and
+  a backup asks again, one command at a time, for the commands the hub
+  left out of a device's dump. Both come from the library (see its
+  changelog).
 - The control panel's activity editor shows and saves the input at its
   position in the device's inputs list, which is how the hub reads it
   (issue #340). On an X1S or X2 whose inputs were trimmed in the app, it

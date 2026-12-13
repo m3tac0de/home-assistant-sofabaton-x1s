@@ -13109,6 +13109,11 @@ var TOOLS_CARD_STRINGS_EN = {
     devicesToInclude: "Devices to include",
     selectedCount: (count) => `${count} selected`,
     backupResultSummary: (activities, devices) => `${activities} ${activities === 1 ? "activity" : "activities"} and ${devices} ${devices === 1 ? "device" : "devices"} backed up`,
+    // Commands the hub did not hand over, not even asked for one at a
+    // time: their names follow, one line per device.
+    missingCommands: (count) => count === 1 ? "1 command could not be read from the hub, so this backup does not include it:" : `${count} commands could not be read from the hub, so this backup does not include them:`,
+    missingCommandsRetry: "Start the backup again to try once more.",
+    unnamedCommand: (id) => `Command ${id}`,
     linkedDevices: (count) => `${count} linked ${count === 1 ? "device" : "devices"}`,
     deselectAll: "Deselect all",
     selectAll: "Select all",
@@ -17613,6 +17618,15 @@ function bundleActivityOptions(bundle) {
     };
   }).filter((option) => option.id > 0).sort(compareByHubOrder).map(({ id, label, meta }) => ({ id, label, meta }));
 }
+function missingCommandLines(missing) {
+  const byDevice = /* @__PURE__ */ new Map();
+  for (const command of missing ?? []) {
+    const device = String(command.device_name || command.device_id || "").trim();
+    const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.backup.unnamedCommand(Number(command.command_id || 0));
+    byDevice.set(device, [...byDevice.get(device) ?? [], name]);
+  }
+  return [...byDevice].map(([device, names]) => ({ device, names }));
+}
 function bundleDeviceOptions(bundle) {
   return [...bundle?.devices ?? []].map((device) => {
     const block = device?.device;
@@ -19771,7 +19785,8 @@ function backupResultFacts(job) {
     devices: count(result.devices),
     available: result.bundle_available === true,
     downloaded: result.bundle_downloaded === true,
-    expired: result.bundle_expired === true
+    expired: result.bundle_expired === true,
+    missingCommands: Array.isArray(result.missing_commands) ? result.missing_commands : []
   };
 }
 function sectionJob(jobs, kind, options) {
@@ -20633,6 +20648,15 @@ var SbPanelBackup = class extends i4 {
         <div class="backup-complete-icon">${icon2(mdiCheckDecagramOutline)}</div>
         <div class="backup-complete-title">${S3.completedTitle}</div>
         <div class="backup-complete-sub">${S3.backupResultSummary(facts.activities, facts.devices)}</div>
+        ${facts.missingCommands.length ? b2`<div class="backup-missing-note" id="backup-missing" role="status">
+              <div class="backup-missing-head">${icon2(mdiAlertOutline)}<span>${S3.missingCommands(facts.missingCommands.length)}</span></div>
+              <ul class="backup-missing-list">
+                ${missingCommandLines(facts.missingCommands).map(
+      ({ device, names }) => b2`<li>${device ? b2`<strong>${device}</strong>: ` : A}${names.join(", ")}</li>`
+    )}
+              </ul>
+              <div class="backup-missing-retry">${S3.missingCommandsRetry}</div>
+            </div>` : A}
         ${!facts.available ? b2`<div class="backup-expired-note" id="backup-expired">${icon2(mdiClockAlertOutline)}${S3.expired}</div>` : facts.downloaded ? b2`<div class="backup-downloaded-note" id="backup-downloaded">${icon2(mdiCheckCircleOutline)}${S3.downloaded}</div>` : A}
         <div class="action-row">
           <button class="primary-btn" id="backup-download" type="button" ?disabled=${!facts.available} @click=${() => this._downloadBackup(job)}>${facts.downloaded ? S3.downloadAgain : S3.downloadBackup}</button>
@@ -20927,6 +20951,12 @@ SbPanelBackup.styles = [
       .backup-downloaded-note { color: var(--sbp-ok); }
       .backup-expired-note { color: var(--sbp-warn); }
       .backup-downloaded-note .mdi, .backup-expired-note .mdi { width: 16px; height: 16px; }
+      .backup-missing-note { align-self: stretch; padding: 10px 12px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-warn) 35%, var(--sbp-line)); background: color-mix(in srgb, var(--sbp-warn) 8%, var(--sbp-panel)); text-align: start; font-size: 13px; line-height: 1.45; color: var(--sbp-text); }
+      .backup-missing-head { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+      .backup-missing-head .mdi { width: 18px; height: 18px; flex: 0 0 auto; color: var(--sbp-warn); }
+      .backup-missing-list { margin: 6px 0 0; padding-inline-start: 24px; }
+      .backup-missing-list li { overflow-wrap: anywhere; }
+      .backup-missing-retry { margin-top: 6px; color: var(--sbp-muted); }
 
       /* -- the Edit overview's hub name row and its dialog ------------------------------------------ */
       .edit-hub-name-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-line) 72%, transparent); background: color-mix(in srgb, var(--sbp-panel) 96%, black); font-size: 13px; min-width: 0; }

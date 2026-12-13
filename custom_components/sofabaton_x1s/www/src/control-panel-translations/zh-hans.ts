@@ -290,7 +290,7 @@ export const TOOLS_CARD_STRINGS_ZH_HANS = {
     failedPrepareDownload: "无法准备下载已编辑的备份。", enterName: "请输入名称以继续。", renameDialogTitle: "重命名 Hub", linked: "已关联",
     hubNameRestoreOnlyAria: "只有在恢复时选择清除 Hub，才会应用 Hub 名称。", entireHub: "整个 Hub", selectedDevices: "所选设备", devicesToInclude: "要包含的设备",
     selectedCount: (count: number) => `已选择 ${count} 项`,
-    backupResultSummary: (activities: number, devices: number) => `备份包含 ${activities} 个活动和 ${devices} 个设备`, linkedDevices: (count: number) => `${count} 个关联设备`,
+    backupResultSummary: (activities: number, devices: number) => `备份包含 ${activities} 个活动和 ${devices} 个设备`, missingCommands: (count: number) => count === 1 ? "有 1 个命令无法从 Hub 读取，因此本备份不包含它：" : `有 ${count} 个命令无法从 Hub 读取，因此本备份不包含它们：`, missingCommandsRetry: "请重新开始备份，再试一次。", unnamedCommand: (id: number) => `命令 ${id}`, linkedDevices: (count: number) => `${count} 个关联设备`,
     deselectAll: "全不选", selectAll: "全选", noDevicesAvailable: "没有可用设备。", working: "正在处理", startBackup: "开始",
     editLoadPrompt: "请加载备份文件，然后选择要编辑的活动或设备。", chooseBackupFile: "选择文件",
     reorderHint: " 拖动行把手以调整活动和设备顺序。",

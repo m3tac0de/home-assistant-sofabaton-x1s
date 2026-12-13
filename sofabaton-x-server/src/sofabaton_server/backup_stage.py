@@ -15,6 +15,8 @@ The job's result, next to ``bundle``::
     activities, devices how many of each the bundle holds
     captured_at         the bundle's own timestamp
     payload_profile     full_backup (restorable) or structural
+    missing_commands    commands the hub did not hand over (device_id,
+                        device_name, command_id, name); empty when none
     bundle_available    the bundle can still be fetched
     bundle_expires_at   when it is dropped (null once it is gone)
     bundle_downloaded   the download route served it at least once
@@ -70,6 +72,9 @@ def backup_result(bundle: dict[str, Any], *, fallback_name: Optional[str] = None
         "devices": count("devices"),
         "captured_at": bundle.get("captured_at"),
         "payload_profile": bundle.get("payload_profile"),
+        # Commands the hub did not hand over: the panel names them, and the
+        # list stays after the bundle itself is dropped.
+        "missing_commands": list(bundle.get("missing_commands") or []),
         "bundle_available": True,
         "bundle_expires_at": None,
         "bundle_downloaded": False,

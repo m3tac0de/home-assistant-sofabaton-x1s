@@ -317,9 +317,26 @@ def test_backup_state_sends_counts_instead_of_the_bundle(monkeypatch):
         export = conn.result[1]["backup_export"]
         assert "backup" not in export
         assert export["has_backup"] is True
-        assert export["backup_summary"] == {"devices": 3, "activities": 1}
+        assert export["backup_summary"] == {"devices": 3, "activities": 1, "missing_commands": []}
         # The download view still has the bundle.
         assert registry.get(op)["state"]["backup"] is bundle
+    finally:
+        loop.close()
+
+
+def test_backup_state_names_the_commands_the_backup_lacks(monkeypatch):
+    loop = asyncio.new_event_loop()
+    try:
+        hass, _hub = _real_hub(loop)
+        monkeypatch.setattr(operations_module, "async_call_later", lambda *_a, **_k: (lambda: None))
+        registry = operations_module._backup_operation_registry(hass)
+        op = registry.create(kind="backup_export", entry_id="entry-1", initial_state={"status": "running"})
+        missing = [{"device_id": 7, "device_name": "TV", "command_id": 2, "name": "Mute"}]
+        registry.update(op, status="success", backup={"devices": [{}], "activities": [], "missing_commands": missing})
+
+        conn = _Conn()
+        loop.run_until_complete(integration._ws_backup_state(hass, conn, {"id": 1, "entry_id": "entry-1"}))
+        assert conn.result[1]["backup_export"]["backup_summary"]["missing_commands"] == missing
     finally:
         loop.close()
 

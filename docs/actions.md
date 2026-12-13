@@ -82,6 +82,9 @@ command, macro, and favorites lists.
 Requests the raw `0x020C [device_id, command_id]` dump flow and returns the
 parsed page structure for the selected device.
 Leave `command_id` empty to request the full blob snapshot for that device.
+The hub's full snapshot can come back without some commands. When it does,
+each command the device's cached command list names but the snapshot missed
+is requested again on its own, one at a time.
 
 This action returns data and is mainly useful for low-level troubleshooting.
 
@@ -99,8 +102,10 @@ This action returns data and is mainly useful for low-level troubleshooting.
 | `requested_command_id` | Requested command id, or `null` when the full device snapshot was requested. |
 | `total_commands` | Command count reported by the snapshot header, when available. |
 | `received_command_count` | Number of command records assembled from the dump pages. |
-| `complete` | Whether all expected dump pages were received. |
+| `complete` | Whether all expected dump pages were received. For a full device snapshot with a cached command list: whether every command on that list arrived whole. |
 | `commands` | List of parsed raw dump records. |
+| `refetched_command_ids` | Full device snapshot only: commands the snapshot missed that arrived whole when requested on their own. |
+| `missing_command_ids` | Full device snapshot only: commands still missing or incomplete after that. |
 
 Each `commands[]` entry includes raw page details such as `command_id`,
 `label`, `format_marker`, `expected_page_count`, `page_count`, `complete`,
@@ -143,6 +148,8 @@ This action returns data and can be used inline in scripts and automations.
 | `received_command_count` | Number of command records returned. |
 | `complete` | Whether the blob snapshot completed successfully. |
 | `commands` | List of normalized command blob records. |
+| `refetched_command_ids` | Full device snapshot only: commands requested again on their own, as in `dump_ir_commands`. |
+| `missing_command_ids` | Full device snapshot only: commands still missing or incomplete. |
 
 Each `commands[]` entry includes:
 
@@ -156,6 +163,7 @@ Each `commands[]` entry includes:
 | `command_blob` | Canonical blob body as a spaced hex string, without the final replay-tail checksum byte. |
 | `parsed_blob` | Human-readable descriptor text when the blob is descriptive. |
 | `replay_tail_checksum` | Removed trailing checksum byte from the stored blob, useful for debugging. |
+| `complete` | `false` when the record arrived without all its pages, or too short to hold a blob body. Such a record has no `command_blob`, or only part of one: do not replay or save it. |
 
 ```yaml
 action: sofabaton_x1s.fetch_blob
@@ -871,6 +879,7 @@ backup.
 | `hub` | `{entry_id, name, version}` of the source hub. |
 | `devices` | List of per-device backup payloads. |
 | `activities` | List of per-activity backup payloads. Empty when `device_ids` was supplied. |
+| `missing_commands` | Only when some are missing: commands the hub did not hand over, not even when requested one at a time, as `{device_id, device_name, command_id, name}`. The backup holds their names only, and each affected device payload lists them as `missing_commands` too. |
 
 ```yaml
 action: sofabaton_x1s.backup_bundle

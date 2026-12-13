@@ -97,6 +97,7 @@ def test_async_fetch_blob_normalizes_tail_and_descriptor(monkeypatch):
                 },
                 "replay_tail_checksum": replay_tail,
                 "command_checksum": replay_tail,
+                "complete": True,
             }
         ],
     }

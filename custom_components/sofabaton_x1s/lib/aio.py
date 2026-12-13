@@ -3897,6 +3897,7 @@ ENGINE_ONLY: dict[str, str] = {
             "get_single_command_for_entity",
             "request_buttons_for_entity",
             "request_commands_for_entity",
+            "request_device_command_dump",
         ),
     ),
     **_reasons(_R_CARD, ("on_redundant_off_press",)),

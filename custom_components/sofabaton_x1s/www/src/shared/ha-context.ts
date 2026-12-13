@@ -676,6 +676,16 @@ export interface BackupBundlePayload {
   } | null;
   devices: BackupBundleDevicePayload[];
   activities: BackupBundleActivityPayload[];
+  /** Commands the hub did not hand over, not even one at a time: the
+   *  backup holds their names only. Absent when nothing is missing. */
+  missing_commands?: BackupMissingCommand[] | null;
+}
+
+export interface BackupMissingCommand {
+  device_id?: number | null;
+  device_name?: string | null;
+  command_id?: number | null;
+  name?: string | null;
 }
 
 export const BACKUP_BUNDLE_SCHEMA_VERSION = 5;
@@ -717,7 +727,11 @@ export interface BackupProgressEvent {
   backup?: BackupBundlePayload | null;
   /** backup/state sends these instead of the bundle itself. */
   has_backup?: boolean | null;
-  backup_summary?: { devices: number; activities: number } | null;
+  backup_summary?: {
+    devices: number;
+    activities: number;
+    missing_commands?: BackupMissingCommand[] | null;
+  } | null;
   backup_downloaded?: boolean | null;
   backup_expired?: boolean | null;
   result?: BackupRestoreResult | null;

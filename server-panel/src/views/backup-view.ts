@@ -19,6 +19,7 @@
 import { LitElement, html, css, nothing, type PropertyValues, type TemplateResult } from "lit";
 import {
   mdiAlertCircleOutline,
+  mdiAlertOutline,
   mdiCheckCircleOutline,
   mdiCheckDecagramOutline,
   mdiChevronRight,
@@ -34,6 +35,7 @@ import {
   assertBackupBundleRestoreCompatible,
   bundleActivityOptions,
   bundleDeviceOptions,
+  missingCommandLines,
   pruneBackupBundle,
   reconcileRestoreSelection,
   renameBundleHub,
@@ -208,6 +210,12 @@ export class SbPanelBackup extends LitElement {
       .backup-downloaded-note { color: var(--sbp-ok); }
       .backup-expired-note { color: var(--sbp-warn); }
       .backup-downloaded-note .mdi, .backup-expired-note .mdi { width: 16px; height: 16px; }
+      .backup-missing-note { align-self: stretch; padding: 10px 12px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-warn) 35%, var(--sbp-line)); background: color-mix(in srgb, var(--sbp-warn) 8%, var(--sbp-panel)); text-align: start; font-size: 13px; line-height: 1.45; color: var(--sbp-text); }
+      .backup-missing-head { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+      .backup-missing-head .mdi { width: 18px; height: 18px; flex: 0 0 auto; color: var(--sbp-warn); }
+      .backup-missing-list { margin: 6px 0 0; padding-inline-start: 24px; }
+      .backup-missing-list li { overflow-wrap: anywhere; }
+      .backup-missing-retry { margin-top: 6px; color: var(--sbp-muted); }
 
       /* -- the Edit overview's hub name row and its dialog ------------------------------------------ */
       .edit-hub-name-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-line) 72%, transparent); background: color-mix(in srgb, var(--sbp-panel) 96%, black); font-size: 13px; min-width: 0; }
@@ -878,6 +886,17 @@ export class SbPanelBackup extends LitElement {
         <div class="backup-complete-icon">${icon(mdiCheckDecagramOutline)}</div>
         <div class="backup-complete-title">${S.completedTitle}</div>
         <div class="backup-complete-sub">${S.backupResultSummary(facts.activities, facts.devices)}</div>
+        ${facts.missingCommands.length
+          ? html`<div class="backup-missing-note" id="backup-missing" role="status">
+              <div class="backup-missing-head">${icon(mdiAlertOutline)}<span>${S.missingCommands(facts.missingCommands.length)}</span></div>
+              <ul class="backup-missing-list">
+                ${missingCommandLines(facts.missingCommands).map(
+                  ({ device, names }) => html`<li>${device ? html`<strong>${device}</strong>: ` : nothing}${names.join(", ")}</li>`,
+                )}
+              </ul>
+              <div class="backup-missing-retry">${S.missingCommandsRetry}</div>
+            </div>`
+          : nothing}
         ${!facts.available
           ? html`<div class="backup-expired-note" id="backup-expired">${icon(mdiClockAlertOutline)}${S.expired}</div>`
           : facts.downloaded

@@ -9,6 +9,7 @@ import type {
   BackupBundleMacroRow,
   BackupBundleMacroStep,
   BackupBundlePayload,
+  BackupMissingCommand,
   CacheHubState,
 } from "../shared/ha-context";
 import { BACKUP_BUNDLE_SCHEMA_VERSION } from "../shared/ha-context";
@@ -584,6 +585,22 @@ export function bundleActivityOptions(bundle: BackupBundlePayload | null): Backu
     .filter((option) => option.id > 0)
     .sort(compareByHubOrder)
     .map(({ id, label, meta }) => ({ id, label, meta }));
+}
+
+/** The commands a finished backup lacks, one line per device in the order
+ *  the backup lists them: the device's name and its commands' names. */
+export function missingCommandLines(
+  missing: readonly BackupMissingCommand[] | null | undefined,
+): Array<{ device: string; names: string[] }> {
+  const byDevice = new Map<string, string[]>();
+  for (const command of missing ?? []) {
+    const device = String(command.device_name || command.device_id || "").trim();
+    const name =
+      String(command.name || "").trim() ||
+      TOOLS_CARD_STRINGS.backup.unnamedCommand(Number(command.command_id || 0));
+    byDevice.set(device, [...(byDevice.get(device) ?? []), name]);
+  }
+  return [...byDevice].map(([device, names]) => ({ device, names }));
 }
 
 export function bundleDeviceOptions(bundle: BackupBundlePayload | null): BackupSelectionOption[] {

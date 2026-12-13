@@ -28,13 +28,8 @@ from .lib.protocol_const import (
     DEVICE_CLASS_RF_315,
     DEVICE_CLASS_RF_433,
 )
-from .lib.blob_decoders import (
-    format_decoded_for_display as decoded_blob_display_text,
-    is_decodable_class as is_blob_decodable_class,
-    try_decode_blob as try_decode_command_blob,
-)
-from .lib.backup_export import PAYLOAD_PROFILE_FULL
-from .lib.commands import hub_command_label, split_play_blob_tail
+from .lib.backup_export import PAYLOAD_PROFILE_FULL, normalize_dump_to_blobs
+from .lib.commands import hub_command_label
 
 
 class HubOpsMixin:
@@ -60,8 +55,21 @@ class HubOpsMixin:
         *,
         wait_timeout: float = 10.0,
     ) -> dict[str, Any] | None:
-        """Dump raw command blob pages for a device via 0x020C [dev, item]."""
+        """Dump raw command blob pages for a device via 0x020C [dev, item].
 
+        Without ``command_id`` the whole device is dumped and every command
+        the dump missed is read again on its own
+        (:meth:`X1Proxy.request_device_command_dump`, #331).
+        """
+
+        if command_id is None:
+            return await self.hass.async_add_executor_job(
+                partial(
+                    self._proxy.request_device_command_dump,
+                    device_id,
+                    timeout=wait_timeout,
+                )
+            )
         return await self.hass.async_add_executor_job(
             partial(
                 self._proxy.request_ir_command_dump,
@@ -78,92 +86,40 @@ class HubOpsMixin:
         *,
         wait_timeout: float = 10.0,
     ) -> dict[str, Any] | None:
-        """Fetch normalized command blobs suitable for ``play_ir_blob`` input."""
+        """Fetch normalized command blobs suitable for ``play_ir_blob`` input.
+
+        The library's normalizer splits each record's replay tail and
+        decodes the classes that carry structure; a record too short to
+        split comes back flagged (``complete`` False) instead of failing
+        the whole fetch (#339).
+        """
 
         result = await self.async_dump_ir_commands(
             device_id=device_id,
             command_id=command_id,
             wait_timeout=wait_timeout,
         )
-        if result is None:
+        normalized = normalize_dump_to_blobs(
+            result,
+            resolve_device_class=self._get_cached_device_class,
+            fallback_device_id=device_id,
+        )
+        if normalized is None:
             return None
 
-        commands_out: list[dict[str, Any]] = []
-        for command in result.get("commands", []):
-            blob_hex = str(command.get("ir_blob_hex") or "").strip()
-            blob_bytes = bytes.fromhex(blob_hex) if blob_hex else b""
-            blob_body = b""
-            replay_tail_checksum: int | None = None
-            blob_kind = "raw"
-            parsed_blob: str | None = None
-            decoded_block: dict[str, Any] | None = None
-
-            command_device_id = command.get("device_id")
-            normalized_device_id = int(command_device_id) if command_device_id is not None else device_id
-            cached_device_class = self._get_cached_device_class(normalized_device_id)
-
-            if blob_bytes:
-                blob_body, replay_tail_checksum = split_play_blob_tail(blob_bytes)
-                # One uniform decoder path for every class that can
-                # carry user-meaningful structure: descriptive IR
-                # payloads (P:Sony12 etc.), wifi_ip, wifi_roku,
-                # wifi_hue, wifi_sonos. Each runs a strict round-trip
-                # verifier internally; on any mismatch (including
-                # non-descriptive IR blobs that fail the magic-prefix
-                # sniff) the decoder returns None and the row falls
-                # back to the raw-hex view, exactly like a row whose
-                # class has no decoder at all.
-                if blob_body and is_blob_decodable_class(cached_device_class):
-                    candidate = try_decode_command_blob(cached_device_class, blob_body)
-                    if candidate is not None:
-                        decoded_block = candidate
-                        # Two blob_kind values are exposed:
-                        #   "descriptive" -- preserved for IR
-                        #     descriptors so the existing UI / tests
-                        #     stay valid for the historical IR case.
-                        #   "decoded"    -- used for the four
-                        #     virtual-device classes that newly gain
-                        #     structured fields.
-                        if candidate.get("class") == DEVICE_CLASS_IR:
-                            blob_kind = "descriptive"
-                        else:
-                            blob_kind = "decoded"
-                        parsed_blob = decoded_blob_display_text(candidate)
-
+        for command in normalized["commands"]:
             # The record's code type from the cached command list: an RF
             # device can hold IR commands next to its RF ones, so the
             # editor reads IR vs RF per command, not from the device.
             library_type: int | None = None
             command_meta = (
-                self._proxy.state.command_metadata.get(normalized_device_id & 0xFF) or {}
+                self._proxy.state.command_metadata.get(int(command["device_id"]) & 0xFF) or {}
             ).get(int(command.get("command_id") or 0) & 0xFF)
             if isinstance(command_meta, dict) and command_meta.get("library_type") is not None:
                 library_type = int(command_meta["library_type"]) & 0xFF
+            command["library_type"] = library_type
 
-            commands_out.append(
-                {
-                    "command_label": command.get("label"),
-                    "device_id": normalized_device_id,
-                    "command_id": command.get("command_id"),
-                    "device_class": cached_device_class,
-                    "library_type": library_type,
-                    "blob_kind": blob_kind,
-                    "command_blob": blob_body.hex(" ") if blob_body else None,
-                    "parsed_blob": parsed_blob,
-                    "decoded": decoded_block,
-                    "replay_tail_checksum": replay_tail_checksum,
-                    "command_checksum": replay_tail_checksum,
-                }
-            )
-
-        return {
-            "device_id": result.get("device_id"),
-            "requested_command_id": result.get("requested_command_id"),
-            "total_commands": result.get("total_commands"),
-            "received_command_count": result.get("received_command_count"),
-            "complete": result.get("complete"),
-            "commands": commands_out,
-        }
+        return normalized
 
     async def async_backup_device(
         self,
