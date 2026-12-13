@@ -523,6 +523,18 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             sender=self._send_cmd_frame,
         )
 
+    def _on_read_abandoned(self, kind: str, elapsed_s: float) -> None:
+        """A read was in flight when the hub connection changed; the
+        scheduler ended it at once instead of waiting out its silence
+        window on the new connection."""
+
+        self._log.info(
+            "[BURST] %s abandoned %.1fs after the request: the hub connection changed, "
+            "so nothing more can arrive for it.",
+            kind,
+            elapsed_s,
+        )
+
     def _on_read_silence_end(self, kind: str, elapsed_s: float, silent_s: float, replied: bool) -> None:
         """A read ended on the scheduler's silence window instead of on its
         own end detection. A healthy hub never gets here, so log it: it is

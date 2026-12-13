@@ -592,10 +592,15 @@ class BurstScheduler:
         # fires, so each call is evidence of a slow hub or a read whose end
         # detection missed a case.
         self.silence_listeners: list[Callable[[str, float, float, bool], None]] = []
+        # Called as (kind, elapsed_s) for a read that ended because the hub
+        # connection changed (abandon()): nothing more can arrive for it.
+        self.abandoned_listeners: list[Callable[[str, float], None]] = []
         # When the current burst started, and its ``last_ts`` before any
         # frame arrived (a later ``last_ts`` means the hub answered).
         self._started_ts = 0.0
         self._first_deadline = 0.0
+        # The read abandon() marked; the next tick ends it.
+        self._abandoned_kind: str | None = None
         # The exchange kind a nested read burst is holding the wire for.
         self._held_by: str | None = None
         # Exchanges currently waiting for the wire.
@@ -614,6 +619,35 @@ class BurstScheduler:
     def on_silence_end(self, cb: Callable[[str, float, float, bool], None]) -> None:
         self.silence_listeners.append(cb)
 
+    def on_abandoned(self, cb: Callable[[str, float], None]) -> None:
+        self.abandoned_listeners.append(cb)
+
+    def abandon(self) -> None:
+        """The hub connection changed: drop what the old connection had in flight.
+
+        No reply can come any more for the active read: it ends at the next
+        tick, reporting to the abandoned listeners instead of the silence
+        listeners, rather than holding the wire for ``response_grace`` on
+        the new connection. Requests queued for the old connection are
+        dropped, reported like any dropped read. An exchange keeps the wire
+        (its owner ends it); a read nested under one gives the wire back to
+        it. A request queued after this call is kept, so the new
+        connection's first request goes out on that tick.
+
+        Callable from any thread: the state changes under ``_lock`` here,
+        and the read's end listeners run on the tick's (frame) thread.
+        """
+
+        with self._lock:
+            dropped = [kind for (_op, _payload, _is_burst, kind) in self.queue if kind]
+            self.queue.clear()
+            if self.active and not self._is_exchange(self.kind):
+                self._abandoned_kind = self.kind
+                self.last_ts = float("-inf")
+        for kind in dropped:
+            for cb in self.dropped_listeners:
+                cb(kind)
+
     @staticmethod
     def _is_exchange(kind: str | None) -> bool:
         return kind is not None and kind.startswith("exchange:")
@@ -630,6 +664,7 @@ class BurstScheduler:
             self.last_ts = base + self.response_grace
             self._started_ts = base
             self._first_deadline = self.last_ts
+            self._abandoned_kind = None
 
     def try_claim(self, kind: str, *, now: Optional[float] = None) -> bool:
         """Start ``kind`` only if the wire is quiet, atomically: a burst
@@ -698,6 +733,7 @@ class BurstScheduler:
         sender: Callable[[int, bytes], None],
     ) -> None:
         silence: tuple[str, float, float, bool] | None = None
+        abandoned: tuple[str, float] | None = None
         with self._lock:
             # Only the exchange's own ``end_exchange`` may finish its
             # pseudo-burst; the idle tick must never drain mid-exchange.
@@ -706,9 +742,14 @@ class BurstScheduler:
             if self.active and now - self.last_ts < self.idle_s:
                 return
             if self.active:
-                # A read ending here ran out of ``response_grace``: its
-                # own end detection never fired.
-                silence = self._silence_report(now)
+                if self._abandoned_kind is not None and self._abandoned_kind == self.kind:
+                    # The hub connection changed under it (abandon()).
+                    abandoned = (self._abandoned_kind, max(0.0, now - self._started_ts))
+                else:
+                    # A read ending here ran out of ``response_grace``: its
+                    # own end detection never fired.
+                    silence = self._silence_report(now)
+                self._abandoned_kind = None
             if self._held_by is not None:
                 ended = self._resume_exchange()
             elif self.active or self.queue:
@@ -717,6 +758,9 @@ class BurstScheduler:
                 ended = None
             else:
                 return
+        if abandoned is not None:
+            for cb in self.abandoned_listeners:
+                cb(*abandoned)
         if silence is not None:
             self._notify_silence_end(*silence)
         if ended is not None:

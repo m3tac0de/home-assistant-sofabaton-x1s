@@ -12,6 +12,8 @@ Disable the hub's HA entry first (ha_entry.py disable) and re-enable it after.
   G6  after a reconnect (hub socket dropped, the hub dials back) the same
       engine is unidentified again
   G7  the gate refuses again after that reconnect, and identify_hub() succeeds
+  G9  a read in flight when the link drops does not delay identifying on
+      the next connection (it is abandoned, not left to the silence window)
   G8  the facade's connect-time sync identifies the hub before its catalog
       reads and reaches ready
 
@@ -140,6 +142,28 @@ def engine_checks(host: str, real_model: str, lines: _Lines) -> None:
         check("G7 refused again after the reconnect, then identified", queued is False and refusals == 1
               and OP_REQ_DEVICES not in sent and identified is True and proxy.hub_version == real_model,
               enqueue_returned=queued, refusal_warnings=refusals, identified=identified)
+
+        # A read in flight when the link drops (bench run x1s-2's race): drop
+        # the socket, send a devices read into the dead link, let the hub dial
+        # back. The read must end at once on the new connection instead of
+        # holding the wire for the 5 s silence window, so identifying is fast.
+        wait_for(proxy._burst.idle, 10.0)
+        mark = len(lines.records)
+        old_sock = proxy.transport._hub_sock
+        old_sock.shutdown(socket.SHUT_RDWR)
+        proxy.enqueue_cmd(OP_REQ_DEVICES, expects_burst=True, burst_kind="devices")
+        reconnected = wait_for(
+            lambda: proxy.transport._hub_sock not in (None, old_sock) and proxy.can_issue_commands(), 60.0
+        )
+        t0 = time.monotonic()
+        identified = proxy.identify_hub()
+        took = round(time.monotonic() - t0, 2)
+        recent = [r.getMessage() for r in lines.records[mark:]]
+        abandoned = [m for m in recent if "abandoned" in m and "[BURST]" in m]
+        silenced = [m for m in recent if "silence window" in m]
+        check("G9 a read in flight across a reconnect does not delay identification",
+              reconnected and identified is True and took < 2.0 and bool(abandoned) and not silenced,
+              seconds=took, abandoned=abandoned[:1], silence_window_lines=len(silenced))
     finally:
         proxy.stop()
 

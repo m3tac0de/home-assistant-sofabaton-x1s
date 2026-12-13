@@ -484,6 +484,7 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
         self._burst.on_any_burst_end(lambda _key: self.bump_cache_generation())  # W0 generation
         self._burst.on_dropped(self._on_read_dropped)
         self._burst.on_silence_end(self._on_read_silence_end)
+        self._burst.on_abandoned(self._on_read_abandoned)
         self._hub_connected: bool = False
         self._client_connected: bool = False
 
@@ -1714,8 +1715,10 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
     
     def _notify_hub_state(self, connected: bool) -> None:
         self._hub_connected = connected
-        # Every connection identifies the hub afresh (proxy_identity).
+        # Every connection identifies the hub afresh (proxy_identity) and
+        # starts on a quiet wire: a read the old link had in flight ends.
         self._reset_hub_identity()
+        self._burst.abandon()
         if not connected:
             # No ACK_READY can arrive on a dead link; don't make queued
             # commands sit out the settle timeout for nothing.

@@ -59,6 +59,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
   `input_index` is still written back unchanged, and inputs keep the
   hub's order. X1 hubs store no such number and were not affected.
+- A read in flight when the hub connection changes no longer holds the
+  wire on the new connection. It ends at once (an INFO line says it was
+  abandoned) and what was queued for the old connection is dropped. Before,
+  the new connection's first request, the banner, waited up to 5 s for the
+  silence window to end the dead read.
 
 ## 0.2.8 (2026-12-04)
 
