@@ -11,8 +11,28 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Added
+
+- `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
+  connection the engine reads the hub's banner, which names its model,
+  before it sends anything else. `identify_hub` makes up to 3 requests, one
+  at a time, each waiting 15 s, and logs one ERROR when the hub never
+  answers. The facade runs it in the connect-time sync and before every
+  hold or on-demand fetch.
+- `HubNotIdentifiedError`, a subclass of `HubNotConnectedError`: the hub is
+  connected but did not name its model on this connection. Code that
+  catches `HubNotConnectedError` keeps working.
+
 ### Changed
 
+- Nothing reaches the hub on a guessed model. Until the hub has identified
+  itself on the current connection, the engine refuses every request
+  except the banner request (one WARNING per connection), also when the
+  model was passed in, advertised over mDNS or cached from an earlier
+  session. A wrong model corrupts reads and writes, because the record
+  layouts of the X1, X1S and X2 differ. The live banner now also corrects
+  the model when it equals a cached banner. Based on an idea and a first
+  version by jhsimms.
 - A read that ends on the burst scheduler's silence window (5 s with no
   frame from the hub) instead of on its own end detection now logs one
   line at INFO, with the read, how long the hub was silent, how long since

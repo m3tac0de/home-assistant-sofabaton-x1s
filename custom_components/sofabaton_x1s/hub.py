@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from homeassistant.components.zeroconf import async_get_instance
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import (
@@ -321,8 +322,17 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
     # async helpers
     # ------------------------------------------------------------------
     async def _async_initial_sync(self) -> None:
+        # Every connection reads the model from the hub before anything else;
+        # the engine sends nothing else until it has (lib/proxy_identity.py).
+        if not await self.hass.async_add_executor_job(self._proxy.identify_hub):
+            # The engine logged why (an ERROR when the hub never answered).
+            # No catalog reads on a hub whose model is not known.
+            self._log.debug(
+                "[%s] initial_sync: hub not identified; no catalog reads", self.entry_id
+            )
+            return
         banner_info, banner_ready = await self.hass.async_add_executor_job(
-            partial(self._proxy.fetch_banner_info, force_refresh=True)
+            partial(self._proxy.fetch_banner_info, force_refresh=False)
         )
         banner_changed = await self._async_sync_authoritative_identity(
             banner_info if banner_ready else {}
@@ -400,6 +410,7 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
             # Open control panels lock while the hub works (hub_state).
             async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
         try:
+            await self._async_ensure_hub_identified()
             async with self.async_write_batch():
                 yield
         finally:
@@ -407,6 +418,29 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
             if self._hub_work == 0:
                 self._hub_idle.set()
                 async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
+
+    async def _async_ensure_hub_identified(self) -> None:
+        """Before hub work: make sure the hub named its model on this connection.
+
+        The engine sends nothing but the banner request until it has
+        (lib/proxy_identity.py). Ask once more (several attempts) before
+        refusing the work with a clear error. While the hub is not
+        controllable at all, the work's own checks report that instead.
+        """
+
+        proxy = self._proxy
+        if proxy is None or getattr(proxy, "hub_identified", False):
+            return
+        identify = getattr(proxy, "identify_hub", None)
+        if identify is None or not proxy.can_issue_commands():
+            return
+        if await self.hass.async_add_executor_job(identify):
+            return
+        raise HomeAssistantError(
+            "hub_not_identified: the hub has not identified its model on this connection, "
+            "so nothing is sent to it (a guessed model corrupts reads and writes). "
+            "Check that the hub is powered and reachable, then try again."
+        )
 
     @property
     def hub_write_active(self) -> bool:

@@ -61,6 +61,29 @@ aio = importlib.import_module(f"{_pkg.__name__}.aio")
 errors = importlib.import_module(f"{_pkg.__name__}.errors")
 devices_mod = importlib.import_module(f"{_pkg.__name__}.devices")
 x1_proxy_mod = importlib.import_module(f"{_pkg.__name__}.x1_proxy")
+identity_mod = importlib.import_module(f"{_pkg.__name__}.proxy_identity")
+
+
+@pytest.fixture(autouse=True)
+def _hub_identity_via_banner_read(monkeypatch):
+    """tests/conftest.py opens the per-connect model gate and makes
+    identify_hub report success. A test here that drives the banner itself
+    (it replaces the engine's fetch_banner_info) keeps doing so: identify_hub
+    then reads the banner the way the connect-time sync did before it
+    existed, and marks the hub identified when that lands. The gate itself is
+    covered by tests/test_hub_model_gate.py."""
+
+    def identify(self, **_kw) -> bool:
+        if self._hub_identified:
+            return True
+        if "fetch_banner_info" not in vars(self):
+            return True
+        _info, ready = self.fetch_banner_info(force_refresh=True)
+        self._hub_identified = bool(ready)
+        return self._hub_identified
+
+    monkeypatch.setattr(identity_mod.IdentityMixin, "_identity_allows", lambda self, opcode, *, where: True)
+    monkeypatch.setattr(identity_mod.IdentityMixin, "identify_hub", identify)
 
 
 class _Sock:
@@ -330,6 +353,9 @@ def test_reconnect_during_active_sync_restarts_the_sync() -> None:
     # task then died of the cancellation and nothing ever synced.
     async def main():
         engine = _engine()
+        # Drive the real banner read: each session's identify_hub then asks
+        # the hub for its banner (see _hub_identity_via_banner_read).
+        engine.fetch_banner_info = lambda **kw: x1_proxy_mod.X1Proxy.fetch_banner_info(engine, **kw)
         proxy = aio.AsyncXProxy.wrap(engine, initial_sync=True)
         _hub_link(engine, True)
         await asyncio.sleep(0.05)

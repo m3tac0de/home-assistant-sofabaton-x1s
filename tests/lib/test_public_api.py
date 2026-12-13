@@ -133,6 +133,7 @@ CURATED_EXPORTS = {
     "FetchTimeoutError",
     "HubBusyError",
     "HubNotConnectedError",
+    "HubNotIdentifiedError",
     "SnapshotIncompleteError",
     "SnapshotOutdatedError",
     "StateDocumentError",

@@ -96,6 +96,7 @@ from .proxy_activity_sync import ActivitySyncMixin
 from .proxy_ack_waiters import AckWaitersMixin
 from .proxy_catalog import CatalogMixin
 from .proxy_exchange import ExchangeMixin
+from .proxy_identity import IdentityMixin
 from .proxy_frame_decode import FrameDecodeMixin, _hexdump
 from .proxy_ir_blob import IrBlobMixin
 
@@ -261,7 +262,7 @@ def _normalize_mdns_instance(name: str) -> str:
 # ============================================================================
 # Proxy
 # ============================================================================
-class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWaitersMixin, ActivityOpsMixin, ActivitySyncMixin, CacheBackupMixin, WifiDeviceMixin, HubMqttMixin, RestoreMixin, BackupExportMixin, WriteBatchMixin, X2RemotesMixin):
+class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWaitersMixin, ActivityOpsMixin, ActivitySyncMixin, CacheBackupMixin, WifiDeviceMixin, HubMqttMixin, RestoreMixin, BackupExportMixin, WriteBatchMixin, X2RemotesMixin):
     def __init__(
         self,
         real_hub_ip: str,
@@ -425,6 +426,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         self._banner_info_lock = threading.Lock()
         self._banner_info_event = threading.Event()
         self._banner_info: dict[str, Any] = {}
+        self._init_hub_identity()
         self._idle_behavior_lock = threading.Lock()
         self._idle_behavior_events: dict[int, threading.Event] = {}
         self._idle_behavior_values: dict[int, int] = {}
@@ -752,6 +754,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         expects_burst: bool = False,
         burst_kind: str | None = None,
     ) -> bool:
+        if not self._identity_allows(opcode, where="queue"):
+            return False
         sent = self._burst.queue_or_send(
             opcode=opcode,
             payload=payload,
@@ -1049,14 +1053,12 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
                 self._banner_info = dict(parsed)
                 changed = True
 
+        # The live banner decides the model, also when it equals a banner
+        # restored from an earlier session's cache.
+        if self.hub_version != model:
+            self._log.info("[BANNER] model corrected from %s to %s", self.hub_version, model)
+            self.hub_version = model
         if changed:
-            if self.hub_version != model:
-                self._log.info(
-                    "[BANNER] model corrected from %s to %s",
-                    self.hub_version,
-                    model,
-                )
-                self.hub_version = model
             self._log.info(
                 "[BANNER] model=%s batch=%s fw=%d name=%s",
                 model,
@@ -1065,6 +1067,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
                 banner_name or "<unknown>",
             )
 
+        self._mark_hub_identified(model)
         self._banner_info_event.set()
         return parsed
 
@@ -1711,6 +1714,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
     
     def _notify_hub_state(self, connected: bool) -> None:
         self._hub_connected = connected
+        # Every connection identifies the hub afresh (proxy_identity).
+        self._reset_hub_identity()
         if not connected:
             # No ACK_READY can arrive on a dead link; don't make queued
             # commands sit out the settle timeout for nothing.
@@ -1894,6 +1899,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
             self._app_devices_deadline = None
 
     def _send_cmd_frame(self, opcode: int, payload: bytes) -> None:
+        if not self._identity_allows(opcode, where="send"):
+            return
         frame = self._build_frame(opcode, payload)
         if opcode == OP_REQ_DEVICES:
             self._begin_device_request()

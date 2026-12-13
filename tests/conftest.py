@@ -522,3 +522,29 @@ def _settle_order_unchecked(monkeypatch):
     from custom_components.sofabaton_x1s.lib.proxy_activity_ops import ActivityOpsMixin
 
     monkeypatch.setattr(ActivityOpsMixin, "_settle_order", lambda self, kind, last_ids: "kept")
+
+
+@pytest.fixture(autouse=True)
+def _hub_identity_assumed(monkeypatch):
+    """The engine sends nothing but the banner request until the hub has
+    named its model on the current connection (lib/proxy_identity.py).
+    Tests drive engines that never saw a banner, so by default the gate is
+    open and identify_hub reports success. Tests of the gate put the real
+    methods back (captured at import, before this fixture runs).
+
+    Many tests/lib modules load their own copy of the library under a
+    private package name, so every loaded copy of proxy_identity is stubbed,
+    not only the integration's."""
+
+    import sys
+
+    import custom_components.sofabaton_x1s.lib.proxy_identity  # noqa: F401  (always among them)
+
+    for name, module in list(sys.modules.items()):
+        if not name.endswith("proxy_identity"):
+            continue
+        mixin = getattr(module, "IdentityMixin", None)
+        if mixin is None:
+            continue
+        monkeypatch.setattr(mixin, "_identity_allows", lambda self, opcode, *, where: True)
+        monkeypatch.setattr(mixin, "identify_hub", lambda self, **_kw: True)

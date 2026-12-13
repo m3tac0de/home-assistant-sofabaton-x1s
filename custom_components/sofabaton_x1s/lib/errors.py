@@ -14,6 +14,7 @@ from typing import Sequence
 
 __all__ = [
     "HubNotConnectedError",
+    "HubNotIdentifiedError",
     "HubBusyError",
     "FetchTimeoutError",
     "SnapshotIncompleteError",
@@ -31,6 +32,17 @@ class HubNotConnectedError(RuntimeError):
 
     Wait for :meth:`AsyncXProxy.wait_connected` (observe mode) or
     :meth:`AsyncXProxy.wait_until_controllable` (control mode) first.
+    """
+
+
+class HubNotIdentifiedError(HubNotConnectedError):
+    """The hub is connected but has not identified its model on this connection.
+
+    The engine reads the hub's banner on every connect and sends nothing
+    else until it has: reading or writing on a guessed model corrupts both.
+    The facade asks for the banner itself before refusing, so this means the
+    hub did not answer. A subclass of :class:`HubNotConnectedError`, so
+    handlers written for that keep working.
     """
 
 

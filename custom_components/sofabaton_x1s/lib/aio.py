@@ -35,6 +35,7 @@ from .errors import (
     FetchTimeoutError,
     HubBusyError,
     HubNotConnectedError,
+    HubNotIdentifiedError,
     HubRejectedError,
     RemoteSyncInProgressError,
     IrLearnError,
@@ -570,6 +571,9 @@ class AsyncXProxy:
             "has_banner_identity",
             "fetch_banner_info",
             "get_banner_info",
+            # the per-connect model check: the initial sync and every hold or
+            # on-demand fetch run it (_ensure_hub_identified)
+            "identify_hub",
             "get_proxy_status",
             # the X2's own Matter device, after every devices read
             "refresh_matter_device",
@@ -1372,19 +1376,18 @@ class AsyncXProxy:
         """Banner, devices, activities: the minimum every session caches.
 
         Runs in order, sharing the burst bridge with concurrent reads, and
-        only counts a step as done when the reply actually landed (banner
-        ready flag; catalog getter ready flag plus the burst commit flag,
-        via ``_await_fetch``). Never raises: a failure (hub dropped
+        only counts a step as done when the reply actually landed (the
+        banner via ``identify_hub``; catalog getter ready flag plus the
+        burst commit flag, via ``_await_fetch``). Never raises: a failure (hub dropped
         mid-fetch, app attached, reply never landed) leaves
         ``catalog_ready`` False and the next link-state change tries
         again. A completion for an earlier session generation is ignored.
         """
 
         try:
-            _info, banner_ready = await self.run(
-                functools.partial(self._proxy.fetch_banner_info, force_refresh=True)
-            )
-            if not banner_ready:
+            # Every connection reads the model from the hub before anything
+            # else; the engine sends nothing else until it has (and logs why).
+            if not await self.run(self._proxy.identify_hub):
                 return
             await self._await_fetch(
                 self._proxy.get_devices, "devices",
@@ -2088,6 +2091,7 @@ class AsyncXProxy:
                 self._hub_held_by = what
                 token = _HUB_HOLDER.set(True)
                 try:
+                    await self._ensure_hub_identified(what)
                     yield
                 finally:
                     _HUB_HOLDER.reset(token)
@@ -3508,6 +3512,7 @@ class AsyncXProxy:
         connect-time initial sync share one request.
         """
 
+        await self._ensure_hub_identified(key)
         self._raise_if_cannot_fetch(key)
         await self._wait_for_free_hub(key, timeout)
 
@@ -3574,6 +3579,30 @@ class AsyncXProxy:
         pending = self._burst_waiters.get(key)
         if pending and future in pending:
             pending.remove(future)
+
+    async def _ensure_hub_identified(self, what: str) -> None:
+        """Make sure the hub named its model on this connection before ``what``.
+
+        The engine sends nothing but the banner request until the hub has
+        identified itself (proxy_identity). When it has not, ask once more
+        (a strong request: several attempts) before ``what`` reaches the
+        hub, and raise :class:`HubNotIdentifiedError` if it still does not
+        answer. While the hub is not controllable this returns quietly and
+        the caller's own check gives the typed reason.
+        """
+
+        if getattr(self._proxy, "hub_identified", False):
+            return
+        identify = getattr(self._proxy, "identify_hub", None)
+        if identify is None or not self._proxy.can_issue_commands():
+            return
+        if await self.run(identify):
+            return
+        raise HubNotIdentifiedError(
+            f"cannot run {what!r}: the hub has not identified its model on this "
+            "connection, so nothing is sent to it (a guessed model corrupts reads "
+            "and writes); check that it is powered and reachable, then retry"
+        )
 
     def _raise_if_cannot_fetch(self, what: str) -> None:
         """Raise the typed reason a hub fetch is impossible right now."""
