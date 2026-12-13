@@ -20,6 +20,7 @@ import {
   clearActivityDeviceInput,
   deviceCommandItems,
   deviceInputChoices,
+  deviceMacroKeepsTrailingWait,
   deviceMacroStepItems,
   removeActivityMacroStep,
   removeDeviceMacroStep,
@@ -515,9 +516,13 @@ export class MacroStepEditorController implements ReactiveController {
     // attached wait is editable. Input refs: editable (change input), no
     // delete. Commands: full edit + delete. Every row owns an attached wait,
     // rendered as a slim sub-row UNDER the step (matching execution order:
-    // step first, then the wait before the next step) — except the last
-    // step, whose wait is dead time: the sub-row is hidden and mutations
-    // normalize the stored value to 0.
+    // step first, then the wait before the next step). The last step's wait
+    // is dead time, so its sub-row is hidden and mutations normalize the
+    // stored value to 0. A device's power-on/off sequence is the exception:
+    // its last wait is the device's boot (or shutdown) delay before the
+    // activity carries on, so it stays visible and is kept.
+    const showWait = !isLast
+      || (editor?.scope === "device" && deviceMacroKeepsTrailingWait(editor.buttonId));
     return html`
       <div class="quick-access-sortable-item" data-step-index=${item.index}>
         <div class="quick-access-row">
@@ -562,7 +567,7 @@ export class MacroStepEditorController implements ReactiveController {
                 `}
           </div>
         </div>
-        ${isLast
+        ${!showWait
           ? nothing
           : html`
               <label class="step-wait" title=${TOOLS_CARD_STRINGS.backup.stepWaitAria}>

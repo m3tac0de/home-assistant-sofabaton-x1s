@@ -1847,7 +1847,8 @@ test.describe("control panel, views", () => {
     const steps = editor.locator("[data-step-index]");
     await expect(steps).toHaveCount(1);
     await expect(steps.nth(0).locator(".quick-access-label")).toHaveText("Power");
-    await expect(steps.nth(0).locator(".step-wait")).toHaveCount(0);
+    // A power sequence shows the delay after its last (here: only) step: the device's boot delay (#341).
+    await expect(steps.nth(0).locator(".step-wait")).toHaveCount(1);
     await editor.locator("#step-add").click();
     await expect(editor.locator("#step-dialog .dialog-title")).toHaveText("Add step");
     await editor.locator("#sb-step-command").selectOption("17");
@@ -1857,11 +1858,15 @@ test.describe("control panel, views", () => {
     await expect(steps.nth(1).locator(".quick-access-label")).toHaveText("Up");
     await expect(steps.nth(1).locator(".quick-access-meta")).toHaveText("Hold 2s");
     await expect(steps.nth(0).locator(".step-wait")).toHaveCount(1);
-    await expect(steps.nth(1).locator(".step-wait")).toHaveCount(0);
+    await expect(steps.nth(1).locator(".step-wait")).toHaveCount(1);
     // The wait after the first step snaps to the hub's half-second grid.
     await steps.nth(0).locator(".step-wait-input").fill("1.3");
     await steps.nth(0).locator(".step-wait-input").dispatchEvent("change");
     await expect(steps.nth(0).locator(".step-wait-input")).toHaveValue("1.5");
+    // The delay after the last step is kept, not reset to 0.
+    await steps.nth(1).locator(".step-wait-input").fill("5");
+    await steps.nth(1).locator(".step-wait-input").dispatchEvent("change");
+    await expect(steps.nth(1).locator(".step-wait-input")).toHaveValue("5");
     // Drag the new step above the first one by its handle (pointer events, as a finger or a mouse would).
     const fromHandle = await steps.nth(1).locator(".step-handle").boundingBox();
     const toRow = await steps.nth(0).boundingBox();
@@ -1886,6 +1891,9 @@ test.describe("control panel, views", () => {
     await expect(steps.nth(1).locator(".quick-access-meta")).toHaveText("Hold 0.5s");
     await steps.nth(1).locator(".step-delete").click();
     await expect(steps).toHaveCount(1);
+    // "Up" moved with its 5 s delay and is now the only step: the delay stays.
+    await expect(steps.nth(0).locator(".quick-access-label")).toHaveText("Up");
+    await expect(steps.nth(0).locator(".step-wait-input")).toHaveValue("5");
     await editor.locator("#step-back").click();
     await expect(editor.locator("#editor-title")).toHaveText("Living TV!");
     await expect(editor.locator('[data-sequence="198"] .selection-sub')).toHaveText("1 step");
@@ -1941,6 +1949,7 @@ test.describe("control panel, views", () => {
     await expect(editor.locator(".power-sequences")).toHaveAttribute("data-disabled", "true");
 
     // Delete the Up command: the impact list names the activity assignment it clears; the row goes on Delete.
+    // The power-on sequence is "Up" plus its kept 5 s delay: one step, as the step editor shows it.
     await commands.filter({ hasText: "Command ID 17" }).locator(".command-delete").click();
     await expect(editor.locator("#delete-dialog .dialog-title")).toHaveText('Delete command "Up"?');
     await expect(editor.locator("#delete-impact li")).toHaveText(["1 power sequence step will be cleared", "1 button assignment will be cleared"]);

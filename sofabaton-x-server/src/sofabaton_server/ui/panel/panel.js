@@ -18223,8 +18223,7 @@ function filterMacroSteps(steps, shouldRemove) {
   return result;
 }
 function countRemovedMacroSteps(steps, shouldRemove) {
-  const original = (steps ?? []).length;
-  return original - filterMacroSteps(steps, shouldRemove).length;
+  return (steps ?? []).filter((step) => !isMacroDelayStep(step) && shouldRemove(step)).length;
 }
 function clearBindingLongPress(binding) {
   const { long_press_device_id, long_press_command_id, ...rest } = binding;
@@ -18936,6 +18935,9 @@ function applyGroupWait(group, waitByte, isActivity) {
     group.trailing = [isActivity ? powerMacroDelayRow(value) : deviceMacroDelayStep(value)];
   }
 }
+function deviceMacroKeepsTrailingWait(buttonId) {
+  return INTERNAL_POWER_MACRO_BUTTON_IDS.has(Number(buttonId));
+}
 function zeroTrailingGroupWait(steps, isActivity) {
   const { prefix, groups } = groupMacroSteps(steps);
   const last = groups[groups.length - 1];
@@ -18970,11 +18972,12 @@ function updateDeviceMacro(bundle, deviceId, buttonId, transform) {
       const macros = [...device.macros ?? []];
       const index = macros.findIndex((macro) => Number(macro?.button_id || 0) === bId);
       const existing = index >= 0 ? macros[index] : null;
+      const steps = transform(existing?.steps ?? []);
       const next = {
         ...existing ?? {},
         button_id: bId,
         name: existing?.name ?? defaultMacroName(bId),
-        steps: zeroTrailingGroupWait(transform(existing?.steps ?? []), false)
+        steps: deviceMacroKeepsTrailingWait(bId) ? steps : zeroTrailingGroupWait(steps, false)
       };
       if (index >= 0) macros[index] = next;
       else macros.push(next);
@@ -26550,7 +26553,8 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   }
   _renderStepRow(item, position, count) {
     const meta = item.kind === "command" && item.hold > 0 ? S5.holdLabel(byteToSeconds(item.hold)) : "";
-    const isLast = position === count - 1;
+    const editor = this._stepEditor;
+    const showWait = position < count - 1 || editor != null && deviceMacroKeepsTrailingWait(editor.buttonId);
     const drag = this._drag;
     const dragging = drag?.from === position;
     const transform = this._dragTransform(position);
@@ -26582,7 +26586,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             <button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${S5.deleteStepAria} title=${S5.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon4(mdiTrashCanOutline)}</button>
           </div>
         </div>
-        ${isLast ? A : b2`<label class="step-wait" title=${S5.stepWaitAria}>
+        ${!showWait ? A : b2`<label class="step-wait" title=${S5.stepWaitAria}>
               <span class="step-wait-caption">${S5.stepWaitLabel}</span>
               <span class="step-wait-field">
                 <input class="step-wait-input" type="number" min="0" max="120" step="0.5" aria-label=${S5.stepWaitAria} .value=${byteToSeconds(item.wait)} @change=${(event) => this._setStepWait(item, event)} />

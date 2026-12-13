@@ -26,6 +26,20 @@ Protocol-library changes are recorded in the
   used each input's own number instead: the power-on sequence named the
   wrong input, and choosing an input could save a different one. Restores
   and syncs take the matching fix from the library (see its changelog).
+- The control panel's device editor shows and keeps the Delay after the
+  last step of a device's power-on or power-off sequence, as the SofaBaton
+  app does (issue #341). An activity plays that sequence in the middle of
+  its own start-up, so this delay holds back the activity's next step, such
+  as selecting the input, until a slow device has booted. The hub plays a
+  device's power-on sequence only when the device is off, so the delay adds
+  no wait when the device is already on. Before, the editor hid that field,
+  and any edit to the sequence reset a delay set in the app to 0. Activity
+  sequences and macros still hide the Delay after their last step, because
+  nothing follows it.
+- The control panel's delete dialogs count a step and its delay as one
+  step, as the step editor shows them. Before, deleting a command with a
+  delay after it reported two steps, for example "2 power sequence steps
+  will be cleared".
 
 ## 0.3.0 (2026-12-04)
 

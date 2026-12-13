@@ -1629,13 +1629,16 @@ function filterMacroSteps(
   return result;
 }
 
-/** Count of steps a `shouldRemove` predicate strips, including consumed delays. */
+/**
+ * Count of steps a `shouldRemove` predicate strips, as the editor shows
+ * them: a command with its attached wait is one step. The delay rows that
+ * filterMacroSteps takes along with a command are not counted on their own.
+ */
 function countRemovedMacroSteps(
   steps: BackupBundleMacroStep[] | null | undefined,
   shouldRemove: (step: BackupBundleMacroStep) => boolean,
 ): number {
-  const original = (steps ?? []).length;
-  return original - filterMacroSteps(steps, shouldRemove).length;
+  return (steps ?? []).filter((step) => !isMacroDelayStep(step) && shouldRemove(step)).length;
 }
 
 function clearBindingLongPress(binding: BackupBundleButtonBinding): BackupBundleButtonBinding {
@@ -2851,12 +2854,29 @@ function applyGroupWait(group: MacroStepGroup, waitByte: number, isActivity: boo
 }
 
 /**
- * Zero the wait attached to the LAST group. Nothing runs after the final
- * step, so its wait is dead time — the editor hides that row outright, and
- * every step mutation lands through this normalizer so the stored tail
- * converges on wait 0 (imported macros with a trailing delay self-heal on
- * their first edit). Follows applyGroupWait semantics: an existing delay
- * row is patched to 0, never deleted, and none is materialized.
+ * True when a device macro's last step keeps its wait: the device's
+ * power-on and power-off sequences (198 / 199). An activity plays such a
+ * sequence in the middle of its own, so the trailing delay holds back the
+ * activity's next step (the next device, or the input) until the device
+ * has booted (or shut down): it is not dead time. The hub plays a device's
+ * power-on sequence only when the device is off, so the delay adds no wait
+ * when the device is already on. The SofaBaton app shows a Delay on that
+ * step too. The editor renders the last wait for these sequences and their
+ * mutations skip zeroTrailingGroupWait.
+ */
+export function deviceMacroKeepsTrailingWait(buttonId: number): boolean {
+  return INTERNAL_POWER_MACRO_BUTTON_IDS.has(Number(buttonId));
+}
+
+/**
+ * Zero the wait attached to the LAST group. In activity macros (and any
+ * other device macro) nothing runs after the final step, so its wait is
+ * dead time: the editor hides that row outright, and every step mutation
+ * lands through this normalizer so the stored tail converges on wait 0
+ * (imported macros with a trailing delay self-heal on their first edit).
+ * Device power sequences are exempt (deviceMacroKeepsTrailingWait).
+ * Follows applyGroupWait semantics: an existing delay row is patched to 0,
+ * never deleted, and none is materialized.
  */
 function zeroTrailingGroupWait(
   steps: BackupBundleMacroStep[],
@@ -2907,11 +2927,12 @@ function updateDeviceMacro(
       const macros = [...(device.macros ?? [])];
       const index = macros.findIndex((macro) => Number(macro?.button_id || 0) === bId);
       const existing = index >= 0 ? macros[index] : null;
+      const steps = transform(existing?.steps ?? []);
       const next: BackupBundleMacroRow = {
         ...(existing ?? {}),
         button_id: bId,
         name: existing?.name ?? defaultMacroName(bId),
-        steps: zeroTrailingGroupWait(transform(existing?.steps ?? []), false),
+        steps: deviceMacroKeepsTrailingWait(bId) ? steps : zeroTrailingGroupWait(steps, false),
       };
       if (index >= 0) macros[index] = next;
       else macros.push(next);

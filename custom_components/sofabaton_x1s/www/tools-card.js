@@ -10216,8 +10216,9 @@ var backupTabStyles = i`
        row — same sortable item, so it drags and deletes with the step —
        and sits between the two step rows it separates, so the top-to-
        bottom read matches execution order. The tint plus the shared item
-       borders keep step + band reading as one unit. The last step never
-       renders one (its wait is dead time, normalized to 0 on edit). */
+       borders keep step + band reading as one unit. The last step only
+       renders one in a device power-on/off sequence (its boot delay);
+       elsewhere its wait is dead time, normalized to 0 on edit. */
     .step-wait {
       display: flex;
       align-items: center;
@@ -12374,8 +12375,7 @@ function filterMacroSteps(steps, shouldRemove) {
   return result;
 }
 function countRemovedMacroSteps(steps, shouldRemove) {
-  const original = (steps ?? []).length;
-  return original - filterMacroSteps(steps, shouldRemove).length;
+  return (steps ?? []).filter((step) => !isMacroDelayStep(step) && shouldRemove(step)).length;
 }
 function clearBindingLongPress(binding) {
   const { long_press_device_id, long_press_command_id, ...rest } = binding;
@@ -13087,6 +13087,9 @@ function applyGroupWait(group, waitByte, isActivity) {
     group.trailing = [isActivity ? powerMacroDelayRow(value) : deviceMacroDelayStep(value)];
   }
 }
+function deviceMacroKeepsTrailingWait(buttonId) {
+  return INTERNAL_POWER_MACRO_BUTTON_IDS.has(Number(buttonId));
+}
 function zeroTrailingGroupWait(steps, isActivity) {
   const { prefix, groups } = groupMacroSteps(steps);
   const last = groups[groups.length - 1];
@@ -13121,11 +13124,12 @@ function updateDeviceMacro(bundle, deviceId, buttonId, transform) {
       const macros = [...device.macros ?? []];
       const index = macros.findIndex((macro) => Number(macro?.button_id || 0) === bId);
       const existing = index >= 0 ? macros[index] : null;
+      const steps = transform(existing?.steps ?? []);
       const next = {
         ...existing ?? {},
         button_id: bId,
         name: existing?.name ?? defaultMacroName(bId),
-        steps: zeroTrailingGroupWait(transform(existing?.steps ?? []), false)
+        steps: deviceMacroKeepsTrailingWait(bId) ? steps : zeroTrailingGroupWait(steps, false)
       };
       if (index >= 0) macros[index] = next;
       else macros.push(next);
@@ -18049,6 +18053,7 @@ var MacroStepEditorController = class {
     const chip = isPower || isInput ? TOOLS_CARD_STRINGS.backup.requiredStepChip : TOOLS_CARD_STRINGS.backup.commandChip;
     const editor = this.editor;
     const memberDeviceId = isPower && editor?.scope === "activity" ? Number(item.deviceId ?? 0) : 0;
+    const showWait = !isLast || editor?.scope === "device" && deviceMacroKeepsTrailingWait(editor.buttonId);
     return b2`
       <div class="quick-access-sortable-item" data-step-index=${item.index}>
         <div class="quick-access-row">
@@ -18085,7 +18090,7 @@ var MacroStepEditorController = class {
                 `}
           </div>
         </div>
-        ${isLast ? A : b2`
+        ${!showWait ? A : b2`
               <label class="step-wait" title=${TOOLS_CARD_STRINGS.backup.stepWaitAria}>
                 <span class="step-wait-caption">${TOOLS_CARD_STRINGS.backup.stepWaitLabel}</span>
                 <span class="step-wait-field">

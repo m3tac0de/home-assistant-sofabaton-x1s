@@ -780,8 +780,9 @@ export const backupTabStyles = css`
        row — same sortable item, so it drags and deletes with the step —
        and sits between the two step rows it separates, so the top-to-
        bottom read matches execution order. The tint plus the shared item
-       borders keep step + band reading as one unit. The last step never
-       renders one (its wait is dead time, normalized to 0 on edit). */
+       borders keep step + band reading as one unit. The last step only
+       renders one in a device power-on/off sequence (its boot delay);
+       elsewhere its wait is dead time, normalized to 0 on edit. */
     .step-wait {
       display: flex;
       align-items: center;
