@@ -543,7 +543,12 @@ class AckWaitersMixin(_ProxyHost if TYPE_CHECKING else object):
                     self._inputs_burst_reject_pending = False
 
     def query_device_input_index(self, device_id: int, cmd_id: int, *, timeout: float = 5.0) -> int | None:
-        """Return the 1-based ordinal of cmd_id in the device's ACTIVITY_INPUTS list, or None if not found."""
+        """Return the 1-based position of cmd_id in the device's inputs list, or None if not found.
+
+        The position is what an activity's ``(device, 0xC5)`` input step
+        selects. It is not the entry's ordinal byte (X1S/X2), which the
+        vendor app keeps when other inputs are removed (issue #340).
+        """
         burst = self._read_inputs_burst(device_id, "inputs_query", timeout=timeout)
         if burst.outcome is AckOutcome.rejected:
             self._log.info(
@@ -563,10 +568,7 @@ class AckWaitersMixin(_ProxyHost if TYPE_CHECKING else object):
         record = parse_inputs_burst(list(burst.payloads), hub_version=self.hub_version)
         for index, entry in enumerate(record.entries, start=1):
             if entry.key_id == (cmd_id & 0xFF):
-                # X1S/X2 stores an explicit 1-based ordinal on each entry;
-                # X1 has no ordinal byte and we report the positional
-                # index of the entry in the list.
-                return entry.ordinal or index
+                return index
 
         self._log.warning(
             "[INPUT_QUERY] cmd_id=0x%02X not found in %d entries for dev=0x%02X",
@@ -584,7 +586,11 @@ class AckWaitersMixin(_ProxyHost if TYPE_CHECKING else object):
     ) -> list[dict[str, int]] | None:
         """Return fresh input ordering rows for ``device_id``.
 
-        Each returned row has ``command_id`` and 1-based ``input_index``.
+        Rows come in the hub's order: a row's 1-based position in the
+        list is what an activity's input step selects. Each row has
+        ``command_id`` and ``input_index``, the entry's own ordinal byte
+        (X1S/X2; the position on X1, which has none). The two can differ
+        (issue #340), so never look an input step up by ``input_index``.
 
         Returns ``None`` only when the hub does not answer at all before
         ``timeout``. When the hub *does* answer but with a non-zero
@@ -637,6 +643,10 @@ class AckWaitersMixin(_ProxyHost if TYPE_CHECKING else object):
         the device; that reads as ``None``, like a timeout. A caller that
         has to tell the two apart passes ``absent_as_empty`` and gets a
         record without entries for the known-absent page.
+
+        ``entries`` keep the hub's order; as in
+        :meth:`fetch_device_input_entries`, an entry's position is what an
+        activity selects and ``input_index`` is its opaque ordinal byte.
         """
 
         burst = self._read_inputs_burst(device_id, "inputs_record", timeout=timeout)

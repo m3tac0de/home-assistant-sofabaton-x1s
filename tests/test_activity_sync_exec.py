@@ -216,7 +216,8 @@ def test_member_replay_threads_input_cmd_id_to_add_device():
     macro["steps"].extend(
         [
             {"device_id": 3, "command_id": 0xC6, "button_code": 0, "duration": 1, "delay": 255},
-            {"device_id": 3, "command_id": 0xC5, "button_code": 0, "duration": 4, "delay": 255},
+            # position 1 in the inputs list (its input_index byte, 4, is opaque)
+            {"device_id": 3, "command_id": 0xC5, "button_code": 0, "duration": 1, "delay": 255},
         ]
     )
     proxy = FakeProxy(fresh_activity=_activity(base))

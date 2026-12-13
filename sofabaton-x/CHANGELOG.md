@@ -11,6 +11,26 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Fixed
+
+- An activity's input step selects the input at its position in the
+  device's inputs list, which is how the hub reads it. The library used
+  each entry's own number on the X1S and X2 instead (`input_index` in a
+  backup's `input_record`). The two agree until inputs are removed in the
+  app, which keeps the remaining entries' numbers (issue #340). Before,
+  on such a list:
+  - `query_device_input_index` returned the entry's number, so adding a
+    device to an activity with an input (`sync_activity`) could write a
+    different input;
+  - a restore listed the inputs sorted by those numbers and resolved the
+    activities' input steps by them, so the activities could switch to
+    other inputs after the restore;
+  - adding a new input in `sync_activity` was taken for a reorder and
+    skipped, while the sync reported success.
+
+  `input_index` is still written back unchanged, and inputs keep the
+  hub's order. X1 hubs store no such number and were not affected.
+
 ## 0.2.8 (2026-12-04)
 
 A fix release for the remote syncs that follow a write (issue #328). No

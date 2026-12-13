@@ -548,11 +548,15 @@ Observed X1 entries are fixed-size rows carrying:
 Observed X1S/X2 responses use subtype-specific page layouts. The important
 client-visible fields are:
 - slot id
-- ordinal within the activity-input list
+- a per-entry ordinal byte
 - label
 
-For X1S/X2, the ordinal is transmitted directly and should be used instead of
-deriving order by record position alone.
+The ordinal byte is not the entry's position. Activities select an input by
+its 1-based record position (the `duration` of a POWER_ON `(device, 0xC5)`
+step), on every hub version. The vendor app keeps an entry's ordinal when
+other inputs are removed, so on a trimmed list the byte and the position
+differ (issue #340). Keep the records in the order the hub sends them and
+treat the byte as opaque. See [inputs.md](inputs.md).
 
 ---
 

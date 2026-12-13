@@ -6,6 +6,15 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+### Fixed
+
+- The control panel's activity editor shows and saves the input at its
+  position in the device's inputs list, which is how the hub reads it
+  (issue #340). On an X1S or X2 whose inputs were trimmed in the app, it
+  used each input's own number instead: the power-on sequence named the
+  wrong input, and choosing an input could save a different one. Restores
+  and syncs take the matching fix from the library (see its changelog).
+
 ## 0.3.0 (2026-12-04)
 
 Changes since `sofabaton-x-server-v0.2.7`; 0.3.0b1 was a beta of this

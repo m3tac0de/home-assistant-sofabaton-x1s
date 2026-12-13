@@ -390,10 +390,11 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
         For most macro steps the byte is an opaque hold/timing value
         that round-trips byte-for-byte. The exception is
         ``(device, key_id=0xC5)`` rows in a POWER_ON macro: there the
-        byte is a 1-based ordinal into the *source* device's input
-        list at backup time. The destination hub almost certainly
-        assigned a different ordinal layout to the freshly-restored
-        device, so the byte has to be re-resolved.
+        byte is the 1-based position of the input in the *source*
+        device's input list at backup time (the list's order, never an
+        entry's ``input_index`` byte: issue #340). The restored device's
+        list can differ (a command that did not map is dropped), so the
+        byte is re-resolved.
 
         Resolution chain (only entered when the request carries
         bundle context, i.e. during a hub-bundle restore):
@@ -466,17 +467,15 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
             return raw_duration, True
 
         source_command_id: int | None = None
-        for input_row in source_inputs:
-            if not isinstance(input_row, dict):
-                continue
-            if int(input_row.get("input_index", 0)) & 0xFF == raw_duration:
-                source_command_id = int(input_row.get("command_id", 0)) & 0xFF
-                break
+        if raw_duration <= len(source_inputs):
+            input_row = source_inputs[raw_duration - 1]
+            if isinstance(input_row, dict):
+                source_command_id = int(input_row.get("command_id", 0) or 0) & 0xFF
         if not source_command_id:
             self._log.warning(
                 "[RESTORE] activity macro key=0x%02X dev=0x%02X 0xC5 step "
-                "ordinal=%d: source device has no input row with that "
-                "ordinal; preserving raw duration",
+                "ordinal=%d: source device has no input at that "
+                "position; preserving raw duration",
                 button_id,
                 src_device_id,
                 raw_duration,
@@ -715,12 +714,11 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
 
         entries: list[InputEntry] = []
         restored_inputs = 0
-        ordered_entries = sorted(
-            (item for item in entry_source if isinstance(item, dict)),
-            key=lambda item: int(
-                item.get("input_index", item.get("ordinal", 0)) or 0
-            ),
-        )
+        # The captured order IS the list: activities select an input by its
+        # position, and the per-entry ordinal byte is opaque (the vendor app
+        # keeps it when other inputs are removed, issue #340). Sorting by it
+        # would re-point every activity's input step.
+        ordered_entries = [item for item in entry_source if isinstance(item, dict)]
         for ordinal_pos, row in enumerate(ordered_entries, start=1):
             mapped_command_id = map_command_id(row.get("command_id"))
             if mapped_command_id is None:

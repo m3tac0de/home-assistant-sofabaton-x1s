@@ -542,7 +542,7 @@ def _add_member_power_steps(activity: dict, device_id: int, input_ordinal: int) 
 
 def test_member_add_carries_input_choice() -> None:
     """BUG #8: a new member's "Set input" choice (the 0xC5 power-on step's
-    duration = input ordinal) must ride the member_replay payload as the
+    duration = input position) must ride the member_replay payload as the
     input's command id — add_device_to_activity otherwise rebuilds the 0xC5
     row from scratch with duration 0 and the choice is silently lost."""
     base = base_bundle()
@@ -553,10 +553,38 @@ def test_member_add_carries_input_choice() -> None:
         ]
     }
     edited = copy.deepcopy(base)
-    _add_member_power_steps(_activity(edited), 3, input_ordinal=4)
+    _add_member_power_steps(_activity(edited), 3, input_ordinal=2)
     plan = build_activity_sync_plan(base, edited, ACTIVITY_ID)
     replay = next(s for s in plan if s.kind == "member_replay")
     assert replay.payload == {"activity_id": ACTIVITY_ID, "device_id": 3, "input_cmd_id": 54}
+
+
+def test_member_add_resolves_input_by_position_not_input_index() -> None:
+    """Issue #340: the hub selects the input at the step's position in the
+    list; an entry's input_index byte (kept by the vendor app when other
+    inputs are removed) never decides it."""
+    base = base_bundle()
+    _device(base, 3)["input_record"] = {
+        "entries": [
+            {"command_id": 34, "input_index": 5, "name": "WiiM Pro Plus"},
+            {"command_id": 36, "input_index": 7, "name": "Blu-ray"},
+            {"command_id": 38, "input_index": 9, "name": "KPN TV+ Box"},
+            {"command_id": 41, "input_index": 1, "name": "XBOX Series X"},
+            {"command_id": 42, "input_index": 13, "name": "HEOS"},
+        ]
+    }
+    for position, command_id in ((1, 34), (4, 41), (5, 42)):
+        edited = copy.deepcopy(base)
+        _add_member_power_steps(_activity(edited), 3, input_ordinal=position)
+        plan = build_activity_sync_plan(base, edited, ACTIVITY_ID)
+        replay = next(s for s in plan if s.kind == "member_replay")
+        assert replay.payload["input_cmd_id"] == command_id
+    # Past the end of the list: no input to carry.
+    edited = copy.deepcopy(base)
+    _add_member_power_steps(_activity(edited), 3, input_ordinal=7)
+    plan = build_activity_sync_plan(base, edited, ACTIVITY_ID)
+    replay = next(s for s in plan if s.kind == "member_replay")
+    assert "input_cmd_id" not in replay.payload
 
 
 def test_member_add_without_input_choice_omits_input_cmd_id() -> None:

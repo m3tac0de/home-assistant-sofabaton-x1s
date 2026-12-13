@@ -914,9 +914,10 @@ test("deviceInputChoices groups configured inputs under their hub (renamed) name
     activities: [],
   };
   const choices = deviceInputChoices(bundle, 4);
+  // The hub's order, not the entries' ordinal bytes (issue #340).
   assert.deepEqual(
     choices.inputs.map((item) => [item.commandId, item.label]),
-    [[21, "Input 1"], [22, "Turntable (Input 2)"]],
+    [[22, "Turntable (Input 2)"], [21, "Input 1"]],
   );
   assert.deepEqual(choices.others.map((item) => [item.commandId, item.label]), [[10, "Power"], [23, "Input 3"]]);
   // A device without an inputs page has no input group: every command is an "other".
@@ -951,6 +952,91 @@ test("clearActivityDeviceInput resets the input ordinal to 0", () => {
   const set = setActivityDeviceInput(powerEditorBundle(), 101, 1, 12);
   const cleared = clearActivityDeviceInput(set, 101, 1);
   assert.equal(activityMemberViews(cleared, 101).find((d) => d.deviceId === 1)!.inputOrdinal, 0);
+});
+
+// Issue #340: an X2 Marantz whose inputs page was trimmed in the vendor app.
+// The entries' ordinal bytes (input_index) are not their positions; the hub
+// resolves a 0xC5 step's duration as the 1-based position in this list.
+function trimmedInputsBundle(inputDuration: number) {
+  return {
+    kind: "hub_bundle",
+    schema_version: 5,
+    hub: { version: "X2" },
+    devices: [{
+      device: { device_id: 1, name: "Marantz AV 20" },
+      commands: [
+        { command_id: 34, name: "Input aux1" },
+        { command_id: 36, name: "Input blu-ray" },
+        { command_id: 38, name: "Input cbl/sat" },
+        { command_id: 41, name: "Input game" },
+        { command_id: 42, name: "Input heos" },
+        { command_id: 44, name: "Input media player" },
+        { command_id: 53, name: "Input tv audio" },
+        { command_id: 60, name: "Input phono" },
+      ],
+      input_record: { entries: [
+        { command_id: 34, input_index: 5, name: "WiiM Pro Plus" },
+        { command_id: 36, input_index: 7, name: "Blu-ray" },
+        { command_id: 38, input_index: 9, name: "KPN TV+ Box" },
+        { command_id: 41, input_index: 1, name: "XBOX Series X" },
+        { command_id: 42, input_index: 13, name: "HEOS" },
+        { command_id: 44, input_index: 15, name: "Google TV" },
+        { command_id: 53, input_index: 24, name: "HDMI eARC" },
+      ] },
+    }],
+    activities: [{
+      device: { device_id: 104, name: "WiiM Pro Plus", entity_type: "activity" },
+      referenced_source_device_ids: [1],
+      favorite_slots: [],
+      button_bindings: [],
+      macros: [
+        { button_id: 198, name: "POWER_ON", steps: [
+          { device_id: 1, command_id: 198, button_code: 0, duration: 1, delay: 255 },
+          { device_id: 1, command_id: 197, button_code: 0, duration: inputDuration, delay: 255 },
+        ] },
+        { button_id: 199, name: "POWER_OFF", steps: [
+          { device_id: 1, command_id: 199, button_code: 0, duration: 1, delay: 255 },
+        ] },
+      ],
+    }],
+  };
+}
+
+function marantzInputStep(bundle: { activities?: Array<{ macros?: Array<{ button_id?: number | null; steps?: Array<{ command_id?: number | null; duration?: number | null }> | null }> | null }> | null }) {
+  return bundle.activities![0].macros!
+    .find((macro) => macro.button_id === 198)!.steps!
+    .find((step) => step.command_id === 197)!;
+}
+
+test("an input step resolves by position in the inputs list, not by input_index (#340)", () => {
+  // duration 5 is the 5th entry (HEOS), not the entry whose byte is 5 (WiiM).
+  const heos = activityMemberViews(trimmedInputsBundle(5), 104)[0];
+  assert.deepEqual([heos.inputCommandId, heos.inputCommandName], [42, "HEOS"]);
+  const wiim = activityMemberViews(trimmedInputsBundle(1), 104)[0];
+  assert.deepEqual([wiim.inputCommandId, wiim.inputCommandName], [34, "WiiM Pro Plus"]);
+  const step = activityMacroStepItems(trimmedInputsBundle(4), 104, 198).find((item) => item.kind === "input")!;
+  assert.equal(step.commandId, 41);
+  assert.equal(step.label, "Input · Marantz AV 20: XBOX Series X");
+  // The dialog lists the inputs in the hub's order.
+  assert.deepEqual(
+    deviceInputChoices(trimmedInputsBundle(1), 1).inputs.map((item) => item.commandId),
+    [34, 36, 38, 41, 42, 44, 53],
+  );
+});
+
+test("setActivityDeviceInput writes the input's position, not its input_index (#340)", () => {
+  const wiim = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 34);
+  assert.equal(marantzInputStep(wiim).duration, 1);
+  assert.equal(wiim.devices![0].input_record!.entries!.length, 7);
+  const heos = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 42);
+  assert.equal(marantzInputStep(heos).duration, 5);
+  // A command that is not an input yet is appended: position 8, and an
+  // ordinal byte above every byte on the page.
+  const phono = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 60);
+  assert.equal(marantzInputStep(phono).duration, 8);
+  const appended = phono.devices![0].input_record!.entries!.at(-1)!;
+  assert.deepEqual([appended.command_id, appended.input_index], [60, 25]);
+  assert.equal(activityMemberViews(phono, 104)[0].inputCommandId, 60);
 });
 
 function deviceMacroBundle() {

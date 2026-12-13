@@ -37,8 +37,8 @@ class InputEntryLayout(Enum):
     key id followed by a 6-byte fid and a 20-byte ASCII label slot.
 
     ``WIDE_UTF16BE`` is the 48-byte stride seen on X1S/X2 hubs: a
-    1-byte key id, a 6-byte fid, a 1-byte ordinal and a 40-byte
-    UTF-16BE label slot.
+    1-byte key id, a 6-byte fid, a 1-byte ordinal (opaque, not the
+    entry's position) and a 40-byte UTF-16BE label slot.
     """
 
     NARROW_ASCII = "narrow_ascii"

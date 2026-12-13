@@ -2397,7 +2397,7 @@ export interface BackupActivityMemberView {
   deviceName: string;
   /** Device has a 0xC6 power-on ref step. Missing rows are repaired. */
   powersOn: boolean;
-  /** 1-based ordinal from the device's 0xC5 input step; 0 = unset. */
+  /** 1-based input position from the device's 0xC5 input step; 0 = unset. */
   inputOrdinal: number;
   inputCommandId: number | null;
   inputCommandName: string | null;
@@ -2562,11 +2562,19 @@ function findDevice(bundle: BackupBundlePayload | null, deviceId: number): Backu
   return (bundle?.devices ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(deviceId));
 }
 
-function inputEntryOrdinal(entry: BackupBundleInputEntry): number {
+// The entry's own ordinal byte (X1S/X2). Opaque: the vendor app keeps it
+// when other inputs are removed, so it is NOT the entry's position and an
+// input step never resolves against it (issue #340). Only used to give an
+// appended entry a byte no other entry has.
+function inputEntryByte(entry: BackupBundleInputEntry): number {
   return Number(entry?.input_index ?? entry?.ordinal ?? 0);
 }
 
-/** A device's configured inputs (TV inputs etc.), sorted by ordinal. */
+/**
+ * A device's configured inputs (TV inputs etc.) in the hub's order.
+ * `ordinal` is the input's 1-based position in that list, which is what
+ * an activity's 0xC5 input step selects.
+ */
 export function deviceInputEntries(
   bundle: BackupBundlePayload | null,
   deviceId: number,
@@ -2574,13 +2582,12 @@ export function deviceInputEntries(
   const device = findDevice(bundle, deviceId);
   const entries = device?.input_record?.entries ?? [];
   return entries
-    .map((entry) => ({
+    .map((entry, index) => ({
       commandId: Number(entry?.command_id || 0),
-      ordinal: inputEntryOrdinal(entry),
+      ordinal: index + 1,
       name: String(entry?.name || entry?.label || "").trim(),
     }))
-    .filter((entry) => entry.commandId > 0)
-    .sort((left, right) => left.ordinal - right.ordinal);
+    .filter((entry) => entry.commandId > 0);
 }
 
 /**
@@ -2614,9 +2621,10 @@ export function deviceInputChoices(
 
 /**
  * Ensure `commandId` exists as an input on the device, returning the new
- * bundle and the input's 1-based ordinal. Reuse-or-append: an existing
- * input for that command keeps its ordinal; otherwise a fresh entry is
- * appended (ordinal = max + 1) with the synthetic fid.
+ * bundle and the input's 1-based position (what the 0xC5 step selects).
+ * Reuse-or-append: an existing input for that command keeps its position;
+ * otherwise a fresh entry is appended at the end with the synthetic fid
+ * and an ordinal byte one above the highest on the page.
  */
 function ensureDeviceInput(
   bundle: BackupBundlePayload,
@@ -2627,15 +2635,15 @@ function ensureDeviceInput(
   const cId = Number(commandId);
   const device = findDevice(bundle, dId);
   const existingEntries = device?.input_record?.entries ?? [];
-  const reused = existingEntries.find((entry) => Number(entry?.command_id || 0) === cId);
-  if (reused) {
-    return { bundle, ordinal: inputEntryOrdinal(reused) };
+  const reusedIndex = existingEntries.findIndex((entry) => Number(entry?.command_id || 0) === cId);
+  if (reusedIndex >= 0) {
+    return { bundle, ordinal: reusedIndex + 1 };
   }
-  const nextOrdinal = existingEntries.reduce((max, entry) => Math.max(max, inputEntryOrdinal(entry)), 0) + 1;
+  const nextByte = existingEntries.reduce((max, entry) => Math.max(max, inputEntryByte(entry)), 0) + 1;
   const newEntry: BackupBundleInputEntry = {
     command_id: cId,
     fid: synthesizeCommandCode(cId),
-    input_index: nextOrdinal,
+    input_index: nextByte,
     name: commandLabelFor(bundle, dId, cId) || TOOLS_CARD_STRINGS.common.inputFallback(cId),
   };
   const nextBundle: BackupBundlePayload = {
@@ -2647,7 +2655,7 @@ function ensureDeviceInput(
       return { ...entry, input_record: record };
     }),
   };
-  return { bundle: nextBundle, ordinal: nextOrdinal };
+  return { bundle: nextBundle, ordinal: existingEntries.length + 1 };
 }
 
 /**

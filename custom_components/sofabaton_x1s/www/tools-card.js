@@ -12913,17 +12913,17 @@ function synthesizeCommandCode(commandId) {
 function findDevice(bundle, deviceId) {
   return (bundle?.devices ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(deviceId));
 }
-function inputEntryOrdinal(entry) {
+function inputEntryByte(entry) {
   return Number(entry?.input_index ?? entry?.ordinal ?? 0);
 }
 function deviceInputEntries(bundle, deviceId) {
   const device = findDevice(bundle, deviceId);
   const entries = device?.input_record?.entries ?? [];
-  return entries.map((entry) => ({
+  return entries.map((entry, index) => ({
     commandId: Number(entry?.command_id || 0),
-    ordinal: inputEntryOrdinal(entry),
+    ordinal: index + 1,
     name: String(entry?.name || entry?.label || "").trim()
-  })).filter((entry) => entry.commandId > 0).sort((left, right) => left.ordinal - right.ordinal);
+  })).filter((entry) => entry.commandId > 0);
 }
 function deviceInputChoices(bundle, deviceId) {
   const commands = deviceCommandItems(bundle, deviceId);
@@ -12945,15 +12945,15 @@ function ensureDeviceInput(bundle, deviceId, commandId) {
   const cId = Number(commandId);
   const device = findDevice(bundle, dId);
   const existingEntries = device?.input_record?.entries ?? [];
-  const reused = existingEntries.find((entry) => Number(entry?.command_id || 0) === cId);
-  if (reused) {
-    return { bundle, ordinal: inputEntryOrdinal(reused) };
+  const reusedIndex = existingEntries.findIndex((entry) => Number(entry?.command_id || 0) === cId);
+  if (reusedIndex >= 0) {
+    return { bundle, ordinal: reusedIndex + 1 };
   }
-  const nextOrdinal = existingEntries.reduce((max, entry) => Math.max(max, inputEntryOrdinal(entry)), 0) + 1;
+  const nextByte = existingEntries.reduce((max, entry) => Math.max(max, inputEntryByte(entry)), 0) + 1;
   const newEntry = {
     command_id: cId,
     fid: synthesizeCommandCode(cId),
-    input_index: nextOrdinal,
+    input_index: nextByte,
     name: commandLabelFor(bundle, dId, cId) || TOOLS_CARD_STRINGS.common.inputFallback(cId)
   };
   const nextBundle = {
@@ -12965,7 +12965,7 @@ function ensureDeviceInput(bundle, deviceId, commandId) {
       return { ...entry, input_record: record };
     })
   };
-  return { bundle: nextBundle, ordinal: nextOrdinal };
+  return { bundle: nextBundle, ordinal: existingEntries.length + 1 };
 }
 function setActivityPowerInputOrdinal(activity, deviceId, ordinal) {
   const dId = Number(deviceId);

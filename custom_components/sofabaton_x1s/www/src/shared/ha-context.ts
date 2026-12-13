@@ -581,8 +581,9 @@ export interface BackupBundleDevicePayload {
   // The device's own macros (incl. its power-on/off at button 198/199).
   // Steps carry no device_id — they play this device's own commands.
   macros?: BackupBundleMacroRow[] | null;
-  // The device's input list (TV inputs etc.). Activity power-on macros
-  // reference these by 1-based ordinal (input_index) via a 0xC5 step.
+  // The device's input list (TV inputs etc.), in the hub's order. Activity
+  // power-on macros select an input by its 1-based position in `entries`
+  // via a 0xC5 step (never by input_index).
   input_record?: BackupBundleInputRecord | null;
 }
 
@@ -590,7 +591,8 @@ export interface BackupBundleInputEntry {
   command_id?: number | null;
   // Synthetic command code; restore falls back to 0x4E20 + command_id.
   fid?: number | null;
-  // 1-based ordinal an activity power-on 0xC5 step points at.
+  // The entry's own ordinal byte (X1S/X2). Opaque: NOT its position (the
+  // vendor app keeps it when other inputs are removed); round-trips only.
   input_index?: number | null;
   ordinal?: number | null;
   name?: string | null;

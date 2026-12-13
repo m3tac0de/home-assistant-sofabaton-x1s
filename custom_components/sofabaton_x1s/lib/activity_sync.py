@@ -970,8 +970,9 @@ def _member_input_cmd_id(
     """Resolve the input the editor chose for a *new* member (BUG #8).
 
     The "Set input" dialog stores the choice as the ``duration`` byte of the
-    member's ``(device, 0xC5)`` step in the power-on macro — a 1-based ordinal
-    into the device's ``input_record``. The ``member_replay`` executor
+    member's ``(device, 0xC5)`` step in the power-on macro — the 1-based
+    position of the input in the device's ``input_record`` entries (never
+    the entry's ``input_index`` byte, issue #340). The ``member_replay`` executor
     (``add_device_to_activity``) rebuilds that 0xC5 row from scratch, so the
     ordinal must ride the step as the input's *command id* (the executor
     re-resolves it against the live hub) or the choice is silently written
@@ -992,11 +993,14 @@ def _member_input_cmd_id(
         break
     if ordinal <= 0:
         return None
-    for entry in _input_entries(device) or []:
-        if isinstance(entry, Mapping) and _int(entry.get("input_index")) == ordinal:
-            command_id = _int(entry.get("command_id"))
-            return command_id if command_id > 0 else None
-    return None
+    entries = _input_entries(device)
+    if not isinstance(entries, list) or ordinal > len(entries):
+        return None
+    entry = entries[ordinal - 1]
+    if not isinstance(entry, Mapping):
+        return None
+    command_id = _int(entry.get("command_id"))
+    return command_id if command_id > 0 else None
 
 
 def _assert_no_new_hub_owned_refs(

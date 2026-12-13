@@ -40,8 +40,9 @@ Layout (described in our own field names)::
       X1S/X2 stride 48:
         [0]       key_id
         [1..6]    fid
-        [7]       ordinal           (1-based position, redundant with
-                                     entry index but emitted on the wire)
+        [7]       ordinal           (a per-entry number the vendor app
+                                     assigns; NOT the entry's position,
+                                     see below)
         [8..47]   label             (40 bytes, UTF-16BE, null-padded)
 
     trailing region (107 bytes total)
@@ -53,6 +54,14 @@ Layout (described in our own field names)::
       1 state byte
 
     body checksum (1 byte, == sum(body[:-1]) & 0xFF)
+
+Activities select an input by its 1-based *position* in the entry
+list (the ``duration`` of a POWER_ON ``(device, 0xC5)`` step), never by
+the ordinal byte. The two agree on a list nobody edited, but the vendor
+app keeps an entry's ordinal when other inputs are removed, so on a
+trimmed list they differ (issue #340: ordinals 5, 7, 9, 1, 13, 15, 24
+for entries 1-7 on an X2). Treat the byte as opaque: write it back as
+read, and never sort the entries by it.
 
 The total page is therefore ``3 + 8 + entry_count*stride + 107 + 1``
 bytes. Bodies that exceed the per-page chunk limit are split by the
@@ -101,11 +110,11 @@ INPUTS_OUTER_WRAPPER_LEN: Final[int] = 3
 class InputEntry:
     """One row in the inputs entry region.
 
-    ``ordinal`` is the 1-based position of this entry within the list.
-    It is redundant with the entry's index on X1 (where it is omitted
-    from the wire layout), but the X1S/X2 stride dedicates a byte to
-    it. The dataclass carries it on both lines so a round-trip stays
-    lossless.
+    ``ordinal`` is the X1S/X2 per-entry number (byte [7]); X1 has no
+    such byte and parses it as 0. It is not the entry's position: the
+    position is the entry's index in the list, and that is what an
+    activity's input step selects. The dataclass carries the byte so a
+    round-trip stays lossless.
     """
 
     key_id: int
@@ -209,7 +218,7 @@ def _encode_entry(entry: InputEntry, *, layout: InputEntryLayout, stride: int) -
         label_slot = _encode_label(entry.label, slot_len=20, encoding="ascii")
         row = head + label_slot
     else:
-        # X1S/X2: 48-byte stride; explicit 1-byte ordinal; 40-byte
+        # X1S/X2: 48-byte stride; 1-byte per-entry ordinal; 40-byte
         # UTF-16BE label slot.
         label_slot = _encode_label(entry.label, slot_len=40, encoding="utf-16-be")
         row = head + bytes([entry.ordinal & 0xFF]) + label_slot

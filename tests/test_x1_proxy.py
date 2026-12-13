@@ -5558,8 +5558,10 @@ def test_fetch_device_input_entries_returns_x1_rows(monkeypatch) -> None:
     ]
 
 
-def test_query_device_input_index_x1s_returns_embedded_ordinal(monkeypatch) -> None:
-    """On X1S, the ordinal is read from chunk[7] rather than computed by list position."""
+def test_query_device_input_index_x1s_returns_position_not_ordinal_byte(monkeypatch) -> None:
+    """Issue #340: an activity's 0xC5 step selects the input at its position in
+    the list. The entry's ordinal byte (chunk[7]) is opaque: the vendor app
+    keeps it when other inputs are removed, so it can differ from the position."""
     proxy = X1Proxy(
         "127.0.0.1",
         proxy_enabled=False,
@@ -5568,13 +5570,13 @@ def test_query_device_input_index_x1s_returns_embedded_ordinal(monkeypatch) -> N
         hub_version=HUB_VERSION_X1S,
     )
 
-    # Device 9 has inputs TEST 3 (cmd=3, ord=1), TEST 4 (cmd=4, ord=2), TEST 5 (cmd=5, ord=3)
+    # Device 9: TEST 3 (cmd=3, byte 5), TEST 4 (cmd=4, byte 1), TEST 5 (cmd=5, byte 9)
     header = _make_x1s_input_page1_header(device_id=0x09, num_inputs=3)
     page1 = (
         header
-        + _make_x1s_input_entry(3, 1, "TEST 3")
-        + _make_x1s_input_entry(4, 2, "TEST 4")
-        + _make_x1s_input_entry(5, 3, "TEST 5")
+        + _make_x1s_input_entry(3, 5, "TEST 3")
+        + _make_x1s_input_entry(4, 1, "TEST 4")
+        + _make_x1s_input_entry(5, 9, "TEST 5")
         + bytes(250 - 11 - 3 * 48)
     )
 
@@ -5586,12 +5588,13 @@ def test_query_device_input_index_x1s_returns_embedded_ordinal(monkeypatch) -> N
 
     monkeypatch.setattr(proxy, "wait_for_activity_inputs_burst", _fake_burst)
 
-    # cmd_id=4 (TEST 4) should return ordinal=2
+    # cmd_id=4 (TEST 4) is the 2nd entry: position 2, not its byte (1)
     result = proxy.query_device_input_index(0x09, 4)
     assert result == 2
+    assert proxy.query_device_input_index(0x09, 5) == 3
 
     from custom_components.sofabaton_x1s.lib.protocol_const import OP_REQ_ACTIVITY_INPUTS
-    assert sent == [(OP_REQ_ACTIVITY_INPUTS, bytes([0x09]))]
+    assert sent[0] == (OP_REQ_ACTIVITY_INPUTS, bytes([0x09]))
 
 
 def test_query_device_input_index_trusts_x1_hub_version_over_shape_sniffer(monkeypatch) -> None:
@@ -5690,6 +5693,39 @@ def test_fetch_device_input_entries_returns_x1s_rows(monkeypatch) -> None:
     assert proxy.fetch_device_input_entries(0x09) == [
         {"command_id": 3, "input_index": 1},
         {"command_id": 4, "input_index": 2},
+    ]
+
+
+def test_fetch_device_input_entries_keeps_hub_order_and_raw_ordinal_bytes(monkeypatch) -> None:
+    """Issue #340: rows come in the hub's order (the position an activity
+    selects) and carry each entry's own ordinal byte untouched, so a write
+    back reproduces the page."""
+    proxy = X1Proxy(
+        "127.0.0.1",
+        proxy_enabled=False,
+        diag_dump=False,
+        diag_parse=False,
+        hub_version=HUB_VERSION_X2,
+    )
+
+    payload = (
+        _make_x1s_input_page1_header(device_id=0x01, num_inputs=3)
+        + _make_x1s_input_entry(34, 5, "WiiM Pro Plus")
+        + _make_x1s_input_entry(41, 1, "XBOX Series X")
+        + _make_x1s_input_entry(42, 13, "HEOS")
+    )
+
+    monkeypatch.setattr(proxy, "_send_cmd_frame", lambda opcode, data: None)
+
+    def _fake_burst(timeout=5.0):
+        return InputsBurstResult(outcome=AckOutcome.acked, payloads=(payload,))
+
+    monkeypatch.setattr(proxy, "wait_for_activity_inputs_burst", _fake_burst)
+
+    assert proxy.fetch_device_input_entries(0x01) == [
+        {"command_id": 34, "input_index": 5},
+        {"command_id": 41, "input_index": 1},
+        {"command_id": 42, "input_index": 13},
     ]
 
 
