@@ -66,7 +66,8 @@ class SofabatonRemote(RemoteEntity):
 
     @property
     def available(self) -> bool:
-        return self._hub.hub_connected and not self._hub.client_connected
+        # Connected, not held by the app, and identified on this connection.
+        return self._hub.controls_available
 
     @property
     def is_on(self) -> bool:

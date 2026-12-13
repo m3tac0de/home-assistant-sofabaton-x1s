@@ -43,6 +43,7 @@ class IdentityMixin(_ProxyHost if TYPE_CHECKING else object):
         self._hub_identified_event = threading.Event()
         self._identify_lock = threading.Lock()
         self._identity_refusal_logged = False
+        self._identify_failure_logged = False
 
     @property
     def hub_identified(self) -> bool:
@@ -56,6 +57,7 @@ class IdentityMixin(_ProxyHost if TYPE_CHECKING else object):
         self._hub_identified = False
         self._hub_identified_event.clear()
         self._identity_refusal_logged = False
+        self._identify_failure_logged = False
 
     def _mark_hub_identified(self, model: str) -> None:
         """A banner naming ``model`` arrived on the current connection."""
@@ -104,14 +106,20 @@ class IdentityMixin(_ProxyHost if TYPE_CHECKING else object):
         requests, one at a time, each waiting ``attempt_timeout_s`` for the
         banner, with ``backoff_s`` between them. When the hub never answers it
         logs one ERROR and returns False; the gate then keeps every other
-        frame back until a later call or a reconnect succeeds. Returns at once
-        when the hub is already identified, and returns False without sending
-        while the hub is not connected or the Sofabaton app holds it.
+        frame back until a later call or a reconnect succeeds. The ERROR and
+        the per-attempt warnings are logged once per connection: a caller
+        that keeps asking a silent hub logs its later rounds at DEBUG.
+        Returns at once when the hub is already identified, and returns False
+        without sending while the hub is not connected or the Sofabaton app
+        holds it.
         """
 
         with self._identify_lock:
             if self._hub_identified:
                 return True
+            # An earlier round on this connection already reported the silence.
+            quiet = self._identify_failure_logged
+            report = self._log.debug if quiet else self._log.warning
             total = max(1, int(attempts))
             for attempt in range(1, total + 1):
                 if not self.can_issue_commands():
@@ -122,14 +130,14 @@ class IdentityMixin(_ProxyHost if TYPE_CHECKING else object):
                     )
                     return self._hub_identified
                 if attempt == 1:
-                    self._log.info("[IDENTIFY] asking the hub for its model")
+                    (self._log.debug if quiet else self._log.info)("[IDENTIFY] asking the hub for its model")
                 self.request_banner_info()
                 if self._hub_identified_event.wait(max(0.0, float(attempt_timeout_s))):
                     if attempt > 1:
                         self._log.info("[IDENTIFY] the hub answered on attempt %d of %d", attempt, total)
                     return True
                 if attempt < total:
-                    self._log.warning(
+                    report(
                         "[IDENTIFY] no banner from the hub within %gs (attempt %d of %d); "
                         "asking again in %gs",
                         attempt_timeout_s,
@@ -139,11 +147,19 @@ class IdentityMixin(_ProxyHost if TYPE_CHECKING else object):
                     )
                     if self._hub_identified_event.wait(max(0.0, float(backoff_s))):
                         return True
+            if quiet:
+                self._log.debug(
+                    "[IDENTIFY] still no banner from the hub after %d more attempts of %gs each",
+                    total,
+                    attempt_timeout_s,
+                )
+                return False
+            self._identify_failure_logged = True
             self._log.error(
                 "[IDENTIFY] the hub did not identify its model after %d attempts of %gs each. "
                 "Nothing else is sent to it until it does, because reading or writing on a "
-                "guessed model corrupts both. Check that the hub is powered and reachable; "
-                "the next connect or the next action tries again.",
+                "guessed model corrupts both. Check that the hub is powered and reachable. "
+                "Further attempts on this connection log at DEBUG.",
                 total,
                 attempt_timeout_s,
             )

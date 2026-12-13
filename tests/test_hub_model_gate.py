@@ -18,6 +18,8 @@ from homeassistant.exceptions import HomeAssistantError
 
 from tests.hub_fakes import FakeHass
 
+from custom_components.sofabaton_x1s import hub as hub_module
+from custom_components.sofabaton_x1s.const import signal_hub
 from custom_components.sofabaton_x1s.hub import SofabatonHub
 from custom_components.sofabaton_x1s.lib import aio
 from custom_components.sofabaton_x1s.lib.errors import HubNotConnectedError, HubNotIdentifiedError
@@ -180,6 +182,24 @@ def test_identify_hub_gives_up_with_one_error_and_the_gate_stays_shut(real_gate,
     assert sent == []
 
 
+def test_identify_hub_reports_a_silent_hub_once_per_connection(real_gate, caplog) -> None:
+    proxy = _proxy()
+    proxy.request_banner_info = lambda: True
+    caplog.set_level(logging.DEBUG)
+
+    assert proxy.identify_hub(attempts=2, attempt_timeout_s=0.01, backoff_s=0.0) is False
+    assert proxy.identify_hub(attempts=2, attempt_timeout_s=0.01, backoff_s=0.0) is False  # asked again
+
+    assert len(_identify_messages(caplog, logging.ERROR)) == 1
+    assert len(_identify_messages(caplog, logging.WARNING)) == 1  # "attempt 1 of 2", first round only
+    assert any("still no banner" in m for m in _identify_messages(caplog, logging.DEBUG))
+
+    caplog.clear()
+    proxy._notify_hub_state(True)  # a new connection reports it again
+    assert proxy.identify_hub(attempts=1, attempt_timeout_s=0.01) is False
+    assert len(_identify_messages(caplog, logging.ERROR)) == 1
+
+
 def test_identify_hub_sends_nothing_while_the_hub_cannot_be_asked(real_gate) -> None:
     proxy = _proxy()
     proxy.can_issue_commands = lambda: False  # not connected, or the app holds the hub
@@ -258,7 +278,26 @@ def test_the_facade_initial_sync_reads_no_catalog_from_an_unidentified_hub() -> 
 
 
 def _hub(loop) -> SofabatonHub:
-    return SofabatonHub(FakeHass(loop), "entry-1", "hub", "127.0.0.1", 1234, {}, 9999, 10000, True, False)
+    hub = SofabatonHub(FakeHass(loop), "entry-1", "hub", "127.0.0.1", 1234, {}, 9999, 10000, True, False)
+    # Building the hub delivers the engine's initial hub and app notices;
+    # let them land first (nothing to do then: the hub is not connected).
+    for _ in range(3):
+        loop.run_until_complete(asyncio.sleep(0))
+    hub._identify_retry_s = 0.01
+    return hub
+
+
+def _answers(monkeypatch, hub: SofabatonHub, *answers: bool) -> list[int]:
+    """The hub answers identify_hub with ``answers`` in turn (the last repeats)."""
+
+    asked: list[int] = []
+
+    def identify() -> bool:
+        asked.append(1)
+        return answers[min(len(asked), len(answers)) - 1]
+
+    monkeypatch.setattr(hub._proxy, "identify_hub", identify)
+    return asked
 
 
 def test_ha_hub_work_is_refused_when_the_hub_never_identifies(monkeypatch) -> None:
@@ -301,35 +340,136 @@ def test_ha_identifies_the_hub_when_the_app_lets_go(monkeypatch) -> None:
     loop = asyncio.new_event_loop()
     try:
         hub = _hub(loop)
-        # Building the hub delivers the engine's initial "no app" notice; let
-        # it run first (nothing to do then: no activity, hub not connected).
-        for _ in range(3):
-            loop.run_until_complete(asyncio.sleep(0))
         hub.current_activity = 101
-        answers = [False, True]
-        asked: list[int] = []
+        asked = _answers(monkeypatch, hub, False, True)
         primed: list[int] = []
-
-        def identify() -> bool:
-            asked.append(1)
-            return answers[len(asked) - 1]
 
         async def prime(act_id: int) -> None:
             primed.append(act_id)
 
         monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: True)
-        monkeypatch.setattr(hub._proxy, "identify_hub", identify)
         monkeypatch.setattr(hub, "_async_prime_buttons_for", prime)
 
-        loop.run_until_complete(hub._async_after_app_left())  # the hub does not answer
-        assert asked == [1] and primed == []
-
-        loop.run_until_complete(hub._async_after_app_left())  # now it does
+        # Silent at first: asked again while connected, then the buttons.
+        loop.run_until_complete(hub._async_after_app_left())
         assert asked == [1, 1] and primed == [101]
 
         monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: False)
         loop.run_until_complete(hub._async_after_app_left())  # not controllable: no question
         assert asked == [1, 1]
+    finally:
+        loop.close()
+
+
+def test_ha_initial_sync_asks_again_until_the_hub_answers(monkeypatch) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: True)
+        asked = _answers(monkeypatch, hub, False, False, True)
+        reads: list[str] = []
+        monkeypatch.setattr(hub._proxy, "fetch_banner_info", lambda **_kw: ({}, False))
+        monkeypatch.setattr(hub._proxy, "get_devices", lambda **_kw: reads.append("devices") or ({}, False))
+        monkeypatch.setattr(hub._proxy, "get_activities", lambda **_kw: reads.append("activities") or ({}, False))
+        monkeypatch.setattr(hub, "_async_sync_authoritative_identity", AsyncMock(return_value=False))
+        monkeypatch.setattr(hub, "_async_persist_cache_if_enabled", AsyncMock())
+        signals: list[str] = []
+        monkeypatch.setattr(hub_module, "async_dispatcher_send", lambda _hass, sig, *_a: signals.append(sig))
+
+        loop.run_until_complete(hub._async_initial_sync())
+
+        assert len(asked) == 3
+        assert reads == ["devices", "activities"]
+        assert signal_hub("entry-1") in signals  # the controls follow the identification
+    finally:
+        loop.close()
+
+
+def test_ha_stops_asking_when_the_connection_ends(monkeypatch) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        hub._identify_retry_s = 0.05
+        monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: True)
+        asked = _answers(monkeypatch, hub, False)
+        ended = lambda: setattr(hub, "_hub_session", hub._hub_session + 1)  # noqa: E731
+
+        async def main() -> bool:
+            loop.call_later(0.02, ended)  # the hub drops during the pause
+            return await hub._async_identify_while_connected()
+
+        assert loop.run_until_complete(main()) is False
+        assert asked == [1]
+    finally:
+        loop.close()
+
+
+def test_ha_stops_asking_while_the_app_holds_the_hub(monkeypatch) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: False)
+        asked = _answers(monkeypatch, hub, False)
+
+        assert loop.run_until_complete(hub._async_identify_while_connected()) is False
+        assert asked == [1]  # the app letting go asks again (_async_after_app_left)
+    finally:
+        loop.close()
+
+
+def test_ha_runs_one_identify_series_per_connection(monkeypatch) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        monkeypatch.setattr(hub._proxy, "can_issue_commands", lambda: True)
+        asked = _answers(monkeypatch, hub, False, True)
+
+        async def both() -> list[bool]:
+            return list(
+                await asyncio.gather(
+                    hub._async_identify_while_connected(), hub._async_identify_while_connected()
+                )
+            )
+
+        assert loop.run_until_complete(both()) == [True, True]
+        assert asked == [1, 1]  # one series, not one per caller
+    finally:
+        loop.close()
+
+
+def test_ha_counts_a_connection_only_when_the_link_changes(monkeypatch) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        monkeypatch.setattr(hub, "_async_initial_sync", AsyncMock())
+        monkeypatch.setattr(hub, "async_update_activity_state_ingress", AsyncMock())
+        start = hub._hub_session
+
+        def link(connected: bool) -> int:
+            hub._on_hub_state_change(connected)
+            loop.run_until_complete(asyncio.sleep(0))
+            return hub._hub_session - start
+
+        assert link(False) == 0  # already down: the same (absent) connection
+        assert link(True) == 1
+        assert link(True) == 1  # a repeated report is not a new connection
+        assert link(False) == 2
+    finally:
+        loop.close()
+
+
+def test_ha_controls_wait_for_the_hub_to_name_its_model() -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        hub.hub_connected, hub.client_connected = True, False
+        assert not hub.hub_identified and not hub.controls_available
+
+        hub._proxy._hub_identified = True
+        assert hub.hub_identified and hub.controls_available
+
+        hub.client_connected = True
+        assert not hub.controls_available
     finally:
         loop.close()
 

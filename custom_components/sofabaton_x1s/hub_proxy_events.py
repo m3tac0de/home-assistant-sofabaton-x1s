@@ -348,9 +348,9 @@ class HubProxyEventsMixin:
         """The Sofabaton app let go of the hub: control comes back to us.
 
         If this connection never identified the hub (the app may not have
-        asked for its banner), identify it now, as a connect does; the
-        engine sends nothing else until then. Then re-prime the buttons of
-        the running activity.
+        asked for its banner), identify it now, as a connect does, asking
+        again while the hub stays connected; the engine sends nothing else
+        until then. Then re-prime the buttons of the running activity.
         """
 
         proxy = self._proxy
@@ -359,8 +359,7 @@ class HubProxyEventsMixin:
             and not getattr(proxy, "hub_identified", True)
             and proxy.can_issue_commands()
         ):
-            identify = getattr(proxy, "identify_hub", None)
-            if identify is not None and not await self.hass.async_add_executor_job(identify):
+            if not await self._async_identify_while_connected():
                 return
         if self.current_activity is not None:
             self._log.debug(
@@ -377,6 +376,10 @@ class HubProxyEventsMixin:
                 self.entry_id,
                 connected,
             )
+            if connected != self.hub_connected:
+                # A connection began or ended: what was started for the
+                # previous one stops (_async_identify_while_connected).
+                self._hub_session = getattr(self, "_hub_session", 0) + 1
             self.hub_connected = connected
             if not connected:
                 self.activities_ready = False

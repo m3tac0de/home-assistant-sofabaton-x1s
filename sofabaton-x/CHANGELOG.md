@@ -17,8 +17,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one
   at a time, each waiting 15 s, and logs one ERROR when the hub never
-  answers. The facade runs it in the connect-time sync and before every
-  hold or on-demand fetch.
+  answers. That ERROR and the per-attempt warnings come once per
+  connection: later calls on the same connection log at DEBUG, so a caller
+  that keeps asking a silent hub does not flood the log. The facade runs it
+  in the connect-time sync (again every 5 s while the hub stays connected
+  and unidentified) and before every hold or on-demand fetch.
 - `HubNotIdentifiedError`, a subclass of `HubNotConnectedError`: the hub is
   connected but did not name its model on this connection. Code that
   catches `HubNotConnectedError` keeps working.

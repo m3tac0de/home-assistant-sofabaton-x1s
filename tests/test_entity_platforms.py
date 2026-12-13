@@ -33,6 +33,7 @@ def _hub(loop):
     hass = FakeHass(loop)
     hub = SofabatonHub(hass, "entry-id", "hub-name", "127.0.0.1", 1234, {}, 9999, 10000, True, False)
     hass.data = {DOMAIN: {"entry-id": hub}}
+    hub._proxy._hub_identified = True  # the hub named its model on this connection
     return hub
 
 
@@ -63,6 +64,12 @@ def test_control_entities_follow_the_hub_connection(monkeypatch):
         assert not select.available and not hard.available
         hub.hub_connected, hub.client_connected = True, True
         assert not select.available and not hard.available
+        # Connected and free, but the hub has not named its model yet.
+        hub.client_connected = False
+        hub._proxy._hub_identified = False
+        assert not select.available and not hard.available
+        hub._proxy._hub_identified = True
+        assert select.available and hard.available
 
         for entity, module in ((select, select_platform), (hard, button_platform)):
             signals = _subscriptions(monkeypatch, module, entity, hub.hass)

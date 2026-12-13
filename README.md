@@ -297,6 +297,8 @@ The official Sofabaton app is probably connected through this integration's prox
 
 Check `binary_sensor.<hub>_app_connected` and `binary_sensor.<hub>_hub_connected`, then close the app to return control to Home Assistant.
 
+After every connect, command entities also wait for the hub to report its model. If they stay unavailable while the hub is connected and the app is closed, the hub is not answering; the Home Assistant log then shows an error saying the hub did not identify its model.
+
 </details>
 
 ## ◇ Troubleshooting

@@ -78,9 +78,9 @@ class SofabatonActivitySelect(SelectEntity):
 
     @property
     def available(self) -> bool:
-        # The remote's gate: a hub that is offline or held by the app
-        # cannot switch activities (CR-H3-7).
-        return self._hub.hub_connected and not self._hub.client_connected
+        # The remote's gate: a hub that is offline, held by the app or not
+        # yet identified on this connection cannot switch activities (CR-H3-7).
+        return self._hub.controls_available
 
     @property
     def current_option(self) -> str | None:

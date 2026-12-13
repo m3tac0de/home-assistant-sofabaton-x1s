@@ -22,6 +22,9 @@ class FakeHass:
     def async_create_task(self, coro):  # pragma: no cover - passthrough
         return self.loop.create_task(coro)
 
+    def async_create_background_task(self, coro, name, eager_start=True):  # pragma: no cover - passthrough
+        return self.loop.create_task(coro, name=name)
+
     def _async_get_entry(self, entry_id):
         return self._entries.get(entry_id)
 
