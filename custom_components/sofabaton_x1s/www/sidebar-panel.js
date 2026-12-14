@@ -3718,8 +3718,11 @@ var sidebarRemoteStyles = i`
     background: radial-gradient(circle at 50% 42%, var(--sb-disc-a) 0%, var(--sb-disc-b) 100%);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     transition: box-shadow 110ms ease, opacity 160ms ease;
-    /* Every gesture on the pad is the remote's: no scroll, zoom, selection or callout. */
+    /* Every gesture on the pad is the remote's: no scroll, zoom, selection or callout,
+       and no tap highlight: the base rule clears it on buttons only, and a phone's
+       WebView paints it over the pad's whole square box (desktop Chrome never does). */
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
     outline: none; cursor: pointer;
   }
   .touchpad:focus-visible { box-shadow: 0 0 0 2px var(--primary-color), 0 10px 30px rgba(0, 0, 0, 0.1); }

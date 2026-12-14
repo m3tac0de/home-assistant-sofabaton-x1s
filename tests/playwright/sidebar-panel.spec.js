@@ -239,6 +239,8 @@ test.describe("sidebar panel", () => {
     await expect(r.locator(".touchpad")).toBeVisible();
     await expect(r.locator(".dir.up")).toBeHidden();
     await expect(r.locator(".padtoggle")).toHaveAttribute("aria-pressed", "true");
+    // No tap highlight: a phone's WebView paints it over the pad's whole box (desktop never shows it).
+    await expect(r.locator(".touchpad")).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
     const box = await r.locator(".touchpad").boundingBox();
     const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
     // A tap well away from the OK label is still OK.
