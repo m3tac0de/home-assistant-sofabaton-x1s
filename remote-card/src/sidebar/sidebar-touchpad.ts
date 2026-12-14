@@ -30,6 +30,26 @@ export interface TouchpadPoint {
   y: number;
 }
 
+/** A finger among the device's pointers (a phone, a tablet, a touchscreen laptop). */
+export const COARSE_POINTER_QUERY = "(any-pointer: coarse)";
+
+export interface TouchSignals {
+  /** navigator.maxTouchPoints: touch points the hardware reports, 0 without a touchscreen. */
+  maxTouchPoints?: number;
+  /** Whether COARSE_POINTER_QUERY matches. */
+  anyCoarsePointer?: boolean;
+}
+
+/**
+ * Whether to offer the touchpad: either signal says the device takes touch.
+ * Leaning towards yes is deliberate: a touchpad toggle on a laptop whose
+ * touchscreen nobody uses costs nothing, a phone without one is the real loss.
+ */
+export function deviceHasTouch(signals: TouchSignals): boolean {
+  const points = Number(signals.maxTouchPoints);
+  return (Number.isFinite(points) && points > 0) || signals.anyCoarsePointer === true;
+}
+
 /** The shortest swipe, as a share of the pad's shorter side, within these bounds (px). */
 export const TOUCHPAD_SWIPE_SHARE = 0.1;
 export const TOUCHPAD_SWIPE_MIN_PX = 24;

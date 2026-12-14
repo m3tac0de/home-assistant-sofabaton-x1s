@@ -4,6 +4,7 @@ import {
   TOUCHPAD_SWIPE_MAX_PX,
   TOUCHPAD_SWIPE_MIN_PX,
   TouchpadGesture,
+  deviceHasTouch,
   swipeDirection,
   touchpadSwipeThreshold,
   type TouchpadDirection,
@@ -72,6 +73,18 @@ function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[] } = {}
 }
 
 const sends = (events: string[]) => events.filter((e) => !e.startsWith("tilt:") && e !== "haptic");
+
+test("the touchpad is offered when either signal says the device takes touch", () => {
+  assert.equal(deviceHasTouch({ maxTouchPoints: 5, anyCoarsePointer: true }), true);
+  // A touchscreen laptop: the mouse is the primary pointer, the finger is another one.
+  assert.equal(deviceHasTouch({ maxTouchPoints: 10, anyCoarsePointer: false }), true);
+  assert.equal(deviceHasTouch({ maxTouchPoints: 0, anyCoarsePointer: true }), true);
+  // A desktop without a touchscreen.
+  assert.equal(deviceHasTouch({ maxTouchPoints: 0, anyCoarsePointer: false }), false);
+  // Neither signal available (no navigator, no matchMedia): no touch claimed.
+  assert.equal(deviceHasTouch({}), false);
+  assert.equal(deviceHasTouch({ maxTouchPoints: Number.NaN }), false);
+});
 
 test("the swipe threshold is a tenth of the pad, kept between 24 and 48 px", () => {
   assert.equal(touchpadSwipeThreshold(300), 30);

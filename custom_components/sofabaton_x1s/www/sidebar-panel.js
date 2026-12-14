@@ -3381,6 +3381,11 @@ var SidebarPressController = class {
 };
 
 // remote-card/src/sidebar/sidebar-touchpad.ts
+var COARSE_POINTER_QUERY = "(any-pointer: coarse)";
+function deviceHasTouch(signals) {
+  const points = Number(signals.maxTouchPoints);
+  return Number.isFinite(points) && points > 0 || signals.anyCoarsePointer === true;
+}
 var TOUCHPAD_SWIPE_SHARE = 0.1;
 var TOUCHPAD_SWIPE_MIN_PX = 24;
 var TOUCHPAD_SWIPE_MAX_PX = 48;
@@ -4769,6 +4774,10 @@ var SofabatonSidebarRemote = class extends i4 {
     this._numpadPageKey = "";
     /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
     this._touchFace = readStored(FACE_STORAGE_KEY) === "touch";
+    /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
+     *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
+    this._touchCapable = true;
+    this._coarsePointer = null;
     /** The pointer driving the touchpad, so a second finger is ignored. */
     this._padPointer = null;
     this._outsideTap = null;
@@ -4796,6 +4805,8 @@ var SofabatonSidebarRemote = class extends i4 {
         ev.preventDefault();
       }
     };
+    // ---------- the touchpad face (sidebar-touchpad.ts) ----------
+    this._onPointerChange = () => this._readTouchCapable();
     this._padDown = (ev) => {
       if (ev.isPrimary === false || typeof ev.button === "number" && ev.button !== 0) return;
       if (this._padPointer != null) return;
@@ -4917,6 +4928,9 @@ var SofabatonSidebarRemote = class extends i4 {
   connectedCallback() {
     super.connectedCallback();
     this._store.connected();
+    this._coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(COARSE_POINTER_QUERY) : null;
+    this._coarsePointer?.addEventListener?.("change", this._onPointerChange);
+    this._readTouchCapable();
     this._outsideTap = (ev) => {
       if (!this._numpadOpen) return;
       const path = ev.composedPath();
@@ -4938,6 +4952,8 @@ var SofabatonSidebarRemote = class extends i4 {
     this._press = null;
     this._touchpad.cancel();
     this._endPad();
+    this._coarsePointer?.removeEventListener?.("change", this._onPointerChange);
+    this._coarsePointer = null;
     if (this._outsideTap) this.removeEventListener("pointerdown", this._outsideTap);
     this._sizeObserver?.disconnect();
     this._sizeObserver = null;
@@ -5141,7 +5157,19 @@ var SofabatonSidebarRemote = class extends i4 {
     this._numpadOpen = false;
     this.requestUpdate();
   }
-  // ---------- the touchpad face (sidebar-touchpad.ts) ----------
+  _readTouchCapable() {
+    const capable = deviceHasTouch({
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : void 0,
+      anyCoarsePointer: this._coarsePointer?.matches
+    });
+    if (capable === this._touchCapable) return;
+    this._touchCapable = capable;
+    if (!capable) {
+      this._touchpad.cancel();
+      this._endPad();
+    }
+    this.requestUpdate();
+  }
   _padEl() {
     return this.renderRoot.querySelector(".touchpad");
   }
@@ -5428,6 +5456,7 @@ var SofabatonSidebarRemote = class extends i4 {
     const pageKey = `${derived.mode}:${deviceMode ? derived.deviceId ?? "" : derived.activityId ?? ""}`;
     if (!numpadAvailable || pageKey !== this._numpadPageKey) this._numpadOpen = false;
     this._numpadPageKey = pageKey;
+    const touchFace = this._touchFace && this._touchCapable;
     const showPower = deviceMode ? powerButtonEnabled(null) && store.devicePowerConfigured() : store.currentActivityId() != null;
     const powerLabel = deviceMode ? s4.card.powerButton : s4.sidebar.allOff;
     const modeAvailable = store.deviceModeAvailable();
@@ -5466,9 +5495,9 @@ var SofabatonSidebarRemote = class extends i4 {
           ${derived.noActivitiesMessage ? b2`<div class="notice">${derived.noActivitiesMessage}</div>` : A}
 
           <div class="sp"></div>
-          <div class=${e5({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 })}>
-            <div class=${e5({ "wheel-wrap": true, flipped: this._numpadOpen, touch: this._touchFace })}>
-              <div class=${e5({ wheel: true, flipped: this._numpadOpen, touch: this._touchFace })}>
+          <div class=${e5({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 && this._touchCapable })}>
+            <div class=${e5({ "wheel-wrap": true, flipped: this._numpadOpen, touch: touchFace })}>
+              <div class=${e5({ wheel: true, flipped: this._numpadOpen, touch: touchFace })}>
                 <div class="face face-wheel">
                   <div class="disc"></div>
                   <div class="dirs">
@@ -5506,9 +5535,9 @@ var SofabatonSidebarRemote = class extends i4 {
                     </div>` : A}
               </div>
               ${numpadAvailable ? b2`<button class="numtoggle" type="button" aria-label=${s4.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>` : A}
-              <button class="padtoggle" type="button" aria-label=${s4.sidebar.touchpad} aria-pressed=${this._touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
-                ${icon(this._touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
-              </button>
+              ${this._touchCapable ? b2`<button class="padtoggle" type="button" aria-label=${s4.sidebar.touchpad} aria-pressed=${touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
+                    ${icon(touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
+                  </button>` : A}
               ${vis.dvr ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : A}
               ${vis.exit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : A}
               ${isX2 ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : A}

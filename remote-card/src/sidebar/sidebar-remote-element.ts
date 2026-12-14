@@ -20,7 +20,9 @@ import {
   type DockPin, type DockRef, type DockSlot, type DockSlots, type DockTable,
 } from "./sidebar-dock";
 import { SidebarPressController } from "./sidebar-press";
-import { TouchpadGesture, touchpadSwipeThreshold, type TouchpadTarget } from "./sidebar-touchpad";
+import {
+  COARSE_POINTER_QUERY, TouchpadGesture, deviceHasTouch, touchpadSwipeThreshold, type TouchpadTarget,
+} from "./sidebar-touchpad";
 import { wantsLandscape } from "./sidebar-layout";
 import { sidebarRemoteStyles } from "./sidebar-remote-styles";
 import { entityTile, entityTileBadge, entityTileStyles, renderEntityTile } from "../entity-icons/entity-tile";
@@ -163,6 +165,10 @@ export class SofabatonSidebarRemote extends LitElement {
   private _numpadPageKey = "";
   /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
   private _touchFace = readStored(FACE_STORAGE_KEY) === "touch";
+  /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
+   *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
+  private _touchCapable = true;
+  private _coarsePointer: MediaQueryList | null = null;
   private readonly _touchpad: TouchpadGesture;
   /** The pointer driving the touchpad, so a second finger is ignored. */
   private _padPointer: number | null = null;
@@ -277,6 +283,13 @@ export class SofabatonSidebarRemote extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this._store.connected();
+    // A touchscreen can come and go (a tablet docked, a monitor plugged in):
+    // the media query tells, maxTouchPoints is read again with it.
+    this._coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(COARSE_POINTER_QUERY)
+      : null;
+    this._coarsePointer?.addEventListener?.("change", this._onPointerChange);
+    this._readTouchCapable();
     this._outsideTap = (ev: Event) => {
       if (!this._numpadOpen) return;
       const path = ev.composedPath();
@@ -302,6 +315,8 @@ export class SofabatonSidebarRemote extends LitElement {
     this._press = null;
     this._touchpad.cancel();
     this._endPad();
+    this._coarsePointer?.removeEventListener?.("change", this._onPointerChange);
+    this._coarsePointer = null;
     if (this._outsideTap) this.removeEventListener("pointerdown", this._outsideTap);
     this._sizeObserver?.disconnect();
     this._sizeObserver = null;
@@ -554,6 +569,22 @@ export class SofabatonSidebarRemote extends LitElement {
   }
 
   // ---------- the touchpad face (sidebar-touchpad.ts) ----------
+
+  private readonly _onPointerChange = (): void => this._readTouchCapable();
+
+  private _readTouchCapable(): void {
+    const capable = deviceHasTouch({
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : undefined,
+      anyCoarsePointer: this._coarsePointer?.matches,
+    });
+    if (capable === this._touchCapable) return;
+    this._touchCapable = capable;
+    if (!capable) {
+      this._touchpad.cancel();
+      this._endPad();
+    }
+    this.requestUpdate();
+  }
 
   private _padEl(): HTMLElement | null {
     return this.renderRoot.querySelector(".touchpad") as HTMLElement | null;
@@ -924,6 +955,8 @@ export class SofabatonSidebarRemote extends LitElement {
     const pageKey = `${derived.mode}:${deviceMode ? (derived.deviceId ?? "") : (derived.activityId ?? "")}`;
     if (!numpadAvailable || pageKey !== this._numpadPageKey) this._numpadOpen = false;
     this._numpadPageKey = pageKey;
+    // The touchpad only where the device takes touch; the stored choice is kept for when it does.
+    const touchFace = this._touchFace && this._touchCapable;
 
     // Device mode: the device's power key (as the card). Activity mode: the
     // same disc is "all off", shown while an activity is running.
@@ -981,9 +1014,9 @@ export class SofabatonSidebarRemote extends LitElement {
           ${derived.noActivitiesMessage ? html`<div class="notice">${derived.noActivitiesMessage}</div>` : nothing}
 
           <div class="sp"></div>
-          <div class=${classMap({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 })}>
-            <div class=${classMap({ "wheel-wrap": true, flipped: this._numpadOpen, touch: this._touchFace })}>
-              <div class=${classMap({ wheel: true, flipped: this._numpadOpen, touch: this._touchFace })}>
+          <div class=${classMap({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 && this._touchCapable })}>
+            <div class=${classMap({ "wheel-wrap": true, flipped: this._numpadOpen, touch: touchFace })}>
+              <div class=${classMap({ wheel: true, flipped: this._numpadOpen, touch: touchFace })}>
                 <div class="face face-wheel">
                   <div class="disc"></div>
                   <div class="dirs">
@@ -1025,9 +1058,11 @@ export class SofabatonSidebarRemote extends LitElement {
               ${numpadAvailable
                 ? html`<button class="numtoggle" type="button" aria-label=${s.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>`
                 : nothing}
-              <button class="padtoggle" type="button" aria-label=${s.sidebar.touchpad} aria-pressed=${this._touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
-                ${icon(this._touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
-              </button>
+              ${this._touchCapable
+                ? html`<button class="padtoggle" type="button" aria-label=${s.sidebar.touchpad} aria-pressed=${touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
+                    ${icon(touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
+                  </button>`
+                : nothing}
               ${vis.dvr ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : nothing}
               ${vis.exit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : nothing}
               ${isX2 ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : nothing}

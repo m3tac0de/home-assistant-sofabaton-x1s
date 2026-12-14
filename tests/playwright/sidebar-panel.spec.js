@@ -704,6 +704,27 @@ test.describe("sidebar panel", () => {
     });
   });
 
+  test.describe("without touch", () => {
+    // A desktop without a touchscreen: no touch points, no coarse pointer.
+    test.use({ hasTouch: false });
+
+    test("no touchpad toggle, and the D-pad shows even when this browser chose the touchpad before", async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("sofabaton_x1s:sidebar:face", "touch"));
+      await open(page, "hub=x2");
+      const r = remote(page);
+      expect(await page.evaluate(() => [navigator.maxTouchPoints, matchMedia("(any-pointer: coarse)").matches])).toEqual([0, false]);
+      await expect(r.locator(".padtoggle")).toHaveCount(0);
+      await expect(r.locator(".wheel")).not.toHaveClass(/touch/);
+      await expect(r.locator(".dir.up")).toBeVisible();
+      await expect(r.locator(".touchpad")).toBeHidden();
+      // The stored choice is kept for a device that does take touch.
+      expect(await page.evaluate(() => window.localStorage.getItem("sofabaton_x1s:sidebar:face"))).toBe("touch");
+      // The number pad is unaffected.
+      await r.locator(".numtoggle").click();
+      await expect(r.locator(".wheel")).toHaveClass(/flipped/);
+    });
+  });
+
   test.describe("landscape", () => {
     test("a phone in landscape puts the wheel left of the key rows", async ({ page }) => {
       await page.setViewportSize({ width: 844, height: 390 });
