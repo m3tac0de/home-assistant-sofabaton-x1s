@@ -70,6 +70,8 @@ export const REMOTE_CARD_STRINGS_EN = {
     off: "Off",
     modeToggle: "Switch between activities and devices",
     numberPad: "Number pad",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: swipe to move, tap for OK",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
     close: "Close",

@@ -1882,6 +1882,8 @@ var REMOTE_CARD_STRINGS_EN = {
     off: "Off",
     modeToggle: "Switch between activities and devices",
     numberPad: "Number pad",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: swipe to move, tap for OK",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
     close: "Close",
@@ -4265,7 +4267,7 @@ function customFavoritesSignature(items) {
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.2.9";
+var CARD_VERSION = "0.2.10";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
 var PREVIEW_ACTIVITY_CACHE_KEY = "__sofabatonPreviewActivityCache__";
@@ -8821,6 +8823,7 @@ var mdiFridge = "M7,2H17A2,2 0 0,1 19,4V9H5V4A2,2 0 0,1 7,2M19,19A2,2 0 0,1 17,2
 var mdiFullscreen = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z";
 var mdiFullscreenExit = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z";
 var mdiGamepad = "M16.5,9L13.5,12L16.5,15H22V9M9,16.5V22H15V16.5L12,13.5M7.5,9H2V15H7.5L10.5,12M15,7.5V2H9V7.5L12,10.5L15,7.5Z";
+var mdiGamepadCircleOutline = "M5,8A4,4 0 0,1 9,12A4,4 0 0,1 5,16A4,4 0 0,1 1,12A4,4 0 0,1 5,8M5,10A2,2 0 0,0 3,12A2,2 0 0,0 5,14A2,2 0 0,0 7,12A2,2 0 0,0 5,10M12,1A4,4 0 0,1 16,5A4,4 0 0,1 12,9A4,4 0 0,1 8,5A4,4 0 0,1 12,1M12,3A2,2 0 0,0 10,5A2,2 0 0,0 12,7A2,2 0 0,0 14,5A2,2 0 0,0 12,3M12,15A4,4 0 0,1 16,19A4,4 0 0,1 12,23A4,4 0 0,1 8,19A4,4 0 0,1 12,15M12,17A2,2 0 0,0 10,19A2,2 0 0,0 12,21A2,2 0 0,0 14,19A2,2 0 0,0 12,17M19,8A4,4 0 0,1 23,12A4,4 0 0,1 19,16A4,4 0 0,1 15,12A4,4 0 0,1 19,8M19,10A2,2 0 0,0 17,12A2,2 0 0,0 19,14A2,2 0 0,0 21,12A2,2 0 0,0 19,10Z";
 var mdiGamepadVariant = "M7,6H17A6,6 0 0,1 23,12A6,6 0 0,1 17,18C15.22,18 13.63,17.23 12.53,16H11.47C10.37,17.23 8.78,18 7,18A6,6 0 0,1 1,12A6,6 0 0,1 7,6M6,9V11H4V13H6V15H8V13H10V11H8V9H6M15.5,12A1.5,1.5 0 0,0 14,13.5A1.5,1.5 0 0,0 15.5,15A1.5,1.5 0 0,0 17,13.5A1.5,1.5 0 0,0 15.5,12M18.5,9A1.5,1.5 0 0,0 17,10.5A1.5,1.5 0 0,0 18.5,12A1.5,1.5 0 0,0 20,10.5A1.5,1.5 0 0,0 18.5,9Z";
 var mdiGamepadVariantOutline = "M6,9H8V11H10V13H8V15H6V13H4V11H6V9M18.5,9A1.5,1.5 0 0,1 20,10.5A1.5,1.5 0 0,1 18.5,12A1.5,1.5 0 0,1 17,10.5A1.5,1.5 0 0,1 18.5,9M15.5,12A1.5,1.5 0 0,1 17,13.5A1.5,1.5 0 0,1 15.5,15A1.5,1.5 0 0,1 14,13.5A1.5,1.5 0 0,1 15.5,12M17,5A7,7 0 0,1 24,12A7,7 0 0,1 17,19C15.04,19 13.27,18.2 12,16.9C10.73,18.2 8.96,19 7,19A7,7 0 0,1 0,12A7,7 0 0,1 7,5H17M7,7A5,5 0 0,0 2,12A5,5 0 0,0 7,17C8.64,17 10.09,16.21 11,15H13C13.91,16.21 15.36,17 17,17A5,5 0 0,0 22,12A5,5 0 0,0 17,7H7Z";
 var mdiGarage = "M19,20H17V11H7V20H5V9L12,5L19,9V20M8,12H16V14H8V12M8,15H16V17H8V15M16,18V20H8V18H16Z";
@@ -9156,6 +9159,7 @@ var MDI_ICON_PATHS = {
   "fullscreen": mdiFullscreen,
   "fullscreen-exit": mdiFullscreenExit,
   "gamepad": mdiGamepad,
+  "gamepad-circle-outline": mdiGamepadCircleOutline,
   "gamepad-variant": mdiGamepadVariant,
   "gamepad-variant-outline": mdiGamepadVariantOutline,
   "garage": mdiGarage,
@@ -9952,6 +9956,8 @@ var REMOTE_CARD_STRINGS_AR = {
     off: "\u0645\u0637\u0641\u0623",
     modeToggle: "\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0628\u064A\u0646 \u0627\u0644\u0623\u0646\u0634\u0637\u0629 \u0648\u0627\u0644\u0623\u062C\u0647\u0632\u0629",
     numberPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
+    touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633: \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644\u060C \u0648\u0627\u0646\u0642\u0631 \u0644\u0640 OK",
     pullHandle: "\u0641\u062A\u062D \u0627\u0644\u0645\u0641\u0636\u0644\u0627\u062A \u0648\u0648\u062D\u062F\u0627\u062A \u0627\u0644\u0645\u0627\u0643\u0631\u0648",
     pullHandleCommands: "\u0641\u062A\u062D \u0627\u0644\u0623\u0648\u0627\u0645\u0631",
     close: "\u0625\u063A\u0644\u0627\u0642",
@@ -10221,6 +10227,8 @@ var REMOTE_CARD_STRINGS_DE = {
     off: "Aus",
     modeToggle: "Zwischen Aktivit\xE4ten und Ger\xE4ten wechseln",
     numberPad: "Ziffernblock",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: wischen zum Bewegen, tippen f\xFCr OK",
     pullHandle: "Favoriten und Makros \xF6ffnen",
     pullHandleCommands: "Befehle \xF6ffnen",
     close: "Schlie\xDFen",
@@ -10467,6 +10475,8 @@ var REMOTE_CARD_STRINGS_ES = {
     off: "Apagado",
     modeToggle: "Cambiar entre actividades y dispositivos",
     numberPad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
+    touchpadHelp: "Panel t\xE1ctil: desliza para moverte, toca para OK",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",
     close: "Cerrar",
@@ -10713,6 +10723,8 @@ var REMOTE_CARD_STRINGS_FR = {
     off: "\xC9teint",
     modeToggle: "Basculer entre activit\xE9s et appareils",
     numberPad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
+    touchpadHelp: "Pav\xE9 tactile\xA0: balayez pour vous d\xE9placer, touchez pour OK",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
     close: "Fermer",
@@ -10958,6 +10970,8 @@ var REMOTE_CARD_STRINGS_NL = {
     off: "Uit",
     modeToggle: "Wisselen tussen activiteiten en apparaten",
     numberPad: "Cijfertoetsen",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
     close: "Sluiten",
@@ -11203,6 +11217,8 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     off: "\u5173\u95ED",
     modeToggle: "\u5728\u6D3B\u52A8\u548C\u8BBE\u5907\u4E4B\u95F4\u5207\u6362",
     numberPad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
+    touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u4EE5\u79FB\u52A8\uFF0C\u8F7B\u70B9\u5373 OK",
     pullHandle: "\u6253\u5F00\u6536\u85CF\u548C\u5B8F",
     pullHandleCommands: "\u6253\u5F00\u547D\u4EE4",
     close: "\u5173\u95ED",

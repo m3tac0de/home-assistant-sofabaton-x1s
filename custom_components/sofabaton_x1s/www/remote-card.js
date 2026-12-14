@@ -973,6 +973,8 @@ var REMOTE_CARD_STRINGS_EN = {
     off: "Off",
     modeToggle: "Switch between activities and devices",
     numberPad: "Number pad",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: swipe to move, tap for OK",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
     close: "Close",
@@ -3019,7 +3021,7 @@ var REMOTE_CARD_EDITOR_CSS = `
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.2.9";
+var CARD_VERSION = "0.2.10";
 var KEY_CAPTURE_HELP_URL = "https://github.com/m3tac0de/sofabaton-virtual-remote/blob/main/docs/keycapture.md";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
@@ -9834,6 +9836,8 @@ var REMOTE_CARD_STRINGS_AR = {
     off: "\u0645\u0637\u0641\u0623",
     modeToggle: "\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0628\u064A\u0646 \u0627\u0644\u0623\u0646\u0634\u0637\u0629 \u0648\u0627\u0644\u0623\u062C\u0647\u0632\u0629",
     numberPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
+    touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633: \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644\u060C \u0648\u0627\u0646\u0642\u0631 \u0644\u0640 OK",
     pullHandle: "\u0641\u062A\u062D \u0627\u0644\u0645\u0641\u0636\u0644\u0627\u062A \u0648\u0648\u062D\u062F\u0627\u062A \u0627\u0644\u0645\u0627\u0643\u0631\u0648",
     pullHandleCommands: "\u0641\u062A\u062D \u0627\u0644\u0623\u0648\u0627\u0645\u0631",
     close: "\u0625\u063A\u0644\u0627\u0642",
@@ -10103,6 +10107,8 @@ var REMOTE_CARD_STRINGS_DE = {
     off: "Aus",
     modeToggle: "Zwischen Aktivit\xE4ten und Ger\xE4ten wechseln",
     numberPad: "Ziffernblock",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: wischen zum Bewegen, tippen f\xFCr OK",
     pullHandle: "Favoriten und Makros \xF6ffnen",
     pullHandleCommands: "Befehle \xF6ffnen",
     close: "Schlie\xDFen",
@@ -10349,6 +10355,8 @@ var REMOTE_CARD_STRINGS_ES = {
     off: "Apagado",
     modeToggle: "Cambiar entre actividades y dispositivos",
     numberPad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
+    touchpadHelp: "Panel t\xE1ctil: desliza para moverte, toca para OK",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",
     close: "Cerrar",
@@ -10595,6 +10603,8 @@ var REMOTE_CARD_STRINGS_FR = {
     off: "\xC9teint",
     modeToggle: "Basculer entre activit\xE9s et appareils",
     numberPad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
+    touchpadHelp: "Pav\xE9 tactile\xA0: balayez pour vous d\xE9placer, touchez pour OK",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
     close: "Fermer",
@@ -10840,6 +10850,8 @@ var REMOTE_CARD_STRINGS_NL = {
     off: "Uit",
     modeToggle: "Wisselen tussen activiteiten en apparaten",
     numberPad: "Cijfertoetsen",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
     close: "Sluiten",
@@ -11085,6 +11097,8 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     off: "\u5173\u95ED",
     modeToggle: "\u5728\u6D3B\u52A8\u548C\u8BBE\u5907\u4E4B\u95F4\u5207\u6362",
     numberPad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
+    touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u4EE5\u79FB\u52A8\uFF0C\u8F7B\u70B9\u5373 OK",
     pullHandle: "\u6253\u5F00\u6536\u85CF\u548C\u5B8F",
     pullHandleCommands: "\u6253\u5F00\u547D\u4EE4",
     close: "\u5173\u95ED",

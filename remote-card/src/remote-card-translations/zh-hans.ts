@@ -60,6 +60,8 @@ export const REMOTE_CARD_STRINGS_ZH_HANS = {
     off: "关闭",
     modeToggle: "在活动和设备之间切换",
     numberPad: "数字键盘",
+    touchpad: "触控板",
+    touchpadHelp: "触控板：滑动以移动，轻点即 OK",
     pullHandle: "打开收藏和宏",
     pullHandleCommands: "打开命令",
     close: "关闭",

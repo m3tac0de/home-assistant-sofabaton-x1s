@@ -3,7 +3,7 @@
 // mdi path data for the web remote's icon shim: every "mdi:" name the card
 // references (a test fails when one is missing) plus a curated set a user
 // may pick for custom favourites and device shortcuts. Named imports keep
-// the bundle to just these 332 paths.
+// the bundle to just these 333 paths.
 
 import {
   mdiAccount,
@@ -121,6 +121,7 @@ import {
   mdiFullscreen,
   mdiFullscreenExit,
   mdiGamepad,
+  mdiGamepadCircleOutline,
   mdiGamepadVariant,
   mdiGamepadVariantOutline,
   mdiGarage,
@@ -457,6 +458,7 @@ export const MDI_ICON_PATHS: Record<string, string> = {
   "fullscreen": mdiFullscreen,
   "fullscreen-exit": mdiFullscreenExit,
   "gamepad": mdiGamepad,
+  "gamepad-circle-outline": mdiGamepadCircleOutline,
   "gamepad-variant": mdiGamepadVariant,
   "gamepad-variant-outline": mdiGamepadVariantOutline,
   "garage": mdiGarage,
@@ -700,7 +702,9 @@ export const CARD_ICON_NAMES: readonly string[] = [
   "fan",
   "fast-forward",
   "fast-forward-outline",
+  "gamepad-circle-outline",
   "gamepad-variant-outline",
+  "gesture-swipe",
   "help-circle-outline",
   "home",
   "home-outline",

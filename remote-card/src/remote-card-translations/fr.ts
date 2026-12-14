@@ -65,6 +65,8 @@ export const REMOTE_CARD_STRINGS_FR = {
     off: "Éteint",
     modeToggle: "Basculer entre activités et appareils",
     numberPad: "Pavé numérique",
+    touchpad: "Pavé tactile",
+    touchpadHelp: "Pavé tactile : balayez pour vous déplacer, touchez pour OK",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
     close: "Fermer",

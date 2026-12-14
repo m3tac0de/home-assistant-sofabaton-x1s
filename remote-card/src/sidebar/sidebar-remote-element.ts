@@ -20,6 +20,7 @@ import {
   type DockPin, type DockRef, type DockSlot, type DockSlots, type DockTable,
 } from "./sidebar-dock";
 import { SidebarPressController } from "./sidebar-press";
+import { TouchpadGesture, touchpadSwipeThreshold, type TouchpadTarget } from "./sidebar-touchpad";
 import { wantsLandscape } from "./sidebar-layout";
 import { sidebarRemoteStyles } from "./sidebar-remote-styles";
 import { entityTile, entityTileBadge, entityTileStyles, renderEntityTile } from "../entity-icons/entity-tile";
@@ -64,6 +65,16 @@ const KEY_BY_ID: Record<number, string> = {
   [ID.NUM_0]: "num0", [ID.NUM_DASH]: "numdash", [ID.NUM_ENTER]: "numenter",
 };
 
+/** The hub key each touchpad gesture sends (sidebar-touchpad.ts). */
+const TOUCHPAD_KEY: Record<TouchpadTarget, number> = {
+  up: ID.UP, down: ID.DOWN, left: ID.LEFT, right: ID.RIGHT, ok: ID.OK,
+};
+
+/** The keys that drive the touchpad from a keyboard. */
+const TOUCHPAD_KEYBOARD: Record<string, TouchpadTarget> = {
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", " ": "ok",
+};
+
 const NUMPAD_ORDER: Array<{ id: number; label: string }> = [
   { id: ID.NUM_1, label: "1" }, { id: ID.NUM_2, label: "2" }, { id: ID.NUM_3, label: "3" },
   { id: ID.NUM_4, label: "4" }, { id: ID.NUM_5, label: "5" }, { id: ID.NUM_6, label: "6" },
@@ -90,6 +101,9 @@ function deviceClassIcon(deviceClass: unknown): string {
  *  device itself is the store's own last-device memory, so the dashboard card
  *  and the sidebar share it. */
 const VIEW_STORAGE_PREFIX = "sofabaton_x1s:sidebar:view:";
+/** The face the D-pad shows, "wheel" or "touch", for this browser: the
+ *  touchpad is how a person likes to hold the phone, not a per-hub choice. */
+const FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
 
 function readStored(key: string): string | null {
   try {
@@ -147,6 +161,11 @@ export class SofabatonSidebarRemote extends LitElement {
   private _lastDrawer: "favorites" | "macros" = "favorites";
   private _numpadOpen = false;
   private _numpadPageKey = "";
+  /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
+  private _touchFace = readStored(FACE_STORAGE_KEY) === "touch";
+  private readonly _touchpad: TouchpadGesture;
+  /** The pointer driving the touchpad, so a second finger is ignored. */
+  private _padPointer: number | null = null;
   private _outsideTap: ((ev: Event) => void) | null = null;
   /** The dock shortcuts of `_dockEntity`, read once per entity (sidebar-dock.ts). */
   private _dockEntity = "";
@@ -166,6 +185,24 @@ export class SofabatonSidebarRemote extends LitElement {
         this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true })),
       onHubQueueDrained: () => this.requestUpdate(),
       onCommandPulseChange: () => this.requestUpdate(),
+    });
+    this._touchpad = new TouchpadGesture({
+      canSend: (target) => this._keyEnabled(TOUCHPAD_KEY[target]),
+      hasOkLongPress: () => this._store.longPressAvailableForButton(ID.OK, this._scopeFor(ID.OK)),
+      onDirection: (direction, at) => {
+        const pad = this._padEl();
+        if (pad) this._send(TOUCHPAD_KEY[direction], pad, at);
+      },
+      onOk: (at) => {
+        const pad = this._padEl();
+        if (pad) this._send(ID.OK, pad, at);
+      },
+      onOkLongPress: (at) => {
+        const pad = this._padEl();
+        if (pad) this._sendLongPress(ID.OK, pad, at);
+      },
+      onActiveDirection: (direction) => this._tiltPad(direction),
+      haptic: () => this._haptic(),
     });
   }
 
@@ -263,6 +300,8 @@ export class SofabatonSidebarRemote extends LitElement {
     this.removeEventListener("keydown", this._onKeydown);
     this._press?.dispose();
     this._press = null;
+    this._touchpad.cancel();
+    this._endPad();
     if (this._outsideTap) this.removeEventListener("pointerdown", this._outsideTap);
     this._sizeObserver?.disconnect();
     this._sizeObserver = null;
@@ -393,7 +432,7 @@ export class SofabatonSidebarRemote extends LitElement {
     if (!app || !el) return;
     const base = app.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    const fromPoint = el.classList.contains("dir") || el.closest(".sheet") != null;
+    const fromPoint = el.classList.contains("dir") || el.classList.contains("touchpad") || el.closest(".sheet") != null;
     // 92px: the bare keys' press pill, so the wheel's ring matches theirs
     const d = fromPoint ? 92 : Math.max(r.width, r.height) * 1.1;
     const cx = fromPoint && at ? at.x : r.left + r.width / 2;
@@ -504,6 +543,87 @@ export class SofabatonSidebarRemote extends LitElement {
     this._numpadOpen = !this._numpadOpen;
     this.requestUpdate();
   }
+
+  private _toggleTouchpad(): void {
+    this._touchFace = !this._touchFace;
+    writeStored(FACE_STORAGE_KEY, this._touchFace ? "touch" : "wheel");
+    this._touchpad.cancel();
+    this._endPad();
+    this._numpadOpen = false;
+    this.requestUpdate();
+  }
+
+  // ---------- the touchpad face (sidebar-touchpad.ts) ----------
+
+  private _padEl(): HTMLElement | null {
+    return this.renderRoot.querySelector(".touchpad") as HTMLElement | null;
+  }
+
+  /** The swipe's direction tilts the wheel like a pressed arrow and lights its chevron. */
+  private _tiltPad(direction: string | null): void {
+    const wheel = this.renderRoot.querySelector(".wheel") as HTMLElement | null;
+    const pad = this._padEl();
+    if (direction) {
+      if (wheel) {
+        wheel.dataset.tilt = direction;
+        wheel.dataset.light = direction;
+      }
+      if (pad) pad.dataset.dir = direction;
+    } else {
+      if (wheel) delete wheel.dataset.tilt;
+      if (pad) delete pad.dataset.dir;
+    }
+  }
+
+  private readonly _padDown = (ev: PointerEvent): void => {
+    if (ev.isPrimary === false || (typeof ev.button === "number" && ev.button !== 0)) return;
+    if (this._padPointer != null) return;
+    const pad = ev.currentTarget as HTMLElement;
+    ev.preventDefault();
+    // Touch is captured by the target already; the mouse is captured so a
+    // drag past the pad's edge still belongs to this swipe.
+    try {
+      pad.setPointerCapture?.(ev.pointerId);
+    } catch {
+      /* capture is best-effort */
+    }
+    this._padPointer = ev.pointerId;
+    pad.classList.add("pressed");
+    const rect = pad.getBoundingClientRect();
+    this._touchpad.down({ x: ev.clientX, y: ev.clientY }, touchpadSwipeThreshold(Math.min(rect.width, rect.height)));
+  };
+
+  private readonly _padMove = (ev: PointerEvent): void => {
+    if (ev.pointerId === this._padPointer) this._touchpad.move({ x: ev.clientX, y: ev.clientY });
+  };
+
+  private readonly _padUp = (ev: PointerEvent): void => {
+    if (ev.pointerId !== this._padPointer) return;
+    this._touchpad.up();
+    this._endPad();
+  };
+
+  private readonly _padCancel = (ev: PointerEvent): void => {
+    if (ev.pointerId !== this._padPointer) return;
+    this._touchpad.cancel();
+    this._endPad();
+  };
+
+  private _endPad(): void {
+    this._padPointer = null;
+    this._padEl()?.classList.remove("pressed");
+  }
+
+  /** Arrow keys and Enter / Space on the focused pad, for a keyboard. */
+  private readonly _padKey = (ev: KeyboardEvent): void => {
+    const target = TOUCHPAD_KEYBOARD[ev.key];
+    if (!target) return;
+    ev.preventDefault();
+    const id = TOUCHPAD_KEY[target];
+    if (!this._keyEnabled(id)) return;
+    this._haptic();
+    this._send(id, ev.currentTarget as HTMLElement);
+  };
 
   private _pickActivity(label: string): void {
     this._openSheet(null);
@@ -861,9 +981,9 @@ export class SofabatonSidebarRemote extends LitElement {
           ${derived.noActivitiesMessage ? html`<div class="notice">${derived.noActivitiesMessage}</div>` : nothing}
 
           <div class="sp"></div>
-          <div class=${classMap({ "wheel-area": true, "has-orbit": isX2 })}>
-            <div class=${classMap({ "wheel-wrap": true, flipped: this._numpadOpen })}>
-              <div class=${classMap({ wheel: true, flipped: this._numpadOpen })}>
+          <div class=${classMap({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 })}>
+            <div class=${classMap({ "wheel-wrap": true, flipped: this._numpadOpen, touch: this._touchFace })}>
+              <div class=${classMap({ wheel: true, flipped: this._numpadOpen, touch: this._touchFace })}>
                 <div class="face face-wheel">
                   <div class="disc"></div>
                   <div class="dirs">
@@ -874,6 +994,28 @@ export class SofabatonSidebarRemote extends LitElement {
                   </div>
                   ${key(ID.OK, { ok: true }, "OK")}
                 </div>
+                <div class="face face-touch">
+                  <div
+                    class=${classMap({ touchpad: true, off: allOff(ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK) })}
+                    tabindex="0"
+                    role="application"
+                    aria-roledescription=${s.sidebar.touchpad}
+                    aria-label=${s.sidebar.touchpadHelp}
+                    @pointerdown=${this._padDown}
+                    @pointermove=${this._padMove}
+                    @pointerup=${this._padUp}
+                    @pointercancel=${this._padCancel}
+                    @lostpointercapture=${this._padCancel}
+                    @keydown=${this._padKey}
+                    @contextmenu=${(ev: Event) => ev.preventDefault()}
+                  >
+                    <span class=${classMap({ "tp-hint": true, up: true, off: off(ID.UP) })}>${icon("mdi:chevron-up")}</span>
+                    <span class=${classMap({ "tp-hint": true, down: true, off: off(ID.DOWN) })}>${icon("mdi:chevron-down")}</span>
+                    <span class=${classMap({ "tp-hint": true, left: true, off: off(ID.LEFT) })}>${icon("mdi:chevron-left")}</span>
+                    <span class=${classMap({ "tp-hint": true, right: true, off: off(ID.RIGHT) })}>${icon("mdi:chevron-right")}</span>
+                    <span class=${classMap({ "tp-ok": true, off: off(ID.OK) })}>OK</span>
+                  </div>
+                </div>
                 ${numpadAvailable
                   ? html`<div class="numpad face face-pad">
                       ${NUMPAD_ORDER.map((n, i) => html`<button class=${classMap({ off: off(n.id) })} style="--i:${i}" data-key=${n.id} type="button" aria-label=${s.keys[KEY_BY_ID[n.id]] ?? n.label}>${n.label}</button>`)}
@@ -883,6 +1025,9 @@ export class SofabatonSidebarRemote extends LitElement {
               ${numpadAvailable
                 ? html`<button class="numtoggle" type="button" aria-label=${s.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>`
                 : nothing}
+              <button class="padtoggle" type="button" aria-label=${s.sidebar.touchpad} aria-pressed=${this._touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
+                ${icon(this._touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
+              </button>
               ${vis.dvr ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : nothing}
               ${vis.exit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : nothing}
               ${isX2 ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : nothing}

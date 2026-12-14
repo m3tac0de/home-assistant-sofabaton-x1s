@@ -64,6 +64,8 @@ const REMOTE_CARD_STRINGS_DE = {
     off: "Aus",
     modeToggle: "Zwischen Aktivitäten und Geräten wechseln",
     numberPad: "Ziffernblock",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: wischen zum Bewegen, tippen für OK",
     pullHandle: "Favoriten und Makros öffnen",
     pullHandleCommands: "Befehle öffnen",
     close: "Schließen",

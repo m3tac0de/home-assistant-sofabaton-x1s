@@ -62,6 +62,8 @@ const REMOTE_CARD_STRINGS_NL = {
     off: "Uit",
     modeToggle: "Wisselen tussen activiteiten en apparaten",
     numberPad: "Cijfertoetsen",
+    touchpad: "Touchpad",
+    touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
     close: "Sluiten",

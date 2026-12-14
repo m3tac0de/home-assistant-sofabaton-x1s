@@ -468,6 +468,7 @@ test("remote-card UI source does not introduce literal user-facing strings", () 
       || relative.endsWith("-styles.ts"),
     allowedValues: new Set([
       // Printed hardware legends stay identical in every language.
+      "OK",
       "DVR",
       "EXIT",
       "VOL",

@@ -72,6 +72,8 @@ export const REMOTE_CARD_STRINGS_AR = {
     off: "مطفأ",
     modeToggle: "التبديل بين الأنشطة والأجهزة",
     numberPad: "لوحة الأرقام",
+    touchpad: "لوحة اللمس",
+    touchpadHelp: "لوحة اللمس: اسحب للتنقل، وانقر لـ OK",
     pullHandle: "فتح المفضلات ووحدات الماكرو",
     pullHandleCommands: "فتح الأوامر",
     close: "إغلاق",

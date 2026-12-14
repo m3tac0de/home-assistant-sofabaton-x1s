@@ -228,6 +228,73 @@ test.describe("sidebar panel", () => {
     expect((await calls()).filter((c) => c.command === 182)).toEqual([]);
   });
 
+  test("the touchpad face: a tap anywhere is OK, a swipe sends its direction, a held swipe repeats, the face is remembered", async ({ page }) => {
+    await open(page, "switch_ms=200");
+    let r = remote(page);
+    const commands = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.map((c) => c.data.command));
+    await expect(r.locator(".touchpad")).toBeHidden();
+    await expect(r.locator(".padtoggle")).toHaveAttribute("aria-pressed", "false");
+    await r.locator(".padtoggle").click();
+    await expect(r.locator(".wheel")).toHaveClass(/touch/);
+    await expect(r.locator(".touchpad")).toBeVisible();
+    await expect(r.locator(".dir.up")).toBeHidden();
+    await expect(r.locator(".padtoggle")).toHaveAttribute("aria-pressed", "true");
+    const box = await r.locator(".touchpad").boundingBox();
+    const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+    // A tap well away from the OK label is still OK.
+    await page.mouse.click(...at(0.85, 0.2));
+    await expect.poll(commands).toEqual([176]);
+    // A swipe left, started on the right half.
+    await page.mouse.move(...at(0.75, 0.5));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.4, 0.55), { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(commands).toEqual([176, 175]);
+    // A small wobble is still a tap, not a swipe.
+    await page.mouse.move(...at(0.3, 0.7));
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3 + 6, box.y + box.height * 0.7 + 4, { steps: 3 });
+    await page.mouse.up();
+    await expect.poll(commands).toEqual([176, 175, 176]);
+    // A swipe up held at its end repeats like a held arrow: the swipe, then every 250 ms after 400 ms.
+    await page.mouse.move(...at(0.5, 0.8));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.45), { steps: 6 });
+    await expect(r.locator(".touchpad")).toHaveAttribute("data-dir", "up");
+    await page.waitForTimeout(1000);
+    await page.mouse.up();
+    await expect(r.locator(".touchpad")).not.toHaveAttribute("data-dir", /./);
+    const ups = (await commands()).filter((c) => c === 174).length;
+    expect(ups).toBeGreaterThanOrEqual(3);
+    expect(ups).toBeLessThanOrEqual(5);
+    // The face is this browser's choice: it is back after a reload, and the toggle returns the D-pad.
+    await open(page, "switch_ms=200");
+    r = remote(page);
+    await expect(r.locator(".wheel")).toHaveClass(/touch/);
+    await r.locator(".padtoggle").click();
+    await expect(r.locator(".wheel")).not.toHaveClass(/touch/);
+    await expect(r.locator(".dir.up")).toBeVisible();
+    await expect(r.locator(".touchpad")).toBeHidden();
+  });
+
+  test("X2: the number pad flips over the touchpad face, and the touchpad is back when it closes", async ({ page }) => {
+    await open(page, "hub=x2");
+    const r = remote(page);
+    await r.locator(".padtoggle").click();
+    await expect(r.locator(".touchpad")).toBeVisible();
+    await expect(r.locator(".orbit.exit")).toBeVisible();
+    await r.locator(".numtoggle").click();
+    await expect(r.locator(".wheel")).toHaveClass(/flipped/);
+    await expect(r.locator(".numpad [data-key]")).toHaveCount(12);
+    await expect(r.locator(".touchpad")).toBeHidden();
+    await expect(r.locator(".padtoggle")).toBeHidden();
+    await r.locator(".rockers").click({ position: { x: 5, y: 5 } });
+    await expect(r.locator(".wheel")).not.toHaveClass(/flipped/);
+    await expect(r.locator(".touchpad")).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect(panel(page)).toHaveScreenshot("sidebar-x2-touchpad.png");
+  });
+
   // The tilt lighting (a gradient on the wheel disc / the rocker pill) fades out after
   // release. Its angle must stay on the pressed edge for the whole fade: clearing it with
   // the tilt attribute snapped the light to the default edge mid-fade and read as a flash.
@@ -647,7 +714,7 @@ test.describe("sidebar panel", () => {
       expect(wheel.x + wheel.width).toBeLessThanOrEqual(rockers.x + 1);
       expect(activity.width).toBeGreaterThan(wheel.width + rockers.width);
       // Every satellite stays inside the viewport.
-      for (const sel of [".orbit.a", ".orbit.exit", ".numtoggle"]) {
+      for (const sel of [".orbit.a", ".orbit.exit", ".numtoggle", ".padtoggle"]) {
         const box = await r.locator(sel).boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(844);
@@ -669,13 +736,14 @@ test.describe("sidebar panel", () => {
       await expect(r.locator(".app")).toHaveClass(/landscape/);
       const app = await r.locator(".app").boundingBox();
       expect(app.width).toBe(830);
-      for (const sel of [".rockers", ".colors", ".media", ".wheel-wrap"]) {
+      for (const sel of [".rockers", ".colors", ".media", ".wheel-wrap", ".padtoggle"]) {
         const box = await r.locator(sel).boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(app.x);
         expect(box.x + box.width).toBeLessThanOrEqual(app.x + app.width + 0.5);
       }
+      // The wheel's column is the wheel with its satellites (the touchpad toggle on an X1S).
       const keys = await r.locator(".rockers").boundingBox();
-      const wheel = await r.locator(".wheel-wrap").boundingBox();
+      const wheel = await r.locator(".wheel-area").boundingBox();
       const gaps = [wheel.x - app.x, keys.x - (wheel.x + wheel.width), app.x + app.width - (keys.x + keys.width)];
       expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
     });

@@ -15,6 +15,11 @@ dashboard setup needed. If you have several hubs, select one in the header.
   buttons are dimmed; the available controls depend on your hub model.
 - Hold a direction, volume, or channel button to repeat it. If the button has
   a long-press binding, holding it runs that binding instead.
+- Tap the swipe button beside the direction pad to turn it into a touchpad,
+  for use without looking at the phone. Swipe anywhere on it to move one
+  step, keep your finger down at the end of a swipe to repeat, and tap
+  anywhere on it for **OK**. The same button brings the direction pad back.
+  Your choice is saved in this browser.
 - Tap the handle at the bottom for **Favorites** and **Macros** in Activity
   mode, or a searchable **Commands** list in Device mode.
 - Tap the pin next to an item in those lists to put it on the dock beside
