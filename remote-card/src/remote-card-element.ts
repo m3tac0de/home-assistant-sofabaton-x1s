@@ -649,6 +649,8 @@ export class SofabatonRemoteCard extends LitElement {
   private readonly _padDown = (ev: PointerEvent): void => {
     if (ev.isPrimary === false || (typeof ev.button === "number" && ev.button !== 0)) return;
     if (this._padPointer != null) return;
+    // Like a disabled key: no press, no capture, when the pad can send nothing.
+    if (!(["up", "down", "left", "right", "ok"] as const).some((target) => this._padCanSend(target))) return;
     const pad = ev.currentTarget as HTMLElement;
     ev.preventDefault();
     try {

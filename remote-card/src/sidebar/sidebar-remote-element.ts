@@ -635,6 +635,8 @@ export class SofabatonSidebarRemote extends LitElement {
   private readonly _padDown = (ev: PointerEvent): void => {
     if (ev.isPrimary === false || (typeof ev.button === "number" && ev.button !== 0)) return;
     if (this._padPointer != null) return;
+    // Like a disabled key: no press, no capture, when the pad can send nothing.
+    if (!Object.values(TOUCHPAD_KEY).some((id) => this._keyEnabled(id))) return;
     const pad = ev.currentTarget as HTMLElement;
     ev.preventDefault();
     // Touch is captured by the target already; the mouse is captured so a
@@ -985,6 +987,9 @@ export class SofabatonSidebarRemote extends LitElement {
     this._numpadPageKey = pageKey;
     // The touchpad only where the device takes touch; the stored choice is kept for when it does.
     const touchFace = this._touchFace && this._touchCapable;
+    // Nothing it could send (veiled, powered off, nothing bound): the pad is as
+    // dead as the D-pad's keys are then, not just quiet.
+    const padDead = busy.inert || [ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK].every((id) => !this._keyEnabled(id));
 
     // Device mode: the device's power key (as the card). Activity mode: the
     // same disc is "all off", shown while an activity is running.
@@ -1057,8 +1062,9 @@ export class SofabatonSidebarRemote extends LitElement {
                 </div>
                 <div class="face face-touch">
                   <div
-                    class=${classMap({ touchpad: true, off: allOff(ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK) })}
-                    tabindex="0"
+                    class=${classMap({ touchpad: true, off: allOff(ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK), dead: padDead })}
+                    tabindex=${padDead ? "-1" : "0"}
+                    aria-disabled=${padDead ? "true" : nothing}
                     role="application"
                     aria-roledescription=${s.sidebar.touchpad}
                     aria-label=${s.sidebar.touchpadHelp}

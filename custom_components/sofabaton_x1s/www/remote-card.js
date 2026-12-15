@@ -2665,8 +2665,12 @@ var REMOTE_CARD_CSS = `
         outline: 2px solid color-mix(in srgb, var(--primary-color, #03a9f4) 55%, transparent);
         outline-offset: -2px;
       }
+      /* Nothing to send (powered off, nothing bound, the card busy): dimmed and
+         as dead as the D-pad's disabled keys, no press and no pointer cursor. */
       .dpad-touchpad.off {
         opacity: 0.45;
+        pointer-events: none;
+        cursor: default;
       }
       .tp-hint {
         position: absolute;
@@ -8570,7 +8574,8 @@ function renderTouchpadFace(params, touchpad, numpadOpen) {
       <div
         class="dpad-touchpad${dead ? " off" : ""}"
         ${touchpad.padRef ? n6(touchpad.padRef) : A}
-        tabindex="0"
+        tabindex=${dead ? "-1" : "0"}
+        aria-disabled=${dead ? "true" : A}
         role="application"
         aria-roledescription=${str().editor.touchpad}
         aria-label=${str().sidebar.touchpadHelp}
@@ -9249,6 +9254,7 @@ var SofabatonRemoteCard = class extends i4 {
     this._padDown = (ev) => {
       if (ev.isPrimary === false || typeof ev.button === "number" && ev.button !== 0) return;
       if (this._padPointer != null) return;
+      if (!["up", "down", "left", "right", "ok"].some((target) => this._padCanSend(target))) return;
       const pad = ev.currentTarget;
       ev.preventDefault();
       try {

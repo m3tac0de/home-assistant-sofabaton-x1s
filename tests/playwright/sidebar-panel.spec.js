@@ -348,6 +348,29 @@ test.describe("sidebar panel", () => {
     await expect.poll(async () => (await marks()).slice(start)).toEqual(["wave:left", "wave:left:err"]);
   });
 
+  test("powered off, the touchpad is as dead as the D-pad: no press, no focus, nothing sent", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("sofabaton_x1s:sidebar:face", "touch"));
+    await open(page, "scenario=off");
+    const r = remote(page);
+    const pad = r.locator(".touchpad");
+    await expect(pad).toBeVisible();
+    await expect(pad).toHaveClass(/dead/);
+    await expect(pad).toHaveAttribute("tabindex", "-1");
+    await expect(pad).toHaveAttribute("aria-disabled", "true");
+    await expect(pad).toHaveCSS("cursor", "default");
+    const sends = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.length);
+    const before = await sends();
+    const box = await pad.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await expect(pad).not.toHaveClass(/pressed/);
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.15, { steps: 6 });
+    await page.mouse.up();
+    await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.7);
+    expect(await sends()).toBe(before);
+    await expect(r.locator(".wave, .ring")).toHaveCount(0);
+  });
+
   test("X2: the number pad flips over the touchpad face, and the touchpad is back when it closes", async ({ page }) => {
     await open(page, "hub=x2");
     const r = remote(page);

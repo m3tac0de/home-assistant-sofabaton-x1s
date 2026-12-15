@@ -1066,8 +1066,12 @@ export const REMOTE_CARD_CSS = `
         outline: 2px solid color-mix(in srgb, var(--primary-color, #03a9f4) 55%, transparent);
         outline-offset: -2px;
       }
+      /* Nothing to send (powered off, nothing bound, the card busy): dimmed and
+         as dead as the D-pad's disabled keys, no press and no pointer cursor. */
       .dpad-touchpad.off {
         opacity: 0.45;
+        pointer-events: none;
+        cursor: default;
       }
       .tp-hint {
         position: absolute;

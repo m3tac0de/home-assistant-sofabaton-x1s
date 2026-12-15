@@ -1288,6 +1288,27 @@ test.describe("remote card touchpad", () => {
       await expect(page.locator(".dpad")).toHaveCount(0);
     });
 
+    test("powered off, the touchpad is as dead as the D-pad's keys: no press, no focus, nothing sent", async ({ page }) => {
+      await page.addInitScript((key) => window.localStorage.setItem(key, "touch"), FACE_KEY);
+      await mountCard(page, "powered_off");
+      await expect(page.locator(".dpad")).toHaveClass(/dpad--touch/);
+      const pad = page.locator(".dpad-touchpad");
+      await expect(pad).toHaveClass(/off/);
+      await expect(pad).toHaveAttribute("tabindex", "-1");
+      await expect(pad).toHaveAttribute("aria-disabled", "true");
+      await expect(pad).toHaveCSS("cursor", "default");
+      const before = (await commands(page)).length;
+      const box = await pad.boundingBox();
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await page.mouse.down();
+      await expect(pad).not.toHaveClass(/pressed/);
+      await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.5, { steps: 6 });
+      await page.mouse.up();
+      await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.3);
+      expect((await commands(page)).length).toBe(before);
+      await expect(page.locator(".dpad-touchpad .tp-wave, .dpad-touchpad .tp-ring")).toHaveCount(0);
+    });
+
     test("an X2: the number pad still flips over the touchpad face", async ({ page }) => {
       await mountCard(page, "numpad");
       await page.locator(".dpad-touch-toggle").click();

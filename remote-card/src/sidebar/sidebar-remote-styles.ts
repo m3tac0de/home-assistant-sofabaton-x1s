@@ -240,6 +240,9 @@ export const sidebarRemoteStyles = css`
   .touchpad:focus-visible { box-shadow: 0 0 0 2px var(--primary-color), 0 10px 30px rgba(0, 0, 0, 0.1); }
   .touchpad.pressed { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
   .touchpad.off { opacity: 0.4; }
+  /* Nothing to send (veiled, powered off, nothing bound): no press, no pointer cursor.
+     The veil sets pointer-events: none on the remote, but the face turns it back on. */
+  .touchpad.dead { pointer-events: none; cursor: default; }
   .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.3; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
   .tp-hint ha-icon { --mdc-icon-size: clamp(22px, 11cqmin, 40px); }
   .tp-hint.up { left: 50%; top: 6%; translate: -50% 0; }

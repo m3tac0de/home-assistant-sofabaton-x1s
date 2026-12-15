@@ -234,7 +234,8 @@ function renderTouchpadFace(
       <div
         class="dpad-touchpad${dead ? " off" : ""}"
         ${touchpad.padRef ? ref(touchpad.padRef) : nothing}
-        tabindex="0"
+        tabindex=${dead ? "-1" : "0"}
+        aria-disabled=${dead ? "true" : nothing}
         role="application"
         aria-roledescription=${str().editor.touchpad}
         aria-label=${str().sidebar.touchpadHelp}
