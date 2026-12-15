@@ -21,7 +21,8 @@ import {
 } from "./sidebar-dock";
 import { SidebarPressController } from "./sidebar-press";
 import {
-  COARSE_POINTER_QUERY, TouchpadGesture, deviceHasTouch, touchpadSwipeThreshold, type TouchpadTarget,
+  COARSE_POINTER_QUERY, TouchpadGesture, deviceHasTouch, touchpadSwipeThreshold,
+  type TouchpadDirection, type TouchpadTarget,
 } from "./sidebar-touchpad";
 import { wantsLandscape } from "./sidebar-layout";
 import { sidebarRemoteStyles } from "./sidebar-remote-styles";
@@ -195,9 +196,9 @@ export class SofabatonSidebarRemote extends LitElement {
     this._touchpad = new TouchpadGesture({
       canSend: (target) => this._keyEnabled(TOUCHPAD_KEY[target]),
       hasOkLongPress: () => this._store.longPressAvailableForButton(ID.OK, this._scopeFor(ID.OK)),
-      onDirection: (direction, at) => {
+      onDirection: (direction) => {
         const pad = this._padEl();
-        if (pad) this._send(TOUCHPAD_KEY[direction], pad, at);
+        if (pad) this._sendStep(direction, pad);
       },
       onOk: (at) => {
         const pad = this._padEl();
@@ -207,7 +208,7 @@ export class SofabatonSidebarRemote extends LitElement {
         const pad = this._padEl();
         if (pad) this._sendLongPress(ID.OK, pad, at);
       },
-      onActiveDirection: (direction) => this._tiltPad(direction),
+      onActiveDirection: (direction) => this._lightPadChevron(direction),
       haptic: () => this._haptic(),
     });
   }
@@ -417,10 +418,11 @@ export class SofabatonSidebarRemote extends LitElement {
     return this._store.isEnabled(id);
   }
 
-  private _control(request: Promise<void>, el?: Element | null): void {
+  /** `showFailure` replaces the red ring for a send that marks itself otherwise (a touchpad step). */
+  private _control(request: Promise<void>, el?: Element | null, showFailure?: () => void): void {
     request.catch(() => {
       this._store.controlFailed();
-      this._flagFailure(el ?? null);
+      this._flagFailure(el ?? null, showFailure);
     });
   }
 
@@ -430,6 +432,15 @@ export class SofabatonSidebarRemote extends LitElement {
     this._store.triggerCommandPulse();
     this._ring(el, false, at);
     this._control(this._store.sendCommand(id, this._scopeFor(id)), el);
+  }
+
+  /** A touchpad step: sent like its arrow key, marked by a wave towards the swipe's edge
+   *  instead of the ring, which says "pressed here", not "one step that way". */
+  private _sendStep(direction: TouchpadDirection, pad: Element): void {
+    const id = TOUCHPAD_KEY[direction];
+    this._store.triggerCommandPulse();
+    this._wave(pad, direction);
+    this._control(this._store.sendCommand(id, this._scopeFor(id)), pad, () => this._wave(pad, direction, true));
   }
 
   private _sendLongPress(id: number, el: Element, at?: { x: number; y: number }): void {
@@ -464,9 +475,33 @@ export class SofabatonSidebarRemote extends LitElement {
     setTimeout(() => ring.remove(), 1500);
   }
 
-  /** A refused send: a red ring on the key and the panel's hub dot flashes red. */
-  private _flagFailure(el: Element | null): void {
-    this._ring(el, true);
+  /** The touchpad's transmit mark: an arc of the ring's stroke that leaves the pad's
+   *  centre and travels towards its edge in the step's direction. One per step, so a
+   *  held swipe shows its repeats; red for a refused send. */
+  private _wave(pad: Element | null, direction: TouchpadDirection, failed = false): void {
+    const app = this.renderRoot.querySelector(".app") as HTMLElement | null;
+    if (!app || !pad) return;
+    const base = app.getBoundingClientRect();
+    const r = pad.getBoundingClientRect();
+    const size = Math.min(r.width, r.height);
+    // The arc is the top quarter of a circle half the pad's size; it starts at
+    // half scale near the centre and ends at full scale just inside the rim.
+    const d = size * 0.5;
+    const wave = document.createElement("div");
+    wave.className = failed ? "wave err" : "wave";
+    wave.dataset.dir = direction;
+    const left = r.left + r.width / 2 - base.left + app.scrollLeft - d / 2;
+    const top = r.top + r.height / 2 - base.top + app.scrollTop - d / 2;
+    wave.style.cssText = `left:${left}px;top:${top}px;width:${d}px;height:${d}px;--wave-travel:${size * 0.2}px`;
+    app.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+    setTimeout(() => wave.remove(), 1500);
+  }
+
+  /** A refused send: a red ring on the key (or the send's own mark) and the panel's hub dot flashes red. */
+  private _flagFailure(el: Element | null, showFailure?: () => void): void {
+    if (showFailure) showFailure();
+    else this._ring(el, true);
     this.dispatchEvent(new CustomEvent("sidebar-remote-failed", { bubbles: true, composed: true }));
     this.requestUpdate();
   }
@@ -590,20 +625,14 @@ export class SofabatonSidebarRemote extends LitElement {
     return this.renderRoot.querySelector(".touchpad") as HTMLElement | null;
   }
 
-  /** The swipe's direction tilts the wheel like a pressed arrow and lights its chevron. */
-  private _tiltPad(direction: string | null): void {
-    const wheel = this.renderRoot.querySelector(".wheel") as HTMLElement | null;
+  /** The swipe's direction lights its chevron while the touch lasts; the wave marks the
+   *  step. The pad does not tilt like a pressed arrow: while the wheel turns back in 3D,
+   *  Chromium's hit test can miss the pad for about 100 ms, which lost a quick next swipe. */
+  private _lightPadChevron(direction: string | null): void {
     const pad = this._padEl();
-    if (direction) {
-      if (wheel) {
-        wheel.dataset.tilt = direction;
-        wheel.dataset.light = direction;
-      }
-      if (pad) pad.dataset.dir = direction;
-    } else {
-      if (wheel) delete wheel.dataset.tilt;
-      if (pad) delete pad.dataset.dir;
-    }
+    if (!pad) return;
+    if (direction) pad.dataset.dir = direction;
+    else delete pad.dataset.dir;
   }
 
   private readonly _padDown = (ev: PointerEvent): void => {
@@ -653,7 +682,9 @@ export class SofabatonSidebarRemote extends LitElement {
     const id = TOUCHPAD_KEY[target];
     if (!this._keyEnabled(id)) return;
     this._haptic();
-    this._send(id, ev.currentTarget as HTMLElement);
+    const pad = ev.currentTarget as HTMLElement;
+    if (target === "ok") this._send(id, pad);
+    else this._sendStep(target, pad);
   };
 
   private _pickActivity(label: string): void {

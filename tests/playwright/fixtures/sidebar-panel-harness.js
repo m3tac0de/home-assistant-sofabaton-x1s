@@ -162,6 +162,8 @@ const state = {
   serviceCalls: [],
   wsCalls: [],
   devicePower: { 1: 0 },
+  // failSends(true): key sends are recorded, then refused, as a hub that drops them.
+  failSends: false,
   panel: null,
 };
 
@@ -202,6 +204,7 @@ const hass = {
   },
   async callService(domain, service, data, target) {
     state.serviceCalls.push({ domain, service, data: CLONE(data ?? {}), target: CLONE(target ?? null) });
+    if (state.failSends && domain === "remote" && service === "send_command") throw new Error("send refused");
     const entityId = String(data?.entity_id || "");
     const remote = hass.states[entityId];
     if (!remote) return;
@@ -329,6 +332,7 @@ window.__sidebarHarness = {
   setTheme,
   themeOptions: ENGINE && FIXTURE ? ENGINE.optionList(FIXTURE) : [],
   setRuntime(kind) { state.runtime = kind; },
+  failSends(value) { state.failSends = Boolean(value); },
   setAdmin(value) { hass.user = { is_admin: Boolean(value) }; push(); },
   push,
 };

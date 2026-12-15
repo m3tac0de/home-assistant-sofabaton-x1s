@@ -78,7 +78,7 @@ export interface TouchpadHandlers {
   onDirection(direction: TouchpadDirection, at: TouchpadPoint, repeatIndex: number): void;
   onOk(at: TouchpadPoint): void;
   onOkLongPress(at: TouchpadPoint): void;
-  /** The direction the touch is moving, for the tilt and the lit chevron; null when it ends. */
+  /** The direction the touch is moving, for the lit chevron; null when it ends. */
   onActiveDirection(direction: TouchpadDirection | null): void;
   /** One haptic per action the user feels: a swipe, a tap, the first repeat, a long press. */
   haptic(): void;

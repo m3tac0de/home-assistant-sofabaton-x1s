@@ -64,7 +64,7 @@ function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[] } = {}
       onDirection: (direction: TouchpadDirection, _at, index) => events.push(index ? `${direction}#${index}` : direction),
       onOk: () => events.push("ok"),
       onOkLongPress: () => events.push("ok-long"),
-      onActiveDirection: (direction) => events.push(`tilt:${direction ?? "-"}`),
+      onActiveDirection: (direction) => events.push(`lit:${direction ?? "-"}`),
       haptic: () => events.push("haptic"),
     },
     { repeat: timers, longPress: timers },
@@ -72,7 +72,7 @@ function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[] } = {}
   return { pad, clock, events, enabled };
 }
 
-const sends = (events: string[]) => events.filter((e) => !e.startsWith("tilt:") && e !== "haptic");
+const sends = (events: string[]) => events.filter((e) => !e.startsWith("lit:") && e !== "haptic");
 
 test("the touchpad is offered when either signal says the device takes touch", () => {
   assert.equal(deviceHasTouch({ maxTouchPoints: 5, anyCoarsePointer: true }), true);
@@ -126,7 +126,7 @@ test("a swipe sends its direction once, as soon as it is long enough, and the re
   pad.move({ x: 200, y: 250 });
   pad.up();
   assert.deepEqual(sends(events), ["right"]);
-  assert.deepEqual(events.filter((e) => e.startsWith("tilt:")), ["tilt:right", "tilt:-"]);
+  assert.deepEqual(events.filter((e) => e.startsWith("lit:")), ["lit:right", "lit:-"]);
 });
 
 test("holding at the end of a swipe repeats like a held arrow, until the release", () => {
@@ -206,7 +206,7 @@ test("a direction or OK the page does not bind sends nothing and gives no haptic
   pad.up();
   pad.down({ x: 100, y: 100 }, 30);
   pad.up();
-  assert.deepEqual(events.filter((e) => e !== "tilt:-"), []);
+  assert.deepEqual(events.filter((e) => e !== "lit:-"), []);
   // A bound direction still works.
   pad.down({ x: 100, y: 100 }, 30);
   pad.move({ x: 100, y: 40 });

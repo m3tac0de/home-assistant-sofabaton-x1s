@@ -238,7 +238,7 @@ export const sidebarRemoteStyles = css`
     outline: none; cursor: pointer;
   }
   .touchpad:focus-visible { box-shadow: 0 0 0 2px var(--primary-color), 0 10px 30px rgba(0, 0, 0, 0.1); }
-  .touchpad.pressed, .wheel[data-tilt] .touchpad { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  .touchpad.pressed { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
   .touchpad.off { opacity: 0.4; }
   .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.3; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
   .tp-hint ha-icon { --mdc-icon-size: clamp(22px, 11cqmin, 40px); }
@@ -399,6 +399,22 @@ export const sidebarRemoteStyles = css`
   .ring.err { border-color: var(--sb-err); animation-name: ring-err; }
   @keyframes ring { from { transform: scale(0.55); opacity: 0.55; } to { transform: scale(1.9); opacity: 0; } }
   @keyframes ring-err { 0% { transform: scale(0.55); opacity: 0.7; } 30% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(1.3); opacity: 0; } }
+  /* The touchpad's step mark (sidebar-touchpad.ts): the ring's stroke, colour and timing,
+     as the top quarter of a circle (only its top border is drawn), turned to the step's
+     direction and travelling from the pad's centre towards that edge. */
+  .wave {
+    position: absolute; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--primary-color);
+    pointer-events: none; z-index: 8; opacity: 0; --wave-rot: 0deg;
+    animation: wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; will-change: transform, opacity;
+  }
+  .wave[data-dir="right"] { --wave-rot: 90deg; }
+  .wave[data-dir="down"] { --wave-rot: 180deg; }
+  .wave[data-dir="left"] { --wave-rot: 270deg; }
+  .wave.err { border-top-color: var(--sb-err); }
+  @keyframes wave {
+    from { transform: rotate(var(--wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
+    to { transform: rotate(var(--wave-rot)) translateY(calc(-1 * var(--wave-travel, 40px))) scale(1); opacity: 0; }
+  }
 
   /* ---------- pull handle ---------- */
   .pull {
@@ -615,7 +631,7 @@ export const sidebarRemoteStyles = css`
   @media (prefers-reduced-motion: reduce) {
     .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .padtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
     .dock .sc.new { animation: none; }
-    .ring { animation-duration: 1ms; }
+    .ring, .wave { animation-duration: 1ms; }
     .wheel[data-tilt], .pill[data-tilt] { transform: none; }
   }
 `;

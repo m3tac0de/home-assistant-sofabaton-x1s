@@ -279,6 +279,75 @@ test.describe("sidebar panel", () => {
     await expect(r.locator(".touchpad")).toBeHidden();
   });
 
+  test("a touchpad step is marked by a wave towards its edge, one per step, red when refused; a tap keeps the ring", async ({ page }) => {
+    await open(page, "switch_ms=200");
+    const r = remote(page);
+    await r.locator(".padtoggle").click();
+    // Record the marks the remote adds: waves with their direction, rings, and the failed ones.
+    await page.evaluate(() => {
+      const app = window.__sidebarHarness.remote().shadowRoot.querySelector(".app");
+      window.__marks = [];
+      new MutationObserver((records) => {
+        for (const record of records) for (const node of record.addedNodes) {
+          const err = node.classList?.contains("err") ? ":err" : "";
+          if (node.classList?.contains("wave")) window.__marks.push(`wave:${node.dataset.dir}${err}`);
+          else if (node.classList?.contains("ring")) window.__marks.push(`ring${err}`);
+        }
+      }).observe(app, { childList: true });
+    });
+    const marks = () => page.evaluate(() => window.__marks.slice());
+    const commands = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.map((c) => c.data.command));
+    const box = await r.locator(".touchpad").boundingBox();
+    const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+    const swipe = async (from, to, holdMs = 0) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(...to, { steps: 6 });
+      if (holdMs) await page.waitForTimeout(holdMs);
+      await page.mouse.up();
+    };
+
+    await swipe(at(0.3, 0.5), at(0.7, 0.5));
+    // Half way through, the wave has left the centre towards the right edge.
+    const shift = await page.evaluate(() => {
+      const root = window.__sidebarHarness.remote().shadowRoot;
+      const wave = [...root.querySelectorAll(".wave")].pop();
+      const animation = wave.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 260;
+      const w = wave.getBoundingClientRect();
+      const p = root.querySelector(".touchpad").getBoundingClientRect();
+      return { dx: w.left + w.width / 2 - (p.left + p.width / 2), dy: w.top + w.height / 2 - (p.top + p.height / 2) };
+    });
+    expect(shift.dx).toBeGreaterThan(10);
+    expect(Math.abs(shift.dy)).toBeLessThan(3);
+    // Straight after one another: a swipe right after the last one must count too (the
+    // wheel used to tilt back in 3D, and the hit test missed the pad meanwhile).
+    await swipe(at(0.5, 0.3), at(0.5, 0.7));
+    await swipe(at(0.7, 0.5), at(0.3, 0.5));
+    await swipe(at(0.5, 0.7), at(0.5, 0.3));
+    await expect.poll(marks).toEqual(["wave:right", "wave:down", "wave:left", "wave:up"]);
+    expect(await commands()).toEqual([177, 178, 175, 174]);
+
+    // A tap is a press: the ring from the fingertip, no wave.
+    await page.mouse.click(...at(0.8, 0.25));
+    await expect.poll(marks).toEqual(["wave:right", "wave:down", "wave:left", "wave:up", "ring"]);
+
+    // A held swipe: one wave per step sent, repeats included.
+    const before = (await marks()).length;
+    await swipe(at(0.5, 0.75), at(0.5, 0.4), 900);
+    const ups = (await commands()).filter((c) => c === 174).length - 1;
+    const upWaves = (await marks()).slice(before).filter((m) => m === "wave:up").length;
+    expect(ups).toBeGreaterThanOrEqual(3);
+    expect(upWaves).toBe(ups);
+
+    // A refused step: its wave turns red, no red ring.
+    await page.evaluate(() => window.__sidebarHarness.failSends(true));
+    const start = (await marks()).length;
+    await swipe(at(0.7, 0.5), at(0.3, 0.5));
+    await expect.poll(async () => (await marks()).slice(start)).toEqual(["wave:left", "wave:left:err"]);
+  });
+
   test("X2: the number pad flips over the touchpad face, and the touchpad is back when it closes", async ({ page }) => {
     await open(page, "hub=x2");
     const r = remote(page);

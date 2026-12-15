@@ -3731,7 +3731,7 @@ var sidebarRemoteStyles = i`
     outline: none; cursor: pointer;
   }
   .touchpad:focus-visible { box-shadow: 0 0 0 2px var(--primary-color), 0 10px 30px rgba(0, 0, 0, 0.1); }
-  .touchpad.pressed, .wheel[data-tilt] .touchpad { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  .touchpad.pressed { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
   .touchpad.off { opacity: 0.4; }
   .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.3; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
   .tp-hint ha-icon { --mdc-icon-size: clamp(22px, 11cqmin, 40px); }
@@ -3892,6 +3892,22 @@ var sidebarRemoteStyles = i`
   .ring.err { border-color: var(--sb-err); animation-name: ring-err; }
   @keyframes ring { from { transform: scale(0.55); opacity: 0.55; } to { transform: scale(1.9); opacity: 0; } }
   @keyframes ring-err { 0% { transform: scale(0.55); opacity: 0.7; } 30% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(1.3); opacity: 0; } }
+  /* The touchpad's step mark (sidebar-touchpad.ts): the ring's stroke, colour and timing,
+     as the top quarter of a circle (only its top border is drawn), turned to the step's
+     direction and travelling from the pad's centre towards that edge. */
+  .wave {
+    position: absolute; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--primary-color);
+    pointer-events: none; z-index: 8; opacity: 0; --wave-rot: 0deg;
+    animation: wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; will-change: transform, opacity;
+  }
+  .wave[data-dir="right"] { --wave-rot: 90deg; }
+  .wave[data-dir="down"] { --wave-rot: 180deg; }
+  .wave[data-dir="left"] { --wave-rot: 270deg; }
+  .wave.err { border-top-color: var(--sb-err); }
+  @keyframes wave {
+    from { transform: rotate(var(--wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
+    to { transform: rotate(var(--wave-rot)) translateY(calc(-1 * var(--wave-travel, 40px))) scale(1); opacity: 0; }
+  }
 
   /* ---------- pull handle ---------- */
   .pull {
@@ -4108,7 +4124,7 @@ var sidebarRemoteStyles = i`
   @media (prefers-reduced-motion: reduce) {
     .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .padtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
     .dock .sc.new { animation: none; }
-    .ring { animation-duration: 1ms; }
+    .ring, .wave { animation-duration: 1ms; }
     .wheel[data-tilt], .pill[data-tilt] { transform: none; }
   }
 `;
@@ -4842,7 +4858,9 @@ var SofabatonSidebarRemote = class extends i4 {
       const id = TOUCHPAD_KEY[target];
       if (!this._keyEnabled(id)) return;
       this._haptic();
-      this._send(id, ev.currentTarget);
+      const pad = ev.currentTarget;
+      if (target === "ok") this._send(id, pad);
+      else this._sendStep(target, pad);
     };
     this._store = new RemoteCardStore(() => this.requestUpdate(), {
       fireEvent: (type, detail) => this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true })),
@@ -4852,9 +4870,9 @@ var SofabatonSidebarRemote = class extends i4 {
     this._touchpad = new TouchpadGesture({
       canSend: (target) => this._keyEnabled(TOUCHPAD_KEY[target]),
       hasOkLongPress: () => this._store.longPressAvailableForButton(ID.OK, this._scopeFor(ID.OK)),
-      onDirection: (direction, at) => {
+      onDirection: (direction) => {
         const pad = this._padEl();
-        if (pad) this._send(TOUCHPAD_KEY[direction], pad, at);
+        if (pad) this._sendStep(direction, pad);
       },
       onOk: (at) => {
         const pad = this._padEl();
@@ -4864,7 +4882,7 @@ var SofabatonSidebarRemote = class extends i4 {
         const pad = this._padEl();
         if (pad) this._sendLongPress(ID.OK, pad, at);
       },
-      onActiveDirection: (direction) => this._tiltPad(direction),
+      onActiveDirection: (direction) => this._lightPadChevron(direction),
       haptic: () => this._haptic()
     });
   }
@@ -5029,10 +5047,11 @@ var SofabatonSidebarRemote = class extends i4 {
     if (dock) return this._dockShortcut(dock) != null;
     return this._store.isEnabled(id);
   }
-  _control(request, el) {
+  /** `showFailure` replaces the red ring for a send that marks itself otherwise (a touchpad step). */
+  _control(request, el, showFailure) {
     request.catch(() => {
       this._store.controlFailed();
-      this._flagFailure(el ?? null);
+      this._flagFailure(el ?? null, showFailure);
     });
   }
   _send(id, el, at) {
@@ -5041,6 +5060,14 @@ var SofabatonSidebarRemote = class extends i4 {
     this._store.triggerCommandPulse();
     this._ring(el, false, at);
     this._control(this._store.sendCommand(id, this._scopeFor(id)), el);
+  }
+  /** A touchpad step: sent like its arrow key, marked by a wave towards the swipe's edge
+   *  instead of the ring, which says "pressed here", not "one step that way". */
+  _sendStep(direction, pad) {
+    const id = TOUCHPAD_KEY[direction];
+    this._store.triggerCommandPulse();
+    this._wave(pad, direction);
+    this._control(this._store.sendCommand(id, this._scopeFor(id)), pad, () => this._wave(pad, direction, true));
   }
   _sendLongPress(id, el, at) {
     this._store.triggerCommandPulse();
@@ -5069,9 +5096,30 @@ var SofabatonSidebarRemote = class extends i4 {
     ring.addEventListener("animationend", () => ring.remove());
     setTimeout(() => ring.remove(), 1500);
   }
-  /** A refused send: a red ring on the key and the panel's hub dot flashes red. */
-  _flagFailure(el) {
-    this._ring(el, true);
+  /** The touchpad's transmit mark: an arc of the ring's stroke that leaves the pad's
+   *  centre and travels towards its edge in the step's direction. One per step, so a
+   *  held swipe shows its repeats; red for a refused send. */
+  _wave(pad, direction, failed = false) {
+    const app = this.renderRoot.querySelector(".app");
+    if (!app || !pad) return;
+    const base = app.getBoundingClientRect();
+    const r4 = pad.getBoundingClientRect();
+    const size = Math.min(r4.width, r4.height);
+    const d3 = size * 0.5;
+    const wave = document.createElement("div");
+    wave.className = failed ? "wave err" : "wave";
+    wave.dataset.dir = direction;
+    const left = r4.left + r4.width / 2 - base.left + app.scrollLeft - d3 / 2;
+    const top = r4.top + r4.height / 2 - base.top + app.scrollTop - d3 / 2;
+    wave.style.cssText = `left:${left}px;top:${top}px;width:${d3}px;height:${d3}px;--wave-travel:${size * 0.2}px`;
+    app.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+    setTimeout(() => wave.remove(), 1500);
+  }
+  /** A refused send: a red ring on the key (or the send's own mark) and the panel's hub dot flashes red. */
+  _flagFailure(el, showFailure) {
+    if (showFailure) showFailure();
+    else this._ring(el, true);
     this.dispatchEvent(new CustomEvent("sidebar-remote-failed", { bubbles: true, composed: true }));
     this.requestUpdate();
   }
@@ -5173,20 +5221,14 @@ var SofabatonSidebarRemote = class extends i4 {
   _padEl() {
     return this.renderRoot.querySelector(".touchpad");
   }
-  /** The swipe's direction tilts the wheel like a pressed arrow and lights its chevron. */
-  _tiltPad(direction) {
-    const wheel = this.renderRoot.querySelector(".wheel");
+  /** The swipe's direction lights its chevron while the touch lasts; the wave marks the
+   *  step. The pad does not tilt like a pressed arrow: while the wheel turns back in 3D,
+   *  Chromium's hit test can miss the pad for about 100 ms, which lost a quick next swipe. */
+  _lightPadChevron(direction) {
     const pad = this._padEl();
-    if (direction) {
-      if (wheel) {
-        wheel.dataset.tilt = direction;
-        wheel.dataset.light = direction;
-      }
-      if (pad) pad.dataset.dir = direction;
-    } else {
-      if (wheel) delete wheel.dataset.tilt;
-      if (pad) delete pad.dataset.dir;
-    }
+    if (!pad) return;
+    if (direction) pad.dataset.dir = direction;
+    else delete pad.dataset.dir;
   }
   _endPad() {
     this._padPointer = null;
