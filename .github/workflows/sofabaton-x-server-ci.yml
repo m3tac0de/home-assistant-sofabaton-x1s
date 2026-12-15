@@ -38,8 +38,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       # The server's own dependencies the toolchain file does not pin (pyproject.toml):
-      # HAP-python for Apple Home, without which the HomeKit tests see it unavailable.
-      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
+      # HAP-python for Apple Home, without which the HomeKit tests see it unavailable,
+      # and meteorjson[orjson], so HAP-python runs on the fixed orjson fork as in the image.
+      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" "meteorjson[orjson]>=3.13,<4" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       # faulthandler_timeout: a test still running after 120 s dumps every
@@ -96,6 +97,9 @@ jobs:
           curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['update']['install_kind'] == 'container', d; assert 'homekit' in d['features'], d; print(d)"
           docker logs sbx | tail -5
           docker rm -f sbx
+      # HAP-python imports orjson (unpatched); the meteorjson[orjson] shim must hand it the fork.
+      - name: HAP-python runs on meteorjson in the image
+        run: docker run --rm --entrypoint python sofabaton-x-server:ci -c "import meteorjson, pyhap.loader, pyhap.util; assert pyhap.util.orjson is meteorjson and pyhap.loader.orjson is meteorjson, pyhap.util.orjson; print('HAP-python JSON:', pyhap.util.orjson.__name__)"
       # The release workflow builds from published wheels (WHEEL_SOURCE=release).
       # Here both wheels come from build-smoke, so the path is exercised without PyPI.
       - uses: actions/download-artifact@v7
@@ -110,6 +114,7 @@ jobs:
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8483/api/v1/server && break; sleep 1; done
           curl -sf http://127.0.0.1:8483/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert 'homekit' in d['features'], d; print(d['features'])"
           docker rm -f sbxr
+          docker run --rm --entrypoint python sofabaton-x-server:release -c "import meteorjson, pyhap.loader, pyhap.util; assert pyhap.util.orjson is meteorjson and pyhap.loader.orjson is meteorjson, pyhap.util.orjson; print('HAP-python JSON:', pyhap.util.orjson.__name__)"
 
   codegen-smoke:
     name: openapi.json feeds a TypeScript generator

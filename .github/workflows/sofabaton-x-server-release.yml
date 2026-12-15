@@ -46,8 +46,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      # As server CI: HAP-python is a server dependency the toolchain file does not pin.
-      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
+      # As server CI: HAP-python and meteorjson[orjson] are server dependencies the toolchain file does not pin.
+      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" "meteorjson[orjson]>=3.13,<4" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       - name: Server tests
@@ -177,6 +177,8 @@ jobs:
           curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; assert 'homekit' in d['features'], d; print(d['version'], d['update']['install_kind'], d['features'])"
           docker logs sbx | tail -5
           docker rm -f sbx
+          # HAP-python imports orjson (unpatched); the meteorjson[orjson] shim must hand it the fork.
+          docker run --rm --entrypoint python sofabaton-x-server:release -c "import meteorjson, pyhap.loader, pyhap.util; assert pyhap.util.orjson is meteorjson and pyhap.loader.orjson is meteorjson, pyhap.util.orjson; print('HAP-python JSON:', pyhap.util.orjson.__name__)"
       - name: Log in to GHCR
         uses: docker/login-action@v4
         with:

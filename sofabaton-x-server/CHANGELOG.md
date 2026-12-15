@@ -41,6 +41,17 @@ Protocol-library changes are recorded in the
   delay after it reported two steps, for example "2 power sequence steps
   will be cleared".
 
+### Security
+
+- The `homekit` extra, which the container image installs, now also
+  installs `meteorjson[orjson]`. HAP-python, the Apple Home library,
+  imports orjson, which has unpatched critical vulnerabilities (disclosed
+  by Trail of Bits on 2026-12-10). meteorjson is their fixed fork, and its
+  `orjson` extra makes `import orjson` load the fork, so HAP-python runs on
+  it. orjson itself stays installed because HAP-python still requires it,
+  so image scanners keep listing it; Home Assistant handles it the same
+  way. An install without the `homekit` extra has no orjson at all.
+
 ## 0.3.0 (2026-12-04)
 
 Changes since `sofabaton-x-server-v0.2.7`; 0.3.0b1 was a beta of this
