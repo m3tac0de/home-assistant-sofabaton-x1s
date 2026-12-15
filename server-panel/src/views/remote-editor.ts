@@ -18,7 +18,7 @@ import {
   editorDevicesFromState, editorGroupVisible, favoriteDeviceNamesForEditor, favoriteDeviceNamesPatch, favoritesTogglePatch, MF_MENU_KEYS, groupEnabledPatch, groupLabel,
   groupOrderListForEditor, isGroupEnabled, layoutConfigForSelection, layoutSelectionNote, macroTogglePatch,
   mfAsRowsForEditor, mfAsRowsPatch, mfRowVisibleRowsForEditor, mfRowVisibleRowsPatch, moveVisibleGroup, numpadEnabledForEditor, numpadTogglePatch,
-  powerEnabled, powerTogglePatch, resetEditorLayout, volumeTogglePatch,
+  powerEnabled, powerTogglePatch, resetEditorLayout, touchpadEnabledForEditor, touchpadTogglePatch, volumeTogglePatch,
 } from "../../../remote-card/src/remote-card-editor-layout";
 import {
   LONG_PRESS_GROUPS, longPressBlock, longPressEnabledPatch, longPressGroupsPatch,
@@ -253,10 +253,12 @@ export class SbPanelRemoteEditor extends LitElement {
       if (key === "mid") return html`${toggle(e.volume, volumeGroupEnabled(layout), volumeTogglePatch)}${toggle(e.channel, channelGroupEnabled(layout), channelTogglePatch)}`;
       // The DVR keys exist on the X2 only: the switch follows the HA editor's gate.
       if (key === "media") return html`${toggle(e.mediaControls, mediaGroupEnabled(layout), (v) => groupEnabledPatch("media", v))}${this._isX2() ? toggle(e.dvr, dvrGroupEnabled(layout), dvrTogglePatch) : nothing}`;
-      // X2 only: the number pad behind the D-pad (numpad-plan.md), the same
-      // second switch the HA editor carries; the server is never the
-      // official integration, so the model is the whole gate.
-      if (key === "dpad" && this._isX2()) return html`${toggle(groupLabel(key, str()), isGroupEnabled(c, s, key), (v) => groupEnabledPatch(key, v))}${toggle(e.numpad, numpadEnabledForEditor(c, s), numpadTogglePatch)}`;
+      // The D-pad row carries the faces the HA editor's does: the X2's number
+      // pad (numpad-plan.md; the server is never the official integration, so
+      // the model is the whole gate) and the Touchpad on every model,
+      // independent of the Direction pad switch. Two columns: on an X2 the
+      // Touchpad drops to a second line under the Direction pad, as in HA.
+      if (key === "dpad") return html`${toggle(groupLabel(key, str()), isGroupEnabled(c, s, key), (v) => groupEnabledPatch(key, v))}${this._isX2() ? toggle(e.numpad, numpadEnabledForEditor(c, s), numpadTogglePatch) : nothing}${toggle(e.touchpad, touchpadEnabledForEditor(c, s), touchpadTogglePatch)}`;
       return html`${toggle(groupLabel(key, str()), isGroupEnabled(c, s, key), (v) => groupEnabledPatch(key, v))}
         ${key === "activity" && deviceModeEnabledInConfig(c) ? this._toggle(e.modeToggle, isGroupEnabled(c, s, key) && deviceToggleEnabledForEditor(c, s), (v) => this._patch(deviceTogglePatch(v)), "", !isGroupEnabled(c, s, key)) : nothing}`;
     };

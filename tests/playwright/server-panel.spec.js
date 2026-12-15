@@ -1182,7 +1182,9 @@ test.describe("control panel, views", () => {
     expect(popup.url()).toMatch(/\/ui\/remote\/\?hub=e26a44861b45$/);
     await popup.close();
     await expect(card.locator("ha-select.sb-activity-select >> visible=true").first().locator(".value")).toHaveText("Watch TV");
-    await expect(card.locator(".dpad >> visible=true")).toHaveCount(0);
+    // The layout hides the D-pad's keys; the touchpad (on by default, independent
+    // of the D-pad switch) may stand alone there on a touch device.
+    await expect(card.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     await page.screenshot({ path: shot(testInfo, "remote"), fullPage: true });
 
     await page.click('#subtabs button[data-sub="layout"]');
@@ -1280,7 +1282,9 @@ test.describe("control panel, views", () => {
     await editor.locator("summary").filter({ hasText: "Layout options" }).click();
     const layout = editor.locator("#layout-select");
     await expect(layout.locator('mwc-list-item[value="101"]')).toHaveCount(1);
-    const dpad = editor.locator('[data-group="dpad"] input');
+    const dpad = editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true });
+    // The Touchpad switch shares the D-pad row, on every model.
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Touchpad", exact: true })).toBeChecked();
     const preview = page.locator("#stage sofabaton-virtual-remote");
     await expect(dpad).not.toBeChecked();
     await dpad.check();
@@ -1293,7 +1297,8 @@ test.describe("control panel, views", () => {
     // A per-activity override does not alter the shared default.
     await selectRemoteLayout(layout, "101");
     await dpad.uncheck();
-    await expect(preview.locator(".dpad >> visible=true")).toHaveCount(0);
+    // The preview shows the touchpad regardless, so the D-pad's keys are what goes.
+    await expect(preview.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     await selectRemoteLayout(layout, "default");
     await expect(dpad).toBeChecked();
     const groups = editor.locator("[data-group]");
@@ -1354,10 +1359,10 @@ test.describe("control panel, views", () => {
     const layout = editor.locator("#layout-select");
     await expect(layout.locator('mwc-list-item[value="device:1"]')).toHaveCount(1);
     await selectRemoteLayout(layout, "device:default");
-    await editor.locator('[data-group="dpad"] input').uncheck();
+    await editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).uncheck();
     await selectRemoteLayout(layout, "device:1");
-    await expect(editor.locator('[data-group="dpad"] input')).not.toBeChecked();
-    await editor.locator('[data-group="dpad"] input').check();
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
+    await editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).check();
     // Shortcuts mirror the HA editor: the three slot buttons sit on the row, the open slot drops its panel out of the row.
     const shortcutsRow = editor.locator('[data-group="shortcuts"]');
     await expect(shortcutsRow.locator(".shortcut-slot")).toHaveCount(3);
@@ -1380,7 +1385,7 @@ test.describe("control panel, views", () => {
       device_mode: { layouts: { default: { show_dpad: false }, "1": { show_dpad: true } }, shortcuts: { "1": { left: { icon: "mdi:home", command_id: 9 } } } },
     });
     await editor.getByRole("button", { name: "Reset layout", exact: true }).click();
-    await expect(editor.locator('[data-group="dpad"] input')).not.toBeChecked();
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
     await page.click("#remote-save");
     await expect(page.locator("#remote-status")).toContainText("saved");
     expect(state.document.device_mode.layouts["1"]).toBeUndefined();
@@ -1410,6 +1415,7 @@ test.describe("control panel, views", () => {
     await expect(numpad).toBeChecked();
     await numpad.uncheck();
     await expect(dpadRow.getByRole("switch", { name: "Direction pad", exact: true })).toBeChecked();
+    await expect(dpadRow.getByRole("switch", { name: "Touchpad", exact: true })).toBeChecked();
     // The DVR keys are an X2 feature too: their switch sits on the Playback row for an X2 only.
     await expect(editor.locator('[data-group="media"]').getByRole("switch", { name: "DVR", exact: true })).toHaveCount(1);
     await page.click("#remote-save");
@@ -1609,7 +1615,7 @@ test.describe("control panel, views", () => {
     await mockServer(page, state);
     await page.goto(`${PAGE}#/e26a44861b45/remote/layout`);
     await page.locator("sb-panel-remote-editor summary").filter({ hasText: "Layout options" }).click();
-    await page.locator('sb-panel-remote-editor [data-group="dpad"] input').check();
+    await page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).check();
     const url = `**${API}/hubs/${LIVING.hub_id}/ui/remote-card`;
     await page.route(url, async (route) => {
       if (route.request().method() !== "PUT") return route.fallback();
@@ -1617,7 +1623,7 @@ test.describe("control panel, views", () => {
     });
     await page.click("#remote-save");
     await expect(page.locator("#remote-status")).toContainText("Storage unavailable");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).toBeChecked();
     let finish;
     const gate = new Promise((resolve) => { finish = resolve; });
     await page.route(url, async (route) => {
@@ -1631,10 +1637,10 @@ test.describe("control panel, views", () => {
     await pickHub(page, BEDROOM.hub_id);
     // The save has not landed, so the layout is still unsaved: leaving asks (CR-F5a-4).
     await page.click("#leave-go");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).not.toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
     finish();
     await expect(page.locator("#remote-status")).toHaveText("");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).not.toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
   });
 
   test("the hub tab navigates the cache as the card does: one drawer at a time, badges, a refresh per row and Refresh all", async ({ page }, testInfo) => {
