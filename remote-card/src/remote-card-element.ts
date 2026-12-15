@@ -580,8 +580,9 @@ export class SofabatonRemoteCard extends LitElement {
       anyCoarsePointer: this._coarsePointer?.matches,
     });
     if (capable === this._touchCapable) return;
+    // No cancel here: the render cancels a gesture when the face goes away,
+    // and a configured touchpad (the D-pad off) stays.
     this._touchCapable = capable;
-    if (!capable) this._touchpad.cancel();
     this.requestUpdate();
   }
 
@@ -1138,16 +1139,15 @@ export class SofabatonRemoteCard extends LitElement {
     this._numpadPageKey = numpadPageKey;
 
     // The touchpad face (DpadTouchpadParams): the config decides which faces
-    // exist (the D-pad and Touchpad switches are independent), touch whether
-    // the touchpad is offered at all. Both on: the toggle, and the stored
-    // choice, where the device takes touch; the D-pad elsewhere (the choice is
-    // kept). D-pad off, touchpad on: the touchpad alone, where the device takes
-    // touch; elsewhere nothing, so a card that hid the D-pad on a PC stays as
-    // it was. The edit preview offers both regardless, like every other
-    // layout switch.
+    // exist (the D-pad and Touchpad switches are independent). Both on: the
+    // toggle, and the stored choice, where the device takes touch; the D-pad
+    // elsewhere (the choice is kept). D-pad off, touchpad on: the touchpad
+    // alone on any device, because the card gives what is configured (a mouse
+    // drags and clicks it, the keyboard steps it). The edit preview offers
+    // both regardless, like every other layout switch.
     const dpadOn = Boolean(layoutConfig.show_dpad);
     const touchpadOn = touchpadEnabled(layoutConfig);
-    const touchOffered = touchpadOn && (this._editMode || this._touchCapable);
+    const touchOffered = touchpadOn && (!dpadOn || this._editMode || this._touchCapable);
     const touchToggle = dpadOn && touchOffered;
     const touchShowing = touchOffered && (!dpadOn || this._touchFace);
     if (!touchShowing && this._padPointer != null) {

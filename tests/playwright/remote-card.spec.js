@@ -725,8 +725,16 @@ test.describe("remote card playwright harness", () => {
     await expect(page.locator(".dpad-numpad-toggle")).toHaveCount(0);
   });
 
-  test("number pad: with the D-pad off the keypad stands on its own and never flips back", async ({ page }) => {
+  test("number pad: with the D-pad off it flips over the touchpad, and with the touchpad off too it stands on its own and never flips back", async ({ page }) => {
+    // The touchpad on (its default): the touchpad is the group, on any device,
+    // and the number pad flips over it as it does over the D-pad.
     await mountCard(page, "numpad", { show_dpad: false });
+    await expect(page.locator(".dpad")).toHaveClass(/dpad--touch/);
+    await expect(page.locator(".dpad")).toHaveClass(/dpad--numpad-ready/);
+    await page.locator(".dpad-numpad-toggle").click();
+    await expect(page.locator(".dpad")).toHaveClass(/dpad--numpad-open/);
+
+    await mountCard(page, "numpad", { show_dpad: false, show_touchpad: false });
     const group = page.locator(".dpad");
     await expect(group).toHaveClass(/dpad--numpad-only/);
     await expect(page.locator(".dpad .area-ok")).toHaveCount(0);
@@ -744,8 +752,8 @@ test.describe("remote card playwright harness", () => {
         }),
       );
 
-    // Neither switch on: the slot is empty.
-    await mountCard(page, "numpad", { show_dpad: false, show_numpad: false });
+    // No switch on: the slot is empty.
+    await mountCard(page, "numpad", { show_dpad: false, show_numpad: false, show_touchpad: false });
     await expect(page.locator(".dpad")).toHaveCount(0);
   });
 
@@ -1319,7 +1327,7 @@ test.describe("remote card touchpad", () => {
     });
   });
 
-  test("without touch: no toggle, and a stored touchpad choice shows the D-pad", async ({ page }) => {
+  test("without touch: no toggle and a stored touchpad choice shows the D-pad, but a touchpad configured alone shows and works with a mouse", async ({ page }) => {
     await page.addInitScript((key) => window.localStorage.setItem(key, "touch"), FACE_KEY);
     await mountCard(page, "active");
     expect(await page.evaluate(() => [navigator.maxTouchPoints, matchMedia("(any-pointer: coarse)").matches])).toEqual([0, false]);
@@ -1327,8 +1335,22 @@ test.describe("remote card touchpad", () => {
     await expect(page.locator(".dpad")).not.toHaveClass(/dpad--touch/);
     await expect(page.locator(".dpad .area-up")).toBeVisible();
     expect(await page.evaluate((key) => window.localStorage.getItem(key), FACE_KEY)).toBe("touch");
-    // A card that hid the D-pad stays as it was on a device without touch.
+    // The D-pad off, the touchpad on: the card gives what is configured, touch or not.
     await mountCard(page, "active", { show_dpad: false });
-    await expect(page.locator(".dpad-touchpad")).toHaveCount(0);
+    await expect(page.locator(".dpad")).toHaveClass(/dpad--touch/);
+    const pad = page.locator(".dpad-touchpad");
+    await expect(pad).toBeVisible();
+    await expect(pad).toHaveAttribute("tabindex", "0");
+    await expect(page.locator(".dpad-touch-toggle")).toHaveCount(0);
+    const before = (await commands(page)).length;
+    const box = await pad.boundingBox();
+    const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+    await page.mouse.move(...at(0.5, 0.75));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.3), { steps: 6 });
+    await expect(page.locator(".dpad-touchpad .tp-wave[data-dir='up']")).toHaveCount(1);
+    await page.mouse.up();
+    await page.mouse.click(...at(0.2, 0.8));
+    await expect.poll(async () => (await commands(page)).slice(before)).toEqual([174, 176]);
   });
 });

@@ -169,11 +169,11 @@ test.describe("embeddable remote", () => {
     const remote = card(page);
     await expect(remote).toBeVisible();
     await expect(remote.locator("sbx-ha-select.sb-activity-select .value").first()).toHaveText("Watch TV");
-    await expect(remote.locator(".dpad >> visible=true")).toHaveCount(0);
+    await expect(remote.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     expect(calls.some((c) => c.key === `GET /hubs/${HUB}/ui/remote-card`)).toBe(false);
     // Clearing the override reloads the server's layout, which has the d-pad.
     await element(page).evaluate((el) => el.removeAttribute("config"));
-    await expect(card(page).locator(".dpad >> visible=true").first()).toBeVisible();
+    await expect(card(page).locator(".dpad .area-up >> visible=true").first()).toBeVisible();
     expect(calls.some((c) => c.key === `GET /hubs/${HUB}/ui/remote-card`)).toBe(true);
   });
 
@@ -181,9 +181,9 @@ test.describe("embeddable remote", () => {
     const { calls } = await mockServer(page, { document: { show_dpad: true }, running: STATUS.status.running_activity });
     const config = encodeURIComponent(JSON.stringify({ show_dpad: true }));
     await page.goto(`${PAGE}?hub=${encodeURIComponent(HUB)}&config=${config}`);
-    await expect(card(page).locator(".dpad >> visible=true").first()).toBeVisible();
+    await expect(card(page).locator(".dpad .area-up >> visible=true").first()).toBeVisible();
     await element(page).evaluate((el) => { el.config = { show_dpad: false }; });
-    await expect(card(page).locator(".dpad >> visible=true")).toHaveCount(0);
+    await expect(card(page).locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     expect(await element(page).evaluate((el) => el.hasAttribute("config"))).toBe(false);
     expect(calls.some((c) => c.key === `GET /hubs/${HUB}/ui/remote-card`)).toBe(false);
   });
@@ -286,7 +286,7 @@ test.describe("embeddable remote on a second origin", () => {
     await page.goto(`${CROSS_PAGE}?hub=${encodeURIComponent(HUB)}`);
     const remote = card(page);
     await expect(remote).toBeVisible();
-    await expect(remote.locator(".dpad >> visible=true")).toHaveCount(0);
+    await expect(remote.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     expect(calls.some((c) => c.key === `GET /hubs/${HUB}/ui/remote-card` && c.origin === SERVER_ORIGIN)).toBe(true);
     expect((await events(page)).map((e) => e.type)).toEqual(["sofabaton-remote-ready"]);
   });

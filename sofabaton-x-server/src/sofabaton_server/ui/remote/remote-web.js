@@ -8330,7 +8330,6 @@ var SofabatonRemoteCard = class extends i4 {
     });
     if (capable === this._touchCapable) return;
     this._touchCapable = capable;
-    if (!capable) this._touchpad.cancel();
     this.requestUpdate();
   }
   _toggleTouchFace() {
@@ -8698,7 +8697,7 @@ var SofabatonRemoteCard = class extends i4 {
     this._numpadPageKey = numpadPageKey;
     const dpadOn = Boolean(layoutConfig.show_dpad);
     const touchpadOn = touchpadEnabled(layoutConfig);
-    const touchOffered = touchpadOn && (this._editMode || this._touchCapable);
+    const touchOffered = touchpadOn && (!dpadOn || this._editMode || this._touchCapable);
     const touchToggle = dpadOn && touchOffered;
     const touchShowing = touchOffered && (!dpadOn || this._touchFace);
     if (!touchShowing && this._padPointer != null) {

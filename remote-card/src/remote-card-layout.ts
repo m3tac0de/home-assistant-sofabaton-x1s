@@ -545,7 +545,8 @@ export function numpadEnabled(layout: Record<string, any> | null | undefined) {
 /**
  * `show_touchpad`: the D-pad's touchpad face (the sidebar remote's, #332),
  * absent = shown, independent of the D-pad switch (Marcel, 2026-12-15). With
- * the D-pad off it is the group on its own, on touch devices.
+ * the D-pad off it is the group on its own, on any device; only the toggle
+ * between the two faces waits for touch.
  */
 export function touchpadEnabled(layout: Record<string, any> | null | undefined) {
   if (typeof layout?.show_touchpad === "boolean") {

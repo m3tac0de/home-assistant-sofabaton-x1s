@@ -130,7 +130,7 @@ test.describe("web remote page", () => {
     state.holds[`GET /hubs/${HUB}/entities/102/buttons`] = new Promise((resolve) => { release = resolve; });
     state.running = { activity_id: 102, name: "Listen" };
     sockets[0].send(JSON.stringify({ type: "hub_event", hub_id: HUB, event: { seq: 2, kind: "activity_changed", payload: state.running } }));
-    await expect(remote.locator(".dpad >> visible=true")).toHaveCount(0);
+    await expect(remote.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     await expect(remote.locator("ha-select.sb-activity-select .value").first()).toHaveText("Listen");
     release();
     await expect(remote.locator(".loadIndicator").first()).not.toHaveClass(/is-loading/);
