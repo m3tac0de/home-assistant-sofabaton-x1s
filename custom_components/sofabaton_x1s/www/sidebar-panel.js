@@ -768,6 +768,7 @@ var REMOTE_CARD_STRINGS_EN = {
     mediaControls: "Playback",
     dvr: "DVR",
     numpad: "Number pad",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Reset layout",
     shortcutSlotLeft: "Left shortcut",
     shortcutSlotMiddle: "Middle shortcut",
@@ -941,6 +942,7 @@ var LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_macros_button",
   "show_favorites_button",
   "show_device_toggle",
@@ -964,6 +966,7 @@ var DEVICE_LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_commands_button",
   "show_power_button",
   "show_device_toggle",
@@ -1018,6 +1021,7 @@ var DEVICE_LAYOUT_DEFAULTS = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_commands_button: true,
   show_power_button: true,
   show_device_toggle: true,
@@ -3381,6 +3385,20 @@ var SidebarPressController = class {
 };
 
 // remote-card/src/sidebar/sidebar-touchpad.ts
+var TOUCHPAD_FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
+function readTouchpadFace() {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(TOUCHPAD_FACE_STORAGE_KEY) === "touch";
+  } catch {
+    return false;
+  }
+}
+function writeTouchpadFace(touch) {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(TOUCHPAD_FACE_STORAGE_KEY, touch ? "touch" : "wheel");
+  } catch {
+  }
+}
 var COARSE_POINTER_QUERY = "(any-pointer: coarse)";
 function deviceHasTouch(signals) {
   const points = Number(signals.maxTouchPoints);
@@ -3444,6 +3462,7 @@ var TouchpadGesture = class {
     this.handlers.onActiveDirection(direction);
     this.handlers.haptic();
     this.handlers.onDirection(direction, point, 0);
+    if (this.handlers.repeats && !this.handlers.repeats(direction)) return;
     this.repeat = new HoldRepeatTimer((index) => {
       if (index === 1) this.handlers.haptic();
       this.handlers.onDirection(direction, point, index);
@@ -4738,7 +4757,6 @@ function deviceClassIcon(deviceClass) {
   return "mdi:remote";
 }
 var VIEW_STORAGE_PREFIX = "sofabaton_x1s:sidebar:view:";
-var FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
 function readStored(key) {
   try {
     return typeof window === "undefined" ? null : window.localStorage.getItem(key);
@@ -4789,7 +4807,7 @@ var SofabatonSidebarRemote = class extends i4 {
     this._numpadOpen = false;
     this._numpadPageKey = "";
     /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
-    this._touchFace = readStored(FACE_STORAGE_KEY) === "touch";
+    this._touchFace = readTouchpadFace();
     /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
      *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
     this._touchCapable = true;
@@ -5199,7 +5217,7 @@ var SofabatonSidebarRemote = class extends i4 {
   }
   _toggleTouchpad() {
     this._touchFace = !this._touchFace;
-    writeStored(FACE_STORAGE_KEY, this._touchFace ? "touch" : "wheel");
+    writeTouchpadFace(this._touchFace);
     this._touchpad.cancel();
     this._endPad();
     this._numpadOpen = false;
@@ -6445,6 +6463,7 @@ var REMOTE_CARD_STRINGS_AR = {
     mediaControls: "\u0627\u0644\u062A\u0634\u063A\u064A\u0644",
     dvr: DVR,
     numpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
     resetDefaultLayout: "\u0625\u0639\u0627\u062F\u0629 \u0636\u0628\u0637 \u0627\u0644\u062A\u062E\u0637\u064A\u0637",
     shortcutSlotLeft: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u064A\u0633\u0631",
     shortcutSlotMiddle: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u0648\u0633\u0637",
@@ -6716,6 +6735,7 @@ var REMOTE_CARD_STRINGS_DE = {
     mediaControls: "Wiedergabe",
     dvr: "DVR",
     numpad: "Ziffernblock",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Layout zur\xFCcksetzen",
     shortcutSlotLeft: "Linke Verkn\xFCpfung",
     shortcutSlotMiddle: "Mittlere Verkn\xFCpfung",
@@ -6964,6 +6984,7 @@ var REMOTE_CARD_STRINGS_ES = {
     mediaControls: "Reproducci\xF3n",
     dvr: "DVR",
     numpad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
     resetDefaultLayout: "Restablecer dise\xF1o",
     shortcutSlotLeft: "Acceso directo izquierdo",
     shortcutSlotMiddle: "Acceso directo central",
@@ -7212,6 +7233,7 @@ var REMOTE_CARD_STRINGS_FR = {
     mediaControls: "Lecture",
     dvr: "DVR",
     numpad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
     resetDefaultLayout: "R\xE9initialiser",
     shortcutSlotLeft: "Raccourci gauche",
     shortcutSlotMiddle: "Raccourci central",
@@ -7459,6 +7481,7 @@ var REMOTE_CARD_STRINGS_NL = {
     mediaControls: "Afspelen",
     dvr: "DVR",
     numpad: "Cijfertoetsen",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Indeling resetten",
     shortcutSlotLeft: "Linker snelkoppeling",
     shortcutSlotMiddle: "Middelste snelkoppeling",
@@ -7706,6 +7729,7 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     mediaControls: "\u64AD\u653E",
     dvr: "DVR",
     numpad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
     resetDefaultLayout: "\u91CD\u7F6E\u5E03\u5C40",
     shortcutSlotLeft: "\u5DE6\u4FA7\u5FEB\u6377\u6309\u952E",
     shortcutSlotMiddle: "\u4E2D\u95F4\u5FEB\u6377\u6309\u952E",

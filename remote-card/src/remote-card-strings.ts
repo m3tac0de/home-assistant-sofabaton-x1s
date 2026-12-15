@@ -203,6 +203,7 @@ export const REMOTE_CARD_STRINGS_EN = {
     mediaControls: "Playback",
     dvr: "DVR",
     numpad: "Number pad",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Reset layout",
     shortcutSlotLeft: "Left shortcut",
     shortcutSlotMiddle: "Middle shortcut",

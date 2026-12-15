@@ -43,6 +43,8 @@ export interface GroupOrderSectionParams {
    */
   showNumpadSwitch: boolean;
   numpadEnabled: boolean;
+  /** The Touchpad switch on the D-pad row, every model: the D-pad's touchpad face. */
+  touchpadEnabled: boolean;
   /** A device layout ("device:*") is selected: mf rows become Commands. */
   isDeviceSelection: boolean;
   commandsEnabled: boolean;
@@ -76,6 +78,7 @@ export interface GroupOrderSectionParams {
   onSetMedia: (enabled: boolean) => void;
   onSetDvr: (enabled: boolean) => void;
   onSetNumpad: (enabled: boolean) => void;
+  onSetTouchpad: (enabled: boolean) => void;
   onSetGroupEnabled: (key: string, enabled: boolean) => void;
   /** Group-order row whose "..." options panel is open, if any. */
   rowMenuKey: string | null;
@@ -408,12 +411,24 @@ export function renderGroupOrderSection(params: GroupOrderSectionParams): Templa
         ${renderSwitchItem(str().editor.volume, params.volumeEnabled, params.onSetVolume)}
         ${renderSwitchItem(str().editor.channel, params.channelEnabled, params.onSetChannel)}
       `;
-    } else if (key === "dpad" && params.showNumpadSwitch) {
+    } else if (key === "dpad") {
+      // The D-pad and the faces it can switch to: Touchpad on every model,
+      // the X2's Number pad. Two cells side by side fit the editor's width,
+      // three do not: on an X2 the Touchpad goes on a second line under the
+      // Direction pad, the two faces in one column, the keypad beside them.
+      const touchpadSwitch = renderSwitchItem(str().editor.touchpad, params.touchpadEnabled, params.onSetTouchpad);
       cells = html`
         ${renderSwitchItem(params.groupLabel(key), params.isGroupEnabled(key), (val) =>
           params.onSetGroupEnabled(key, val),
         )}
-        ${renderSwitchItem(str().editor.numpad, params.numpadEnabled, params.onSetNumpad)}
+        ${params.showNumpadSwitch
+          ? html`${renderSwitchItem(str().editor.numpad, params.numpadEnabled, params.onSetNumpad)}<div class="sb-layout-cell-below">${touchpadSwitch}</div>`
+          : touchpadSwitch}
+      `;
+      return html`
+        <div class="sb-layout-row sb-layout-row-order${params.showNumpadSwitch ? " sb-layout-row-order--three" : ""}">
+          ${cells}${rowTail(key, index)}
+        </div>
       `;
     } else if (key === "media") {
       cells = html`

@@ -34,6 +34,7 @@ export const LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_macros_button",
   "show_favorites_button",
   "show_device_toggle",
@@ -105,6 +106,7 @@ export const DEVICE_LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_commands_button",
   "show_power_button",
   "show_device_toggle",
@@ -229,6 +231,7 @@ export const DEVICE_LAYOUT_DEFAULTS: Record<string, unknown> = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_commands_button: true,
   show_power_button: true,
   show_device_toggle: true,
@@ -535,6 +538,18 @@ export const NUMPAD_KEY_IDS: readonly number[] = Object.freeze([
 export function numpadEnabled(layout: Record<string, any> | null | undefined) {
   if (typeof layout?.show_numpad === "boolean") {
     return layout.show_numpad;
+  }
+  return true;
+}
+
+/**
+ * `show_touchpad`: the D-pad's touchpad face (the sidebar remote's, #332),
+ * absent = shown, independent of the D-pad switch (Marcel, 2026-12-15). With
+ * the D-pad off it is the group on its own, on touch devices.
+ */
+export function touchpadEnabled(layout: Record<string, any> | null | undefined) {
+  if (typeof layout?.show_touchpad === "boolean") {
+    return layout.show_touchpad;
   }
   return true;
 }

@@ -60,6 +60,11 @@ const DPAD_KEYS: KeySpec[] = [
   { key: "down", id: ID.DOWN, cmd: ID.DOWN, label: "", icon: "mdi:chevron-down", extraClass: "area-down" },
 ];
 
+/** A D-pad key's spec, so the touchpad sends exactly what the key would. */
+export function dpadKeySpec(key: "up" | "down" | "left" | "right" | "ok"): KeySpec {
+  return DPAD_KEYS.find((spec) => spec.key === key)!;
+}
+
 // The X2's on-screen keypad, phone order (docs/internal/numpad-plan.md
 // §2.3). "E" is the remote's own Enter glyph, language neutral like A/B/C;
 // its accessible and capture name is str().keys.numenter (glyphFace).
@@ -195,13 +200,71 @@ export interface DpadNumpadParams {
   onClose?: (restoreFocus: boolean) => void;
 }
 
+/**
+ * The D-pad's touchpad face (the sidebar remote's, sidebar/sidebar-touchpad.ts).
+ * Swipe = one step, hold at the end = repeat (when hold-repeat covers the
+ * D-pad), tap anywhere = OK. The card owns the gesture; these are its hooks.
+ */
+export interface DpadTouchpadParams {
+  /** The face shows: chosen with the toggle, or the D-pad is off and the touchpad on. */
+  showing: boolean;
+  /** The bottom-left toggle: both faces configured and the device takes touch (or the edit preview). */
+  toggle: boolean;
+  onToggle: () => void;
+  padRef?: Ref<HTMLElement>;
+  onPointerDown: (ev: PointerEvent) => void;
+  onPointerMove: (ev: PointerEvent) => void;
+  onPointerUp: (ev: PointerEvent) => void;
+  onPointerCancel: (ev: PointerEvent) => void;
+  onKeydown: (ev: KeyboardEvent) => void;
+}
+
+function renderTouchpadFace(
+  params: KeyGroupsParams,
+  touchpad: DpadTouchpadParams,
+  numpadOpen: boolean,
+): TemplateResult {
+  const off = (id: number) => !params.disableAll && !params.editMode && !params.isEnabled(id);
+  const dead = params.disableAll || [ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK].every(off);
+  // Icon names spelled out: the web remote's icon table is built by scanning for them.
+  const hint = (dir: string, id: number, icon: string) =>
+    html`<span class="tp-hint tp-hint--${dir}${off(id) ? " off" : ""}"><ha-icon icon=${icon} aria-hidden="true"></ha-icon></span>`;
+  return html`
+    <div class="dpad-face dpad-face--touch" ?inert=${!touchpad.showing || numpadOpen}>
+      <div
+        class="dpad-touchpad${dead ? " off" : ""}"
+        ${touchpad.padRef ? ref(touchpad.padRef) : nothing}
+        tabindex="0"
+        role="application"
+        aria-roledescription=${str().editor.touchpad}
+        aria-label=${str().sidebar.touchpadHelp}
+        @pointerdown=${touchpad.onPointerDown}
+        @pointermove=${touchpad.onPointerMove}
+        @pointerup=${touchpad.onPointerUp}
+        @pointercancel=${touchpad.onPointerCancel}
+        @lostpointercapture=${touchpad.onPointerCancel}
+        @keydown=${touchpad.onKeydown}
+        @contextmenu=${(ev: Event) => ev.preventDefault()}
+      >
+        ${hint("up", ID.UP, "mdi:chevron-up")}${hint("down", ID.DOWN, "mdi:chevron-down")}
+        ${hint("left", ID.LEFT, "mdi:chevron-left")}${hint("right", ID.RIGHT, "mdi:chevron-right")}
+        <span class="tp-ok${off(ID.OK) ? " off" : ""}" aria-hidden="true"></span>
+      </div>
+    </div>
+  `;
+}
+
 export function renderDpad(
   params: KeyGroupsParams,
   visible: boolean,
   numpad: DpadNumpadParams | null = null,
+  touchpad: DpadTouchpadParams | null = null,
 ): TemplateResult | typeof nothing {
   const ready = Boolean(numpad?.available);
-  if (!visible) {
+  // D-pad off, touchpad on: the touchpad is the group (the keys face stays
+  // in flow, invisible, so the group keeps the D-pad's height).
+  const touchOnly = !visible && Boolean(touchpad?.showing);
+  if (!visible && !touchOnly) {
     // D-pad off, number pad on: the keypad stands on its own in the D-pad's
     // slot, in flow, no flip and no hint. Nothing at all without the gate.
     if (!ready) return nothing;
@@ -214,10 +277,12 @@ export function renderDpad(
     `;
   }
   const open = ready && Boolean(numpad?.open);
+  const touchShowing = Boolean(touchpad?.showing);
   const className = [
     "dpad",
     ready ? "dpad--numpad-ready" : "",
     open ? "dpad--numpad-open" : "",
+    touchShowing ? "dpad--touch" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -247,9 +312,24 @@ export function renderDpad(
       @keydown=${ready ? onKeydown : null}
       @focusout=${ready ? onFocusout : null}
     >
-      <div class="dpad-face dpad-face--keys" ?inert=${open}>
+      <div class="dpad-face dpad-face--keys" ?inert=${open || touchShowing} aria-hidden=${touchShowing ? "true" : nothing}>
         ${DPAD_KEYS.map((k) => renderKey(params, k))}
       </div>
+      ${touchpad && (touchShowing || touchpad.toggle) ? renderTouchpadFace(params, touchpad, open) : nothing}
+      ${touchpad?.toggle
+        ? html`
+            <button
+              type="button"
+              class="dpad-touch-toggle"
+              aria-label=${str().editor.touchpad}
+              aria-pressed=${touchShowing ? "true" : "false"}
+              ?inert=${open}
+              @click=${() => touchpad.onToggle()}
+            >
+              <ha-icon icon=${touchShowing ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe"} aria-hidden="true"></ha-icon>
+            </button>
+          `
+        : nothing}
       ${ready
         ? html`
             <div class="dpad-face dpad-face--numpad" ?inert=${!open}>

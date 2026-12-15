@@ -1482,6 +1482,7 @@ var LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_macros_button",
   "show_favorites_button",
   "show_device_toggle",
@@ -1505,6 +1506,7 @@ var DEVICE_LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_commands_button",
   "show_power_button",
   "show_device_toggle",
@@ -1566,6 +1568,7 @@ var DEVICE_LAYOUT_DEFAULTS = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_commands_button: true,
   show_power_button: true,
   show_device_toggle: true,
@@ -1788,6 +1791,12 @@ function numpadEnabled(layout) {
   }
   return true;
 }
+function touchpadEnabled(layout) {
+  if (typeof layout?.show_touchpad === "boolean") {
+    return layout.show_touchpad;
+  }
+  return true;
+}
 var POWERED_OFF_LABELS = /* @__PURE__ */ new Set(["powered off", "powered_off", "off"]);
 
 // remote-card/src/remote-card-compat.ts
@@ -2005,6 +2014,7 @@ var REMOTE_CARD_STRINGS_EN = {
     mediaControls: "Playback",
     dvr: "DVR",
     numpad: "Number pad",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Reset layout",
     shortcutSlotLeft: "Left shortcut",
     shortcutSlotMiddle: "Middle shortcut",
@@ -3153,6 +3163,181 @@ var REMOTE_CARD_CSS = `
         opacity: 0;
         pointer-events: none;
       }
+      /* Touchpad face (sidebar/sidebar-touchpad.ts): the whole D-pad group is
+         the pad, edge to edge, on the group's own surface and border; the
+         toggles sit on top of it in the corners. The keys face stays in flow,
+         invisible, to keep the height, so the rows below never move. Swapped
+         in place by the bottom-left toggle; the keypad still flips over it. */
+      .dpad-face--touch {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .dpad--touch .dpad-face--keys {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .dpad--touch .dpad-face--touch {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .dpad--touch.dpad--numpad-open .dpad-face--touch {
+        transform: rotateX(180deg);
+        opacity: 0;
+      }
+      .dpad-touchpad {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: inherit;
+        color: var(--sb-key-label-color, var(--primary-color));
+        cursor: pointer;
+        outline: none;
+        /* Every gesture on the pad is the card's: no scroll, zoom, selection,
+           callout or tap highlight (a phone's WebView paints that over the
+           whole box). */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .dpad-touchpad::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--sb-overlay-press, color-mix(in srgb, var(--primary-text-color, #000) 18%, transparent));
+        opacity: 0;
+        transition: opacity 120ms ease;
+        pointer-events: none;
+      }
+      .dpad-touchpad.pressed::before {
+        opacity: 0.5;
+      }
+      .dpad-touchpad:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary-color, #03a9f4) 55%, transparent);
+        outline-offset: -2px;
+      }
+      .dpad-touchpad.off {
+        opacity: 0.45;
+      }
+      .tp-hint {
+        position: absolute;
+        display: grid;
+        opacity: 0.35;
+        pointer-events: none;
+        --mdc-icon-size: clamp(20px, 6cqw, 30px);
+        transition: opacity 160ms ease, translate 160ms ease;
+      }
+      .tp-hint--up { left: 50%; top: 14px; translate: -50% 0; }
+      .tp-hint--down { left: 50%; bottom: 14px; translate: -50% 0; }
+      .tp-hint--left { top: 50%; left: 16px; translate: 0 -50%; }
+      .tp-hint--right { top: 50%; right: 16px; translate: 0 -50%; }
+      .tp-hint.off { opacity: 0.12; }
+      .dpad-touchpad[data-dir="up"] .tp-hint--up { opacity: 0.95; translate: -50% -3px; }
+      .dpad-touchpad[data-dir="down"] .tp-hint--down { opacity: 0.95; translate: -50% 3px; }
+      .dpad-touchpad[data-dir="left"] .tp-hint--left { opacity: 0.95; translate: -3px -50%; }
+      .dpad-touchpad[data-dir="right"] .tp-hint--right { opacity: 0.95; translate: 3px -50%; }
+      /* OK: the D-pad's language-neutral circle, as a ring "tap here". */
+      .tp-ok {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: clamp(18px, 6cqw, 28px);
+        height: clamp(18px, 6cqw, 28px);
+        translate: -50% -50%;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .tp-ok.off { opacity: 0.15; }
+      /* A step's mark: an arc that travels from the centre towards the swipe's
+         edge; a tap's mark: a ring from the fingertip. */
+      .tp-wave {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        border-top-color: var(--primary-color);
+        pointer-events: none;
+        opacity: 0;
+        --sb-wave-rot: 0deg;
+        animation: tp-wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      .tp-wave[data-dir="right"] { --sb-wave-rot: 90deg; }
+      .tp-wave[data-dir="down"] { --sb-wave-rot: 180deg; }
+      .tp-wave[data-dir="left"] { --sb-wave-rot: 270deg; }
+      .tp-wave.err { border-top-color: var(--error-color, #db4437); }
+      @keyframes tp-wave {
+        from { transform: rotate(var(--sb-wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
+        to { transform: rotate(var(--sb-wave-rot)) translateY(calc(-1 * var(--sb-wave-travel, 40px))) scale(1); opacity: 0; }
+      }
+      .tp-ring {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid var(--primary-color);
+        pointer-events: none;
+        animation: tp-ring 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes tp-ring {
+        from { transform: scale(0.55); opacity: 0.55; }
+        to { transform: scale(1.9); opacity: 0; }
+      }
+      /* The touchpad toggle: the number pad toggle's twin, in the bottom-left
+         dead corner. Its icon shows the face it switches to. */
+      .dpad-touch-toggle {
+        position: absolute;
+        left: 2px;
+        bottom: 2px;
+        z-index: 2;
+        box-sizing: content-box;
+        width: clamp(26px, 7cqw, 34px);
+        height: clamp(26px, 7cqw, 34px);
+        margin: 0;
+        padding: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 0;
+        background: transparent;
+        color: var(--sb-key-label-color, var(--primary-color));
+        opacity: 0.45;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+        font-size: 16px;
+        line-height: 1;
+        -webkit-tap-highlight-color: transparent;
+        transition: opacity 200ms ease;
+      }
+      .dpad-touch-toggle::before {
+        content: "";
+        position: absolute;
+        inset: 8px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+        pointer-events: none;
+      }
+      .dpad-touch-toggle:hover,
+      .dpad-touch-toggle:focus-visible {
+        opacity: 0.85;
+        outline: none;
+      }
+      .dpad--numpad-open .dpad-touch-toggle {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* Over the touchpad both toggles sit on the pad's corners: keep them above it. */
+      .dpad--touch .dpad-numpad-toggle {
+        z-index: 2;
+      }
+
       /* D-pad off, number pad on: the keypad is the group. */
       .dpad--numpad-only {
         perspective: none;
@@ -3173,8 +3358,14 @@ var REMOTE_CARD_CSS = `
       }
       @media (prefers-reduced-motion: reduce) {
         .dpad-face,
-        .dpad-numpad-toggle {
+        .dpad-numpad-toggle,
+        .dpad-touch-toggle,
+        .tp-hint {
           transition: none;
+        }
+        .tp-wave,
+        .tp-ring {
+          animation-duration: 1ms;
         }
       }
 
@@ -3874,6 +4065,122 @@ var LongPressTimer = class {
   }
 };
 
+// remote-card/src/sidebar/sidebar-touchpad.ts
+var TOUCHPAD_FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
+function readTouchpadFace() {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(TOUCHPAD_FACE_STORAGE_KEY) === "touch";
+  } catch {
+    return false;
+  }
+}
+function writeTouchpadFace(touch) {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(TOUCHPAD_FACE_STORAGE_KEY, touch ? "touch" : "wheel");
+  } catch {
+  }
+}
+var COARSE_POINTER_QUERY = "(any-pointer: coarse)";
+function deviceHasTouch(signals) {
+  const points = Number(signals.maxTouchPoints);
+  return Number.isFinite(points) && points > 0 || signals.anyCoarsePointer === true;
+}
+var TOUCHPAD_SWIPE_SHARE = 0.1;
+var TOUCHPAD_SWIPE_MIN_PX = 24;
+var TOUCHPAD_SWIPE_MAX_PX = 48;
+function touchpadSwipeThreshold(padSize) {
+  const share = Number.isFinite(padSize) && padSize > 0 ? padSize * TOUCHPAD_SWIPE_SHARE : 0;
+  return Math.min(TOUCHPAD_SWIPE_MAX_PX, Math.max(TOUCHPAD_SWIPE_MIN_PX, share));
+}
+function swipeDirection(dx, dy, threshold) {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (Math.max(ax, ay) < threshold) return null;
+  if (ax >= ay) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
+}
+var TouchpadGesture = class {
+  constructor(handlers, timers = {}) {
+    this.handlers = handlers;
+    this.timers = timers;
+    this.start = null;
+    this.threshold = TOUCHPAD_SWIPE_MIN_PX;
+    this.direction = null;
+    this.repeat = null;
+    this.long = null;
+    this.longFired = false;
+  }
+  /** True from a touch down to its end. */
+  get active() {
+    return this.start != null;
+  }
+  down(at, threshold) {
+    this.stop();
+    this.start = { x: at.x, y: at.y };
+    this.threshold = threshold > 0 ? threshold : TOUCHPAD_SWIPE_MIN_PX;
+    this.direction = null;
+    this.longFired = false;
+    if (this.handlers.hasOkLongPress() && this.handlers.canSend("ok")) {
+      const from = this.start;
+      this.long = new LongPressTimer(() => {
+        this.longFired = true;
+        this.handlers.haptic();
+        this.handlers.onOkLongPress(from);
+      }, this.timers.longPress);
+      this.long.start();
+    }
+  }
+  move(at) {
+    const start = this.start;
+    if (!start || this.direction || this.longFired) return;
+    const direction = swipeDirection(at.x - start.x, at.y - start.y, this.threshold);
+    if (!direction) return;
+    this.direction = direction;
+    this.long?.stop();
+    this.long = null;
+    if (!this.handlers.canSend(direction)) return;
+    const point = { x: at.x, y: at.y };
+    this.handlers.onActiveDirection(direction);
+    this.handlers.haptic();
+    this.handlers.onDirection(direction, point, 0);
+    if (this.handlers.repeats && !this.handlers.repeats(direction)) return;
+    this.repeat = new HoldRepeatTimer((index) => {
+      if (index === 1) this.handlers.haptic();
+      this.handlers.onDirection(direction, point, index);
+    }, this.timers.repeat);
+    this.repeat.start();
+  }
+  /** The touch lifted: a tap is OK unless the touch swiped or long-pressed. */
+  up() {
+    const start = this.start;
+    if (!start) return;
+    const swiped = this.direction != null;
+    const longFired = this.stop();
+    if (swiped || longFired) return;
+    if (!this.handlers.canSend("ok")) return;
+    this.handlers.haptic();
+    this.handlers.onOk(start);
+  }
+  /** The touch was taken away (cancel, lost capture): nothing more is sent. */
+  cancel() {
+    this.stop();
+  }
+  /** Ends the touch and its timers. Returns whether the long press fired. */
+  stop() {
+    const hadTouch = this.start != null;
+    this.repeat?.stop();
+    this.repeat = null;
+    if (this.long?.stop()) this.longFired = true;
+    this.long = null;
+    const longFired = this.longFired;
+    this.start = null;
+    this.direction = null;
+    this.longFired = false;
+    if (hadTouch) this.handlers.onActiveDirection(null);
+    return longFired;
+  }
+};
+
 // remote-card/src/remote-card-state.ts
 function hasOwn(obj, key) {
   return obj != null && Object.prototype.hasOwnProperty.call(obj, key);
@@ -4267,7 +4574,7 @@ function customFavoritesSignature(items) {
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.2.10";
+var CARD_VERSION = "0.2.11";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
 var PREVIEW_ACTIVITY_CACHE_KEY = "__sofabatonPreviewActivityCache__";
@@ -6915,6 +7222,9 @@ var DPAD_KEYS = [
   { key: "right", id: ID.RIGHT, cmd: ID.RIGHT, label: "", icon: "mdi:chevron-right", extraClass: "area-right" },
   { key: "down", id: ID.DOWN, cmd: ID.DOWN, label: "", icon: "mdi:chevron-down", extraClass: "area-down" }
 ];
+function dpadKeySpec(key) {
+  return DPAD_KEYS.find((spec) => spec.key === key);
+}
 var NUMPAD_KEYS = [
   { key: "num1", id: ID.NUM_1, cmd: ID.NUM_1, label: "1", icon: "", size: "small" },
   { key: "num2", id: ID.NUM_2, cmd: ID.NUM_2, label: "2", icon: "", size: "small" },
@@ -6988,9 +7298,38 @@ function renderKey(params, spec) {
     ></sb-key-button>
   `;
 }
-function renderDpad(params, visible, numpad = null) {
+function renderTouchpadFace(params, touchpad, numpadOpen) {
+  const off = (id) => !params.disableAll && !params.editMode && !params.isEnabled(id);
+  const dead = params.disableAll || [ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK].every(off);
+  const hint = (dir, id, icon) => b2`<span class="tp-hint tp-hint--${dir}${off(id) ? " off" : ""}"><ha-icon icon=${icon} aria-hidden="true"></ha-icon></span>`;
+  return b2`
+    <div class="dpad-face dpad-face--touch" ?inert=${!touchpad.showing || numpadOpen}>
+      <div
+        class="dpad-touchpad${dead ? " off" : ""}"
+        ${touchpad.padRef ? n5(touchpad.padRef) : A}
+        tabindex="0"
+        role="application"
+        aria-roledescription=${str().editor.touchpad}
+        aria-label=${str().sidebar.touchpadHelp}
+        @pointerdown=${touchpad.onPointerDown}
+        @pointermove=${touchpad.onPointerMove}
+        @pointerup=${touchpad.onPointerUp}
+        @pointercancel=${touchpad.onPointerCancel}
+        @lostpointercapture=${touchpad.onPointerCancel}
+        @keydown=${touchpad.onKeydown}
+        @contextmenu=${(ev) => ev.preventDefault()}
+      >
+        ${hint("up", ID.UP, "mdi:chevron-up")}${hint("down", ID.DOWN, "mdi:chevron-down")}
+        ${hint("left", ID.LEFT, "mdi:chevron-left")}${hint("right", ID.RIGHT, "mdi:chevron-right")}
+        <span class="tp-ok${off(ID.OK) ? " off" : ""}" aria-hidden="true"></span>
+      </div>
+    </div>
+  `;
+}
+function renderDpad(params, visible, numpad = null, touchpad = null) {
   const ready = Boolean(numpad?.available);
-  if (!visible) {
+  const touchOnly = !visible && Boolean(touchpad?.showing);
+  if (!visible && !touchOnly) {
     if (!ready) return A;
     return b2`
       <div class="dpad dpad--numpad-only" ${numpad?.hostRef ? n5(numpad.hostRef) : A}>
@@ -7001,10 +7340,12 @@ function renderDpad(params, visible, numpad = null) {
     `;
   }
   const open = ready && Boolean(numpad?.open);
+  const touchShowing = Boolean(touchpad?.showing);
   const className = [
     "dpad",
     ready ? "dpad--numpad-ready" : "",
-    open ? "dpad--numpad-open" : ""
+    open ? "dpad--numpad-open" : "",
+    touchShowing ? "dpad--touch" : ""
   ].filter(Boolean).join(" ");
   const onKeydown = (ev) => {
     if (!open || ev.key !== "Escape") return;
@@ -7025,9 +7366,22 @@ function renderDpad(params, visible, numpad = null) {
       @keydown=${ready ? onKeydown : null}
       @focusout=${ready ? onFocusout : null}
     >
-      <div class="dpad-face dpad-face--keys" ?inert=${open}>
+      <div class="dpad-face dpad-face--keys" ?inert=${open || touchShowing} aria-hidden=${touchShowing ? "true" : A}>
         ${DPAD_KEYS.map((k2) => renderKey(params, k2))}
       </div>
+      ${touchpad && (touchShowing || touchpad.toggle) ? renderTouchpadFace(params, touchpad, open) : A}
+      ${touchpad?.toggle ? b2`
+            <button
+              type="button"
+              class="dpad-touch-toggle"
+              aria-label=${str().editor.touchpad}
+              aria-pressed=${touchShowing ? "true" : "false"}
+              ?inert=${open}
+              @click=${() => touchpad.onToggle()}
+            >
+              <ha-icon icon=${touchShowing ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe"} aria-hidden="true"></ha-icon>
+            </button>
+          ` : A}
       ${ready ? b2`
             <div class="dpad-face dpad-face--numpad" ?inert=${!open}>
               ${NUMPAD_KEYS.map((k2) => renderKey(params, k2))}
@@ -7598,10 +7952,80 @@ var SofabatonRemoteCard = class extends i4 {
     this._loadIndicatorRef = e5();
     this._mfContainerRef = e5();
     this._dpadRef = e5();
+    // The D-pad's touchpad face (sidebar/sidebar-touchpad.ts): the face this
+    // browser chose (shared with the sidebar remote), whether the device takes
+    // touch (the toggle is only offered then), and the gesture in progress.
+    this._touchFace = readTouchpadFace();
+    this._touchCapable = true;
+    this._coarsePointer = null;
+    this._padRef = e5();
+    this._padPointer = null;
+    /** The key gate the D-pad was last rendered with, for the gesture's sends. */
+    this._padKeyGate = { disableAll: true, editMode: false };
+    this._touchpad = new TouchpadGesture({
+      canSend: (target) => this._padCanSend(target),
+      hasOkLongPress: () => this._longPressForSpec(dpadKeySpec("ok")),
+      onDirection: (direction, _at, index) => this._padStep(direction, index),
+      onOk: (at) => this._padTap(at),
+      onOkLongPress: () => this._onKeyPress(dpadKeySpec("ok"), new CustomEvent(LONG_PRESS_EVENT_TYPE)),
+      onActiveDirection: (direction) => {
+        const pad = this._padRef.value;
+        if (!pad) return;
+        if (direction) pad.dataset.dir = direction;
+        else delete pad.dataset.dir;
+      },
+      haptic: () => this._fireEvent("haptic", "light"),
+      repeats: (direction) => longPressEnabledForKey(this._store.config, direction)
+    });
     this._macrosOverlayRef = e5();
     this._favoritesOverlayRef = e5();
     this._commandsOverlayRef = e5();
     this._macroFavoritesRowRef = e5();
+    // ---------- the D-pad's touchpad face ----------
+    this._onPointerChange = () => this._readTouchCapable();
+    this._padDown = (ev) => {
+      if (ev.isPrimary === false || typeof ev.button === "number" && ev.button !== 0) return;
+      if (this._padPointer != null) return;
+      const pad = ev.currentTarget;
+      ev.preventDefault();
+      try {
+        pad.setPointerCapture?.(ev.pointerId);
+      } catch {
+      }
+      this._padPointer = ev.pointerId;
+      pad.classList.add("pressed");
+      const rect = pad.getBoundingClientRect();
+      this._touchpad.down({ x: ev.clientX, y: ev.clientY }, touchpadSwipeThreshold(Math.min(rect.width, rect.height)));
+    };
+    this._padMove = (ev) => {
+      if (ev.pointerId === this._padPointer) this._touchpad.move({ x: ev.clientX, y: ev.clientY });
+    };
+    this._padUp = (ev) => {
+      if (ev.pointerId !== this._padPointer) return;
+      this._touchpad.up();
+      this._padPointer = null;
+      this._padRef.value?.classList.remove("pressed");
+    };
+    this._padCancel = (ev) => {
+      if (ev.pointerId !== this._padPointer) return;
+      this._touchpad.cancel();
+      this._padPointer = null;
+      this._padRef.value?.classList.remove("pressed");
+    };
+    /** Arrow keys and Enter / Space on the focused pad. */
+    this._padKeydown = (ev) => {
+      const target = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", " ": "ok" }[ev.key];
+      if (!target) return;
+      ev.preventDefault();
+      if (!this._padCanSend(target)) return;
+      this._fireEvent("haptic", "light");
+      if (target === "ok") {
+        const r6 = ev.currentTarget.getBoundingClientRect();
+        this._padTap({ x: r6.left + r6.width / 2, y: r6.top + r6.height / 2 });
+      } else {
+        this._padStep(target, 0);
+      }
+    };
     this._store = new RemoteCardStore(
       () => this.requestUpdate(),
       {
@@ -7693,6 +8117,9 @@ var SofabatonRemoteCard = class extends i4 {
     super.connectedCallback();
     this._store.connected();
     this._installOutsideCloseHandler();
+    this._coarsePointer = typeof window.matchMedia === "function" ? window.matchMedia(COARSE_POINTER_QUERY) : null;
+    this._coarsePointer?.addEventListener?.("change", this._onPointerChange);
+    this._readTouchCapable();
     if (!this._onResize) {
       this._onResize = () => {
         if (!this._store.activeDrawer) return;
@@ -7717,6 +8144,10 @@ var SofabatonRemoteCard = class extends i4 {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._removeOutsideCloseHandler();
+    this._coarsePointer?.removeEventListener?.("change", this._onPointerChange);
+    this._coarsePointer = null;
+    this._touchpad.cancel();
+    this._padPointer = null;
     if (this._onResize) {
       window.removeEventListener("resize", this._onResize);
       this._onResize = null;
@@ -7879,8 +8310,75 @@ var SofabatonRemoteCard = class extends i4 {
   }
   /** Run a control request: a refusal ends any activity wait instead of
    *  escaping as an unhandled rejection (CR-F4a-7). */
-  _control(request) {
-    request.catch(() => this._store.controlFailed());
+  /** `onFail` adds a send's own failure mark (a touchpad step's red wave). */
+  _control(request, onFail) {
+    request.catch(() => {
+      this._store.controlFailed();
+      onFail?.();
+    });
+  }
+  _readTouchCapable() {
+    const capable = deviceHasTouch({
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : void 0,
+      anyCoarsePointer: this._coarsePointer?.matches
+    });
+    if (capable === this._touchCapable) return;
+    this._touchCapable = capable;
+    if (!capable) this._touchpad.cancel();
+    this.requestUpdate();
+  }
+  _toggleTouchFace() {
+    this._touchFace = !this._touchFace;
+    writeTouchpadFace(this._touchFace);
+    this._touchpad.cancel();
+    this._numpadOpen = false;
+    this._fireEvent("haptic", "light");
+    this.requestUpdate();
+  }
+  /** The same gate as the D-pad's keys (renderKey). */
+  _padCanSend(target) {
+    const { disableAll, editMode } = this._padKeyGate;
+    return !disableAll && (editMode || this._store.isEnabled(dpadKeySpec(target).id));
+  }
+  /** A swipe step (index 0) or one of its repeats, sent as the arrow key would be. A
+   *  repeat goes out as index + 1: Key capture records index 0 and 1, and the swipe
+   *  itself is the press, so its first repeat must not record a second one. */
+  _padStep(direction, index) {
+    const ev = index > 0 ? new CustomEvent(HOLD_REPEAT_EVENT_TYPE, { detail: index + 1 }) : void 0;
+    this._padWave(direction);
+    this._onKeyPress(dpadKeySpec(direction), ev, () => this._padWave(direction, true));
+  }
+  _padTap(at) {
+    this._padRing(at);
+    this._onKeyPress(dpadKeySpec("ok"));
+  }
+  /** A step's mark: an arc that leaves the pad's centre towards the swipe's edge. */
+  _padWave(direction, failed = false) {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const w2 = pad.clientWidth;
+    const h6 = pad.clientHeight;
+    const d3 = Math.min(w2, h6) * 0.5;
+    const along = direction === "left" || direction === "right" ? w2 : h6;
+    const wave = document.createElement("div");
+    wave.className = failed ? "tp-wave err" : "tp-wave";
+    wave.dataset.dir = direction;
+    wave.style.cssText = `left:${w2 / 2 - d3 / 2}px;top:${h6 / 2 - d3 / 2}px;width:${d3}px;height:${d3}px;--sb-wave-travel:${Math.max(0, along / 2 - d3 / 2 - Math.min(w2, h6) * 0.05)}px`;
+    pad.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+    setTimeout(() => wave.remove(), 1500);
+  }
+  /** A tap's mark: a ring from the fingertip, as a press. */
+  _padRing(at) {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const r6 = pad.getBoundingClientRect();
+    const ring = document.createElement("div");
+    ring.className = "tp-ring";
+    ring.style.cssText = `left:${at.x - r6.left - 30}px;top:${at.y - r6.top - 30}px`;
+    pad.appendChild(ring);
+    ring.addEventListener("animationend", () => ring.remove());
+    setTimeout(() => ring.remove(), 1500);
   }
   /**
    * Single stable entry point for the activity/device dropdown. The select's
@@ -8192,6 +8690,16 @@ var SofabatonRemoteCard = class extends i4 {
       this._numpadOpen = false;
     }
     this._numpadPageKey = numpadPageKey;
+    const dpadOn = Boolean(layoutConfig.show_dpad);
+    const touchpadOn = touchpadEnabled(layoutConfig);
+    const touchOffered = touchpadOn && (this._editMode || this._touchCapable);
+    const touchToggle = dpadOn && touchOffered;
+    const touchShowing = touchOffered && (!dpadOn || this._touchFace);
+    if (!touchShowing && this._padPointer != null) {
+      this._touchpad.cancel();
+      this._padPointer = null;
+    }
+    this._padKeyGate = { disableAll, editMode: this._editMode };
     const keyParams = {
       isX2: derived.isX2,
       buttonVisibility: runtimeButtonVisibility({
@@ -8393,7 +8901,17 @@ var SofabatonRemoteCard = class extends i4 {
         hostRef: this._dpadRef,
         onOpen: () => this._openNumpad(),
         onClose: (restoreFocus) => this._closeNumpad(restoreFocus)
-      }),
+      }, touchOffered ? {
+        showing: touchShowing,
+        toggle: touchToggle,
+        onToggle: () => this._toggleTouchFace(),
+        padRef: this._padRef,
+        onPointerDown: this._padDown,
+        onPointerMove: this._padMove,
+        onPointerUp: this._padUp,
+        onPointerCancel: this._padCancel,
+        onKeydown: this._padKeydown
+      } : null),
       nav: () => renderNavRow(keyParams, Boolean(layoutConfig.show_nav)),
       mid: () => renderMid(keyParams, midEnabled),
       media: () => renderMedia(keyParams, mediaEnabled),
@@ -8452,7 +8970,7 @@ var SofabatonRemoteCard = class extends i4 {
     const scope = store.mode() === "device" ? store.currentDeviceId() : store.commandTarget(spec.id)?.activity_id ?? store.currentActivityId();
     return store.longPressAvailableForButton(spec.id, scope);
   }
-  _onKeyPress(spec, ev) {
+  _onKeyPress(spec, ev, onFail) {
     const deviceMode = this._store.mode() === "device";
     const targetDeviceId = deviceMode ? this._store.currentDeviceId() : this._store.commandTarget(spec.id)?.activity_id ?? this._store.currentActivityId();
     if (isLongPressEvent(ev)) {
@@ -8460,7 +8978,7 @@ var SofabatonRemoteCard = class extends i4 {
         this._assist.setStatus(str().assist.notCaptured);
       }
       this._store.triggerCommandPulse();
-      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId));
+      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId), onFail);
       return;
     }
     if (holdRepeatIndexOf(ev) <= 1) {
@@ -8475,7 +8993,7 @@ var SofabatonRemoteCard = class extends i4 {
       });
     }
     this._store.triggerCommandPulse();
-    this._control(this._store.sendCommand(spec.cmd, targetDeviceId));
+    this._control(this._store.sendCommand(spec.cmd, targetDeviceId), onFail);
   }
   _onShortcutPress(slot) {
     if (slot.commandId == null) return;
@@ -10079,6 +10597,7 @@ var REMOTE_CARD_STRINGS_AR = {
     mediaControls: "\u0627\u0644\u062A\u0634\u063A\u064A\u0644",
     dvr: DVR,
     numpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
     resetDefaultLayout: "\u0625\u0639\u0627\u062F\u0629 \u0636\u0628\u0637 \u0627\u0644\u062A\u062E\u0637\u064A\u0637",
     shortcutSlotLeft: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u064A\u0633\u0631",
     shortcutSlotMiddle: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u0648\u0633\u0637",
@@ -10350,6 +10869,7 @@ var REMOTE_CARD_STRINGS_DE = {
     mediaControls: "Wiedergabe",
     dvr: "DVR",
     numpad: "Ziffernblock",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Layout zur\xFCcksetzen",
     shortcutSlotLeft: "Linke Verkn\xFCpfung",
     shortcutSlotMiddle: "Mittlere Verkn\xFCpfung",
@@ -10598,6 +11118,7 @@ var REMOTE_CARD_STRINGS_ES = {
     mediaControls: "Reproducci\xF3n",
     dvr: "DVR",
     numpad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
     resetDefaultLayout: "Restablecer dise\xF1o",
     shortcutSlotLeft: "Acceso directo izquierdo",
     shortcutSlotMiddle: "Acceso directo central",
@@ -10846,6 +11367,7 @@ var REMOTE_CARD_STRINGS_FR = {
     mediaControls: "Lecture",
     dvr: "DVR",
     numpad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
     resetDefaultLayout: "R\xE9initialiser",
     shortcutSlotLeft: "Raccourci gauche",
     shortcutSlotMiddle: "Raccourci central",
@@ -11093,6 +11615,7 @@ var REMOTE_CARD_STRINGS_NL = {
     mediaControls: "Afspelen",
     dvr: "DVR",
     numpad: "Cijfertoetsen",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Indeling resetten",
     shortcutSlotLeft: "Linker snelkoppeling",
     shortcutSlotMiddle: "Middelste snelkoppeling",
@@ -11340,6 +11863,7 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     mediaControls: "\u64AD\u653E",
     dvr: "DVR",
     numpad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
     resetDefaultLayout: "\u91CD\u7F6E\u5E03\u5C40",
     shortcutSlotLeft: "\u5DE6\u4FA7\u5FEB\u6377\u6309\u952E",
     shortcutSlotMiddle: "\u4E2D\u95F4\u5FEB\u6377\u6309\u952E",

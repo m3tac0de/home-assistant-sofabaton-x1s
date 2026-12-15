@@ -16,6 +16,7 @@ import {
   mfAsRows,
   NUMPAD_KEY_IDS,
   numpadEnabled,
+  touchpadEnabled,
   mfRowVisibleRows,
   normalizedGroupOrder,
   keyStyleFromConfig,
@@ -40,10 +41,23 @@ import {
   commandsOverlayMaxHeight,
   drawerDesiredHeight,
   drawerDirection,
+  HOLD_REPEAT_EVENT_TYPE,
+  LONG_PRESS_EVENT_TYPE,
   holdRepeatIndexOf,
   isLongPressEvent,
   layeringZIndexes,
 } from "./remote-card-gestures";
+import {
+  COARSE_POINTER_QUERY,
+  TouchpadGesture,
+  deviceHasTouch,
+  readTouchpadFace,
+  touchpadSwipeThreshold,
+  writeTouchpadFace,
+  type TouchpadDirection,
+  type TouchpadPoint,
+  type TouchpadTarget,
+} from "./sidebar/sidebar-touchpad";
 import { RemoteCardStore } from "./state/remote-card-store";
 import { AutomationAssistController } from "./state/automation-assist-controller";
 import { EDITOR } from "./remote-card-shared";
@@ -54,6 +68,7 @@ import {
   renderAbc,
   renderColors,
   renderDpad,
+  dpadKeySpec,
   renderMedia,
   renderMid,
   renderNavRow,
@@ -141,6 +156,31 @@ export class SofabatonRemoteCard extends LitElement {
   private readonly _loadIndicatorRef: Ref<HTMLElement> = createRef();
   private readonly _mfContainerRef: Ref<HTMLElement> = createRef();
   private readonly _dpadRef: Ref<HTMLElement> = createRef();
+  // The D-pad's touchpad face (sidebar/sidebar-touchpad.ts): the face this
+  // browser chose (shared with the sidebar remote), whether the device takes
+  // touch (the toggle is only offered then), and the gesture in progress.
+  private _touchFace = readTouchpadFace();
+  private _touchCapable = true;
+  private _coarsePointer: MediaQueryList | null = null;
+  private readonly _padRef: Ref<HTMLElement> = createRef();
+  private _padPointer: number | null = null;
+  /** The key gate the D-pad was last rendered with, for the gesture's sends. */
+  private _padKeyGate: { disableAll: boolean; editMode: boolean } = { disableAll: true, editMode: false };
+  private readonly _touchpad = new TouchpadGesture({
+    canSend: (target) => this._padCanSend(target),
+    hasOkLongPress: () => this._longPressForSpec(dpadKeySpec("ok")),
+    onDirection: (direction, _at, index) => this._padStep(direction, index),
+    onOk: (at) => this._padTap(at),
+    onOkLongPress: () => this._onKeyPress(dpadKeySpec("ok"), new CustomEvent(LONG_PRESS_EVENT_TYPE)),
+    onActiveDirection: (direction) => {
+      const pad = this._padRef.value;
+      if (!pad) return;
+      if (direction) pad.dataset.dir = direction;
+      else delete pad.dataset.dir;
+    },
+    haptic: () => this._fireEvent("haptic", "light"),
+    repeats: (direction) => longPressEnabledForKey(this._store.config, direction),
+  });
   private readonly _macrosOverlayRef: Ref<HTMLElement> = createRef();
   private readonly _favoritesOverlayRef: Ref<HTMLElement> = createRef();
   private readonly _commandsOverlayRef: Ref<HTMLElement> = createRef();
@@ -262,6 +302,10 @@ export class SofabatonRemoteCard extends LitElement {
     super.connectedCallback();
     this._store.connected();
     this._installOutsideCloseHandler();
+    // A touchscreen can come and go; the media query tells, maxTouchPoints is read again with it.
+    this._coarsePointer = typeof window.matchMedia === "function" ? window.matchMedia(COARSE_POINTER_QUERY) : null;
+    this._coarsePointer?.addEventListener?.("change", this._onPointerChange);
+    this._readTouchCapable();
 
     if (!this._onResize) {
       this._onResize = () => {
@@ -290,6 +334,10 @@ export class SofabatonRemoteCard extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._removeOutsideCloseHandler();
+    this._coarsePointer?.removeEventListener?.("change", this._onPointerChange);
+    this._coarsePointer = null;
+    this._touchpad.cancel();
+    this._padPointer = null;
     if (this._onResize) {
       window.removeEventListener("resize", this._onResize);
       this._onResize = null;
@@ -514,9 +562,138 @@ export class SofabatonRemoteCard extends LitElement {
 
   /** Run a control request: a refusal ends any activity wait instead of
    *  escaping as an unhandled rejection (CR-F4a-7). */
-  private _control(request: Promise<void>): void {
-    request.catch(() => this._store.controlFailed());
+  /** `onFail` adds a send's own failure mark (a touchpad step's red wave). */
+  private _control(request: Promise<void>, onFail?: () => void): void {
+    request.catch(() => {
+      this._store.controlFailed();
+      onFail?.();
+    });
   }
+
+  // ---------- the D-pad's touchpad face ----------
+
+  private readonly _onPointerChange = (): void => this._readTouchCapable();
+
+  private _readTouchCapable(): void {
+    const capable = deviceHasTouch({
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : undefined,
+      anyCoarsePointer: this._coarsePointer?.matches,
+    });
+    if (capable === this._touchCapable) return;
+    this._touchCapable = capable;
+    if (!capable) this._touchpad.cancel();
+    this.requestUpdate();
+  }
+
+  private _toggleTouchFace(): void {
+    this._touchFace = !this._touchFace;
+    writeTouchpadFace(this._touchFace);
+    this._touchpad.cancel();
+    this._numpadOpen = false;
+    this._fireEvent("haptic", "light");
+    this.requestUpdate();
+  }
+
+  /** The same gate as the D-pad's keys (renderKey). */
+  private _padCanSend(target: TouchpadTarget): boolean {
+    const { disableAll, editMode } = this._padKeyGate;
+    return !disableAll && (editMode || this._store.isEnabled(dpadKeySpec(target).id));
+  }
+
+  /** A swipe step (index 0) or one of its repeats, sent as the arrow key would be. A
+   *  repeat goes out as index + 1: Key capture records index 0 and 1, and the swipe
+   *  itself is the press, so its first repeat must not record a second one. */
+  private _padStep(direction: TouchpadDirection, index: number): void {
+    const ev = index > 0 ? new CustomEvent(HOLD_REPEAT_EVENT_TYPE, { detail: index + 1 }) : undefined;
+    this._padWave(direction);
+    this._onKeyPress(dpadKeySpec(direction), ev, () => this._padWave(direction, true));
+  }
+
+  private _padTap(at: TouchpadPoint): void {
+    this._padRing(at);
+    this._onKeyPress(dpadKeySpec("ok"));
+  }
+
+  /** A step's mark: an arc that leaves the pad's centre towards the swipe's edge. */
+  private _padWave(direction: TouchpadDirection, failed = false): void {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const w = pad.clientWidth;
+    const h = pad.clientHeight;
+    const d = Math.min(w, h) * 0.5;
+    const along = direction === "left" || direction === "right" ? w : h;
+    const wave = document.createElement("div");
+    wave.className = failed ? "tp-wave err" : "tp-wave";
+    wave.dataset.dir = direction;
+    wave.style.cssText =
+      `left:${w / 2 - d / 2}px;top:${h / 2 - d / 2}px;width:${d}px;height:${d}px;` +
+      `--sb-wave-travel:${Math.max(0, along / 2 - d / 2 - Math.min(w, h) * 0.05)}px`;
+    pad.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+    setTimeout(() => wave.remove(), 1500);
+  }
+
+  /** A tap's mark: a ring from the fingertip, as a press. */
+  private _padRing(at: TouchpadPoint): void {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const r = pad.getBoundingClientRect();
+    const ring = document.createElement("div");
+    ring.className = "tp-ring";
+    ring.style.cssText = `left:${at.x - r.left - 30}px;top:${at.y - r.top - 30}px`;
+    pad.appendChild(ring);
+    ring.addEventListener("animationend", () => ring.remove());
+    setTimeout(() => ring.remove(), 1500);
+  }
+
+  private readonly _padDown = (ev: PointerEvent): void => {
+    if (ev.isPrimary === false || (typeof ev.button === "number" && ev.button !== 0)) return;
+    if (this._padPointer != null) return;
+    const pad = ev.currentTarget as HTMLElement;
+    ev.preventDefault();
+    try {
+      pad.setPointerCapture?.(ev.pointerId);
+    } catch {
+      /* capture is best-effort */
+    }
+    this._padPointer = ev.pointerId;
+    pad.classList.add("pressed");
+    const rect = pad.getBoundingClientRect();
+    this._touchpad.down({ x: ev.clientX, y: ev.clientY }, touchpadSwipeThreshold(Math.min(rect.width, rect.height)));
+  };
+
+  private readonly _padMove = (ev: PointerEvent): void => {
+    if (ev.pointerId === this._padPointer) this._touchpad.move({ x: ev.clientX, y: ev.clientY });
+  };
+
+  private readonly _padUp = (ev: PointerEvent): void => {
+    if (ev.pointerId !== this._padPointer) return;
+    this._touchpad.up();
+    this._padPointer = null;
+    this._padRef.value?.classList.remove("pressed");
+  };
+
+  private readonly _padCancel = (ev: PointerEvent): void => {
+    if (ev.pointerId !== this._padPointer) return;
+    this._touchpad.cancel();
+    this._padPointer = null;
+    this._padRef.value?.classList.remove("pressed");
+  };
+
+  /** Arrow keys and Enter / Space on the focused pad. */
+  private readonly _padKeydown = (ev: KeyboardEvent): void => {
+    const target = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", " ": "ok" } as Record<string, TouchpadTarget>)[ev.key];
+    if (!target) return;
+    ev.preventDefault();
+    if (!this._padCanSend(target)) return;
+    this._fireEvent("haptic", "light");
+    if (target === "ok") {
+      const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+      this._padTap({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    } else {
+      this._padStep(target, 0);
+    }
+  };
 
   /**
    * Single stable entry point for the activity/device dropdown. The select's
@@ -958,6 +1135,25 @@ export class SofabatonRemoteCard extends LitElement {
     }
     this._numpadPageKey = numpadPageKey;
 
+    // The touchpad face (DpadTouchpadParams): the config decides which faces
+    // exist (the D-pad and Touchpad switches are independent), touch whether
+    // the touchpad is offered at all. Both on: the toggle, and the stored
+    // choice, where the device takes touch; the D-pad elsewhere (the choice is
+    // kept). D-pad off, touchpad on: the touchpad alone, where the device takes
+    // touch; elsewhere nothing, so a card that hid the D-pad on a PC stays as
+    // it was. The edit preview offers both regardless, like every other
+    // layout switch.
+    const dpadOn = Boolean(layoutConfig.show_dpad);
+    const touchpadOn = touchpadEnabled(layoutConfig);
+    const touchOffered = touchpadOn && (this._editMode || this._touchCapable);
+    const touchToggle = dpadOn && touchOffered;
+    const touchShowing = touchOffered && (!dpadOn || this._touchFace);
+    if (!touchShowing && this._padPointer != null) {
+      this._touchpad.cancel();
+      this._padPointer = null;
+    }
+    this._padKeyGate = { disableAll, editMode: this._editMode };
+
     const keyParams: KeyGroupsParams = {
       isX2: derived.isX2,
       buttonVisibility: runtimeButtonVisibility({
@@ -1232,7 +1428,17 @@ export class SofabatonRemoteCard extends LitElement {
           hostRef: this._dpadRef,
           onOpen: () => this._openNumpad(),
           onClose: (restoreFocus: boolean) => this._closeNumpad(restoreFocus),
-        }),
+        }, touchOffered ? {
+          showing: touchShowing,
+          toggle: touchToggle,
+          onToggle: () => this._toggleTouchFace(),
+          padRef: this._padRef,
+          onPointerDown: this._padDown,
+          onPointerMove: this._padMove,
+          onPointerUp: this._padUp,
+          onPointerCancel: this._padCancel,
+          onKeydown: this._padKeydown,
+        } : null),
       nav: () => renderNavRow(keyParams, Boolean(layoutConfig.show_nav)),
       mid: () => renderMid(keyParams, midEnabled),
       media: () => renderMedia(keyParams, mediaEnabled),
@@ -1312,7 +1518,7 @@ export class SofabatonRemoteCard extends LitElement {
     return store.longPressAvailableForButton(spec.id, scope);
   }
 
-  private _onKeyPress(spec: KeySpec, ev?: Event): void {
+  private _onKeyPress(spec: KeySpec, ev?: Event, onFail?: () => void): void {
     const deviceMode = this._store.mode() === "device";
     const targetDeviceId = deviceMode
       ? this._store.currentDeviceId()
@@ -1327,7 +1533,7 @@ export class SofabatonRemoteCard extends LitElement {
         this._assist.setStatus(str().assist.notCaptured);
       }
       this._store.triggerCommandPulse();
-      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId));
+      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId), onFail);
       return;
     }
     // A hold is one press for Key capture: record it on the first repeat
@@ -1348,7 +1554,7 @@ export class SofabatonRemoteCard extends LitElement {
       });
     }
     this._store.triggerCommandPulse();
-    this._control(this._store.sendCommand(spec.cmd, targetDeviceId));
+    this._control(this._store.sendCommand(spec.cmd, targetDeviceId), onFail);
   }
 
   private _onShortcutPress(slot: ShortcutsRowSlot): void {

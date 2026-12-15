@@ -21,8 +21,8 @@ import {
 } from "./sidebar-dock";
 import { SidebarPressController } from "./sidebar-press";
 import {
-  COARSE_POINTER_QUERY, TouchpadGesture, deviceHasTouch, touchpadSwipeThreshold,
-  type TouchpadDirection, type TouchpadTarget,
+  COARSE_POINTER_QUERY, TouchpadGesture, deviceHasTouch, readTouchpadFace, touchpadSwipeThreshold,
+  writeTouchpadFace, type TouchpadDirection, type TouchpadTarget,
 } from "./sidebar-touchpad";
 import { wantsLandscape } from "./sidebar-layout";
 import { sidebarRemoteStyles } from "./sidebar-remote-styles";
@@ -104,9 +104,6 @@ function deviceClassIcon(deviceClass: unknown): string {
  *  device itself is the store's own last-device memory, so the dashboard card
  *  and the sidebar share it. */
 const VIEW_STORAGE_PREFIX = "sofabaton_x1s:sidebar:view:";
-/** The face the D-pad shows, "wheel" or "touch", for this browser: the
- *  touchpad is how a person likes to hold the phone, not a per-hub choice. */
-const FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
 
 function readStored(key: string): string | null {
   try {
@@ -165,7 +162,7 @@ export class SofabatonSidebarRemote extends LitElement {
   private _numpadOpen = false;
   private _numpadPageKey = "";
   /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
-  private _touchFace = readStored(FACE_STORAGE_KEY) === "touch";
+  private _touchFace = readTouchpadFace();
   /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
    *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
   private _touchCapable = true;
@@ -596,7 +593,7 @@ export class SofabatonSidebarRemote extends LitElement {
 
   private _toggleTouchpad(): void {
     this._touchFace = !this._touchFace;
-    writeStored(FACE_STORAGE_KEY, this._touchFace ? "touch" : "wheel");
+    writeTouchpadFace(this._touchFace);
     this._touchpad.cancel();
     this._endPad();
     this._numpadOpen = false;

@@ -21,6 +21,7 @@ import {
   mfRowVisibleRows,
   normalizedGroupOrder,
   numpadEnabled,
+  touchpadEnabled,
   normalizedShortcutSlot,
   parseDeviceLayoutKey,
   type ShortcutSlot,
@@ -133,6 +134,7 @@ const ACTIVITY_LAYOUT_DEFAULTS: Record<string, unknown> = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_macros_button: true,
   show_favorites_button: true,
   show_device_toggle: true,
@@ -474,6 +476,18 @@ export function numpadEnabledForEditor(
 
 export function numpadTogglePatch(enabled: boolean) {
   return { show_numpad: !!enabled };
+}
+
+/** The Touchpad switch on the D-pad row (the D-pad's touchpad face). */
+export function touchpadEnabledForEditor(
+  config: Record<string, any> | null | undefined,
+  selection: unknown,
+): boolean {
+  return touchpadEnabled(layoutConfigForSelection(config, selection));
+}
+
+export function touchpadTogglePatch(enabled: boolean) {
+  return { show_touchpad: !!enabled };
 }
 
 export function dvrTogglePatch(enabled: boolean) {

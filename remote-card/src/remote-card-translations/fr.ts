@@ -203,6 +203,7 @@ export const REMOTE_CARD_STRINGS_FR = {
     mediaControls: "Lecture",
     dvr: "DVR",
     numpad: "Pavé numérique",
+    touchpad: "Pavé tactile",
     resetDefaultLayout: "Réinitialiser",
     shortcutSlotLeft: "Raccourci gauche",
     shortcutSlotMiddle: "Raccourci central",

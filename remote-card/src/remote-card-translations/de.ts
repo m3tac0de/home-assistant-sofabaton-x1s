@@ -201,6 +201,7 @@ const REMOTE_CARD_STRINGS_DE = {
     mediaControls: "Wiedergabe",
     dvr: "DVR",
     numpad: "Ziffernblock",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Layout zurücksetzen",
     shortcutSlotLeft: "Linke Verknüpfung",
     shortcutSlotMiddle: "Mittlere Verknüpfung",

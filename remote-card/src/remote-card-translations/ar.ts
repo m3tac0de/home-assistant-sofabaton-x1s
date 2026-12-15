@@ -210,6 +210,7 @@ export const REMOTE_CARD_STRINGS_AR = {
     mediaControls: "التشغيل",
     dvr: DVR,
     numpad: "لوحة الأرقام",
+    touchpad: "لوحة اللمس",
     resetDefaultLayout: "إعادة ضبط التخطيط",
     shortcutSlotLeft: "الاختصار الأيسر",
     shortcutSlotMiddle: "الاختصار الأوسط",

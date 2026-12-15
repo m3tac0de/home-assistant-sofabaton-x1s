@@ -52,7 +52,7 @@ interface Rig {
   enabled: Set<TouchpadTarget>;
 }
 
-function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[] } = {}): Rig {
+function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[]; repeats?: boolean } = {}): Rig {
   const clock = new FakeClock();
   const events: string[] = [];
   const enabled = new Set<TouchpadTarget>(options.enabled ?? ["up", "down", "left", "right", "ok"]);
@@ -66,6 +66,7 @@ function rig(options: { okLongPress?: boolean; enabled?: TouchpadTarget[] } = {}
       onOkLongPress: () => events.push("ok-long"),
       onActiveDirection: (direction) => events.push(`lit:${direction ?? "-"}`),
       haptic: () => events.push("haptic"),
+      ...(options.repeats === undefined ? {} : { repeats: () => options.repeats! }),
     },
     { repeat: timers, longPress: timers },
   );
@@ -222,4 +223,13 @@ test("a new touch ends one that never saw its release", () => {
   clock.advance(1000);
   pad.up();
   assert.deepEqual(sends(events), ["right", "ok"]);
+});
+
+test("a card without hold-repeat on the D-pad: a held swipe sends its step once", () => {
+  const { pad, clock, events } = rig({ repeats: false });
+  pad.down({ x: 100, y: 100 }, 30);
+  pad.move({ x: 160, y: 100 });
+  clock.advance(2000);
+  pad.up();
+  assert.deepEqual(sends(events), ["right"]);
 });

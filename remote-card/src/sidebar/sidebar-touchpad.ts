@@ -30,6 +30,29 @@ export interface TouchpadPoint {
   y: number;
 }
 
+/**
+ * The face the D-pad shows, "touch" or "wheel", for this browser: the
+ * touchpad is how a person likes to hold the phone, so the sidebar remote and
+ * the dashboard cards share one choice. (The key's name predates the cards.)
+ */
+export const TOUCHPAD_FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
+
+export function readTouchpadFace(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(TOUCHPAD_FACE_STORAGE_KEY) === "touch";
+  } catch {
+    return false;
+  }
+}
+
+export function writeTouchpadFace(touch: boolean): void {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(TOUCHPAD_FACE_STORAGE_KEY, touch ? "touch" : "wheel");
+  } catch {
+    /* storage unavailable: the choice lasts until the page reloads */
+  }
+}
+
 /** A finger among the device's pointers (a phone, a tablet, a touchscreen laptop). */
 export const COARSE_POINTER_QUERY = "(any-pointer: coarse)";
 
@@ -82,6 +105,9 @@ export interface TouchpadHandlers {
   onActiveDirection(direction: TouchpadDirection | null): void;
   /** One haptic per action the user feels: a swipe, a tap, the first repeat, a long press. */
   haptic(): void;
+  /** Whether holding at the end of a swipe repeats it (absent: always). The dashboard
+   *  card repeats only when its hold-repeat setting covers the D-pad. */
+  repeats?(direction: TouchpadDirection): boolean;
 }
 
 export interface TouchpadTimerOptions {
@@ -138,6 +164,7 @@ export class TouchpadGesture {
     this.handlers.onActiveDirection(direction);
     this.handlers.haptic();
     this.handlers.onDirection(direction, point, 0);
+    if (this.handlers.repeats && !this.handlers.repeats(direction)) return;
     this.repeat = new HoldRepeatTimer((index) => {
       if (index === 1) this.handlers.haptic();
       this.handlers.onDirection(direction, point, index);

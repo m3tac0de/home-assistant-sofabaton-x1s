@@ -192,6 +192,7 @@ export const REMOTE_CARD_STRINGS_ZH_HANS = {
     mediaControls: "播放",
     dvr: "DVR",
     numpad: "数字键盘",
+    touchpad: "触控板",
     resetDefaultLayout: "重置布局",
     shortcutSlotLeft: "左侧快捷按键",
     shortcutSlotMiddle: "中间快捷按键",

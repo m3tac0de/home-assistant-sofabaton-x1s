@@ -201,6 +201,7 @@ export const REMOTE_CARD_STRINGS_ES = {
     mediaControls: "Reproducción",
     dvr: "DVR",
     numpad: "Teclado numérico",
+    touchpad: "Panel táctil",
     resetDefaultLayout: "Restablecer diseño",
     shortcutSlotLeft: "Acceso directo izquierdo",
     shortcutSlotMiddle: "Acceso directo central",
