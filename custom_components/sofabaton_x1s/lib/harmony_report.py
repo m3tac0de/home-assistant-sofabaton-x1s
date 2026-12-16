@@ -192,6 +192,8 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
         if (args.discover or args.pair_hue) and result.needs:
             _answer_needs(result.needs, answers, discover=args.discover, pair_hue=args.pair_hue)
             result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
+        if args.discover and result.offers:
+            _list_offer_candidates(result.offers)
         if args.out:
             try:
                 args.out.write_text(json.dumps(result.bundle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -249,6 +251,21 @@ def _answer_needs(needs: Any, answers: dict[str, Any], *, discover: bool, pair_h
                     break
                 except HuePairingError as err:
                     print(f"pairing failed: {err}")
+
+
+def _list_offer_candidates(offers: Any) -> None:
+    """Print the network devices that could take each template offer. An IR
+    device names no unit, so the user picks and answers with its address."""
+
+    from .harmony_network import ssdp_search
+
+    found: dict[str, list[Any]] = {}
+    for offer in offers:
+        if offer.ssdp_target not in found:
+            found[offer.ssdp_target] = ssdp_search(offer.ssdp_target, timeout=3.0)
+        candidates = ", ".join(f"{d.ip} ({d.server})" if d.server else d.ip for d in found[offer.ssdp_target]) or "none found"
+        print(f"{offer.device} can use {offer.title}; devices on the network: {candidates}. "
+              f"To use it, answer [{offer.id}] with its address")
 
 
 __all__ = ["REPORT_VERSION", "build_report", "format_report", "harmony_main"]

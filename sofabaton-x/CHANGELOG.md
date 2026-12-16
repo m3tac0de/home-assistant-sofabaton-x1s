@@ -72,6 +72,13 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     each bridge after its link button is pressed, and `--answers FILE`
     supplies either by hand. The Hue key never comes from the backup and
     is never printed.
+  - Denon / Marantz receivers and Yamaha MusicCast receivers can become
+    Wifi devices on the X1S and X2, from each maker's public HTTP control
+    protocol (`sofabaton.harmony_templates`), whether Harmony drove them by
+    IR or over the network. The import offers it; the device stays an IR
+    device until its address is given. Then each matched command becomes a
+    GET request, and power becomes discrete on and off even where Harmony
+    only had a toggle. `--discover` lists the candidates on the network.
   - An account lists each device and command that was not imported, and
     why. Bluetooth devices and activities are never imported. Nothing from
     the backup's secrets reaches the bundle.

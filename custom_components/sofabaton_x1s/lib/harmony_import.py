@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
 from .bundle_validation import validate_new_entity_name
-from .device_class_profiles import MAX_DEVICE_NAME_LEN, build_empty_device_block
+from .device_class_profiles import MAX_DEVICE_NAME_LEN, build_empty_device_block, supported_create_classes
 from .harmony_backup import HarmonyBackup, HarmonyDevice, HarmonyPower, HueBridge, PowerStep
 from .harmony_ir import RenderedDevice, render_backup
 from .harmony_network import (
@@ -61,6 +61,7 @@ from .harmony_network import (
     sonos_commands,
     usn_key,
 )
+from .harmony_templates import HttpTemplate, template_for
 from .backup_export import PAYLOAD_PROFILE_FULL
 from .hub_versions import (
     DEVICE_BACKUP_SCHEMA_VERSION,
@@ -69,10 +70,11 @@ from .hub_versions import (
     HUB_VERSION_X1S,
     HUB_VERSION_X2,
 )
-from .payloads import IrPayload
+from .payloads import IrPayload, NetworkCommand
 from .protocol_const import (
     DEVICE_CLASS_IR,
     DEVICE_CLASS_WIFI_HUE,
+    DEVICE_CLASS_WIFI_IP,
     DEVICE_CLASS_WIFI_ROKU,
     DEVICE_CLASS_WIFI_SONOS,
     X2_NUMPAD_BUTTON_CODES,
@@ -104,6 +106,8 @@ _NETWORK_CLASSES = {
     "network:roku": (DEVICE_CLASS_WIFI_ROKU, SSDP_TARGET_ROKU),
     "network:sonos": (DEVICE_CLASS_WIFI_SONOS, SSDP_TARGET_SONOS),
 }
+#: Device outcomes a template may turn into a Wifi device (IR, or IP-only in Harmony).
+_TEMPLATE_OUTCOMES = ("ir", "skip:unsupported_transport", "skip:no_importable_commands")
 #: The name a Hue bridge's device gets (a number added for a second bridge).
 HUE_BRIDGE_NAME = "Philips Hue"
 _X2_ONLY_KEYS = {ButtonName.EXIT, ButtonName.DVR, ButtonName.PLAY, ButtonName.GUIDE, *X2_NUMPAD_BUTTON_CODES}
@@ -259,6 +263,28 @@ class Need:
 
 
 @dataclass(frozen=True)
+class Offer:
+    """Network control a template offers for a device Harmony drove by IR (or by
+    IP). The device imports as before until an answer by ``id`` gives its address
+    (``{"ip": ..., "port": ...}``, the port optional); then it becomes a Wifi device
+    with the template's commands instead. ``ssdp_target`` lists candidates on the
+    network; the backup names no unit for an IR device, so the user picks."""
+
+    id: str
+    device: str
+    family: str
+    title: str
+    port: int
+    matched: int
+    total: int
+    ssdp_target: str
+    note: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {k: v for k, v in self.__dict__.items() if v not in (None, "")}
+
+
+@dataclass(frozen=True)
 class HarmonyImport:
     """The devices-only ``hub_bundle``, what became of every Harmony device, and
     what the network devices still need."""
@@ -267,6 +293,7 @@ class HarmonyImport:
     bundle: Mapping[str, Any]
     devices: tuple[DeviceReport, ...]
     needs: tuple[Need, ...] = ()
+    offers: tuple[Offer, ...] = ()
 
     def summary(self) -> dict[str, int]:
         imported = [d for d in self.devices if d.outcome == "imported"]
@@ -280,7 +307,8 @@ class HarmonyImport:
 
     def to_dict(self) -> dict[str, Any]:
         return {"hub_version": self.hub_version, "summary": self.summary(),
-                "devices": [d.to_dict() for d in self.devices], "needs": [n.to_dict() for n in self.needs]}
+                "devices": [d.to_dict() for d in self.devices], "needs": [n.to_dict() for n in self.needs],
+                "offers": [o.to_dict() for o in self.offers]}
 
 
 # --------------------------------------------------------------------------
@@ -358,7 +386,8 @@ class _Device:
 
     def __init__(self, device: HarmonyDevice, model: str, source_id: int, name: str, device_class: str, *,
                  rendered: Optional[RenderedDevice] = None, ip: Optional[str] = None,
-                 bridge: Optional[HueBridge] = None, app_key: Optional[str] = None) -> None:
+                 bridge: Optional[HueBridge] = None, app_key: Optional[str] = None,
+                 template: Optional[HttpTemplate] = None, port: Optional[int] = None) -> None:
         self.device = device
         self.model = model
         self.source_id = source_id
@@ -368,6 +397,9 @@ class _Device:
         self.ip = ip
         self.bridge = bridge
         self.app_key = app_key
+        self.template = template
+        self.port = port
+        self.paths: dict[str, int] = {}  # template request path -> command id
         self.notes: list[str] = []
         self.rows: list[dict[str, Any]] = []
         self.ids: dict[str, int] = {}  # Harmony command name -> command id
@@ -402,6 +434,8 @@ class _Device:
                     continue
                 payload = IrPayload.from_raw_timings(rendering.timings_us, rendering.carrier_hz)
                 self._add(reports, command.name, command.name, payload.to_command_row)
+        elif self.template is not None:
+            self._template_commands(reports)
         elif self.device_class == DEVICE_CLASS_WIFI_HUE:
             assert self.bridge is not None and self.app_key
             for name, network_command in hue_bridge_commands(self.bridge, self.app_key):
@@ -423,6 +457,38 @@ class _Device:
                 for label, network_command in built:
                     self._add(reports, command.name, label, network_command.to_command_row)
         return reports
+
+    def _http(self, reports: list[CommandReport], harmony_name: str, label: str, path: str) -> None:
+        assert self.ip and self.port
+        if path in self.paths:
+            self.ids.setdefault(harmony_name, self.paths[path])
+            reports.append(CommandReport(harmony_name, "imported", self.paths[path], self.labels[self.paths[path]]))
+            return
+        command = NetworkCommand.http(host=self.ip, port=self.port, method="GET", path=path)
+        before = len(self.rows)
+        self._add(reports, harmony_name, label, command.to_command_row)
+        if len(self.rows) > before:
+            self.paths[path] = len(self.rows)
+
+    def _template_commands(self, reports: list[CommandReport]) -> None:
+        """Each Harmony command the template knows, with Harmony's name; then the
+        template's power commands, so power works for a toggle-only device too."""
+
+        assert self.template is not None
+        for command in self.device.commands:
+            template_command = self.template.match(command)
+            if template_command is None:
+                reports.append(CommandReport(command.name, "skip:not_in_template"))
+                continue
+            self._http(reports, command.name, command.name, template_command.path)
+            for label, path in template_command.also:
+                self._http(reports, command.name, label, path)
+        for name in (self.template.power_on, self.template.power_off):
+            template_command = self.template.command(name)
+            if template_command is not None and template_command.path not in self.paths:
+                self._http([], name, name, template_command.path)
+                if template_command.path in self.paths:
+                    self.notes.append(f"added {name} from the network template")
 
     def _id(self, name: Optional[str]) -> Optional[int]:
         if not name:
@@ -472,6 +538,17 @@ class _Device:
         """``(macros, idle_behavior, report)``."""
 
         power = self.device.power
+        if self.template is not None:
+            on_command = self.template.command(self.template.power_on)
+            off_command = self.template.command(self.template.power_off)
+            if on_command and off_command and on_command.path in self.paths and off_command.path in self.paths:
+                on = [{"command_id": self.paths[on_command.path], "duration": 0, "delay": 0xFF}]
+                if power.power_on_delay_ms:
+                    self._wait(on, power.power_on_delay_ms, "power on")
+                off = [{"command_id": self.paths[off_command.path], "duration": 0, "delay": 0xFF}]
+                macros = [{"button_id": POWER_ON_BUTTON, "name": "POWER_ON", "steps": on},
+                          {"button_id": POWER_OFF_BUTTON, "name": "POWER_OFF", "steps": off}]
+                return macros, IDLE_AUTO_OFF, {"style": "discrete", "imported": True, "from": "template"}
         report: dict[str, Any] = {"style": power.style}
         if power.style == "always_on":
             report["imported"] = True
@@ -562,7 +639,10 @@ class _Device:
         block = build_empty_device_block(self.name, self.device_class, hub_version=self.model)
         block["device_id"] = self.source_id
         block["brand"] = fit_name(self.device.manufacturer, self.model)
-        if self.ip:
+        if self.template is not None:
+            self.notes.append(f"network control: {self.template.title}"
+                              + (f" ({self.template.note})" if self.template.note else ""))
+        if self.ip and self.device_class != DEVICE_CLASS_WIFI_IP:
             block["ip_address"] = self.ip
             block["channel"] = int(self.ip.rsplit(".", 1)[-1])  # as the app keeps it
         if idle is not None:
@@ -634,7 +714,9 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     payloads: list[dict[str, Any]] = []
     reports: list[DeviceReport] = []
     needs: list[Need] = []
+    offers: list[Offer] = []
     taken: set[str] = set()
+    templates_allowed = DEVICE_CLASS_WIFI_IP in supported_create_classes(model)
 
     def place(device: HarmonyDevice, device_class: str, **kwargs: Any) -> None:
         name = fit_name(device.name, model) or fit_name(device.model, model) or f"Device {len(payloads) + 1}"
@@ -646,6 +728,18 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
 
     for item in rendered:
         device = item.device
+        template = template_for(device) if templates_allowed and device.outcome in _TEMPLATE_OUTCOMES else None
+        if template is not None:
+            offer = Offer(f"http:{device.harmony_id}", device.name, template.family, template.title, template.port,
+                          sum(1 for c in device.commands if template.match(c)), len(device.commands),
+                          template.ssdp_target, template.note)
+            answer = answers.get(offer.id) or {}
+            ip = _ipv4(answer.get("ip"))
+            if ip:
+                port = int(answer.get("port") or template.port)
+                place(device, DEVICE_CLASS_WIFI_IP, ip=ip, template=template, port=port)
+                continue
+            offers.append(offer)
         if device.outcome == "ir":
             place(device, DEVICE_CLASS_IR, rendered=item)
             continue
@@ -687,7 +781,7 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
         "devices": payloads,
         "activities": [],
     }
-    return HarmonyImport(model, bundle, tuple(reports), tuple(needs))
+    return HarmonyImport(model, bundle, tuple(reports), tuple(needs), tuple(offers))
 
 
 def format_import(result: HarmonyImport) -> str:
@@ -735,6 +829,11 @@ def format_import(result: HarmonyImport) -> str:
             lines.append(f"    keys: {', '.join(f'{k} = {v}' for k, v in device.keys.items())}")
         for note in device.notes:
             lines.append(f"    note: {note}")
+    if result.offers:
+        lines += ["", "Network control available (give the address to use it instead of IR):"]
+        for offer in result.offers:
+            note = f"; {offer.note}" if offer.note else ""
+            lines.append(f"- {offer.device}: {offer.title}, {offer.matched} of {offer.total} commands{note} [{offer.id}]")
     if result.needs:
         lines += ["", "Still needed:"]
         for need in result.needs:
@@ -751,6 +850,7 @@ __all__ = [
     "KEY_COMMANDS",
     "MAX_COMMAND_ID",
     "Need",
+    "Offer",
     "build_harmony_import",
     "fit_name",
     "format_import",
