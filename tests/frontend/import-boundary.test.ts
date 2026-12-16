@@ -30,6 +30,8 @@ const PANEL_ALLOWED: Record<string, "*" | string[]> = {
   "shared/wifi-ip-form": "*",
   "shared/utils/overlay-menu": "*",
   "tabs/backup-state": "*",
+  // The Harmony import's behaviour and helpers; each side renders its own markup (plan H5c).
+  "components/harmony-import-state": "*",
   // The editors' three-way merge when the cache moves under them (the card's own, 2026-10-16).
   "tabs/bundle-rebase": "*",
   // One progress vocabulary for the card and the panel (wifi webhook plan, wave 4).

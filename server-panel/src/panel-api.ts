@@ -3,6 +3,12 @@
 // requests, and reads the Problem body every failure carries. Everything
 // is injectable (fetch) so the node tests run it without a browser.
 
+import type {
+  HarmonyAnswer,
+  HarmonyConvertResponse,
+  HarmonyDiscoverResponse,
+  HarmonyUploadResponse,
+} from "../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
 import { SERVER_API_PREFIX } from "../../remote-card/src/backend/server-backend";
 import { serverBaseFromPageUrl } from "../../remote-card/src/remote-web-config";
 import type { components } from "../../sofabaton-x-server/openapi";
@@ -144,8 +150,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** A JSON body; serialised and sent with `application/json`. */
   body?: unknown;
-  /** A body typed by hand (the API view); sent as-is. */
-  rawBody?: string;
+  /** A body typed by hand (the API view) or a file (an upload); sent as-is. */
+  rawBody?: string | Blob;
 }
 
 export type HubCreate = Schemas["HubCreate"];
@@ -325,6 +331,33 @@ export class PanelApi {
       if (problem && typeof problem === "object" && SIGNED_OUT_PROBLEMS.has(String(problem.type))) this.onSignedOut(problem);
     }
     return { ok: response.ok, status: response.status, statusText: response.statusText, headers: responseHeaders, text, body };
+  }
+
+  // -- Harmony import (plan H5) ------------------------------------------------
+
+  harmonyUpload(file: Blob, filename: string): Promise<ApiResponse<HarmonyUploadResponse>> {
+    return this.request<HarmonyUploadResponse>("POST", "harmony/upload", {
+      query: `filename=${encodeURIComponent(filename)}`, rawBody: file,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  }
+
+  harmonyConvert(hubId: string, sessionId: string, answers: Record<string, HarmonyAnswer>): Promise<ApiResponse<HarmonyConvertResponse>> {
+    return this.request<HarmonyConvertResponse>("POST", `hubs/${encodeURIComponent(hubId)}/harmony/convert`, {
+      body: { session_id: sessionId, answers },
+    });
+  }
+
+  harmonyDiscover(sessionId: string, targetId: string): Promise<ApiResponse<HarmonyDiscoverResponse>> {
+    return this.request<HarmonyDiscoverResponse>("POST", "harmony/discover", { body: { session_id: sessionId, target_id: targetId } });
+  }
+
+  harmonyPairHue(sessionId: string, needId: string, ip?: string): Promise<ApiResponse<{ need_id: string; paired: boolean; ip: string }>> {
+    return this.request("POST", "harmony/pair-hue", { body: { session_id: sessionId, need_id: needId, ...(ip ? { ip } : {}) } });
+  }
+
+  harmonyForget(sessionId: string): Promise<ApiResponse<null>> {
+    return this.request<null>("DELETE", `harmony/sessions/${encodeURIComponent(sessionId)}`);
   }
 
   // -- server ----------------------------------------------------------------

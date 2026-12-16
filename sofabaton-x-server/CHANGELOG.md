@@ -8,6 +8,20 @@ Protocol-library changes are recorded in the
 
 ### Added
 
+- Import from a Logitech Harmony Hub (Beta), in the control panel's Backup
+  tab under Restore and over REST. Upload a Harmony backup, convert its
+  devices for the hub, give the network devices what they need (find a
+  Roku or Sonos on the network, pair with a Hue bridge, or switch a Denon,
+  Marantz or Yamaha receiver to network control), then restore them next
+  to what the hub holds.
+  - `POST /harmony/upload` reads the backup into a session that keeps only
+    the parsed devices; the file itself, which may hold Wifi passwords and
+    account keys, is dropped at once and never stored.
+  - `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover` and
+    `DELETE /harmony/sessions/{session_id}` need no token, like the other
+    control routes. `POST /harmony/pair-hue` creates a key on the Hue
+    bridge and needs write access. None of them talks to the hub; the
+    bundle is restored with `POST /hubs/{hub_id}/restore`.
 - A finished backup names, by device, the commands the hub did not hand
   over even when asked for them one at a time; the backup holds only
   their names. The `backup` job's result lists them as

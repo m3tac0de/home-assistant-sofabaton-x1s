@@ -106,8 +106,8 @@ async function reviewedElement(backend: FakeBackend) {
   const element = new HarmonyElement() as HTMLElement & Record<string, any>;
   element.backend = backend;
   element.hubVersion = "X1S";
-  const file = { name: "stock.tar.gz" } as File;
-  await element._onFile({ currentTarget: { files: [file], value: "" } });
+  element.controller.backend = backend;  // what willUpdate does once the element renders
+  await element.controller.chooseFile({ name: "stock.tar.gz" } as File);
   return element;
 }
 
@@ -143,7 +143,7 @@ test("choosing a file uploads, converts and shows the review", async () => {
   const backend = new FakeBackend();
   const element = await reviewedElement(backend);
   assert.deepEqual(backend.calls.slice(0, 2), [["upload", "stock.tar.gz"], ["convert", {}]]);
-  assert.equal(element._step, "review");
+  assert.equal(element.controller.step, "review");
   const text = templateText(element.render());
   const S = TOOLS_CARD_STRINGS.harmony;
   for (const expected of [S.convertedFor("X1S"), S.readyChip(1), S.needsChip(2), S.offersChip(1), "Roku Express",
@@ -151,30 +151,30 @@ test("choosing a file uploads, converts and shows the review", async () => {
     assert.ok(text.includes(expected), expected);
   }
   // Drafts start from what the backup knows: the bridge's address, the template's port.
-  assert.equal(element._drafts["hue:bridge"].ip, "192.0.2.20");
-  assert.equal(element._drafts["http:7"].port, "80");
+  assert.equal(element.controller.drafts["hue:bridge"].ip, "192.0.2.20");
+  assert.equal(element.controller.drafts["http:7"].port, "80");
 });
 
 test("find on network fills the address and converts with it", async () => {
   const backend = new FakeBackend();
   const element = await reviewedElement(backend);
-  await element._find("ip:uuid:roku:ecp:abc");
+  await element.controller.find("ip:uuid:roku:ecp:abc");
   assert.deepEqual(backend.calls.at(-1), ["convert", { "ip:uuid:roku:ecp:abc": { ip: "192.0.2.61" } }]);
-  assert.equal(element._notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.foundAt("192.0.2.61"));
+  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.foundAt("192.0.2.61"));
   backend.match = null;
-  await element._find("ip:uuid:roku:ecp:abc");
-  assert.equal(element._notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.notFound);
-  assert.deepEqual(element._candidates["ip:uuid:roku:ecp:abc"], [{ ip: "192.0.2.61", server: "Roku" }]);
+  await element.controller.find("ip:uuid:roku:ecp:abc");
+  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.notFound);
+  assert.deepEqual(element.controller.candidates["ip:uuid:roku:ecp:abc"], [{ ip: "192.0.2.61", server: "Roku" }]);
 });
 
 test("a typed address must be IPv4 before it is used", async () => {
   const backend = new FakeBackend();
   const element = await reviewedElement(backend);
   const before = backend.calls.length;
-  element._setDraft("ip:uuid:roku:ecp:abc", { ip: "roku.local" });
-  await element._use("ip:uuid:roku:ecp:abc");
+  element.controller.setDraft("ip:uuid:roku:ecp:abc", { ip: "roku.local" });
+  await element.controller.use("ip:uuid:roku:ecp:abc");
   assert.equal(backend.calls.length, before);
-  assert.equal(element._notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.invalidIp);
+  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.invalidIp);
 });
 
 test("pairing reports the link button and converts once paired", async () => {
@@ -182,12 +182,12 @@ test("pairing reports the link button and converts once paired", async () => {
   const element = await reviewedElement(backend);
   const need = convertResult().account.needs[1];
   backend.pairError = Object.assign(new Error("press it"), { code: "link_button" });
-  await element._pair(need);
-  assert.equal(element._notes[need.id], TOOLS_CARD_STRINGS.harmony.pairLinkButton);
+  await element.controller.pair(need);
+  assert.equal(element.controller.notes[need.id], TOOLS_CARD_STRINGS.harmony.pairLinkButton);
   backend.pairError = null;
-  await element._pair(need);
+  await element.controller.pair(need);
   assert.deepEqual(backend.calls.filter(([name]) => name === "pair").at(-1), ["pair", { needId: need.id, ip: "192.0.2.20" }]);
-  assert.equal(element._notes[need.id], TOOLS_CARD_STRINGS.harmony.paired);
+  assert.equal(element.controller.notes[need.id], TOOLS_CARD_STRINGS.harmony.paired);
   assert.equal(backend.calls.at(-1)?.[0], "convert");
 });
 
@@ -195,10 +195,10 @@ test("an offer joins the answers only when switched on", async () => {
   const backend = new FakeBackend();
   const element = await reviewedElement(backend);
   const offer = convertResult().account.offers[0];
-  element._setDraft(offer.id, { ip: "192.0.2.40" });
-  await element._toggleOffer(offer, true);
+  element.controller.setDraft(offer.id, { ip: "192.0.2.40" });
+  await element.controller.toggleOffer(offer, true);
   assert.deepEqual(backend.calls.at(-1), ["convert", { "http:7": { ip: "192.0.2.40", port: 80 } }]);
-  await element._toggleOffer(offer, false);
+  await element.controller.toggleOffer(offer, false);
   assert.deepEqual(backend.calls.at(-1), ["convert", {}]);
 });
 

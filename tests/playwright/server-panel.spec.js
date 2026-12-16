@@ -3109,6 +3109,51 @@ test.describe("control panel, backup", () => {
     });
   }
 
+  test("Restore: Import from Harmony converts on the server and hands a merge-only bundle to the picker", async ({ page }) => {
+    const state = { hubs: [LIVING], seen: [] };
+    await mockServer(page, state);
+    await snapshotRoute(page);
+    const converts = [];
+    const converted = {
+      filename: "stock.tar.gz", hub_version: "X1S",
+      bundle: { kind: "hub_bundle", schema_version: 5, complete: true, payload_profile: "full_backup", hub: { version: "X1S" },
+        devices: [{ kind: "device_backup", schema_version: 4, complete: true, payload_profile: "full_backup",
+          device: { device_id: 1, name: "Living Room TV", brand: "Samsung", device_class: "ir", idle_behavior: 1 },
+          commands: [{ command_id: 1, name: "PowerOn", restore_data: { transport: "hub_code_record", library_type: 13, button_code: 0, data_hex: RAW_HEX } }],
+          button_bindings: [], macros: [], key_sort: null, input_record: null }],
+        activities: [] },
+      account: { hub_version: "X1S",
+        summary: { devices_imported: 1, devices_needing_answers: 1, devices_skipped: 0, commands_imported: 1, commands_not_imported: 0 },
+        devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }] },
+          { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" }],
+        needs: [{ id: "ip:uuid:roku:ecp:mock", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" }],
+        offers: [] },
+      paired: [], report: { devices: 2 },
+    };
+    await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: 2 }));
+    await page.route(`${HUB}/harmony/convert`, (route) => {
+      converts.push(route.request().postDataJSON());
+      return json(route, 200, converted);
+    });
+    await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61", candidates: [{ ip: "192.168.1.61", server: "Roku" }] }));
+    await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
+    const view = page.locator("sb-panel-backup");
+    await view.locator("#harmony-import-btn").click();
+    const panel = view.locator("#harmony-import");
+    await expect(panel).toContainText("Import from a Logitech Harmony Hub");
+    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
+    await expect(panel).toContainText("Converted for your X1S hub.");
+    await expect(panel).toContainText("Roku Express");
+    expect(converts.at(-1)).toEqual({ session_id: "s1", answers: {} });
+    await panel.locator("button", { hasText: "Find on network" }).click();
+    await expect(panel).toContainText("Found at 192.168.1.61.");
+    expect(converts.at(-1)).toEqual({ session_id: "s1", answers: { "ip:uuid:roku:ecp:mock": { ip: "192.168.1.61" } } });
+    await panel.locator("button", { hasText: "Continue to restore" }).click();
+    await expect(view.locator("#restore-from-harmony")).toBeVisible();
+    await expect(view.locator("#restore-erase-row")).toHaveCount(0);
+    await expect(view.locator("#restore-list")).toContainText("Living Room TV");
+  });
+
   test("a hub below the firmware floor shows the card's block on every backup section", async ({ page }) => {
     const state = { hubs: [{ ...LIVING, status: { ...CONTROL, firmware_version: 2, firmware_min_supported: 5, firmware_unsupported: true, firmware_outdated: true } }], seen: [] };
     await mockServer(page, state);

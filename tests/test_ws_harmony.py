@@ -1,4 +1,4 @@
-"""The Harmony import's HA backend (harmony_ws.py), plan H5a: the upload view keeps
+"""The Harmony import's HA backend (ws_harmony.py), plan H5a: the upload view keeps
 only the parsed model in a short-lived session, and the WebSocket commands convert,
 discover and pair on it without ever sending a Hue key on its own."""
 
@@ -12,9 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-harmony_ws = importlib.import_module("custom_components.sofabaton_x1s.harmony_ws")
+ws_harmony = importlib.import_module("custom_components.sofabaton_x1s.ws_harmony")
 runtime_module = importlib.import_module("custom_components.sofabaton_x1s.runtime")
 network = importlib.import_module("custom_components.sofabaton_x1s.lib.harmony_network")
+session_module = importlib.import_module("custom_components.sofabaton_x1s.lib.harmony_session")
 
 ROOT = Path(__file__).resolve().parents[1]
 STOCK = ROOT / "tests" / "fixtures" / "harmony" / "containers" / "harmony-ng-stock-backup.tar.gz"
@@ -69,8 +70,16 @@ def hass(monkeypatch):
     return hass
 
 
+def _has_session(hass, session_id) -> bool:
+    try:
+        ws_harmony.sessions(hass).get(session_id)
+    except session_module.HarmonySessionError:
+        return False
+    return True
+
+
 def _upload(hass, body: bytes, filename: str = "stock.tar.gz"):
-    response = _run(harmony_ws.SofabatonHarmonyUploadView(hass).post(_Request(body, filename)))
+    response = _run(ws_harmony.SofabatonHarmonyUploadView(hass).post(_Request(body, filename)))
     return response.status, json.loads(response.text)
 
 
@@ -81,7 +90,7 @@ def _ws(handler, hass, **msg):
 
 
 def _convert(hass, session_id, entry_id="x1s", answers=None):
-    conn = _ws(harmony_ws.ws_harmony_convert, hass, session_id=session_id, entry_id=entry_id, answers=answers or {})
+    conn = _ws(ws_harmony._ws_harmony_convert, hass, session_id=session_id, entry_id=entry_id, answers=answers or {})
     assert conn.error is None, conn.error
     return conn.result[1]
 
@@ -89,8 +98,7 @@ def _convert(hass, session_id, entry_id="x1s", answers=None):
 def test_upload_keeps_only_the_model(hass):
     status, body = _upload(hass, STOCK.read_bytes())
     assert status == 200 and body["devices"] == 14 and body["filename"] == "stock.tar.gz"
-    session = harmony_ws._session(hass, body["session_id"])
-    assert session is not None
+    session = ws_harmony.sessions(hass).get(body["session_id"])
     assert not any(isinstance(v, (bytes, bytearray)) for v in vars(session).values())
 
 
@@ -115,40 +123,41 @@ def test_convert_returns_bundle_account_needs_offers_and_report(hass):
 
 
 def test_convert_needs_a_live_session_and_a_known_hub(hass):
-    assert _ws(harmony_ws.ws_harmony_convert, hass, session_id="gone", entry_id="x1s", answers={}).error[1] == "expired"
+    assert _ws(ws_harmony._ws_harmony_convert, hass, session_id="gone", entry_id="x1s", answers={}).error[1] == "expired"
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    assert _ws(harmony_ws.ws_harmony_convert, hass, session_id=session_id, entry_id="unknown", answers={}).error[1] == "not_found"
+    assert _ws(ws_harmony._ws_harmony_convert, hass, session_id=session_id, entry_id="unknown", answers={}).error[1] == "not_found"
 
 
-def test_sessions_expire_and_stay_few(hass, monkeypatch):
+def test_sessions_expire_and_stay_few(hass):
     first = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    for _ in range(harmony_ws.MAX_SESSIONS):
+    for _ in range(session_module.MAX_SESSIONS):
         _upload(hass, STOCK.read_bytes())
-    assert harmony_ws._session(hass, first) is None
+    assert not _has_session(hass, first)
     newest = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    real = harmony_ws.time.monotonic
-    monkeypatch.setattr(harmony_ws.time, "monotonic", lambda: real() + harmony_ws.SESSION_TTL_S + 1)
-    assert harmony_ws._session(hass, newest) is None
+    store = ws_harmony.sessions(hass)
+    real = store._clock
+    store._clock = lambda: real() + session_module.SESSION_TTL_S + 1
+    assert not _has_session(hass, newest)
 
 
 def test_discover_matches_the_backup_unit(hass, monkeypatch):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
     account = _convert(hass, session_id)["account"]
     roku = next(n for n in account["needs"] if n["device_class"] == "wifi_roku")
-    monkeypatch.setattr(harmony_ws, "ssdp_search", lambda target, timeout: [
+    monkeypatch.setattr(network, "ssdp_search", lambda target, timeout: [
         network.SsdpDevice("uuid:roku:ecp:MOCK00000011", "192.0.2.61", server="Roku/9"),
         network.SsdpDevice("uuid:roku:ecp:OTHER", "192.0.2.62")])
-    conn = _ws(harmony_ws.ws_harmony_discover, hass, session_id=session_id, target_id=roku["id"])
+    conn = _ws(ws_harmony._ws_harmony_discover, hass, session_id=session_id, target_id=roku["id"])
     assert conn.result[1] == {"target_id": roku["id"], "match": "192.0.2.61",
                               "candidates": [{"ip": "192.0.2.61", "server": "Roku/9"}, {"ip": "192.0.2.62", "server": ""}]}
-    assert _ws(harmony_ws.ws_harmony_discover, hass, session_id=session_id, target_id="nope").error[1] == "not_found"
+    assert _ws(ws_harmony._ws_harmony_discover, hass, session_id=session_id, target_id="nope").error[1] == "not_found"
 
 
 def test_pairing_keeps_the_key_in_the_session(hass, monkeypatch):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
     hue = next(n for n in _convert(hass, session_id)["account"]["needs"] if n["kind"] == "hue_key")
-    monkeypatch.setattr(harmony_ws, "pair_hue", lambda ip: "secretKey42")
-    conn = _ws(harmony_ws.ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"])
+    monkeypatch.setattr(network, "pair_hue", lambda ip: "secretKey42")
+    conn = _ws(ws_harmony._ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"])
     assert conn.result[1] == {"need_id": hue["id"], "paired": True, "ip": "192.0.2.20"}
     assert "secretKey42" not in json.dumps(conn.result)
     result = _convert(hass, session_id)
@@ -164,8 +173,8 @@ def test_pairing_reports_the_link_button(hass, monkeypatch):
     def refuse(ip):
         raise network.HuePairingError("link_button", "press the link button")
 
-    monkeypatch.setattr(harmony_ws, "pair_hue", refuse)
-    assert _ws(harmony_ws.ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"]).error[1] == "link_button"
+    monkeypatch.setattr(network, "pair_hue", refuse)
+    assert _ws(ws_harmony._ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"]).error[1] == "link_button"
 
 
 def test_answers_join_network_devices(hass):
@@ -180,5 +189,5 @@ def test_answers_join_network_devices(hass):
 
 def test_forget_drops_the_session(hass):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    assert _ws(harmony_ws.ws_harmony_forget, hass, session_id=session_id).result[1] == {"forgotten": True}
-    assert harmony_ws._session(hass, session_id) is None
+    assert _ws(ws_harmony._ws_harmony_forget, hass, session_id=session_id).result[1] == {"forgotten": True}
+    assert not _has_session(hass, session_id)

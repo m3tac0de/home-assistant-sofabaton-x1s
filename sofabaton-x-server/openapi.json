@@ -1855,6 +1855,222 @@
         "title": "FavoritesOrderRequest",
         "type": "object"
       },
+      "HarmonyCandidate": {
+        "properties": {
+          "ip": {
+            "title": "Ip",
+            "type": "string"
+          },
+          "server": {
+            "default": "",
+            "title": "Server",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip"
+        ],
+        "title": "HarmonyCandidate",
+        "type": "object"
+      },
+      "HarmonyConvertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "By need or offer id: {\"ip\": ...} for an address, {\"ip\": ..., \"port\": ...} for a template offer",
+            "title": "Answers",
+            "type": "object"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "HarmonyConvertRequest",
+        "type": "object"
+      },
+      "HarmonyConvertView": {
+        "properties": {
+          "account": {
+            "additionalProperties": true,
+            "description": "What became of every Harmony device, with the needs and offers",
+            "title": "Account",
+            "type": "object"
+          },
+          "bundle": {
+            "additionalProperties": true,
+            "description": "The devices-only hub_bundle, for POST /hubs/{hub_id}/restore",
+            "title": "Bundle",
+            "type": "object"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "hub_version": {
+            "title": "Hub Version",
+            "type": "string"
+          },
+          "paired": {
+            "description": "Need ids of the Hue bridges paired in this session",
+            "items": {
+              "type": "string"
+            },
+            "title": "Paired",
+            "type": "array"
+          },
+          "report": {
+            "additionalProperties": true,
+            "description": "The anonymous report: no names, codes or addresses",
+            "title": "Report",
+            "type": "object"
+          }
+        },
+        "required": [
+          "filename",
+          "hub_version",
+          "bundle",
+          "account",
+          "paired",
+          "report"
+        ],
+        "title": "HarmonyConvertView",
+        "type": "object"
+      },
+      "HarmonyDiscoverView": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/HarmonyCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "candidates"
+        ],
+        "title": "HarmonyDiscoverView",
+        "type": "object"
+      },
+      "HarmonyPairRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "need_id": {
+            "title": "Need Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "need_id"
+        ],
+        "title": "HarmonyPairRequest",
+        "type": "object"
+      },
+      "HarmonyPairView": {
+        "properties": {
+          "ip": {
+            "title": "Ip",
+            "type": "string"
+          },
+          "need_id": {
+            "title": "Need Id",
+            "type": "string"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "need_id",
+          "paired",
+          "ip"
+        ],
+        "title": "HarmonyPairView",
+        "type": "object"
+      },
+      "HarmonyTargetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "target_id"
+        ],
+        "title": "HarmonyTargetRequest",
+        "type": "object"
+      },
+      "HarmonyUploadView": {
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "filename",
+          "devices"
+        ],
+        "title": "HarmonyUploadView",
+        "type": "object"
+      },
       "HomeKitBridgeSetup": {
         "description": "``GET /server/homekit/setup``: the bridge's setup code and QR payload.",
         "properties": {
@@ -6402,6 +6618,260 @@
         "summary": "Listen for hub advertisements for a while, then return the table",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/v1/harmony/discover": {
+      "post": {
+        "operationId": "discoverHarmonyDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarmonyTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyDiscoverView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [],
+        "summary": "Look for a Harmony import's network device on this network (one SSDP search)",
+        "tags": [
+          "harmony"
+        ]
+      }
+    },
+    "/api/v1/harmony/pair-hue": {
+      "post": {
+        "operationId": "pairHarmonyHue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarmonyPairRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyPairView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No valid credential (once access is set up)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused: another website's request, or a token on an admin route"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "tokenHeader": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Pair with a Hue bridge after its link button; the key stays in the session",
+        "tags": [
+          "harmony"
+        ]
+      }
+    },
+    "/api/v1/harmony/sessions/{session_id}": {
+      "delete": {
+        "operationId": "forgetHarmonySession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Drop a Harmony import session",
+        "tags": [
+          "harmony"
+        ]
+      }
+    },
+    "/api/v1/harmony/upload": {
+      "post": {
+        "operationId": "uploadHarmonyBackup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "default": "backup",
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyUploadView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Read a Logitech Harmony backup (the request body) into a session; only the parsed model is kept",
+        "tags": [
+          "harmony"
         ]
       }
     },
@@ -12136,6 +12606,89 @@
         "summary": "Make the remote beep",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/api/v1/hubs/{hub_id}/harmony/convert": {
+      "post": {
+        "operationId": "convertHarmonyBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarmonyConvertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyConvertView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [],
+        "summary": "Convert a loaded Harmony backup for this hub's model (nothing is written)",
+        "tags": [
+          "harmony"
         ]
       }
     },

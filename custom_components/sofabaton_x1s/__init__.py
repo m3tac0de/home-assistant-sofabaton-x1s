@@ -45,7 +45,7 @@ from .lib.hub_listener import bounce_hub_listener
 from .lib.network import normalize_local_address
 from .roku_listener import async_get_roku_listener
 
-from . import harmony_ws
+from . import ws_harmony
 from . import operations
 
 from . import runtime
@@ -65,6 +65,12 @@ from .ws_backup import (  # noqa: F401
     _ws_backup_progress_subscribe,
     _ws_backup_state,
     _ws_backup_clear_result,
+)
+from .ws_harmony import (
+    _ws_harmony_convert,
+    _ws_harmony_discover,
+    _ws_harmony_forget,
+    _ws_harmony_pair_hue,
 )
 
 from .ws_ir import (  # noqa: F401
@@ -250,6 +256,10 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_ir_payload_convert)
     websocket_api.async_register_command(hass, _ws_backup_export)
     websocket_api.async_register_command(hass, _ws_backup_restore)
+    websocket_api.async_register_command(hass, _ws_harmony_convert)
+    websocket_api.async_register_command(hass, _ws_harmony_discover)
+    websocket_api.async_register_command(hass, _ws_harmony_pair_hue)
+    websocket_api.async_register_command(hass, _ws_harmony_forget)
     websocket_api.async_register_command(hass, _ws_backup_stash_edited)
     websocket_api.async_register_command(hass, _ws_backup_progress_subscribe)
     websocket_api.async_register_command(hass, _ws_backup_state)
@@ -309,7 +319,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         hass.http.register_view(operations.SofabatonBackupDownloadView(hass))
         hass.data[DOMAIN]["backup_download_view_registered"] = True
 
-    harmony_ws.register(hass)
+    ws_harmony.register(hass)
 
     if not hass.data[DOMAIN].get("stop_listener_registered"):
         async def _async_handle_hass_stop(_event: Any) -> None:

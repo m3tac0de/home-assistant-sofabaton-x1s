@@ -11210,8 +11210,8 @@ function toNumber(value) {
   return Number.isFinite(n7) ? n7 : null;
 }
 var HttpError = class extends Error {
-  constructor(message, status) {
-    super(message);
+  constructor(message2, status) {
+    super(message2);
     this.status = status;
   }
 };
@@ -11757,28 +11757,28 @@ var ServerRemoteBackend = class _ServerRemoteBackend {
   }
   /** Exposed for tests and the page host; routes one stream message. */
   handleMessage(raw) {
-    let message;
+    let message2;
     try {
-      message = typeof raw === "string" ? JSON.parse(raw) : raw;
+      message2 = typeof raw === "string" ? JSON.parse(raw) : raw;
     } catch (_err) {
       return;
     }
-    if (!message || typeof message !== "object") return;
-    switch (message.type) {
+    if (!message2 || typeof message2 !== "object") return;
+    switch (message2.type) {
       case "hello":
         return;
       case "dropped":
         void this.reload();
         return;
       case "server_event":
-        if (message.kind === "hub_rekeyed" && message.hub_id && message.hub_id !== this.hubId) {
-          this.hubId = String(message.hub_id);
+        if (message2.kind === "hub_rekeyed" && message2.hub_id && message2.hub_id !== this.hubId) {
+          this.hubId = String(message2.hub_id);
           this.notify();
           void this.reload();
           return;
         }
-        if (message.hub_id !== this.hubId) return;
-        if (message.kind === "hub_removed") {
+        if (message2.hub_id !== this.hubId) return;
+        if (message2.kind === "hub_removed") {
           this.hubStatus = null;
           this.firstAnswerPending = false;
           this.invalidate();
@@ -11788,8 +11788,8 @@ var ServerRemoteBackend = class _ServerRemoteBackend {
         }
         return;
       case "hub_event":
-        if (message.hub_id !== this.hubId || !message.event) return;
-        this.handleHubEvent(message.event);
+        if (message2.hub_id !== this.hubId || !message2.event) return;
+        this.handleHubEvent(message2.event);
         return;
       default:
         return;
@@ -12053,6 +12053,28 @@ var PanelApi = class {
       if (problem && typeof problem === "object" && SIGNED_OUT_PROBLEMS.has(String(problem.type))) this.onSignedOut(problem);
     }
     return { ok: response.ok, status: response.status, statusText: response.statusText, headers: responseHeaders, text, body };
+  }
+  // -- Harmony import (plan H5) ------------------------------------------------
+  harmonyUpload(file, filename) {
+    return this.request("POST", "harmony/upload", {
+      query: `filename=${encodeURIComponent(filename)}`,
+      rawBody: file,
+      headers: { "Content-Type": "application/octet-stream" }
+    });
+  }
+  harmonyConvert(hubId, sessionId, answers) {
+    return this.request("POST", `hubs/${encodeURIComponent(hubId)}/harmony/convert`, {
+      body: { session_id: sessionId, answers }
+    });
+  }
+  harmonyDiscover(sessionId, targetId) {
+    return this.request("POST", "harmony/discover", { body: { session_id: sessionId, target_id: targetId } });
+  }
+  harmonyPairHue(sessionId, needId, ip) {
+    return this.request("POST", "harmony/pair-hue", { body: { session_id: sessionId, need_id: needId, ...ip ? { ip } : {} } });
+  }
+  harmonyForget(sessionId) {
+    return this.request("DELETE", `harmony/sessions/${encodeURIComponent(sessionId)}`);
   }
   // -- server ----------------------------------------------------------------
   serverInfo() {
@@ -12890,7 +12912,7 @@ function parseHeaderLines(text) {
 
 // server-panel/src/components/bottom-dock.ts
 function renderBottomDock(params) {
-  const { model, message } = params;
+  const { model, message: message2 } = params;
   let tone = "";
   let center;
   let actions = A;
@@ -12902,9 +12924,9 @@ function renderBottomDock(params) {
   if (model.kind === "running") {
     tone = "dock--running";
     center = status(model.text);
-  } else if (message && !(model.kind === "notice" && model.notice.tone === "error" && !message.ok)) {
-    tone = message.ok ? "dock--message" : "dock--error";
-    center = status(message.text, "hubs-msg");
+  } else if (message2 && !(model.kind === "notice" && model.notice.tone === "error" && !message2.ok)) {
+    tone = message2.ok ? "dock--message" : "dock--error";
+    center = status(message2.text, "hubs-msg");
   } else if (model.kind === "notice") {
     const notice = model.notice;
     tone = `dock--${notice.tone}`;
@@ -14750,8 +14772,8 @@ function localizeBackendProgress(progress, operationOverride) {
         }
         return label;
       }
-      const message = String(progress.message || "").trim();
-      if (message) return message;
+      const message2 = String(progress.message || "").trim();
+      if (message2) return message2;
       return progressStep(progress) || S8.wifiSyncing;
     }
     default:
@@ -14871,8 +14893,8 @@ function bareStep(text) {
   return text.trim().replace(/(…|\.+)$/u, "").replace(/(…|\.+)(\s*\(\d+\s*\/\s*\d+\))$/u, "$2").trim();
 }
 function stepMessage(job) {
-  const message = job.progress?.message;
-  return typeof message === "string" ? message.trim() : "";
+  const message2 = job.progress?.message;
+  return typeof message2 === "string" ? message2.trim() : "";
 }
 var JOB_OPERATIONS = {
   refresh: "cache_refresh",
@@ -15126,10 +15148,10 @@ var PanelStream = class {
     } catch {
       data = { type: "raw", raw: text };
     }
-    const message = { at: this._now(), text, data };
-    this.messages.push(message);
+    const message2 = { at: this._now(), text, data };
+    this.messages.push(message2);
     if (this.messages.length > this._limit) this.messages.splice(0, this.messages.length - this._limit);
-    for (const listener of this._messageListeners) listener(message);
+    for (const listener of this._messageListeners) listener(message2);
   }
   _setConnected(connected) {
     if (this.connected === connected) return;
@@ -15355,7 +15377,7 @@ var PanelStore = class {
     this._stream.hubUpdates = true;
     this._offStream = [
       this._stream.onState((connected) => this._onStreamState(connected)),
-      this._stream.onMessage((message) => this._onStreamMessage(message))
+      this._stream.onMessage((message2) => this._onStreamMessage(message2))
     ];
     this._stream.start();
     void this._api.operations().then((operations) => this._set({ operations })).catch(() => void 0);
@@ -15435,8 +15457,8 @@ var PanelStore = class {
     this._set({ theme: nextTheme(this._snapshot.theme) });
     this._savePrefs();
   }
-  say(text, ok = true) {
-    this._set({ message: { text, ok } });
+  say(text, ok2 = true) {
+    this._set({ message: { text, ok: ok2 } });
     this._clearHandle("_messageTimer");
     this._messageTimer = this._setTimer(() => {
       this._messageTimer = null;
@@ -15583,9 +15605,9 @@ var PanelStore = class {
     if (connected) void this.refreshAll();
     else if (this._connected && this._snapshot.server.reachable) void this.refreshHubs();
   }
-  _onStreamMessage(message) {
+  _onStreamMessage(message2) {
     this._set({ stream: { ...this._snapshot.stream, messageCount: this._stream.messages.length } });
-    const data = message.data;
+    const data = message2.data;
     switch (data.type) {
       case "hello":
         this._onHello(typeof data.instance_id === "string" ? data.instance_id : null);
@@ -15976,7 +15998,7 @@ var SofabatonServerPanel = class extends i4 {
     window.addEventListener("hashchange", this._onHashChange);
     document.addEventListener("click", this._onDocumentClick);
     document.addEventListener("keydown", this._onKeyDown);
-    this._offAuthStream = this.stream.onMessage((message) => this._onAuthStreamMessage(message));
+    this._offAuthStream = this.stream.onMessage((message2) => this._onAuthStreamMessage(message2));
     void this._bootAuth();
     void this.updateComplete.then(() => this._observeDocks());
   }
@@ -16045,8 +16067,8 @@ var SofabatonServerPanel = class extends i4 {
       this._authDialog = null;
     }
   }
-  _onAuthStreamMessage(message) {
-    if (message.data.type === "server_event" && message.data.kind === "auth") void this._refreshAuth();
+  _onAuthStreamMessage(message2) {
+    if (message2.data.type === "server_event" && message2.data.kind === "auth") void this._refreshAuth();
   }
   _onAuthChanged(event) {
     this._auth = event.detail;
@@ -16229,9 +16251,9 @@ var SofabatonServerPanel = class extends i4 {
       void this._scanPicker();
     }
   }
-  _pickerMessage(text, ok = true) {
-    this._pickerError = ok ? null : text;
-    this.store.say(text, ok);
+  _pickerMessage(text, ok2 = true) {
+    this._pickerError = ok2 ? null : text;
+    this.store.say(text, ok2);
   }
   async _scanPicker() {
     if (this._pickerScanning) return;
@@ -16824,8 +16846,8 @@ var SbPanelAccess = class extends i4 {
     else if (tokens) this._say("tokens", problemText(tokens), false);
     if (sessions?.ok && sessions.body) this._sessions = sessions.body;
   }
-  _say(key, text, ok) {
-    this._msg = { ...this._msg, [key]: { text, ok } };
+  _say(key, text, ok2) {
+    this._msg = { ...this._msg, [key]: { text, ok: ok2 } };
   }
   async _run(key, work) {
     if (this._busy.has(key)) return;
@@ -17209,9 +17231,9 @@ var SbPanelMqtt = class extends i4 {
   connectedCallback() {
     super.connectedCallback();
     void this._load(!this._config || !this._dirty());
-    this._offStream = this.stream?.onMessage((message) => {
-      const kind = String(message.data.kind ?? "");
-      if (message.data.type === "server_event" && (kind === "mqtt_config" || kind.startsWith("mqtt_"))) void this._load(kind === "mqtt_config" && !this._dirty());
+    this._offStream = this.stream?.onMessage((message2) => {
+      const kind = String(message2.data.kind ?? "");
+      if (message2.data.type === "server_event" && (kind === "mqtt_config" || kind.startsWith("mqtt_"))) void this._load(kind === "mqtt_config" && !this._dirty());
     }) ?? null;
   }
   disconnectedCallback() {
@@ -17663,6 +17685,464 @@ SbPanelApi.styles = [
 ];
 function defineApiView() {
   if (!customElements.get(API_VIEW_TAG)) customElements.define(API_VIEW_TAG, SbPanelApi);
+}
+
+// custom_components/sofabaton_x1s/www/src/components/harmony-import-state.ts
+function emptyDraft(ip = "", port = "") {
+  return { ip, port, enabled: false };
+}
+function isIpv4(value) {
+  const parts = String(value || "").trim().split(".");
+  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+}
+function isOfferId(id) {
+  return id.startsWith("http:");
+}
+function isHueId(id) {
+  return id.startsWith("hue:");
+}
+function answersFromDrafts(drafts) {
+  const answers = {};
+  for (const [id, draft] of Object.entries(drafts)) {
+    if (isHueId(id) || isOfferId(id) && !draft.enabled || !isIpv4(draft.ip)) continue;
+    const port = Number(draft.port);
+    answers[id] = {
+      ip: draft.ip.trim(),
+      ...isOfferId(id) && Number.isInteger(port) && port > 0 && port < 65536 ? { port } : {}
+    };
+  }
+  return answers;
+}
+function reasonText(outcome) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  switch (outcome) {
+    case "unrenderable:unknown_protocol":
+      return S8.reasonUnknownProtocol;
+    case "drop:bluetooth":
+    case "bluetooth_only":
+      return S8.reasonBluetooth;
+    case "drop:rf":
+      return S8.reasonRadio;
+    case "drop:unsupported_transport":
+    case "unsupported_transport":
+      return S8.reasonNotIr;
+    case "malformed:keycode":
+    case "malformed:raw":
+      return S8.reasonDamaged;
+    case "skip:no_code":
+      return S8.reasonNoCode;
+    case "over_limit":
+      return S8.reasonOverLimit;
+    case "skip:not_in_template":
+      return S8.reasonNotInTemplate;
+    case "skip:needs_state":
+      return S8.reasonNeedsState;
+    case "skip:no_off":
+      return S8.reasonNoOff;
+    case "skip:cycle":
+      return S8.reasonCycle;
+    case "skip:navigated":
+      return S8.reasonNavigated;
+    default:
+      return S8.reasonOther;
+  }
+}
+function notImportedGroups(commands) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const command of commands ?? []) {
+    if (command.outcome === "imported") continue;
+    const reason = reasonText(command.outcome);
+    groups.set(reason, [...groups.get(reason) ?? [], command.harmony_name]);
+  }
+  return [...groups].map(([reason, names]) => ({ reason, names }));
+}
+function commandCounts(device) {
+  let imported = 0;
+  let total = 0;
+  let previous = null;
+  for (const command of device.commands ?? []) {
+    const extra = previous !== null && command.outcome === "imported" && previous.outcome === "imported" && previous.harmony_name === command.harmony_name;
+    if (!extra) {
+      total += 1;
+      if (command.outcome === "imported") imported += 1;
+    }
+    previous = command;
+  }
+  return { imported, total };
+}
+function summaryCounts(account) {
+  return {
+    ready: account.summary.devices_imported,
+    needs: account.summary.devices_needing_answers,
+    offers: account.offers.length,
+    skipped: account.summary.devices_skipped
+  };
+}
+function errorCode(error) {
+  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
+}
+function joinList(items) {
+  return items.join(", ");
+}
+var HARMONY_ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+function message(error, fallback) {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+var HarmonyImportController = class {
+  constructor(onChange = () => void 0) {
+    this.onChange = onChange;
+    this.backend = null;
+    this.step = "choose";
+    this.working = "";
+    this.session = null;
+    this.filename = "";
+    this.result = null;
+    this.drafts = {};
+    this.busy = {};
+    this.notes = {};
+    this.candidates = {};
+    this.error = null;
+    this.copied = false;
+    this.converting = false;
+  }
+  changed() {
+    this.onChange();
+  }
+  reset() {
+    this.session = null;
+    this.result = null;
+    this.drafts = {};
+    this.busy = {};
+    this.notes = {};
+    this.candidates = {};
+    this.error = null;
+    this.copied = false;
+  }
+  async chooseFile(file) {
+    if (!file || !this.backend) return;
+    if (this.session) void this.backend.forget(this.session).catch(() => void 0);
+    this.reset();
+    this.step = "working";
+    this.working = TOOLS_CARD_STRINGS.harmony.uploading;
+    this.changed();
+    try {
+      const uploaded = await this.backend.upload(file);
+      this.session = uploaded.session_id;
+      this.filename = uploaded.filename;
+      await this.convert();
+    } catch (error) {
+      this.step = "choose";
+      this.error = message(error, TOOLS_CARD_STRINGS.harmony.uploadFailed);
+      this.changed();
+    }
+  }
+  async convert() {
+    var _a, _b;
+    if (!this.backend || !this.session) return;
+    if (!this.result) {
+      this.step = "working";
+      this.working = TOOLS_CARD_STRINGS.harmony.converting;
+    }
+    this.converting = true;
+    this.changed();
+    try {
+      const result = await this.backend.convert(this.session, answersFromDrafts(this.drafts));
+      const drafts = { ...this.drafts };
+      for (const need of result.account.needs) drafts[_a = need.id] ?? (drafts[_a] = emptyDraft(need.ip ?? ""));
+      for (const offer of result.account.offers) drafts[_b = offer.id] ?? (drafts[_b] = emptyDraft("", String(offer.port)));
+      this.drafts = drafts;
+      this.result = result;
+      this.step = "review";
+      this.error = null;
+    } catch (error) {
+      this.error = message(error, TOOLS_CARD_STRINGS.harmony.uploadFailed);
+      if (!this.result) this.step = "choose";
+    } finally {
+      this.converting = false;
+      this.changed();
+    }
+  }
+  setDraft(id, patch) {
+    this.drafts = { ...this.drafts, [id]: { ...this.drafts[id] ?? emptyDraft(), ...patch } };
+    this.changed();
+  }
+  note(id, text) {
+    this.notes = { ...this.notes, [id]: text };
+  }
+  setBusy(id, value) {
+    this.busy = { ...this.busy, [id]: value };
+    this.changed();
+  }
+  async find(id) {
+    if (!this.backend || !this.session) return;
+    const S8 = TOOLS_CARD_STRINGS.harmony;
+    this.setBusy(id, true);
+    try {
+      const found = await this.backend.discover(this.session, id);
+      this.candidates = { ...this.candidates, [id]: found.candidates };
+      if (found.match) {
+        this.drafts = { ...this.drafts, [id]: { ...this.drafts[id] ?? emptyDraft(), ip: found.match } };
+        this.note(id, S8.foundAt(found.match));
+        await this.convert();
+      } else {
+        this.note(id, S8.notFound);
+      }
+    } catch (error) {
+      this.note(id, message(error, S8.notFound));
+    } finally {
+      this.setBusy(id, false);
+    }
+  }
+  async use(id) {
+    const draft = this.drafts[id];
+    if (!draft || !isIpv4(draft.ip)) {
+      this.note(id, TOOLS_CARD_STRINGS.harmony.invalidIp);
+      this.changed();
+      return;
+    }
+    this.note(id, "");
+    await this.convert();
+  }
+  async pair(need) {
+    if (!this.backend || !this.session) return;
+    const S8 = TOOLS_CARD_STRINGS.harmony;
+    const ip = (this.drafts[need.id]?.ip || need.ip || "").trim();
+    if (!isIpv4(ip)) {
+      this.note(need.id, S8.invalidIp);
+      this.changed();
+      return;
+    }
+    this.setBusy(need.id, true);
+    try {
+      await this.backend.pairHue(this.session, need.id, ip);
+      this.note(need.id, S8.paired);
+      await this.convert();
+    } catch (error) {
+      const code = errorCode(error);
+      this.note(need.id, code === "link_button" ? S8.pairLinkButton : code === "refused" ? S8.pairRefused : S8.pairUnreachable);
+    } finally {
+      this.setBusy(need.id, false);
+    }
+  }
+  async toggleOffer(offer, enabled) {
+    this.drafts = { ...this.drafts, [offer.id]: { ...this.drafts[offer.id] ?? emptyDraft(), enabled } };
+    this.changed();
+    if (!enabled || isIpv4(this.drafts[offer.id]?.ip ?? "")) await this.convert();
+  }
+  async copyReport() {
+    if (!this.result) return;
+    try {
+      await navigator.clipboard?.writeText(JSON.stringify(this.result.report, null, 2));
+      this.copied = true;
+    } catch {
+      this.copied = false;
+    }
+    this.changed();
+  }
+  /** The hand-over to the restore picker, once converted. */
+  bundleDetail() {
+    if (!this.result) return null;
+    return { bundle: this.result.bundle, filename: this.filename, account: this.result.account };
+  }
+  /** Close the import: the backend forgets the session. */
+  cancel() {
+    if (this.backend && this.session) void this.backend.forget(this.session).catch(() => void 0);
+    this.reset();
+    this.step = "choose";
+    this.changed();
+  }
+};
+
+// server-panel/src/harmony-backend.ts
+var CODES = {
+  hue_link_button: "link_button",
+  hue_refused: "refused",
+  hue_unreachable: "unreachable",
+  harmony_session_expired: "expired"
+};
+function ok(response) {
+  if (response.ok && response.body !== null) return response.body;
+  const type = String(response.body?.type ?? "");
+  throw Object.assign(new Error(problemText(response)), { code: CODES[type] ?? type });
+}
+function harmonyBackend(api, hubId) {
+  return {
+    upload: async (file) => ok(await api.harmonyUpload(file, file.name)),
+    convert: async (sessionId, answers) => ok(await api.harmonyConvert(hubId, sessionId, answers)),
+    discover: async (sessionId, targetId) => ok(await api.harmonyDiscover(sessionId, targetId)),
+    pairHue: async (sessionId, needId, ip) => ok(await api.harmonyPairHue(sessionId, needId, ip)),
+    forget: async (sessionId) => {
+      await api.harmonyForget(sessionId);
+    }
+  };
+}
+
+// server-panel/src/views/harmony-import-view.ts
+var HARMONY_IMPORT_CSS = i`
+  .harmony { display: grid; gap: 12px; align-content: start; }
+  .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .harmony-title { font-size: 14px; font-weight: 700; color: var(--sbp-text); }
+  .harmony-text { color: var(--sbp-muted); font-size: 13px; line-height: 1.45; margin: 0; }
+  .harmony-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .harmony-chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; color: var(--sbp-text);
+    background: color-mix(in srgb, var(--sbp-accent) 10%, var(--sbp-panel)); }
+  .harmony-card { border: 1px solid var(--sbp-line); border-radius: var(--sbp-radius); padding: 10px 12px; display: grid; gap: 8px; }
+  .harmony-card-title { font-weight: 600; color: var(--sbp-text); }
+  .harmony-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .harmony-row input[type="text"] { width: auto; min-width: 150px; }
+  .harmony-row input.port { min-width: 0; width: 70px; }
+  .harmony-row input[type="checkbox"] { width: auto; }
+  .harmony-device { border-top: 1px solid var(--sbp-line); padding-top: 8px; display: grid; gap: 4px; }
+  .harmony-device-head { display: flex; justify-content: space-between; gap: 8px; color: var(--sbp-text); }
+  .harmony-status { font-size: 12px; color: var(--sbp-muted); }
+  .harmony details summary { cursor: pointer; color: var(--sbp-muted); font-size: 12px; }
+  .harmony details ul { margin: 4px 0; padding-inline-start: 18px; color: var(--sbp-muted); font-size: 12px; }
+  .harmony-note { font-size: 12px; color: var(--sbp-muted); }
+  .harmony-note.error { color: var(--sbp-err); }
+  #harmony-file { display: none; }
+`;
+function renderAddress(c7, id, withPort) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const draft = c7.drafts[id] ?? emptyDraft();
+  const busy = !!c7.busy[id];
+  const candidates = c7.candidates[id] ?? [];
+  return b2`
+    <div class="harmony-row">
+      <button class="secondary-btn" type="button" ?disabled=${busy} @click=${() => void c7.find(id)}>${busy ? S8.finding : S8.findOnNetwork}</button>
+    </div>
+    ${candidates.length ? b2`
+      <div class="harmony-row">
+        <span class="harmony-note">${S8.candidates}</span>
+        ${candidates.map((candidate) => b2`
+          <button class="backup-link-btn" type="button" title=${candidate.server} @click=${() => c7.setDraft(id, { ip: candidate.ip })}>${candidate.ip}</button>`)}
+      </div>` : A}
+    <div class="harmony-row">
+      <input type="text" aria-label=${S8.ipLabel} placeholder=${S8.ipLabel} .value=${draft.ip}
+        @input=${(event) => c7.setDraft(id, { ip: event.target.value })} />
+      ${withPort ? b2`<input class="port" type="text" aria-label=${S8.portLabel} placeholder=${S8.portLabel} .value=${draft.port}
+        @input=${(event) => c7.setDraft(id, { port: event.target.value })} />` : A}
+      <button class="secondary-btn" type="button" ?disabled=${busy} @click=${() => void c7.use(id)}>${S8.useAddress}</button>
+    </div>
+  `;
+}
+function renderNeed(c7, need) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const note = c7.notes[need.id];
+  if (need.kind === "hue_key") {
+    const draft = c7.drafts[need.id] ?? emptyDraft(need.ip ?? "");
+    const busy = !!c7.busy[need.id];
+    return b2`
+      <div class="harmony-card">
+        <div class="harmony-card-title">${need.device}</div>
+        <p class="harmony-text">${S8.hueSteps}</p>
+        <div class="harmony-row">
+          <input type="text" aria-label=${S8.ipLabel} placeholder=${S8.ipLabel} .value=${draft.ip}
+            @input=${(event) => c7.setDraft(need.id, { ip: event.target.value })} />
+          <button class="primary-btn" type="button" ?disabled=${busy} @click=${() => void c7.pair(need)}>${busy ? S8.pairing : S8.pair}</button>
+        </div>
+        ${note ? b2`<div class="harmony-note">${note}</div>` : A}
+      </div>`;
+  }
+  return b2`
+    <div class="harmony-card">
+      <div class="harmony-card-title">${need.device}</div>
+      <p class="harmony-text">${S8.needIp}</p>
+      ${renderAddress(c7, need.id, false)}
+      ${note ? b2`<div class="harmony-note">${note}</div>` : A}
+    </div>`;
+}
+function renderOffer(c7, offer) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const draft = c7.drafts[offer.id] ?? emptyDraft();
+  const note = c7.notes[offer.id];
+  return b2`
+    <div class="harmony-card">
+      <div class="harmony-card-title">${offer.device}</div>
+      <p class="harmony-text">${S8.offerCovered(offer.matched, offer.total)}</p>
+      <label class="harmony-row">
+        <input type="checkbox" .checked=${draft.enabled}
+          @change=${(event) => void c7.toggleOffer(offer, event.target.checked)} />
+        <span>${S8.offerToggle}</span>
+      </label>
+      ${draft.enabled ? renderAddress(c7, offer.id, true) : A}
+      ${note ? b2`<div class="harmony-note">${note}</div>` : A}
+    </div>`;
+}
+function renderDevice(device) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const status = device.outcome === "imported" ? S8.statusReady : device.outcome === "needs" ? S8.statusNeeds : S8.statusSkipped;
+  const counts = commandCounts(device);
+  const groups = notImportedGroups(device.commands);
+  const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported");
+  const skippedInputs = [...new Set((device.inputs ?? []).filter((input) => input.outcome !== "imported").map((input) => reasonText(input.outcome)))];
+  const keys = Object.keys(device.keys ?? {});
+  const detail = device.outcome === "imported" && (groups.length || device.power || inputs.length || skippedInputs.length || keys.length);
+  return b2`
+    <div class="harmony-device">
+      <div class="harmony-device-head">
+        <span>${device.name || device.harmony_name}</span>
+        <span class="harmony-status">${device.outcome === "imported" ? S8.commandsCount(counts.imported, counts.total) : status}</span>
+      </div>
+      ${device.outcome === "skipped" ? b2`<div class="harmony-note">${reasonText(device.reason)}</div>` : A}
+      ${detail ? b2`
+        <details>
+          <summary>${S8.details}</summary>
+          <ul>
+            ${groups.map((group) => b2`<li>${S8.notImported} ${group.reason}: ${joinList(group.names)}</li>`)}
+            ${device.power ? b2`<li>${S8.power} ${device.power.imported ? S8.powerImported : S8.powerNotImported}</li>` : A}
+            ${inputs.length ? b2`<li>${S8.inputs} ${joinList(inputs.map((input) => input.name || input.harmony_name))}</li>` : A}
+            ${skippedInputs.map((reason) => b2`<li>${S8.inputs} ${reason}</li>`)}
+            ${keys.length ? b2`<li>${S8.buttons} ${joinList(keys)}</li>` : A}
+          </ul>
+        </details>` : A}
+    </div>`;
+}
+function renderReview(c7, result, on) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const counts = summaryCounts(result.account);
+  const deviceCount = Array.isArray(result.bundle.devices) ? result.bundle.devices.length : 0;
+  return b2`
+    <p class="harmony-text">${S8.convertedFor(result.hub_version)}</p>
+    <div class="harmony-chips">
+      <span class="harmony-chip">${S8.readyChip(counts.ready)}</span>
+      ${counts.needs ? b2`<span class="harmony-chip">${S8.needsChip(counts.needs)}</span>` : A}
+      ${counts.offers ? b2`<span class="harmony-chip">${S8.offersChip(counts.offers)}</span>` : A}
+      ${counts.skipped ? b2`<span class="harmony-chip">${S8.skippedChip(counts.skipped)}</span>` : A}
+    </div>
+    ${result.account.needs.map((need) => renderNeed(c7, need))}
+    ${result.account.offers.map((offer) => renderOffer(c7, offer))}
+    <div class="harmony-card">${result.account.devices.map((device) => renderDevice(device))}</div>
+    <div class="restore-action-row harmony-row">
+      <button class="primary-btn" id="harmony-continue" type="button" ?disabled=${deviceCount === 0 || c7.converting} @click=${on.continue}>${S8.continueToRestore}</button>
+      <button class="secondary-btn" type="button" @click=${() => void c7.copyReport()}>${S8.copyReport}</button>
+      <button class="secondary-btn" type="button" @click=${on.pick}>${S8.chooseAnother}</button>
+      <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
+    </div>
+    ${c7.copied ? b2`<div class="harmony-note">${S8.reportCopied}</div>` : A}
+  `;
+}
+function renderHarmonyImport(c7, on) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  return b2`
+    <div class="harmony" id="harmony-import">
+      <div class="harmony-head">
+        <span class="harmony-title">${S8.title}</span>
+        <span class="beta-badge">${S8.beta}</span>
+      </div>
+      <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${on.onFile} />
+      ${c7.step === "choose" ? b2`
+        <p class="harmony-text">${S8.intro}</p>
+        <p class="harmony-text">${S8.accepted}</p>
+        <p class="harmony-text">${S8.privacy}</p>
+        <div class="restore-action-row">
+          <button class="primary-btn" type="button" ?disabled=${!c7.backend} @click=${on.pick}>${S8.chooseFile}</button>
+          <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
+        </div>` : A}
+      ${c7.step === "working" ? b2`<p class="harmony-text">${c7.working}</p>` : A}
+      ${c7.step === "review" && c7.result ? renderReview(c7, c7.result, on) : A}
+      ${c7.error ? b2`<div class="harmony-note error">${c7.error}</div>` : A}
+    </div>
+  `;
 }
 
 // custom_components/sofabaton_x1s/www/src/shared/ha-context.ts
@@ -20424,8 +20904,8 @@ function jobFailureText(job, fallback) {
   return String(problem?.detail || problem?.title || (problem?.type ? humanizeSlug(problem.type) : "") || fallback);
 }
 function jobProgressMessage(job) {
-  const message = job?.progress?.message;
-  return typeof message === "string" ? message.trim() : "";
+  const message2 = job?.progress?.message;
+  return typeof message2 === "string" ? message2.trim() : "";
 }
 function loadResultAcks(storage) {
   if (!storage) return /* @__PURE__ */ new Set();
@@ -20742,6 +21222,11 @@ var SbPanelBackup = class extends i4 {
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
     this._restoreError = null;
+    /** The Harmony import panel is open in the restore section (plan H5c). */
+    this._harmonyOpen = false;
+    /** The restore bundle came from a Harmony import: merge only. */
+    this._restoreFromHarmony = false;
+    this._harmony = new HarmonyImportController(() => this.requestUpdate());
     // Edit
     this._editBundle = null;
     this._editFilename = "";
@@ -20769,6 +21254,8 @@ var SbPanelBackup = class extends i4 {
         assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
         this._restoreBundle = bundle;
         this._restoreFilename = file.name;
+        this._restoreFromHarmony = false;
+        this._harmonyOpen = false;
         this._restoreMode = "merge";
         this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
         this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
@@ -20777,6 +21264,32 @@ var SbPanelBackup = class extends i4 {
         this._restoreError = err instanceof Error ? err.message : String(err);
       } finally {
         if (input) input.value = "";
+      }
+    };
+    this._onHarmonyFile = (event) => {
+      const input = event.currentTarget;
+      const file = input?.files?.[0];
+      if (input) input.value = "";
+      void this._harmony.chooseFile(file);
+    };
+    this._onHarmonyContinue = () => {
+      const detail = this._harmony.bundleDetail();
+      if (detail) this._onHarmonyBundle(detail);
+    };
+    this._onHarmonyBundle = (detail) => {
+      try {
+        const bundle = validateBackupBundle(detail.bundle);
+        assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
+        this._restoreBundle = bundle;
+        this._restoreFilename = detail.filename;
+        this._restoreFromHarmony = true;
+        this._harmonyOpen = false;
+        this._restoreMode = "merge";
+        this._restoreActivityIds = [];
+        this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
+        this._restoreError = null;
+      } catch (err) {
+        this._restoreError = err instanceof Error ? err.message : String(err);
       }
     };
     this._onEditFilePicked = async (event) => {
@@ -20880,6 +21393,10 @@ var SbPanelBackup = class extends i4 {
       const previous = this._hubId;
       this._hubId = hubId;
       this._onHubChanged(previous);
+      if (this._harmony.session && this._api && hubId) {
+        this._harmony.backend = harmonyBackend(this._api, hubId);
+        void this._harmony.convert();
+      }
     }
     if (changed.has("ctx") || changed.has("section")) {
       const hub = this._hub;
@@ -21070,6 +21587,7 @@ var SbPanelBackup = class extends i4 {
   _resetRestoreFile() {
     this._restoreBundle = null;
     this._restoreFilename = "";
+    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
@@ -21093,6 +21611,17 @@ var SbPanelBackup = class extends i4 {
     if (checked) next.add(deviceId);
     else next.delete(deviceId);
     this._restoreManualDeviceIds = [...next].sort((left, right) => left - right);
+  }
+  /** A converted Harmony backup goes to the restore picker, merge only. */
+  _openHarmony() {
+    if (!this._api || !this._hubId) return;
+    this._harmony.backend = harmonyBackend(this._api, this._hubId);
+    this._harmonyOpen = true;
+    this._restoreError = null;
+  }
+  _closeHarmony() {
+    this._harmony.cancel();
+    this._harmonyOpen = false;
   }
   async _runRestore() {
     const hubId = this._hubId;
@@ -21181,8 +21710,8 @@ var SbPanelBackup = class extends i4 {
     const body = this.section === "edit" ? this._renderEdit() : this.section === "restore" ? this._renderRestore() : this._renderMake();
     return b2`<div class="backup-panel" id="backup-view" data-section=${this.section}>${body}</div>`;
   }
-  _renderStatus(tone, iconPath, message, id) {
-    return b2`<div class="status-box ${tone}" id=${id} role=${tone === "error" ? "alert" : "status"}><span class="status-icon">${icon2(iconPath)}</span><span>${message}</span></div>`;
+  _renderStatus(tone, iconPath, message2, id) {
+    return b2`<div class="status-box ${tone}" id=${id} role=${tone === "error" ? "alert" : "status"}><span class="status-icon">${icon2(iconPath)}</span><span>${message2}</span></div>`;
   }
   _renderCheckbox(checked, disabled, onChange) {
     return b2`<input class="compat-choice compat-choice--checkbox" type="checkbox" .checked=${checked} ?disabled=${disabled}
@@ -21331,7 +21860,7 @@ var SbPanelBackup = class extends i4 {
                     ${devices.length ? b2`<div class="selection-group-header">${S3.devices}</div>
                           ${devices.map((device) => row(device, selection.forcedDeviceIds.includes(device.id), selection.selectedDeviceIds.includes(device.id), "device", (next) => this._setRestoreDevice(device.id, next)))}` : b2`<div class="selection-empty">${S3.noDevicesInFile}</div>`}
                   </div></div>
-                  <div class="backup-scope-group">
+                  ${this._restoreFromHarmony ? b2`<div class="backup-scope-group" id="restore-from-harmony"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>` : b2`<div class="backup-scope-group">
                     <div class="selection-row" id="restore-erase-row" @click=${() => {
       if (!locked) this._restoreMode = this._restoreMode === "replace" ? "merge" : "replace";
     }}>
@@ -21340,12 +21869,21 @@ var SbPanelBackup = class extends i4 {
     })}
                       <span class="selection-main"><span class="selection-label">${S3.eraseExisting}</span></span>
                     </div>
-                  </div>
+                  </div>`}
                   <div class="restore-action-row">
                     <button class="primary-btn" id="restore-start" type="button" ?disabled=${locked || selected === 0} @click=${() => void this._runRestore()}>${this._starting === "restore" ? S3.working : S3.startRestore}</button>
                     ${picker}
                   </div>
-                </div>` : b2`<div class="restore-action-row">${picker}</div>`}
+                </div>` : this._harmonyOpen ? renderHarmonyImport(this._harmony, {
+      pick: () => this._openFilePicker("harmony-file"),
+      onFile: this._onHarmonyFile,
+      continue: this._onHarmonyContinue,
+      cancel: () => this._closeHarmony()
+    }) : b2`<div class="restore-action-row">${picker}
+                  <button class="secondary-btn" id="harmony-import-btn" type="button" ?disabled=${locked} @click=${() => this._openHarmony()}>
+                    ${TOOLS_CARD_STRINGS.harmony.importButton}<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
+                  </button>
+                </div>`}
       </div>
     `;
   }
@@ -21469,6 +22007,8 @@ SbPanelBackup.properties = {
   _restoreManualDeviceIds: { state: true },
   _restoreMode: { state: true },
   _restoreError: { state: true },
+  _harmonyOpen: { state: true },
+  _restoreFromHarmony: { state: true },
   _editBundle: { state: true },
   _editFilename: { state: true },
   _editError: { state: true },
@@ -21480,6 +22020,7 @@ SbPanelBackup.styles = [
   PANEL_BASE_CSS,
   OPERATION_PROGRESS_CSS,
   FIRMWARE_BLOCK_CSS,
+  HARMONY_IMPORT_CSS,
   i`
       :host { display: block; container-type: inline-size; --bk-radius-sm: 10px; --bk-radius-md: 12px; --bk-radius-xl: 22px; }
       .mdi { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -21543,6 +22084,9 @@ SbPanelBackup.styles = [
       .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
       .restore-action-row { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
       .restore-action-row .primary-btn { flex: 0 0 auto; }
+      .beta-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; margin-inline-start: 6px; border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--sbp-accent) 60%, var(--sbp-line)); color: var(--sbp-accent); }
+
       button.primary-btn, button.secondary-btn { border-radius: var(--bk-radius-md); padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease, background 120ms ease; }
       button.primary-btn { border: 1px solid color-mix(in srgb, var(--sbp-accent) 65%, var(--sbp-line)); color: var(--sbp-text); background: color-mix(in srgb, var(--sbp-accent) 16%, var(--sbp-panel)); }
       button.secondary-btn { border: 1px solid var(--sbp-line); color: var(--sbp-text); background: transparent; }
@@ -24256,8 +24800,8 @@ var SbPanelEntityEditor = class extends i4 {
     this._syncAndLeave = () => {
       const then = this._exitConfirm?.then;
       this._exitConfirm = null;
-      void this._sync().then((ok) => {
-        if (ok) then?.();
+      void this._sync().then((ok2) => {
+        if (ok2) then?.();
       });
     };
     this._retrySync = () => {
@@ -24600,8 +25144,8 @@ var SbPanelEntityEditor = class extends i4 {
     return dock + header;
   }
   // -- sync: the single-entity PUT with If-Match, followed as a job ------------------------------------------
-  _failSync(stale, message) {
-    this._syncFailed = { stale, message };
+  _failSync(stale, message2) {
+    this._syncFailed = { stale, message: message2 };
     this._stage = "sync_failed";
     return false;
   }
@@ -24614,9 +25158,9 @@ var SbPanelEntityEditor = class extends i4 {
     }
     const job = await this.api.followJob(hubId, started.body.job_id);
     if (job && job.status === "done") return null;
-    const message = jobOutcomeText(job) ?? "Did not finish";
+    const message2 = jobOutcomeText(job) ?? "Did not finish";
     const stale = Boolean(job?.error && /stale|outdated/i.test(`${job.error.type} ${job.error.detail ?? ""}`));
-    return { stale, message };
+    return { stale, message: message2 };
   }
   async _sync() {
     const hubId = this._hub?.hub_id;
@@ -24673,8 +25217,8 @@ var SbPanelEntityEditor = class extends i4 {
     if (this._stage === "sync_failed") this._retrySync();
     else if (this._stage === "editing") void this._sync();
   }
-  _failBeforeSync(stale, message) {
-    return this._failSync(stale, message);
+  _failBeforeSync(stale, message2) {
+    return this._failSync(stale, message2);
   }
   /** "Reload from hub": read this entity from the hub as a job, then re-open it; the local edit is discarded. */
   async _reloadFromHub() {
@@ -24766,8 +25310,8 @@ var SbPanelEntityEditor = class extends i4 {
         return this._renderEditing();
     }
   }
-  _renderProgress(id, title, message) {
-    return b2`<div class="tab-panel">${renderOperationProgress({ id, mode: "restore", title, message })}</div>`;
+  _renderProgress(id, title, message2) {
+    return b2`<div class="tab-panel">${renderOperationProgress({ id, mode: "restore", title, message: message2 })}</div>`;
   }
   /** The lines over the editor: the card's delete-error banner (a failed delete
    *  re-opens the editor with the reason on top) and the card's one line when
@@ -30330,8 +30874,8 @@ var SbPanelHomeKit = class extends i4 {
     }
   }
   // -- actions ---------------------------------------------------------------
-  _message(text, ok = true) {
-    this.dispatchEvent(new CustomEvent("sb-message", { detail: { text, ok }, bubbles: true, composed: true }));
+  _message(text, ok2 = true) {
+    this.dispatchEvent(new CustomEvent("sb-message", { detail: { text, ok: ok2 }, bubbles: true, composed: true }));
   }
   async _setEnabled(enabled) {
     const hubId = this._hubId;
@@ -30517,8 +31061,8 @@ var SbPanelHubs = class extends i4 {
   _emit(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-  _message(text, ok = true) {
-    this._emit("sb-message", { text, ok });
+  _message(text, ok2 = true) {
+    this._emit("sb-message", { text, ok: ok2 });
   }
   // -- lifecycle actions ------------------------------------------------------
   async _act(hubId, action) {
@@ -31646,10 +32190,10 @@ var SbPanelRemote = class extends i4 {
       const text = embedHtmlSnippet({ serverBase: this.api.baseUrl, hubId, document: document2 });
       const field = this.renderRoot.querySelector("#remote-embed-field");
       if (field) field.value = text;
-      const ok = await copyText(text, field);
+      const ok2 = await copyText(text, field);
       this._setStatus(
-        ok ? "Copied the embed HTML with this layout. The dashboard's origin must be listed under Server \u2192 Access \u2192 Browser origins." : "Copy failed: the browser blocked clipboard access.",
-        ok
+        ok2 ? "Copied the embed HTML with this layout. The dashboard's origin must be listed under Server \u2192 Access \u2192 Browser origins." : "Copy failed: the browser blocked clipboard access.",
+        ok2
       );
     };
     this._reset = async () => {
@@ -31795,9 +32339,9 @@ var SbPanelRemote = class extends i4 {
     const unavailable = !snapshot || snapshot.state === "unavailable";
     this._banner = unavailableBannerText(snapshot, backend.lastError, backend.controlRefused) ?? (unavailable ? "The hub is not controllable right now (offline, disabled, or the Sofabaton app is connected)." : null);
   }
-  _setStatus(text, ok = true) {
+  _setStatus(text, ok2 = true) {
     this._status = text;
-    this._statusOk = ok;
+    this._statusOk = ok2;
   }
   _readDocument() {
     const text = this._documentText.trim();
@@ -33329,8 +33873,8 @@ var SbPanelWifiDevices = class extends i4 {
   }
   connectedCallback() {
     super.connectedCallback();
-    this._offStream = this.stream?.onMessage((message) => {
-      const data = message.data;
+    this._offStream = this.stream?.onMessage((message2) => {
+      const data = message2.data;
       if (data.type !== "server_event" || data.hub_id !== this._hubId) return;
       const kind = String(data.kind ?? "");
       const relevant = kind === "callback_device_stale" || kind === "callback_device_restored" || kind.startsWith("callback_listener") || kind.startsWith("mqtt_");
@@ -33397,8 +33941,8 @@ var SbPanelWifiDevices = class extends i4 {
   syncFromDock() {
     if (!this._working && this._canSync(this._device)) void this._sync();
   }
-  _say(text, ok) {
-    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok } }));
+  _say(text, ok2) {
+    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok: ok2 } }));
   }
   // -- the Apple Home bridge -------------------------------------------------------------------
   /** Read the shared bridge, and its setup code while nothing is paired; re-reads while it waits. */

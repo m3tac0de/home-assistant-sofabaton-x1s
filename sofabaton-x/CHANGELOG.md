@@ -82,6 +82,10 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   - An account lists each device and command that was not imported, and
     why. Bluetooth devices and activities are never imported. Nothing from
     the backup's secrets reaches the bundle.
+  - `sofabaton.harmony_session.HarmonySessions` keeps what a host needs
+    between an upload and the restore: the parsed backup (never the file),
+    the conversions, SSDP searches and Hue pairings by session id. Sessions
+    expire after 15 minutes and at most four are kept.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one

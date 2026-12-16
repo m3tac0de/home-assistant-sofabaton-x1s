@@ -1,73 +1,35 @@
-// The Harmony import panel (plan H5): choose a Harmony backup, convert it for
-// the selected hub, resolve what network devices need, then hand the bundle to
-// the host's restore picker. The host gives it a HarmonyImportBackend (the HA
-// card's WebSocket calls or the server panel's routes) and the hub model.
+// The Harmony import panel of the HA card (plan H5): the markup and CSS around
+// HarmonyImportController, which holds the behaviour. The host gives it a
+// HarmonyImportBackend and the hub model; the server panel renders the same
+// controller in its own markup (L-A20).
 
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import type {
-  HarmonyAccount,
-  HarmonyConvertResponse,
-  HarmonyDeviceReport,
-  HarmonyImportBackend,
-  HarmonyNeed,
-  HarmonyOffer,
-} from "../shared/ha-context";
+import type { HarmonyConvertResponse, HarmonyDeviceReport, HarmonyImportBackend, HarmonyNeed, HarmonyOffer } from "../shared/ha-context";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { backupTabStyles } from "../tabs/backup-tab-styles";
 import {
-  answersFromDrafts,
+  HARMONY_ACCEPT,
+  HarmonyImportController,
   commandCounts,
   emptyDraft,
-  errorCode,
-  isIpv4,
   joinList,
   notImportedGroups,
   reasonText,
   summaryCounts,
-  type HarmonyDraft,
+  type HarmonyBundleDetail,
 } from "./harmony-import-state";
 
-/** ``harmony-bundle`` event detail: what the host's restore picker takes over. */
-export interface HarmonyBundleDetail {
-  bundle: HarmonyConvertResponse["bundle"];
-  filename: string;
-  account: HarmonyAccount;
-}
-
-type Step = "choose" | "working" | "review";
-
-const ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+export type { HarmonyBundleDetail } from "./harmony-import-state";
 
 export class SofabatonHarmonyImport extends LitElement {
   static properties = {
     backend: { attribute: false },
     hubVersion: { attribute: false },
-    _step: { state: true },
-    _working: { state: true },
-    _result: { state: true },
-    _drafts: { state: true },
-    _busy: { state: true },
-    _notes: { state: true },
-    _candidates: { state: true },
-    _error: { state: true },
-    _copied: { state: true },
   };
 
   backend: HarmonyImportBackend | null = null;
   hubVersion = "";
-
-  private _step: Step = "choose";
-  private _working = "";
-  private _session: string | null = null;
-  private _filename = "";
-  private _result: HarmonyConvertResponse | null = null;
-  private _drafts: Record<string, HarmonyDraft> = {};
-  private _busy: Record<string, boolean> = {};
-  private _notes: Record<string, string> = {};
-  private _candidates: Record<string, Array<{ ip: string; server: string }>> = {};
-  private _error: string | null = null;
-  private _copied = false;
-  private _converting = false;
+  readonly controller = new HarmonyImportController(() => this.requestUpdate());
 
   static styles = [
     backupTabStyles,
@@ -103,182 +65,52 @@ export class SofabatonHarmonyImport extends LitElement {
     `,
   ];
 
-  protected updated(changed: PropertyValues): void {
-    if (changed.has("hubVersion") && changed.get("hubVersion") !== undefined && this._session) {
-      void this._convert();
-    }
+  protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("backend")) this.controller.backend = this.backend;
   }
 
-  // -- actions -------------------------------------------------------------
+  protected updated(changed: PropertyValues): void {
+    if (changed.has("hubVersion") && changed.get("hubVersion") !== undefined && this.controller.session) {
+      void this.controller.convert();
+    }
+  }
 
   private _pick() {
     this.renderRoot.querySelector<HTMLInputElement>("#harmony-file")?.click();
   }
 
-  private async _onFile(event: Event) {
+  private _onFile = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement | null;
     const file = input?.files?.[0];
     if (input) input.value = "";
-    if (!file || !this.backend) return;
-    if (this._session) void this.backend.forget(this._session).catch(() => undefined);
-    this._reset();
-    this._step = "working";
-    this._working = TOOLS_CARD_STRINGS.harmony.uploading;
-    try {
-      const uploaded = await this.backend.upload(file);
-      this._session = uploaded.session_id;
-      this._filename = uploaded.filename;
-      await this._convert();
-    } catch (error) {
-      this._step = "choose";
-      this._error = error instanceof Error && error.message ? error.message : TOOLS_CARD_STRINGS.harmony.uploadFailed;
-    }
-  }
+    void this.controller.chooseFile(file);
+  };
 
-  private _reset() {
-    this._session = null;
-    this._result = null;
-    this._drafts = {};
-    this._busy = {};
-    this._notes = {};
-    this._candidates = {};
-    this._error = null;
-    this._copied = false;
-  }
-
-  private async _convert() {
-    if (!this.backend || !this._session) return;
-    if (!this._result) {
-      this._step = "working";
-      this._working = TOOLS_CARD_STRINGS.harmony.converting;
-    }
-    this._converting = true;
-    try {
-      const result = await this.backend.convert(this._session, answersFromDrafts(this._drafts));
-      const drafts = { ...this._drafts };
-      for (const need of result.account.needs) drafts[need.id] ??= emptyDraft(need.ip ?? "");
-      for (const offer of result.account.offers) drafts[offer.id] ??= emptyDraft("", String(offer.port));
-      this._drafts = drafts;
-      this._result = result;
-      this._step = "review";
-      this._error = null;
-    } catch (error) {
-      this._error = error instanceof Error && error.message ? error.message : TOOLS_CARD_STRINGS.harmony.uploadFailed;
-      if (!this._result) this._step = "choose";
-    } finally {
-      this._converting = false;
-      this.requestUpdate();
-    }
-  }
-
-  private _setDraft(id: string, patch: Partial<HarmonyDraft>) {
-    this._drafts = { ...this._drafts, [id]: { ...(this._drafts[id] ?? emptyDraft()), ...patch } };
-  }
-
-  private _note(id: string, text: string) {
-    this._notes = { ...this._notes, [id]: text };
-  }
-
-  private async _find(id: string) {
-    if (!this.backend || !this._session) return;
-    const S = TOOLS_CARD_STRINGS.harmony;
-    this._busy = { ...this._busy, [id]: true };
-    try {
-      const found = await this.backend.discover(this._session, id);
-      this._candidates = { ...this._candidates, [id]: found.candidates };
-      if (found.match) {
-        this._setDraft(id, { ip: found.match });
-        this._note(id, S.foundAt(found.match));
-        await this._convert();
-      } else {
-        this._note(id, S.notFound);
-      }
-    } catch (error) {
-      this._note(id, error instanceof Error && error.message ? error.message : S.notFound);
-    } finally {
-      this._busy = { ...this._busy, [id]: false };
-    }
-  }
-
-  private async _use(id: string) {
-    const draft = this._drafts[id];
-    if (!draft || !isIpv4(draft.ip)) {
-      this._note(id, TOOLS_CARD_STRINGS.harmony.invalidIp);
-      return;
-    }
-    this._note(id, "");
-    await this._convert();
-  }
-
-  private async _pair(need: HarmonyNeed) {
-    if (!this.backend || !this._session) return;
-    const S = TOOLS_CARD_STRINGS.harmony;
-    const ip = (this._drafts[need.id]?.ip || need.ip || "").trim();
-    if (!isIpv4(ip)) {
-      this._note(need.id, S.invalidIp);
-      return;
-    }
-    this._busy = { ...this._busy, [need.id]: true };
-    try {
-      await this.backend.pairHue(this._session, need.id, ip);
-      this._note(need.id, S.paired);
-      await this._convert();
-    } catch (error) {
-      const code = errorCode(error);
-      this._note(need.id, code === "link_button" ? S.pairLinkButton
-        : code === "refused" ? S.pairRefused : S.pairUnreachable);
-    } finally {
-      this._busy = { ...this._busy, [need.id]: false };
-    }
-  }
-
-  private async _toggleOffer(offer: HarmonyOffer, enabled: boolean) {
-    this._setDraft(offer.id, { enabled });
-    if (!enabled || isIpv4(this._drafts[offer.id]?.ip ?? "")) await this._convert();
-  }
-
-  private async _copyReport() {
-    if (!this._result) return;
-    try {
-      await navigator.clipboard?.writeText(JSON.stringify(this._result.report, null, 2));
-      this._copied = true;
-    } catch {
-      this._copied = false;
-    }
-  }
-
-  private _continue() {
-    if (!this._result) return;
-    const detail: HarmonyBundleDetail = {
-      bundle: this._result.bundle,
-      filename: this._filename,
-      account: this._result.account,
-    };
+  private _continue = () => {
+    const detail = this.controller.bundleDetail();
+    if (!detail) return;
     this.dispatchEvent(new CustomEvent<HarmonyBundleDetail>("harmony-bundle", { detail, bubbles: true, composed: true }));
-  }
+  };
 
-  private _cancel() {
-    if (this.backend && this._session) void this.backend.forget(this._session).catch(() => undefined);
-    this._reset();
-    this._step = "choose";
+  private _cancel = () => {
+    this.controller.cancel();
     this.dispatchEvent(new CustomEvent("harmony-cancel", { bubbles: true, composed: true }));
-  }
-
-  // -- render --------------------------------------------------------------
+  };
 
   render() {
     const S = TOOLS_CARD_STRINGS.harmony;
+    const c = this.controller;
     return html`
       <div class="harmony">
         <div class="harmony-head">
           <span class="harmony-title">${S.title}</span>
           <span class="beta-badge">${S.beta}</span>
         </div>
-        <input id="harmony-file" type="file" accept=${ACCEPT} @change=${this._onFile} />
-        ${this._step === "choose" ? this._renderChoose() : nothing}
-        ${this._step === "working" ? html`<p class="harmony-text">${this._working}</p>` : nothing}
-        ${this._step === "review" && this._result ? this._renderReview(this._result) : nothing}
-        ${this._error ? html`<div class="harmony-note error">${this._error}</div>` : nothing}
+        <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${this._onFile} />
+        ${c.step === "choose" ? this._renderChoose() : nothing}
+        ${c.step === "working" ? html`<p class="harmony-text">${c.working}</p>` : nothing}
+        ${c.step === "review" && c.result ? this._renderReview(c.result) : nothing}
+        ${c.error ? html`<div class="harmony-note error">${c.error}</div>` : nothing}
       </div>
     `;
   }
@@ -298,6 +130,7 @@ export class SofabatonHarmonyImport extends LitElement {
 
   private _renderReview(result: HarmonyConvertResponse) {
     const S = TOOLS_CARD_STRINGS.harmony;
+    const c = this.controller;
     const counts = summaryCounts(result.account);
     const deviceCount = Array.isArray(result.bundle.devices) ? result.bundle.devices.length : 0;
     return html`
@@ -314,58 +147,60 @@ export class SofabatonHarmonyImport extends LitElement {
         ${result.account.devices.map((device) => this._renderDevice(device))}
       </div>
       <div class="restore-action-row">
-        <button class="primary-btn" ?disabled=${deviceCount === 0 || this._converting} @click=${this._continue}>${S.continueToRestore}</button>
-        <button class="secondary-btn" @click=${this._copyReport}>${S.copyReport}</button>
+        <button class="primary-btn" ?disabled=${deviceCount === 0 || c.converting} @click=${this._continue}>${S.continueToRestore}</button>
+        <button class="secondary-btn" @click=${() => void c.copyReport()}>${S.copyReport}</button>
         <button class="secondary-btn" @click=${this._pick}>${S.chooseAnother}</button>
         <button class="secondary-btn" @click=${this._cancel}>${S.cancel}</button>
       </div>
-      ${this._copied ? html`<div class="harmony-note">${S.reportCopied}</div>` : nothing}
+      ${c.copied ? html`<div class="harmony-note">${S.reportCopied}</div>` : nothing}
     `;
   }
 
   private _renderAddress(id: string, withPort: boolean) {
     const S = TOOLS_CARD_STRINGS.harmony;
-    const draft = this._drafts[id] ?? emptyDraft();
-    const busy = !!this._busy[id];
-    const candidates = this._candidates[id] ?? [];
+    const c = this.controller;
+    const draft = c.drafts[id] ?? emptyDraft();
+    const busy = !!c.busy[id];
+    const candidates = c.candidates[id] ?? [];
     return html`
       <div class="harmony-row">
-        <button class="secondary-btn" ?disabled=${busy} @click=${() => void this._find(id)}>${busy ? S.finding : S.findOnNetwork}</button>
+        <button class="secondary-btn" ?disabled=${busy} @click=${() => void c.find(id)}>${busy ? S.finding : S.findOnNetwork}</button>
       </div>
       ${candidates.length ? html`
         <div class="harmony-row">
           <span class="harmony-note">${S.candidates}</span>
           ${candidates.map((candidate) => html`
-            <button class="backup-link-btn" title=${candidate.server} @click=${() => this._setDraft(id, { ip: candidate.ip })}>${candidate.ip}</button>
+            <button class="backup-link-btn" title=${candidate.server} @click=${() => c.setDraft(id, { ip: candidate.ip })}>${candidate.ip}</button>
           `)}
         </div>
       ` : nothing}
       <div class="harmony-row">
         <input type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
-          @input=${(event: Event) => this._setDraft(id, { ip: (event.target as HTMLInputElement).value })} />
+          @input=${(event: Event) => c.setDraft(id, { ip: (event.target as HTMLInputElement).value })} />
         ${withPort ? html`
           <input class="port" type="text" aria-label=${S.portLabel} placeholder=${S.portLabel} .value=${draft.port}
-            @input=${(event: Event) => this._setDraft(id, { port: (event.target as HTMLInputElement).value })} />
+            @input=${(event: Event) => c.setDraft(id, { port: (event.target as HTMLInputElement).value })} />
         ` : nothing}
-        <button class="secondary-btn" ?disabled=${busy} @click=${() => void this._use(id)}>${S.useAddress}</button>
+        <button class="secondary-btn" ?disabled=${busy} @click=${() => void c.use(id)}>${S.useAddress}</button>
       </div>
     `;
   }
 
   private _renderNeed(need: HarmonyNeed) {
     const S = TOOLS_CARD_STRINGS.harmony;
-    const note = this._notes[need.id];
+    const c = this.controller;
+    const note = c.notes[need.id];
     if (need.kind === "hue_key") {
-      const draft = this._drafts[need.id] ?? emptyDraft(need.ip ?? "");
-      const busy = !!this._busy[need.id];
+      const draft = c.drafts[need.id] ?? emptyDraft(need.ip ?? "");
+      const busy = !!c.busy[need.id];
       return html`
         <div class="harmony-card">
           <div class="harmony-card-title">${need.device}</div>
           <p class="harmony-text">${S.hueSteps}</p>
           <div class="harmony-row">
             <input type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
-              @input=${(event: Event) => this._setDraft(need.id, { ip: (event.target as HTMLInputElement).value })} />
-            <button class="primary-btn" ?disabled=${busy} @click=${() => void this._pair(need)}>${busy ? S.pairing : S.pair}</button>
+              @input=${(event: Event) => c.setDraft(need.id, { ip: (event.target as HTMLInputElement).value })} />
+            <button class="primary-btn" ?disabled=${busy} @click=${() => void c.pair(need)}>${busy ? S.pairing : S.pair}</button>
           </div>
           ${note ? html`<div class="harmony-note">${note}</div>` : nothing}
         </div>
@@ -383,15 +218,16 @@ export class SofabatonHarmonyImport extends LitElement {
 
   private _renderOffer(offer: HarmonyOffer) {
     const S = TOOLS_CARD_STRINGS.harmony;
-    const draft = this._drafts[offer.id] ?? emptyDraft();
-    const note = this._notes[offer.id];
+    const c = this.controller;
+    const draft = c.drafts[offer.id] ?? emptyDraft();
+    const note = c.notes[offer.id];
     return html`
       <div class="harmony-card">
         <div class="harmony-card-title">${offer.device}</div>
         <p class="harmony-text">${S.offerCovered(offer.matched, offer.total)}</p>
         <label class="harmony-row">
           <input type="checkbox" .checked=${draft.enabled}
-            @change=${(event: Event) => void this._toggleOffer(offer, (event.target as HTMLInputElement).checked)} />
+            @change=${(event: Event) => void c.toggleOffer(offer, (event.target as HTMLInputElement).checked)} />
           <span>${S.offerToggle}</span>
         </label>
         ${draft.enabled ? this._renderAddress(offer.id, true) : nothing}
