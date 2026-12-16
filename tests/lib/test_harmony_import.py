@@ -73,10 +73,22 @@ def _macro(payload, button_id: int):
     return next(m for m in payload["macros"] if m["button_id"] == button_id)["steps"]
 
 
+def answers_for(result) -> dict:
+    """Answers for every need, as discovery and pairing would give them."""
+
+    return {n.id: ({"ip": f"192.0.2.{50 + i}"} if n.kind == "device_ip" else {"app_key": f"paired-key-{i}"})
+            for i, n in enumerate(result.needs)}
+
+
+@pytest.mark.parametrize("answered", [False, True], ids=["unanswered", "answered"])
 @pytest.mark.parametrize("model", MODELS)
 @pytest.mark.parametrize("scenario", SCENARIOS)
-def test_bundle_passes_restore_preflight_and_validation(scenario, model):
-    result = build_harmony_import(_backup(scenario), hub_version=model)
+def test_bundle_passes_restore_preflight_and_validation(scenario, model, answered):
+    backup = _backup(scenario)
+    result = build_harmony_import(backup, hub_version=model)
+    if answered:
+        result = build_harmony_import(backup, hub_version=model, answers=answers_for(result))
+        assert result.needs == ()
     bundle = json.loads(json.dumps(result.bundle))
     engine = x1_proxy.X1Proxy("127.0.0.1", hub_version=model, proxy_enabled=False)
     counts = engine.preflight_restore_bundle(bundle)
@@ -103,9 +115,11 @@ def test_household_outcomes():
     outcomes = {d.harmony_name: (d.outcome, d.reason) for d in result.devices}
     assert outcomes["Shield"] == ("skipped", "bluetooth_only")
     assert outcomes["Garage Door"] == ("skipped", "no_importable_commands")
-    assert outcomes["Roku Express"] == ("later", "network:roku")
-    assert outcomes["Sonos"] == ("later", "network:sonos")
-    assert result.summary() == {"devices_imported": 10, "devices_later": 2, "devices_skipped": 2,
+    assert outcomes["Roku Express"] == ("needs", "wifi_roku")
+    assert outcomes["Sonos"] == ("needs", "wifi_sonos")
+    assert outcomes["Philips Hue"] == ("needs", "wifi_hue")
+    assert [n.kind for n in result.needs] == ["device_ip", "device_ip", "hue_key"]
+    assert result.summary() == {"devices_imported": 10, "devices_needing_answers": 3, "devices_skipped": 2,
                                 "commands_imported": 92, "commands_not_imported": 4}
     assert result.bundle["activities"] == []
     assert [p["device"]["device_id"] for p in result.bundle["devices"]] == list(range(1, 11))

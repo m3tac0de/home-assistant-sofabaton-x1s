@@ -157,6 +157,12 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     convert.add_argument("--hub", required=True, type=str.upper, choices=("X1", "X1S", "X2"), help="the target hub model")
     convert.add_argument("--out", type=pathlib.Path, help="write the hub_bundle JSON here")
     convert.add_argument("--json", action="store_true", help="print the account as JSON")
+    convert.add_argument("--answers", type=pathlib.Path,
+                         help="a JSON object of answers by need id: {\"ip:...\": {\"ip\": ...}, \"hue:...\": {\"app_key\": ...}}")
+    convert.add_argument("--discover", action="store_true",
+                         help="find Rokus and Sonos speakers on this network (SSDP) by the unit the backup names")
+    convert.add_argument("--pair-hue", action="store_true",
+                         help="pair with each Hue bridge (asks you to press its link button)")
     args = parser.parse_args(argv)
 
     try:
@@ -171,7 +177,21 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     if args.action == "convert":
         from .harmony_import import build_harmony_import, format_import
 
-        result = build_harmony_import(backup, hub_version=args.hub)
+        answers: dict[str, Any] = {}
+        if args.answers:
+            try:
+                loaded = json.loads(args.answers.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as err:
+                print(f"error: cannot read answers from {args.answers}: {err}", file=sys.stderr)
+                return 2
+            if not isinstance(loaded, dict):
+                print("error: the answers file must hold a JSON object", file=sys.stderr)
+                return 2
+            answers.update(loaded)
+        result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
+        if (args.discover or args.pair_hue) and result.needs:
+            _answer_needs(result.needs, answers, discover=args.discover, pair_hue=args.pair_hue)
+            result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
         if args.out:
             try:
                 args.out.write_text(json.dumps(result.bundle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -192,6 +212,43 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     else:
         sys.stdout.write(format_report(build_report(backup)))
     return 0
+
+
+def _answer_needs(needs: Any, answers: dict[str, Any], *, discover: bool, pair_hue: bool) -> None:
+    """Fill ``answers`` from this network: SSDP for addresses, the link button for
+    Hue keys. Prints what it found; never prints a key."""
+
+    from .harmony_network import HuePairingError, match_usn, pair_hue as pair, ssdp_search
+
+    found: dict[str, list[Any]] = {}
+    for need in needs:
+        if need.id in answers:
+            continue
+        if need.kind == "device_ip" and discover and need.ssdp_target:
+            if need.ssdp_target not in found:
+                found[need.ssdp_target] = ssdp_search(need.ssdp_target, timeout=3.0)
+            match = match_usn(need.usn, found[need.ssdp_target])
+            if match:
+                answers[need.id] = {"ip": match.ip}
+                print(f"found {need.device} at {match.ip}")
+            else:
+                others = ", ".join(d.ip for d in found[need.ssdp_target]) or "none"
+                print(f"did not find {need.device} (other devices of its kind: {others}); "
+                      f"give its address with --answers [{need.id}]")
+        elif need.kind == "hue_key" and pair_hue:
+            if not need.ip:
+                print(f"{need.device}: the backup has no usable bridge address; give it with --answers [{need.id}]")
+                continue
+            for _attempt in range(2):
+                reply = input(f"Press the link button on the Hue bridge at {need.ip}, then press Enter (s to skip): ")
+                if reply.strip().lower() == "s":
+                    break
+                try:
+                    answers[need.id] = {"app_key": pair(need.ip)}
+                    print(f"paired with the Hue bridge at {need.ip}")
+                    break
+                except HuePairingError as err:
+                    print(f"pairing failed: {err}")
 
 
 __all__ = ["REPORT_VERSION", "build_report", "format_report", "harmony_main"]

@@ -48,10 +48,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     a segment its protocol lacks is reported as `malformed:keycode`, and a
     device whose power commands cannot be sent is flagged.
 - `sofabaton harmony convert FILE --hub X1|X1S|X2 [--out BUNDLE]` turns a
-  Harmony backup's IR devices into a devices-only `hub_bundle`, to restore
-  next to what the hub holds. It touches no hub. Behind it is
-  `sofabaton.harmony_import.build_harmony_import`, which is provisional and
-  not exported from the package root.
+  Harmony backup's IR and network devices into a devices-only
+  `hub_bundle`, to restore next to what the hub holds. It touches no hub.
+  Behind it are `sofabaton.harmony_import.build_harmony_import` and
+  `sofabaton.harmony_network`, which are provisional and not exported from
+  the package root.
   - Each device keeps Harmony's command names, fitted to the hub's limits:
     30 characters, the X1's letters, digits and spaces only, and a number
     added to a duplicate. Commands keep Harmony's order, with ids up to
@@ -60,10 +61,20 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     with waits and the power-on delay in 0.5 s steps. Direct-select inputs
     become the input list. Known commands are bound to the hub's keys for
     the target model.
+  - Rokus send each command's ECP key. Sonos speakers get UPnP calls for
+    play, pause, next, previous, relative volume, mute and unmute, and the
+    TV input; repeat, shuffle, crossfade and off are skipped. Each Hue
+    bridge in the automation config becomes one device: all lights on and
+    off, each scene, and per light on, off, brighter and dimmer.
+  - A network device waits for what a backup cannot hold: a Roku's or
+    Sonos's address, and a Hue key. `--discover` finds Rokus and Sonos
+    speakers by the unit the backup names (SSDP), `--pair-hue` pairs with
+    each bridge after its link button is pressed, and `--answers FILE`
+    supplies either by hand. The Hue key never comes from the backup and
+    is never printed.
   - An account lists each device and command that was not imported, and
-    why. Network devices follow in a later version; Bluetooth devices and
-    activities are never imported. Nothing from the backup's secrets
-    reaches the bundle.
+    why. Bluetooth devices and activities are never imported. Nothing from
+    the backup's secrets reaches the bundle.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one
