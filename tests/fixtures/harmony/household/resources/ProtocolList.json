@@ -1,0 +1,262 @@
+{
+  "Protocols": [
+    {
+      "__type": "IrProtocol",
+      "Id-": 900001,
+      "Name": "Mock 16 Bit",
+      "CarrierFrequency": 38000,
+      "Attributes": [],
+      "Flags": [],
+      "IRSegments": [
+        {
+          "Name": "Mock 16 Bit",
+          "Header": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 9000
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 4500
+            }
+          ],
+          "Payload": {
+            "EncodingType": 0,
+            "NumberOfBits": 16,
+            "ToggleBit": null,
+            "Encodings": [
+              {
+                "BitType": 0,
+                "Atoms": [
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 1,
+                    "Value": 560
+                  },
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 0,
+                    "Value": 560
+                  }
+                ]
+              },
+              {
+                "BitType": 1,
+                "Atoms": [
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 1,
+                    "Value": 560
+                  },
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 0,
+                    "Value": 1690
+                  }
+                ]
+              }
+            ]
+          },
+          "Trailer": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 560
+            }
+          ],
+          "TotalLength": 70000
+        }
+      ],
+      "CodeSegments": [
+        {
+          "Name": "Mock 16 Bit KeyCodeRepeat",
+          "Atoms": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 9000
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 2250
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 560
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 60000
+            }
+          ],
+          "Header": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 9000
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 2250
+            }
+          ],
+          "Trailer": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 560
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 60000
+            }
+          ],
+          "Payload": null,
+          "TotalLength": 0
+        }
+      ],
+      "KeyCode": {
+        "Start": [
+          {
+            "SegmentName": "Mock 16 Bit",
+            "SegmentType": 1
+          }
+        ],
+        "Repeat": [
+          {
+            "SegmentName": "Mock 16 Bit KeyCodeRepeat",
+            "SegmentType": 0
+          }
+        ],
+        "Finish": null
+      },
+      "PressMinimumRepeats": 1,
+      "HoldMinimumRepeats": null,
+      "HoldDelay": null,
+      "IsFullSequence": true,
+      "IsPadded": true,
+      "IsPublic": false,
+      "SendingType": 0,
+      "RelatedProtocols": [],
+      "NumberOfLinkedLanguage": 0,
+      "Rating": null,
+      "Status": null,
+      "ControlSection": null
+    },
+    {
+      "__type": "IrProtocol",
+      "Id-": 900002,
+      "Name": "Mock 12 Bit Toggle",
+      "CarrierFrequency": 36000,
+      "Attributes": [],
+      "Flags": [],
+      "IRSegments": [
+        {
+          "Name": "Mock 12 Bit Toggle",
+          "Header": [
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 1,
+              "Value": 2400
+            },
+            {
+              "MaxValue": null,
+              "MinValue": null,
+              "Type": 0,
+              "Value": 600
+            }
+          ],
+          "Payload": {
+            "EncodingType": 1,
+            "NumberOfBits": 12,
+            "ToggleBit": 0,
+            "Encodings": [
+              {
+                "BitType": 0,
+                "Atoms": [
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 1,
+                    "Value": 600
+                  },
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 0,
+                    "Value": 600
+                  }
+                ]
+              },
+              {
+                "BitType": 1,
+                "Atoms": [
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 0,
+                    "Value": 600
+                  },
+                  {
+                    "MaxValue": null,
+                    "MinValue": null,
+                    "Type": 1,
+                    "Value": 600
+                  }
+                ]
+              }
+            ]
+          },
+          "Trailer": [],
+          "TotalLength": 45000
+        }
+      ],
+      "CodeSegments": [],
+      "KeyCode": {
+        "Start": null,
+        "Repeat": [
+          {
+            "SegmentName": "Mock 12 Bit Toggle",
+            "SegmentType": 1
+          }
+        ],
+        "Finish": null
+      },
+      "PressMinimumRepeats": null,
+      "HoldMinimumRepeats": null,
+      "HoldDelay": null,
+      "IsFullSequence": true,
+      "IsPadded": true,
+      "IsPublic": false,
+      "SendingType": 0,
+      "RelatedProtocols": [],
+      "NumberOfLinkedLanguage": 0,
+      "Rating": null,
+      "Status": null,
+      "ControlSection": null
+    }
+  ]
+}

@@ -1,2 +1,5 @@
 # Shell scripts run on Linux hosts (the NAS bench runner); never check them out with CRLF.
 *.sh text eol=lf
+
+# Harmony import corpus: byte-exact fixtures (the freshness test compares bytes).
+tests/fixtures/harmony/** -text
