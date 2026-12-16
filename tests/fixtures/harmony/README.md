@@ -90,8 +90,9 @@ to the hub's 0.5 s steps is the importer's job.
 
 Inputs: `direct`, `last_command` (with the `dropped` steps), `skip:cycle`.
 
-Policy items still to be decided carry a `note` instead of a hard value: name
-fitting, the 255-command cap, and the input limit.
+Policy items carry a `note` instead of a hard value: name fitting, the command
+cap and the input limit. H3 decided them: `lib/harmony_import.py` and its tests
+(`tests/lib/test_harmony_import.py`) hold the rules.
 
 ## Canaries
 

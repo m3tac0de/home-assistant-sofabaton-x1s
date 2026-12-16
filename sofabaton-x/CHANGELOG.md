@@ -47,6 +47,23 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     `unrenderable:unknown_protocol` ("learn this button"). A keycode naming
     a segment its protocol lacks is reported as `malformed:keycode`, and a
     device whose power commands cannot be sent is flagged.
+- `sofabaton harmony convert FILE --hub X1|X1S|X2 [--out BUNDLE]` turns a
+  Harmony backup's IR devices into a devices-only `hub_bundle`, to restore
+  next to what the hub holds. It touches no hub. Behind it is
+  `sofabaton.harmony_import.build_harmony_import`, which is provisional and
+  not exported from the package root.
+  - Each device keeps Harmony's command names, fitted to the hub's limits:
+    30 characters, the X1's letters, digits and spaces only, and a number
+    added to a duplicate. Commands keep Harmony's order, with ids up to
+    196.
+  - Power sequences become the `POWER_ON` / `POWER_OFF` device sequences,
+    with waits and the power-on delay in 0.5 s steps. Direct-select inputs
+    become the input list. Known commands are bound to the hub's keys for
+    the target model.
+  - An account lists each device and command that was not imported, and
+    why. Network devices follow in a later version; Bluetooth devices and
+    activities are never imported. Nothing from the backup's secrets
+    reaches the bundle.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one

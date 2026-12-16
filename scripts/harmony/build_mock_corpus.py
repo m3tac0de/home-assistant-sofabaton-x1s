@@ -837,14 +837,15 @@ def edge_limits() -> list[Dev]:
     return [
         Dev(71000001, "Big Universal", "Acme", "U-300", "Default", 1, big, order=0,
             expect={"expect": "ir", "command_count": 300, "command_names": "Function 001 .. Function 300, NEC1 D=0x20 F=i%256",
-                    "note": "over the hub's 255 command ids: first 255 in order kept, the rest reported"}),
+                    "note": "ids stop at 0xC4 (196), below the hub's 0xC5-0xC7 sequence references: the first 196 in order kept, the rest reported (H3)"}),
         Dev(71000002, "Télé du Salon avec un nom beaucoup trop long", "Thomson", "T-1", "Television", 1, names, order=1,
             expect={"expect": "ir", "note": "device name over 30 characters is fitted; command labels fitted per hub "
                                          "(X1 30 ASCII bytes, X1S/X2 30 UTF-16 units); case collision Mute/MUTE and duplicate "
-                                         "Netflix both kept with distinct names; non-ASCII on X1 transliterated or reported"}),
+                                         "Netflix both kept with distinct names (MUTE 2, Netflix 2); on X1 accents fold to "
+                                         "ASCII and a name with nothing left becomes Command N (H3)"}),
         Dev(71000003, "Matrix Switch", "Acme", "MX-40", "Audio Video Switch", 1, many_inputs, order=2,
             features=[input_feature(1, [(f"Port {i}", [f"InputPort{i:02d}"]) for i in range(1, 41)])],
-            expect={"expect": "ir", "note": "40 direct inputs: entries past the hub's input limit are reported",
+            expect={"expect": "ir", "note": "40 direct inputs, all kept: no hub input limit is known yet (bench)",
                     "input_count": 40, "command_count": 40, "command_names": "InputPort01 .. InputPort40, NEC1 D=0x22 F=i"}),
     ]
 

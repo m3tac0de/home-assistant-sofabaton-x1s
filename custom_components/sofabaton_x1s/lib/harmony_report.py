@@ -130,7 +130,8 @@ def format_report(report: dict[str, Any]) -> str:
 
 
 def harmony_main(argv: Optional[list[str]] = None) -> int:
-    """``sofabaton harmony inspect FILE [--json] [--model]``."""
+    """``sofabaton harmony inspect FILE [--json] [--model]`` and
+    ``sofabaton harmony convert FILE --hub MODEL [--out BUNDLE] [--json]``."""
 
     parser = argparse.ArgumentParser(prog="sofabaton harmony", description="Read a Logitech Harmony Hub backup")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -145,6 +146,17 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     mode = inspect.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true", help="the report as JSON")
     mode.add_argument("--model", action="store_true", help="the full model as JSON (holds names and codes)")
+    convert = sub.add_parser(
+        "convert",
+        help="build a restorable devices-only backup",
+        description="Convert a Harmony backup's devices into a Sofabaton hub_bundle for a hub model, to "
+                    "restore next to what the hub holds. Touches no hub. The account it prints names your "
+                    "devices and commands: it is for you, not for sharing.",
+    )
+    convert.add_argument("file", type=pathlib.Path)
+    convert.add_argument("--hub", required=True, type=str.upper, choices=("X1", "X1S", "X2"), help="the target hub model")
+    convert.add_argument("--out", type=pathlib.Path, help="write the hub_bundle JSON here")
+    convert.add_argument("--json", action="store_true", help="print the account as JSON")
     args = parser.parse_args(argv)
 
     try:
@@ -156,6 +168,23 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     except HarmonyBackupError as err:
         print(f"error ({err.code}): {err}", file=sys.stderr)
         return 1
+    if args.action == "convert":
+        from .harmony_import import build_harmony_import, format_import
+
+        result = build_harmony_import(backup, hub_version=args.hub)
+        if args.out:
+            try:
+                args.out.write_text(json.dumps(result.bundle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            except OSError as err:
+                print(f"error: cannot write {args.out}: {err.strerror or err}", file=sys.stderr)
+                return 2
+        if args.json:
+            print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            sys.stdout.write(format_import(result))
+            if args.out:
+                sys.stdout.write(f"\nwrote {args.out}\n")
+        return 0
     if args.model:
         print(json.dumps(backup.to_dict(), indent=2, ensure_ascii=False))
     elif args.json:
