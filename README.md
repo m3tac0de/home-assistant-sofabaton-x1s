@@ -157,7 +157,7 @@ Its main areas are:
 
 - **Hub**: browse, add, and edit Activities, Devices, commands, inputs, power behavior, button assignments, shortcuts, and macros.
 - **Automation**: configure Home Assistant Actions triggered by Wifi Commands, Wifi Events, Hub Events, and Activity Events.
-- **Backup**: create and restore whole-hub or selected device backups.
+- **Backup**: create and restore whole-hub or selected device backups, or import devices from a Logitech Harmony Hub (Beta).
 - **Settings and Logs**: manage caching, network listeners, diagnostic logging, Find Remote, physical remote synchronization, and live hub logs.
 
 In an Activity’s **Shortcuts** editor, use **Copy** to add missing favorites and macros from another Activity, then review and sync the draft.

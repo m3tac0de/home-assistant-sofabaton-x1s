@@ -127,6 +127,19 @@ replace that configuration, and save a current backup first. A failed
 restore can leave partial results, including an erased hub if erasure
 succeeded before rebuilding failed. Inspect the outcome before retrying.
 
+### Import from Harmony (Beta)
+
+**Backup → Restore → Import from Harmony** converts the devices in a
+Logitech Harmony Hub backup for the selected hub and hands them to the
+restore list, where they are added next to what the hub holds. Roku and
+Sonos devices are found on the network, a Hue bridge is paired with its
+link button, and Denon, Marantz and Yamaha receivers can switch to network
+control. On a server with access set up, pairing with a Hue bridge needs
+the panel's sign-in or a token; reading and converting the file do not.
+The backup file is read and discarded; its passwords and keys are never
+read. See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
+for the files it reads, what comes over and what to check afterwards.
+
 ## Wifi Commands
 
 Wifi Commands lets selected physical remote buttons deliver events to an

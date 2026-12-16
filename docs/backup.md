@@ -109,6 +109,100 @@ applied only in this mode.
 Devices are restored before Activities. Activity references are remapped to the
 new Device ids assigned by the destination hub.
 
+## ◇ Import from Harmony (Beta)
+
+**Backup → Restore → Import from Harmony** brings the devices from a Logitech
+Harmony Hub backup to your Sofabaton hub: their IR codes, power sequences,
+inputs and button assignments. Activities are not imported. Set them up again
+on the Sofabaton remote; they depend on how you use the new remote anyway.
+
+### Get a Harmony backup
+
+The import reads these files:
+
+- a stock hub backup from [harmony-ng](https://github.com/iranl/harmony-ng)
+  (`.tar` or `.tar.gz`);
+- an owner bundle from [Melodious](https://github.com/schlambos/harmony-hub-control)
+  (`.json`);
+- a Harmony `DeviceList.json`.
+
+A Harmony backup can hold your Wifi password, account keys and the addresses
+of devices on your network. The file is read on your Home Assistant, the
+devices are taken from it, and the file itself is discarded. Passwords and
+keys in it are never read, and the converted backup holds device data only.
+
+### Import the devices
+
+1. Open **Backup → Restore** and choose **Import from Harmony**.
+2. Choose the Harmony backup file. It is converted for the hub selected in the
+   Control Panel, so names, buttons and network control follow that hub's
+   model. Switching hubs converts it again.
+3. Review the result. The list shows how many commands came over per device,
+   and **Details** lists what was left out and why.
+4. Give the network devices what they need:
+   - **Roku and Sonos:** choose **Find on network**. When the device from the
+     backup answers, its address is filled in. Otherwise pick one of the
+     devices found, or type its IP address.
+   - **Philips Hue:** press the link button on the bridge, then choose
+     **Pair** within 30 seconds. The key comes from this pairing, never from
+     the backup.
+   - **Denon, Marantz and Yamaha receivers** (X1S and X2): switch on control
+     over the network to use the receiver's HTTP control instead of IR, then
+     find or type its address. Denon and Marantz AVR-X models from 2016 on
+     may need port 8080. Yamaha's network control works with MusicCast
+     receivers.
+
+   A device that still needs something is left out of this restore; the rest
+   can go ahead.
+5. Choose **Continue to restore**. The devices appear in the usual restore
+   list. A Harmony import always merges: the devices are added next to what
+   the hub already holds.
+6. Choose **Start restore**.
+
+### What comes over
+
+- **IR devices** with their codes: the common protocols a Harmony Hub has
+  built in, protocols stored in the backup, and learned codes.
+- **Command names** as Harmony named them, shortened to the hub's 30
+  characters. On an X1, accented letters are simplified and other symbols
+  become spaces.
+- **Power** on and off sequences, including Harmony's waits and power-on delay.
+  A device that Harmony switched with one toggle command uses it for both.
+- **Inputs** that Harmony selected with their own command, in Harmony's order.
+- **Buttons**: volume, channel, direction, OK, menu, playback and colour keys
+  are assigned for the Device, plus the X2's extra keys and number pad on an X2.
+- **Roku, Sonos and Philips Hue** devices. A Hue bridge becomes one device with
+  commands to switch all lights on and off, one per scene, and per light on,
+  off, brighter and dimmer.
+
+Left out, and listed in **Details**:
+
+- Bluetooth devices and radio (RF) codes;
+- codes in a format the import cannot read: teach these buttons in the Device
+  editor after restoring;
+- inputs that switch by cycling through the sources or by menu navigation:
+  set these up after restoring;
+- Sonos repeat, shuffle, crossfade and off;
+- commands past the hub's 196 per device.
+
+### After restoring
+
+Try a few commands on the imported devices, their power on and off, and an input
+or two. Imported devices have not been seen on as many hubs as the rest of
+the integration, so a quick check catches surprises early.
+
+Importing the same backup again, or importing it later for the network
+devices, adds the devices a second time. Device names are not checked against
+the hub's own devices, so remove or rename duplicates in the editor.
+
+### Report a problem
+
+Choose **Copy anonymous report** before restoring and paste it into a
+[GitHub issue](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues)
+together with what went wrong. The report counts the devices, commands,
+protocols, power and input styles, and names the devices' makers, models and
+types. It holds no names you gave things, no codes and no addresses.
+
 ## ◇ Compatibility
 
 The source hub model is stored in the backup. Restoring to the same model or a
@@ -152,4 +246,5 @@ those fields by hand.
 ## ◇ Related documentation
 
 - [Command payloads](command_payloads.md)
+- [Managing your hubs](../sofabaton-x-server/docs/managing-hubs.md#import-from-harmony-beta) on sofabaton-x-server
 - [Home Assistant Action reference](actions.md)
