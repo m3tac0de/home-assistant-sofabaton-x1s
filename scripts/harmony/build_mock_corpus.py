@@ -162,8 +162,8 @@ def roku(key: str) -> tuple[str, dict[str, Any]]:
 
 
 def sonos(key: str) -> tuple[str, dict[str, Any]]:
-    # HYPOTHESIS: no Sonos IP keycode has been seen yet (plan U4); shaped like Roku IP.
-    return f"G:Sonos IP:(Key)({key}):3", {"expect": "network:sonos", "action": key, "hypothesis": True}
+    # Shape as in the archive's only Sonos IP code set (plan U4): like Roku IP.
+    return f"G:Sonos IP:(Key)({key}):3", {"expect": "network:sonos", "action": key}
 
 
 def hid(code: str) -> tuple[str, dict[str, Any]]:
@@ -286,7 +286,7 @@ def power_feature(*, on: list[Any] = (), off: list[Any] = (), toggle: list[Any] 
     }
 
 
-def input_feature(input_type: int, inputs: list[tuple[str, list[Any]]]) -> dict[str, Any]:
+def input_feature(input_type: int, inputs: list[tuple[str, list[Any]]], *, next_steps: list[Any] = ()) -> dict[str, Any]:
     return {
         "__type": "InputFeature",
         "Id": 0,
@@ -295,7 +295,7 @@ def input_feature(input_type: int, inputs: list[tuple[str, list[Any]]]) -> dict[
         "InputDelay": 300,
         "DefaultInputDelay": 300,
         "HasAdditionalActions": False,
-        "NextActions": [],
+        "NextActions": actions(list(next_steps)),
         "PreviousActions": [],
         "FinishActions": [],
         "Inputs": [
@@ -606,17 +606,19 @@ def household() -> tuple[list[Dev], dict[str, Any]]:
                 "power": {"style": "discrete", "on": [{"command": "PowerOn"}], "off": [{"command": "PowerOff"}], "power_on_delay_ms": 8000}},
     ))
 
-    # 5. Sony 12 bit TV that cycles inputs with one key (InputType 4).
+    # 5. Sony 12 bit TV that only cycles its inputs: named inputs without commands plus a
+    #    "next" action, as 38% of the archive's devices with inputs do (plan U8; type 2).
     devices.append(Dev(
         70000005, "Kitchen TV", "Sony", "KDL-32W600", "Television", 1,
         [Cmd(next(cid), n, sony(12, 1, f), type_id=n) for n, f in
          {"PowerToggle": 21, "VolumeUp": 18, "VolumeDown": 19, "Mute": 20, "ChannelUp": 16, "ChannelDown": 17, "Input": 37}.items()],
         press_min=3, order=4,
         features=[power_feature(toggle=["PowerToggle"], on_delay=3000),
-                  input_feature(4, [("TV", ["Input"]), ("HDMI 1", ["Input"]), ("HDMI 2", ["Input"])])],
+                  input_feature(2, [("TV", []), ("HDMI 1", []), ("HDMI 2", [])], next_steps=["Input"])],
         expect={"expect": "ir", "press_min_repeats": 3,
                 "power": {"style": "toggle", "toggle": [{"command": "PowerToggle"}], "power_on_delay_ms": 3000},
-                "inputs": [{"name": n, "expect": "skip:cycle"} for n in ("TV", "HDMI 1", "HDMI 2")]},
+                "inputs": [{"name": n, "expect": "skip:cycle"} for n in ("TV", "HDMI 1", "HDMI 2")],
+                "input_cycle": {"next": ["Input"], "note": "cycle-only inputs: mapping onto the hub's source-cycling page is plan U10"}},
     ))
 
     # 6. RC5 amplifier: toggle-bit protocol.
@@ -673,10 +675,13 @@ def household() -> tuple[list[Dev], dict[str, Any]]:
                            {"name": "HDMI 2", "expect": "direct", "command": "InputHdmi2"}]},
     ))
 
-    # 11. Roku over the network, found by its USN (no IP in the backup).
-    roku_keys = {"Home": "Home", "Back": "Back", "DirectionUp": "Up", "DirectionDown": "Down", "DirectionLeft": "Left",
-                 "DirectionRight": "Right", "Select": "Select", "Play": "Play", "Rewind": "Rev", "FastForward": "Fwd",
-                 "InstantReplay": "InstantReplay", "Info": "Info", "Search": "Search"}
+    # 11. Roku over the network, found by its USN (no IP in the backup). Command names
+    #     differ from the ECP key they send, as in the archive's code set (plan U4):
+    #     OK = Select, Exit = Home, Pause = Play, Sleep = PowerOff.
+    roku_keys = {"Home": "Home", "Exit": "Home", "Back": "Back", "DirectionUp": "Up", "DirectionDown": "Down",
+                 "DirectionLeft": "Left", "DirectionRight": "Right", "OK": "Select", "Play": "Play", "Pause": "Play",
+                 "Rewind": "Rev", "FastForward": "Fwd", "InstantReplay": "InstantReplay", "Info": "Info",
+                 "Search": "Search", "Sleep": "PowerOff"}
     devices.append(Dev(
         70000011, "Roku Express", "Roku", "Express 4K", "Media Player", 64,
         [Cmd(next(cid), n, roku(k), transport=64, type_id=n) for n, k in roku_keys.items()],
@@ -686,14 +691,18 @@ def household() -> tuple[list[Dev], dict[str, Any]]:
         expect={"expect": "network:roku", "usn": "uuid:roku:ecp:MOCK00000011", "power": {"style": "none"}},
     ))
 
-    # 12. Sonos over the network (keycode shape is a hypothesis, plan U4).
+    # 12. Sonos over the network, keycodes shaped as the archive's Sonos IP code set
+    #     (plan U4), including two names that differ from their action.
+    sonos_keys = {"Play": "Play", "Pause": "Pause", "Stop": "Pause", "SkipForward": "SkipForward",
+                  "SkipBack": "SkipBack", "VolumeUp": "VolumeUp", "VolumeDown": "VolumeDown", "Mute": "Mute",
+                  "InputOptical": "localInput"}
     devices.append(Dev(
-        70000012, "Sonos", "Sonos", "Era 100", "Sound Bar", 64,
-        [Cmd(next(cid), n, sonos(n), transport=64, type_id=n) for n in ("Play", "Pause", "SkipForward", "SkipBack", "VolumeUp", "VolumeDown", "Mute")],
-        auto={"Class": "sonos", "Id": "RINCON_MOCK000000001400", "Manufacturer": "Sonos", "Model": "Era 100",
+        70000012, "Sonos", "Sonos", "Port", "Sound Bar", 64,
+        [Cmd(next(cid), n, sonos(k), transport=64, type_id=n) for n, k in sonos_keys.items()],
+        auto={"Class": "sonos", "Id": "RINCON_MOCK000000001400", "Manufacturer": "Sonos", "Model": "Port",
               "Name": "Living Room", "USN": "uuid:RINCON_MOCK000000001400"},
         order=11,
-        expect={"expect": "network:sonos", "usn": "uuid:RINCON_MOCK000000001400", "hypothesis": True, "power": {"style": "none"}},
+        expect={"expect": "network:sonos", "usn": "uuid:RINCON_MOCK000000001400", "power": {"style": "none"}},
     ))
 
     # 13. RF only (433 MHz): nothing importable.

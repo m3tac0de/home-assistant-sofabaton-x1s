@@ -16,7 +16,12 @@ every checkout.
 
 ## Provenance
 
-- No value comes from a user backup, the Harmony IR archive or Melodious.
+- No value comes from a user backup or Melodious. From the Harmony IR archive
+  come only structural facts that `scripts/harmony/archive_stats.py` measured:
+  - the `Roku IP` / `Sonos IP` keycode shape, and that command names differ
+    from the key they send (`OK` = `Select`, `Stop` = `Pause`);
+  - that cycle-only devices list inputs without commands plus a `next`
+    action.
 - **Shapes** follow public, MIT-licensed descriptions: harmony-ng's
   `tools/migrate_hub_configs.py`, and harmony-explorations' Logitech data model
   (`entities.md`, `devices-and-infrared.md`). Melodious fixtures were read for
@@ -51,14 +56,14 @@ every checkout.
 | AV Receiver (Denon) | 1 | Sharp 15 Bit 2 (Denon, two-frame keycode); power on `PowerOn, delay 1500, InputTv`; power off with a 500 ms press; HTTP template candidate |
 | Old Receiver (Onkyo) | 1 | Toshiba 32 Bit (NEC1); toggle-only power; three learned `Raw` codes (compact, dashed, lowercase digits) |
 | Blu-ray (Sony) | 1 | Sony 20 Bit |
-| Kitchen TV (Sony) | 1 | Sony 12 Bit; `InputType` 4 (cycles one key): inputs skipped |
+| Kitchen TV (Sony) | 1 | Sony 12 Bit; cycle-only inputs (`InputType` 2, inputs without commands, `NextActions` = `Input`): skipped until plan U10 |
 | Philips Amp | 1 | RC5 with a toggle bit |
 | Media Box (Acme) | 1 | codes in the two protocols of ProtocolList.json (`Mock 16 Bit`, `Mock 12 Bit Toggle`) |
 | Projector (3B Technology) | 1 | a protocol with no standard mapping and no definition: "learn this button" |
 | Shield (NVIDIA) | 32 | Bluetooth only: skipped |
 | Bedroom TV (LG) | 33 | IR + Bluetooth keyboard: IR kept, HID dropped |
-| Roku Express | 64 | `Roku IP` keycodes; `AutoDetectedDevice.USN`, no IP |
-| Sonos | 64 | `Sonos IP` keycodes, **hypothesis** (plan U4): shaped like Roku IP until a real one is found |
+| Roku Express | 64 | `Roku IP` keycodes, names that differ from their key (`OK` = `Select`, `Exit` = `Home`, `Pause` = `Play`, `Sleep` = `PowerOff`); `AutoDetectedDevice.USN`, no IP |
+| Sonos | 64 | `Sonos IP` keycodes (`Stop` = `Pause`, `InputOptical` = `localInput`); USN, no IP |
 | Garage Door (ATI) | 1 | 433 MHz `ATI 21 Bit` only: nothing importable |
 | Soundbar (Yamaha) | 1 | `IsPowerAlwaysOn`; a JVC command; HTTP template candidate |
 

@@ -1042,6 +1042,12 @@
               "expect": "skip:cycle"
             }
           ],
+          "input_cycle": {
+            "next": [
+              "Input"
+            ],
+            "note": "cycle-only inputs: mapping onto the hub's source-cycling page is plan U10"
+          },
           "commands": [
             {
               "name": "PowerToggle",
@@ -1380,6 +1386,12 @@
               "ecp_path": "keypress/Home"
             },
             {
+              "name": "Exit",
+              "type_id": "Exit",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Home"
+            },
+            {
               "name": "Back",
               "type_id": "Back",
               "expect": "network:roku",
@@ -1410,14 +1422,20 @@
               "ecp_path": "keypress/Right"
             },
             {
-              "name": "Select",
-              "type_id": "Select",
+              "name": "OK",
+              "type_id": "OK",
               "expect": "network:roku",
               "ecp_path": "keypress/Select"
             },
             {
               "name": "Play",
               "type_id": "Play",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Play"
+            },
+            {
+              "name": "Pause",
+              "type_id": "Pause",
               "expect": "network:roku",
               "ecp_path": "keypress/Play"
             },
@@ -1450,6 +1468,12 @@
               "type_id": "Search",
               "expect": "network:roku",
               "ecp_path": "keypress/Search"
+            },
+            {
+              "name": "Sleep",
+              "type_id": "Sleep",
+              "expect": "network:roku",
+              "ecp_path": "keypress/PowerOff"
             }
           ]
         },
@@ -1460,7 +1484,6 @@
           "transport": 64,
           "expect": "network:sonos",
           "usn": "uuid:RINCON_MOCK000000001400",
-          "hypothesis": true,
           "power": {
             "style": "none"
           },
@@ -1469,50 +1492,55 @@
               "name": "Play",
               "type_id": "Play",
               "expect": "network:sonos",
-              "action": "Play",
-              "hypothesis": true
+              "action": "Play"
             },
             {
               "name": "Pause",
               "type_id": "Pause",
               "expect": "network:sonos",
-              "action": "Pause",
-              "hypothesis": true
+              "action": "Pause"
+            },
+            {
+              "name": "Stop",
+              "type_id": "Stop",
+              "expect": "network:sonos",
+              "action": "Pause"
             },
             {
               "name": "SkipForward",
               "type_id": "SkipForward",
               "expect": "network:sonos",
-              "action": "SkipForward",
-              "hypothesis": true
+              "action": "SkipForward"
             },
             {
               "name": "SkipBack",
               "type_id": "SkipBack",
               "expect": "network:sonos",
-              "action": "SkipBack",
-              "hypothesis": true
+              "action": "SkipBack"
             },
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
               "expect": "network:sonos",
-              "action": "VolumeUp",
-              "hypothesis": true
+              "action": "VolumeUp"
             },
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
               "expect": "network:sonos",
-              "action": "VolumeDown",
-              "hypothesis": true
+              "action": "VolumeDown"
             },
             {
               "name": "Mute",
               "type_id": "Mute",
               "expect": "network:sonos",
-              "action": "Mute",
-              "hypothesis": true
+              "action": "Mute"
+            },
+            {
+              "name": "InputOptical",
+              "type_id": "InputOptical",
+              "expect": "network:sonos",
+              "action": "localInput"
             }
           ]
         },

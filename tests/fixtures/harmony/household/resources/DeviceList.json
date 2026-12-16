@@ -1637,12 +1637,20 @@
         {
           "__type": "InputFeature",
           "Id": 0,
-          "InputType": 4,
+          "InputType": 2,
           "CanSkipInputs": false,
           "InputDelay": 300,
           "DefaultInputDelay": 300,
           "HasAdditionalActions": false,
-          "NextActions": [],
+          "NextActions": [
+            {
+              "__type": "IRPressAction",
+              "IRCommandName": "Input",
+              "Order": 0,
+              "Duration": null,
+              "ActionId": 0
+            }
+          ],
           "PreviousActions": [],
           "FinishActions": [],
           "Inputs": [
@@ -1650,15 +1658,7 @@
               "Id": 0,
               "InputName": "TV",
               "InputOrder": 0,
-              "Actions": [
-                {
-                  "__type": "IRPressAction",
-                  "IRCommandName": "Input",
-                  "Order": 0,
-                  "Duration": null,
-                  "ActionId": 0
-                }
-              ],
+              "Actions": [],
               "ActionSetTypeId": 1,
               "ActionName": null,
               "StateName": null,
@@ -1672,15 +1672,7 @@
               "Id": 1,
               "InputName": "HDMI 1",
               "InputOrder": 1,
-              "Actions": [
-                {
-                  "__type": "IRPressAction",
-                  "IRCommandName": "Input",
-                  "Order": 0,
-                  "Duration": null,
-                  "ActionId": 0
-                }
-              ],
+              "Actions": [],
               "ActionSetTypeId": 1,
               "ActionName": null,
               "StateName": null,
@@ -1694,15 +1686,7 @@
               "Id": 2,
               "InputName": "HDMI 2",
               "InputOrder": 2,
-              "Actions": [
-                {
-                  "__type": "IRPressAction",
-                  "IRCommandName": "Input",
-                  "Order": 0,
-                  "Duration": null,
-                  "ActionId": 0
-                }
-              ],
+              "Actions": [],
               "ActionSetTypeId": 1,
               "ActionName": null,
               "StateName": null,
@@ -2406,6 +2390,20 @@
         },
         {
           "Id-": 1094,
+          "Name": "Exit",
+          "KeyCode": "G:Roku IP:(Key)(Home):3",
+          "Raw": null,
+          "TransportType": 64,
+          "CommandTypeId": "Exit",
+          "IsLearned": false,
+          "ProtocolId": null,
+          "FunctionGroupId": 0,
+          "FunctionId-": null,
+          "DateTaught": null,
+          "Parameters": null
+        },
+        {
+          "Id-": 1095,
           "Name": "Back",
           "KeyCode": "G:Roku IP:(Key)(Back):3",
           "Raw": null,
@@ -2419,7 +2417,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1095,
+          "Id-": 1096,
           "Name": "DirectionUp",
           "KeyCode": "G:Roku IP:(Key)(Up):3",
           "Raw": null,
@@ -2433,7 +2431,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1096,
+          "Id-": 1097,
           "Name": "DirectionDown",
           "KeyCode": "G:Roku IP:(Key)(Down):3",
           "Raw": null,
@@ -2447,7 +2445,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1097,
+          "Id-": 1098,
           "Name": "DirectionLeft",
           "KeyCode": "G:Roku IP:(Key)(Left):3",
           "Raw": null,
@@ -2461,7 +2459,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1098,
+          "Id-": 1099,
           "Name": "DirectionRight",
           "KeyCode": "G:Roku IP:(Key)(Right):3",
           "Raw": null,
@@ -2475,12 +2473,12 @@
           "Parameters": null
         },
         {
-          "Id-": 1099,
-          "Name": "Select",
+          "Id-": 1100,
+          "Name": "OK",
           "KeyCode": "G:Roku IP:(Key)(Select):3",
           "Raw": null,
           "TransportType": 64,
-          "CommandTypeId": "Select",
+          "CommandTypeId": "OK",
           "IsLearned": false,
           "ProtocolId": null,
           "FunctionGroupId": 0,
@@ -2489,7 +2487,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1100,
+          "Id-": 1101,
           "Name": "Play",
           "KeyCode": "G:Roku IP:(Key)(Play):3",
           "Raw": null,
@@ -2503,7 +2501,21 @@
           "Parameters": null
         },
         {
-          "Id-": 1101,
+          "Id-": 1102,
+          "Name": "Pause",
+          "KeyCode": "G:Roku IP:(Key)(Play):3",
+          "Raw": null,
+          "TransportType": 64,
+          "CommandTypeId": "Pause",
+          "IsLearned": false,
+          "ProtocolId": null,
+          "FunctionGroupId": 0,
+          "FunctionId-": null,
+          "DateTaught": null,
+          "Parameters": null
+        },
+        {
+          "Id-": 1103,
           "Name": "Rewind",
           "KeyCode": "G:Roku IP:(Key)(Rev):3",
           "Raw": null,
@@ -2517,7 +2529,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1102,
+          "Id-": 1104,
           "Name": "FastForward",
           "KeyCode": "G:Roku IP:(Key)(Fwd):3",
           "Raw": null,
@@ -2531,7 +2543,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1103,
+          "Id-": 1105,
           "Name": "InstantReplay",
           "KeyCode": "G:Roku IP:(Key)(InstantReplay):3",
           "Raw": null,
@@ -2545,7 +2557,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1104,
+          "Id-": 1106,
           "Name": "Info",
           "KeyCode": "G:Roku IP:(Key)(Info):3",
           "Raw": null,
@@ -2559,12 +2571,26 @@
           "Parameters": null
         },
         {
-          "Id-": 1105,
+          "Id-": 1107,
           "Name": "Search",
           "KeyCode": "G:Roku IP:(Key)(Search):3",
           "Raw": null,
           "TransportType": 64,
           "CommandTypeId": "Search",
+          "IsLearned": false,
+          "ProtocolId": null,
+          "FunctionGroupId": 0,
+          "FunctionId-": null,
+          "DateTaught": null,
+          "Parameters": null
+        },
+        {
+          "Id-": 1108,
+          "Name": "Sleep",
+          "KeyCode": "G:Roku IP:(Key)(PowerOff):3",
+          "Raw": null,
+          "TransportType": 64,
+          "CommandTypeId": "Sleep",
           "IsLearned": false,
           "ProtocolId": null,
           "FunctionGroupId": 0,
@@ -2581,7 +2607,7 @@
         "Name": "Sonos",
         "FriendlyName": "Sonos",
         "Manufacturer": "Sonos",
-        "Model": "Era 100",
+        "Model": "Port",
         "DeviceTypeDisplayName": "Sound Bar",
         "DeviceType": 1,
         "Transport": 64,
@@ -2604,7 +2630,7 @@
           "Class": "sonos",
           "Id": "RINCON_MOCK000000001400",
           "Manufacturer": "Sonos",
-          "Model": "Era 100",
+          "Model": "Port",
           "Name": "Living Room",
           "USN": "uuid:RINCON_MOCK000000001400"
         },
@@ -2618,7 +2644,7 @@
       },
       "Commands": [
         {
-          "Id-": 1106,
+          "Id-": 1109,
           "Name": "Play",
           "KeyCode": "G:Sonos IP:(Key)(Play):3",
           "Raw": null,
@@ -2632,7 +2658,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1107,
+          "Id-": 1110,
           "Name": "Pause",
           "KeyCode": "G:Sonos IP:(Key)(Pause):3",
           "Raw": null,
@@ -2646,7 +2672,21 @@
           "Parameters": null
         },
         {
-          "Id-": 1108,
+          "Id-": 1111,
+          "Name": "Stop",
+          "KeyCode": "G:Sonos IP:(Key)(Pause):3",
+          "Raw": null,
+          "TransportType": 64,
+          "CommandTypeId": "Stop",
+          "IsLearned": false,
+          "ProtocolId": null,
+          "FunctionGroupId": 0,
+          "FunctionId-": null,
+          "DateTaught": null,
+          "Parameters": null
+        },
+        {
+          "Id-": 1112,
           "Name": "SkipForward",
           "KeyCode": "G:Sonos IP:(Key)(SkipForward):3",
           "Raw": null,
@@ -2660,7 +2700,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1109,
+          "Id-": 1113,
           "Name": "SkipBack",
           "KeyCode": "G:Sonos IP:(Key)(SkipBack):3",
           "Raw": null,
@@ -2674,7 +2714,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1110,
+          "Id-": 1114,
           "Name": "VolumeUp",
           "KeyCode": "G:Sonos IP:(Key)(VolumeUp):3",
           "Raw": null,
@@ -2688,7 +2728,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1111,
+          "Id-": 1115,
           "Name": "VolumeDown",
           "KeyCode": "G:Sonos IP:(Key)(VolumeDown):3",
           "Raw": null,
@@ -2702,12 +2742,26 @@
           "Parameters": null
         },
         {
-          "Id-": 1112,
+          "Id-": 1116,
           "Name": "Mute",
           "KeyCode": "G:Sonos IP:(Key)(Mute):3",
           "Raw": null,
           "TransportType": 64,
           "CommandTypeId": "Mute",
+          "IsLearned": false,
+          "ProtocolId": null,
+          "FunctionGroupId": 0,
+          "FunctionId-": null,
+          "DateTaught": null,
+          "Parameters": null
+        },
+        {
+          "Id-": 1117,
+          "Name": "InputOptical",
+          "KeyCode": "G:Sonos IP:(Key)(localInput):3",
+          "Raw": null,
+          "TransportType": 64,
+          "CommandTypeId": "InputOptical",
           "IsLearned": false,
           "ProtocolId": null,
           "FunctionGroupId": 0,
@@ -2754,7 +2808,7 @@
       },
       "Commands": [
         {
-          "Id-": 1113,
+          "Id-": 1118,
           "Name": "Open",
           "KeyCode": "G:ATI 21 Bit:()(0x1F0A01)():3",
           "Raw": null,
@@ -2768,7 +2822,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1114,
+          "Id-": 1119,
           "Name": "Close",
           "KeyCode": "G:ATI 21 Bit:()(0x1F0A02)():3",
           "Raw": null,
@@ -2820,7 +2874,7 @@
       },
       "Commands": [
         {
-          "Id-": 1115,
+          "Id-": 1120,
           "Name": "PowerToggle",
           "KeyCode": "G:Toshiba 32 Bit:(0x1EE133CC)(Repeat)():3",
           "Raw": null,
@@ -2834,7 +2888,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1116,
+          "Id-": 1121,
           "Name": "VolumeUp",
           "KeyCode": "G:Toshiba 32 Bit:(0x1EE17887)(Repeat)():3",
           "Raw": null,
@@ -2848,7 +2902,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1117,
+          "Id-": 1122,
           "Name": "VolumeDown",
           "KeyCode": "G:Toshiba 32 Bit:(0x1EE1F807)(Repeat)():3",
           "Raw": null,
@@ -2862,7 +2916,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1118,
+          "Id-": 1123,
           "Name": "Mute",
           "KeyCode": "G:Toshiba 32 Bit:(0x1EE139C6)(Repeat)():3",
           "Raw": null,
@@ -2876,7 +2930,7 @@
           "Parameters": null
         },
         {
-          "Id-": 1119,
+          "Id-": 1124,
           "Name": "Clear Voice",
           "KeyCode": "G:JVC 16 Bit:(Start)(0x5E88)():3",
           "Raw": null,

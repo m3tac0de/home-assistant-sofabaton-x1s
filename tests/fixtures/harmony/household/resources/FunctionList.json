@@ -82,114 +82,126 @@
     },
     {
       "Id-": 120,
-      "Name": "InputTv"
+      "Name": "InputOptical"
     },
     {
       "Id-": 121,
-      "Name": "InstantReplay"
+      "Name": "InputTv"
     },
     {
       "Id-": 122,
-      "Name": "Menu"
+      "Name": "InstantReplay"
     },
     {
       "Id-": 123,
-      "Name": "Mute"
+      "Name": "Menu"
     },
     {
       "Id-": 124,
-      "Name": "Number0"
+      "Name": "Mute"
     },
     {
       "Id-": 125,
-      "Name": "Number1"
+      "Name": "Number0"
     },
     {
       "Id-": 126,
-      "Name": "Number2"
+      "Name": "Number1"
     },
     {
       "Id-": 127,
-      "Name": "Number3"
+      "Name": "Number2"
     },
     {
       "Id-": 128,
-      "Name": "Number4"
+      "Name": "Number3"
     },
     {
       "Id-": 129,
-      "Name": "Number5"
+      "Name": "Number4"
     },
     {
       "Id-": 130,
-      "Name": "Number6"
+      "Name": "Number5"
     },
     {
       "Id-": 131,
-      "Name": "Number7"
+      "Name": "Number6"
     },
     {
       "Id-": 132,
-      "Name": "Number8"
+      "Name": "Number7"
     },
     {
       "Id-": 133,
-      "Name": "Number9"
+      "Name": "Number8"
     },
     {
       "Id-": 134,
-      "Name": "Pause"
+      "Name": "Number9"
     },
     {
       "Id-": 135,
-      "Name": "Play"
+      "Name": "OK"
     },
     {
       "Id-": 136,
-      "Name": "PowerOff"
+      "Name": "Pause"
     },
     {
       "Id-": 137,
-      "Name": "PowerOn"
+      "Name": "Play"
     },
     {
       "Id-": 138,
-      "Name": "PowerToggle"
+      "Name": "PowerOff"
     },
     {
       "Id-": 139,
-      "Name": "Rewind"
+      "Name": "PowerOn"
     },
     {
       "Id-": 140,
-      "Name": "Search"
+      "Name": "PowerToggle"
     },
     {
       "Id-": 141,
-      "Name": "Select"
+      "Name": "Rewind"
     },
     {
       "Id-": 142,
-      "Name": "SkipBack"
+      "Name": "Search"
     },
     {
       "Id-": 143,
-      "Name": "SkipForward"
+      "Name": "Select"
     },
     {
       "Id-": 144,
-      "Name": "Source"
+      "Name": "SkipBack"
     },
     {
       "Id-": 145,
-      "Name": "Stop"
+      "Name": "SkipForward"
     },
     {
       "Id-": 146,
-      "Name": "VolumeDown"
+      "Name": "Sleep"
     },
     {
       "Id-": 147,
+      "Name": "Source"
+    },
+    {
+      "Id-": 148,
+      "Name": "Stop"
+    },
+    {
+      "Id-": 149,
+      "Name": "VolumeDown"
+    },
+    {
+      "Id-": 150,
       "Name": "VolumeUp"
     }
   ]
