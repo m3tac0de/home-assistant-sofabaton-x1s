@@ -76,7 +76,7 @@ Devices:
 - **from the automation config:** `hue_bridge`.
 
 Commands:
-- **IR, rendered:** `ir:encoder` (standard protocol; carries `standard`, `D`, `S`,
+- **IR, rendered:** `ir:builtin` (a built-in definition renders it; carries `standard`, `D`, `S`,
   `F`), `ir:protocol_list` (rendered from the user's ProtocolList), `ir:raw`
   (carries `carrier_hz` and `timings_us`);
 - **network:** `network:roku`, `network:sonos`;

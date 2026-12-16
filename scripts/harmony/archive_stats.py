@@ -103,6 +103,21 @@ def classify_inputs(inputs: dict[str, Any]) -> str:
     return "navigated"
 
 
+def _builtin_names() -> set[str]:
+    """The Harmony protocol names lib/harmony_protocols.py defines (normalized)."""
+
+    import importlib.util
+
+    lib = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "sofabaton_x1s" / "lib"
+    spec = importlib.util.spec_from_file_location("sofabaton", lib / "__init__.py", submodule_search_locations=[str(lib)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["sofabaton"] = module
+    spec.loader.exec_module(module)
+    from sofabaton.harmony_protocols import BUILTIN_DEFINITIONS
+
+    return {" ".join(name.split()).casefold() for name in BUILTIN_DEFINITIONS}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("archive", type=pathlib.Path)
@@ -177,12 +192,15 @@ def main(argv: list[str] | None = None) -> int:
                          "not_ir": NOT_IR.get(proto)})
         return rows
 
+    builtin = _builtin_names()
+
     def coverage(counter: collections.Counter) -> dict[str, float]:
         ir_total = sum(n for p, n in counter.items() if p not in NOT_IR)
         covered = sum(n for p, n in counter.items() if p not in NOT_IR and ENCODER_COVERAGE.get(standard.get(p) or ""))
         standard_any = sum(n for p, n in counter.items() if p not in NOT_IR and standard.get(p))
+        ours = sum(n for p, n in counter.items() if " ".join(p.split()).casefold() in builtin)
         return {"ir_commands": ir_total, "encoder_covered": covered / ir_total,
-                "has_standard_mapping": standard_any / ir_total}
+                "has_standard_mapping": standard_any / ir_total, "builtin_definitions_cover": ours / ir_total}
 
     per_codeset: collections.Counter = collections.Counter()
     for counter in codesets.values():

@@ -80,7 +80,7 @@ def nec1(d: int, f: int) -> tuple[str, dict[str, Any]]:
     value, bits = send_order([(d, 8), (~d & 0xFF, 8), (f, 8), (~f & 0xFF, 8)])
     return (
         f"G:Toshiba 32 Bit:(0x{hexw(value, bits)})(Repeat)():3",
-        {"expect": "ir:encoder", "protocol": "Toshiba 32 Bit", "standard": "NEC1", "D": d, "F": f},
+        {"expect": "ir:builtin", "protocol": "Toshiba 32 Bit", "standard": "NEC1", "D": d, "F": f},
     )
 
 
@@ -88,7 +88,7 @@ def samsung32(d: int, s: int, f: int) -> tuple[str, dict[str, Any]]:
     value, bits = send_order([(d, 8), (s, 8), (f, 8), (~f & 0xFF, 8)])
     return (
         f"G:Samsung 32 Bit:(0x{hexw(value, bits)})(Repeat)():3",
-        {"expect": "ir:encoder", "protocol": "Samsung 32 Bit", "standard": "NECx", "D": d, "S": s, "F": f},
+        {"expect": "ir:builtin", "protocol": "Samsung 32 Bit", "standard": "NECx", "D": d, "S": s, "F": f},
     )
 
 
@@ -98,7 +98,7 @@ def sony(bits: int, d: int, f: int, s: int | None = None) -> tuple[str, dict[str
         fields.append((s or 0, 8))
     value, width = send_order(fields)
     assert width == bits
-    expect: dict[str, Any] = {"expect": "ir:encoder", "protocol": f"Sony {bits} Bit", "standard": f"Sony{bits}", "D": d, "F": f}
+    expect: dict[str, Any] = {"expect": "ir:builtin", "protocol": f"Sony {bits} Bit", "standard": f"Sony{bits}", "D": d, "F": f}
     if bits == 20:
         expect["S"] = s or 0
     return f"G:Sony {bits} Bit:()(0x{hexw(value, bits)})():3", expect
@@ -109,7 +109,7 @@ def rc5(d: int, f: int) -> tuple[str, dict[str, Any]]:
     value = ((0 if f >= 64 else 1) << 12) | ((d & 0x1F) << 6) | (f & 0x3F)
     return (
         f"G:Philips RC5 13 Bit Toggle:()(0x{value:04X})():3",
-        {"expect": "ir:encoder", "protocol": "Philips RC5 13 Bit Toggle", "standard": "RC5", "D": d, "F": f, "toggle_bit": True},
+        {"expect": "ir:builtin", "protocol": "Philips RC5 13 Bit Toggle", "standard": "RC5", "D": d, "F": f, "toggle_bit": True},
     )
 
 
@@ -117,7 +117,7 @@ def jvc(d: int, f: int) -> tuple[str, dict[str, Any]]:
     value, bits = send_order([(d, 8), (f, 8)])
     return (
         f"G:JVC 16 Bit:(Start)(0x{hexw(value, bits)})():3",
-        {"expect": "ir:encoder", "protocol": "JVC 16 Bit", "standard": "JVC", "D": d, "F": f},
+        {"expect": "ir:builtin", "protocol": "JVC 16 Bit", "standard": "JVC", "D": d, "F": f},
     )
 
 
@@ -126,7 +126,7 @@ def denon(d: int, f: int) -> tuple[str, dict[str, Any]]:
     second, _ = send_order([(d, 5), (~f & 0xFF, 8), (3, 2)])
     return (
         f"G:Sharp 15 Bit 2:()(0x{hexw(first, 15)}_0x{hexw(second, 15)})():3",
-        {"expect": "ir:encoder", "protocol": "Sharp 15 Bit 2", "standard": "Denon", "D": d, "F": f},
+        {"expect": "ir:builtin", "protocol": "Sharp 15 Bit 2", "standard": "Denon", "D": d, "F": f},
     )
 
 

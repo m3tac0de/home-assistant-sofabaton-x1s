@@ -74,7 +74,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -84,7 +84,7 @@
             {
               "name": "PowerOn",
               "type_id": "PowerOn",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -94,7 +94,7 @@
             {
               "name": "PowerOff",
               "type_id": "PowerOff",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -104,7 +104,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -114,7 +114,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -124,7 +124,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -134,7 +134,7 @@
             {
               "name": "ChannelUp",
               "type_id": "ChannelUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -144,7 +144,7 @@
             {
               "name": "ChannelDown",
               "type_id": "ChannelDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -154,7 +154,7 @@
             {
               "name": "DirectionUp",
               "type_id": "DirectionUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -164,7 +164,7 @@
             {
               "name": "DirectionDown",
               "type_id": "DirectionDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -174,7 +174,7 @@
             {
               "name": "DirectionLeft",
               "type_id": "DirectionLeft",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -184,7 +184,7 @@
             {
               "name": "DirectionRight",
               "type_id": "DirectionRight",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -194,7 +194,7 @@
             {
               "name": "Select",
               "type_id": "Select",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -204,7 +204,7 @@
             {
               "name": "Menu",
               "type_id": "Menu",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -214,7 +214,7 @@
             {
               "name": "Exit",
               "type_id": "Exit",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -224,7 +224,7 @@
             {
               "name": "Back",
               "type_id": "Back",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -234,7 +234,7 @@
             {
               "name": "Home",
               "type_id": "Home",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -244,7 +244,7 @@
             {
               "name": "Guide",
               "type_id": "Guide",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -254,7 +254,7 @@
             {
               "name": "Info",
               "type_id": "Info",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -264,7 +264,7 @@
             {
               "name": "InputHdmi1",
               "type_id": "InputHdmi1",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -274,7 +274,7 @@
             {
               "name": "InputHdmi2",
               "type_id": "InputHdmi2",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -284,7 +284,7 @@
             {
               "name": "InputHdmi3",
               "type_id": "InputHdmi3",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -294,7 +294,7 @@
             {
               "name": "InputTv",
               "type_id": "InputTv",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -304,7 +304,7 @@
             {
               "name": "Number1",
               "type_id": "Number1",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -314,7 +314,7 @@
             {
               "name": "Number2",
               "type_id": "Number2",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -324,7 +324,7 @@
             {
               "name": "Number3",
               "type_id": "Number3",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -334,7 +334,7 @@
             {
               "name": "Number4",
               "type_id": "Number4",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -344,7 +344,7 @@
             {
               "name": "Number5",
               "type_id": "Number5",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -354,7 +354,7 @@
             {
               "name": "Number6",
               "type_id": "Number6",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -364,7 +364,7 @@
             {
               "name": "Number7",
               "type_id": "Number7",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -374,7 +374,7 @@
             {
               "name": "Number8",
               "type_id": "Number8",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -384,7 +384,7 @@
             {
               "name": "Number9",
               "type_id": "Number9",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -394,7 +394,7 @@
             {
               "name": "Number0",
               "type_id": "Number0",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -403,7 +403,7 @@
             },
             {
               "name": "Ambient Mode",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Samsung 32 Bit",
               "standard": "NECx",
               "D": 7,
@@ -467,7 +467,7 @@
             {
               "name": "PowerOn",
               "type_id": "PowerOn",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -476,7 +476,7 @@
             {
               "name": "PowerOff",
               "type_id": "PowerOff",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -485,7 +485,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -494,7 +494,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -503,7 +503,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -512,7 +512,7 @@
             {
               "name": "InputGame",
               "type_id": "InputGame",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -521,7 +521,7 @@
             {
               "name": "InputMediaPlayer",
               "type_id": "InputMediaPlayer",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -530,7 +530,7 @@
             {
               "name": "InputTv",
               "type_id": "InputTv",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -539,7 +539,7 @@
             {
               "name": "InputCbl",
               "type_id": "InputCbl",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sharp 15 Bit 2",
               "standard": "Denon",
               "D": 2,
@@ -567,7 +567,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 210,
@@ -576,7 +576,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 210,
@@ -585,7 +585,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 210,
@@ -843,7 +843,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -853,7 +853,7 @@
             {
               "name": "PowerOn",
               "type_id": "PowerOn",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -863,7 +863,7 @@
             {
               "name": "PowerOff",
               "type_id": "PowerOff",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -873,7 +873,7 @@
             {
               "name": "Play",
               "type_id": "Play",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -883,7 +883,7 @@
             {
               "name": "Pause",
               "type_id": "Pause",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -893,7 +893,7 @@
             {
               "name": "Stop",
               "type_id": "Stop",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -903,7 +903,7 @@
             {
               "name": "FastForward",
               "type_id": "FastForward",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -913,7 +913,7 @@
             {
               "name": "Rewind",
               "type_id": "Rewind",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -923,7 +923,7 @@
             {
               "name": "SkipForward",
               "type_id": "SkipForward",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -933,7 +933,7 @@
             {
               "name": "SkipBack",
               "type_id": "SkipBack",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -943,7 +943,7 @@
             {
               "name": "Eject",
               "type_id": "Eject",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -953,7 +953,7 @@
             {
               "name": "Menu",
               "type_id": "Menu",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -963,7 +963,7 @@
             {
               "name": "DirectionUp",
               "type_id": "DirectionUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -973,7 +973,7 @@
             {
               "name": "DirectionDown",
               "type_id": "DirectionDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -983,7 +983,7 @@
             {
               "name": "DirectionLeft",
               "type_id": "DirectionLeft",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -993,7 +993,7 @@
             {
               "name": "DirectionRight",
               "type_id": "DirectionRight",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -1003,7 +1003,7 @@
             {
               "name": "Select",
               "type_id": "Select",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 20 Bit",
               "standard": "Sony20",
               "D": 26,
@@ -1052,7 +1052,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1061,7 +1061,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1070,7 +1070,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1079,7 +1079,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1088,7 +1088,7 @@
             {
               "name": "ChannelUp",
               "type_id": "ChannelUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1097,7 +1097,7 @@
             {
               "name": "ChannelDown",
               "type_id": "ChannelDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1106,7 +1106,7 @@
             {
               "name": "Input",
               "type_id": "Input",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Sony 12 Bit",
               "standard": "Sony12",
               "D": 1,
@@ -1134,7 +1134,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Philips RC5 13 Bit Toggle",
               "standard": "RC5",
               "D": 16,
@@ -1144,7 +1144,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Philips RC5 13 Bit Toggle",
               "standard": "RC5",
               "D": 16,
@@ -1154,7 +1154,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Philips RC5 13 Bit Toggle",
               "standard": "RC5",
               "D": 16,
@@ -1164,7 +1164,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Philips RC5 13 Bit Toggle",
               "standard": "RC5",
               "D": 16,
@@ -1310,7 +1310,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1319,7 +1319,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1328,7 +1328,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1337,7 +1337,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1346,7 +1346,7 @@
             {
               "name": "InputHdmi1",
               "type_id": "InputHdmi1",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1355,7 +1355,7 @@
             {
               "name": "InputHdmi2",
               "type_id": "InputHdmi2",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 4,
@@ -1577,7 +1577,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 120,
@@ -1586,7 +1586,7 @@
             {
               "name": "VolumeUp",
               "type_id": "VolumeUp",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 120,
@@ -1595,7 +1595,7 @@
             {
               "name": "VolumeDown",
               "type_id": "VolumeDown",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 120,
@@ -1604,7 +1604,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 120,
@@ -1612,7 +1612,7 @@
             },
             {
               "name": "Clear Voice",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "JVC 16 Bit",
               "standard": "JVC",
               "D": 122,
@@ -1686,7 +1686,7 @@
           "commands": [
             {
               "name": "Picture Mode Cycle Through All Presets Quickly",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1694,7 +1694,7 @@
             },
             {
               "name": "Lautstärke +",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1702,7 +1702,7 @@
             },
             {
               "name": "音量+",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1711,7 +1711,7 @@
             {
               "name": "Mute",
               "type_id": "Mute",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1719,7 +1719,7 @@
             },
             {
               "name": "MUTE",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1727,7 +1727,7 @@
             },
             {
               "name": "Netflix",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1735,7 +1735,7 @@
             },
             {
               "name": "Netflix",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 33,
@@ -1806,7 +1806,7 @@
             },
             {
               "name": "Good One",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 48,
@@ -1839,7 +1839,7 @@
             {
               "name": "PowerToggle",
               "type_id": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 49,
@@ -1857,7 +1857,7 @@
           "commands": [
             {
               "name": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 50,
@@ -1882,7 +1882,7 @@
           "commands": [
             {
               "name": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 51,
@@ -1900,7 +1900,7 @@
           "commands": [
             {
               "name": "PowerToggle",
-              "expect": "ir:encoder",
+              "expect": "ir:builtin",
               "protocol": "Toshiba 32 Bit",
               "standard": "NEC1",
               "D": 52,

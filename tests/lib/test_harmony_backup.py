@@ -44,7 +44,7 @@ EXPECTED = json.loads((CORPUS / "expected.json").read_text(encoding="utf-8"))
 SCENARIOS = ("household", "edge-limits", "edge-malformed", "edge-empty")
 
 #: Final outcomes stage 1 reports as an IR keycode for the renderer to resolve.
-STAGE1 = {"ir:encoder": "ir:keycode", "unrenderable:unknown_protocol": "ir:keycode"}
+STAGE1 = {"ir:builtin": "ir:keycode", "unrenderable:unknown_protocol": "ir:keycode"}
 #: Keycodes whose notation is valid but name a segment the protocol lacks: only the
 #: renderer, which knows the layout, can call them malformed.
 DEFERRED_TO_H2 = {("Corrupt Codes", "Missing Digit"), ("Corrupt Codes", "Unknown Segment")}
@@ -65,7 +65,7 @@ def _check_command(device_name: str, command, expected: dict) -> None:
         assert outcome == "malformed:keycode" and command.outcome == "ir:keycode"
         return
     assert command.outcome == STAGE1.get(outcome, outcome), (device_name, command.name)
-    if outcome in ("ir:encoder", "ir:protocol_list", "unrenderable:unknown_protocol"):
+    if outcome in ("ir:builtin", "ir:protocol_list", "unrenderable:unknown_protocol"):
         assert isinstance(command.code, KeyCode) and command.code.protocol == expected["protocol"]
     if outcome == "ir:protocol_list":
         assert _token_value(command.code) == expected["value"]

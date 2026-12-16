@@ -28,6 +28,21 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   - The modules behind it, `sofabaton.harmony_backup` and
     `sofabaton.harmony_report`, are provisional and not exported from the
     package root yet.
+- `sofabaton.harmony_ir` renders Harmony keycodes and learned codes as IR
+  timings, one press per command, ready for `IrPayload.from_raw_timings`.
+  It is provisional and not exported from the package root.
+  - One renderer plays every keycode from a protocol definition. The
+    definitions come from the backup's own `ProtocolList.json` or the
+    built-in ones in `sofabaton.harmony_protocols`. Those are written from
+    public IRP specifications: NEC (`Toshiba 32 Bit`), NECx (`Samsung 32
+    Bit`), Sony 12/15/20, RC5, JVC and Denon (`Sharp 15 Bit 2`).
+  - A press sends what a Harmony Hub sends: the start, the repeat group as
+    often as the device's repeat count (at least three frames for Sony),
+    then the finish. A toggle bit is written as 0.
+  - A command whose protocol has no definition is reported as
+    `unrenderable:unknown_protocol` ("learn this button"). A keycode naming
+    a segment its protocol lacks is reported as `malformed:keycode`, and a
+    device whose power commands cannot be sent is flagged.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one
