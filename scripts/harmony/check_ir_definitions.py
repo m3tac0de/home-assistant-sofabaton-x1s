@@ -3,16 +3,18 @@
 
 For each protocol in lib/harmony_protocols.py, render the archive's keycodes with
 our definition and compare them with the archive's own Pronto rendering of the
-same command (toggle bit 0): our start sequence with the Pronto once sequence,
-our repeat sequence with the Pronto repeat sequence, duration by duration.
+same command (toggle bit 0): our start, one repeat and finish with the Pronto
+once sequence, our repeat with the Pronto repeat sequence, duration by duration.
 
     git clone --depth 1 https://github.com/pickysysadmin/logitech-harmony-ir-archive.git <dir>
     python -I scripts/harmony/check_ir_definitions.py <dir> [--limit N]
 
 A duration passes within 25% or 120 us, whichever is larger: wide enough for
 public nominal timings against Logitech's measured ones, far too narrow for a
-wrong bit (a NEC zero is 564 us of space, a one 1692 us). The last duration of a
-sequence is its lead-out gap and only has to be a space. Prints rates per
+wrong bit (a NEC zero is 564 us of space, a one 1692 us). A space of 8 ms or more
+on both sides is a gap between frames, which carries no data: it passes within a
+factor of 3. The last duration of a sequence is its lead-out gap and only has to
+be a space. The carrier passes within 6% of the archive's. Prints rates per
 protocol and the first mismatch of each kind; no codes are printed.
 """
 
@@ -27,6 +29,8 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LIB = REPO / "custom_components" / "sofabaton_x1s" / "lib"
+#: A space this long separates frames.
+GAP_US = 8000
 
 
 def _load_lib():
@@ -57,11 +61,17 @@ def pronto_sequences(text: str) -> tuple[list[int], list[int]] | None:
 def close(ours: tuple[int, ...], theirs: tuple[int, ...]) -> str | None:
     """None when they match; else what differs."""
 
+    if len(ours) % 2 and len(theirs) == len(ours) + 1:
+        theirs = theirs[:-1]  # Pronto pads a sequence that ends on a mark with a space
     if len(ours) != len(theirs):
         return f"length {len(ours)} vs {len(theirs)}"
     for i, (a, b) in enumerate(zip(ours, theirs, strict=True)):
         if i == len(ours) - 1 and i % 2 == 1:
             continue  # the lead-out gap
+        if i % 2 == 1 and min(a, b) >= GAP_US:
+            if max(a, b) > 3 * min(a, b):
+                return f"gap {i}: {a} vs {b}"
+            continue
         if abs(a - b) > max(0.25 * b, 120):
             return f"duration {i}: {a} vs {b}"
     return None
@@ -75,6 +85,12 @@ def main(argv: list[str] | None = None) -> int:
     harmony_backup, harmony_ir, harmony_protocols = _load_lib()
     builtin = harmony_protocols.BUILTIN_DEFINITIONS
 
+    carriers = {}
+    for proto, definition in builtin.items():
+        path = args.archive / "protocols" / (proto.replace(" ", "_") + ".json")
+        if path.is_file():
+            theirs = json.loads(path.read_text(encoding="utf-8")).get("carrierHz") or 0
+            carriers[proto] = (definition.carrier_hz, theirs)
     seen = collections.Counter()
     results: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     first_failure: dict[tuple[str, str], str] = {}
@@ -101,19 +117,13 @@ def main(argv: list[str] | None = None) -> int:
                 results[proto]["render_error"] += 1
                 first_failure.setdefault((proto, "render_error"), str(err))
                 continue
-            # The archive's Pronto: once = the start group then one copy of the repeat
-            # group; repeat = the repeat group, when there is a start group.
+            # The archive's Pronto: once = the start group, one copy of the repeat group
+            # and the finish group; repeat = the repeat group, when there is a start group.
             once, repeat = pronto
-            silent_repeat = bool(code.repeat) and not harmony_ir.merge(rendered.repeat)
-            if silent_repeat:
-                results[proto]["repeat_silent_by_design"] += 1
-                # Compare the start alone with the matching head of Pronto's once part.
-                ours_start = harmony_ir.merge(rendered.start)
-                checks = [("once", ours_start, harmony_ir.merge(once)[: len(ours_start)])]
-            else:
-                checks = [("once", harmony_ir.merge(rendered.start + rendered.repeat), harmony_ir.merge(once))]
-                if rendered.start:
-                    checks.append(("repeat", harmony_ir.merge(rendered.repeat), harmony_ir.merge(repeat)))
+            whole = rendered.start + rendered.repeat + rendered.finish
+            checks = [("once", harmony_ir.merge(whole), harmony_ir.merge(once))]
+            if rendered.start:
+                checks.append(("repeat", harmony_ir.merge(rendered.repeat), harmony_ir.merge(repeat)))
             ok = True
             for part, ours_m, theirs_m in checks:
                 problem = close(ours_m, theirs_m)
@@ -123,19 +133,25 @@ def main(argv: list[str] | None = None) -> int:
                     first_failure.setdefault((proto, part), problem)
             results[proto]["pass" if ok else "fail"] += 1
 
-    print(f"{'protocol':<28} {'in archive':>10} {'checked':>8} {'pass':>8} {'fail':>6}  notes")
+    carrier_off: list[str] = []
+    print(f"{'protocol':<32} {'in archive':>10} {'checked':>8} {'pass':>8} {'fail':>6}  notes")
     for proto in builtin:
         r = results[proto]
         notes = {k: v for k, v in r.items() if k not in ("checked", "pass", "fail")}
-        print(f"{proto:<28} {seen[proto]:>10} {r['checked']:>8} {r['pass']:>8} {r['fail']:>6}  {dict(notes) or ''}")
+        ours_hz, theirs_hz = carriers.get(proto, (0, 0))
+        if theirs_hz and abs(ours_hz - theirs_hz) > 0.06 * theirs_hz:
+            notes["carrier"] = f"{ours_hz} vs {theirs_hz}"
+            carrier_off.append(proto)
+        print(f"{proto:<32} {seen[proto]:>10} {r['checked']:>8} {r['pass']:>8} {r['fail']:>6}  {dict(notes) or ''}")
         other = {s: n for s, n in spellings[proto].items() if s != proto}
         if other:
-            print(f"{'':<28} keycode spellings other than the name: {other}")
+            print(f"{'':<32} keycode spellings other than the name: {other}")
     if first_failure:
         print("\nfirst mismatch of each kind:")
         for (proto, part), problem in first_failure.items():
             print(f"  {proto} / {part}: {problem}")
-    return 0 if all(results[p]["fail"] == 0 and results[p]["render_error"] == 0 for p in builtin) else 1
+    clean = all(results[p]["fail"] == 0 and results[p]["render_error"] == 0 for p in builtin)
+    return 0 if clean and not carrier_off else 1
 
 
 if __name__ == "__main__":

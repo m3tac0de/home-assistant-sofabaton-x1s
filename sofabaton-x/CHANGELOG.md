@@ -34,8 +34,12 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   - One renderer plays every keycode from a protocol definition. The
     definitions come from the backup's own `ProtocolList.json` or the
     built-in ones in `sofabaton.harmony_protocols`. Those are written from
-    public IRP specifications: NEC (`Toshiba 32 Bit`), NECx (`Samsung 32
-    Bit`), Sony 12/15/20, RC5, JVC and Denon (`Sharp 15 Bit 2`).
+    public IRP specifications for the 40 Harmony protocol names that carry
+    about 94% of the Harmony catalogue's IR commands: the NEC family
+    (NEC1, NECx, NECx1, NEC-f16, Pioneer, Aiwa, G.I.Cable, Audiovox,
+    Samsung36), Kaseikyo (Panasonic, Denon-K), Sony 12/15/20, JVC, Denon,
+    RCA, Mitsubishi, Panasonic_Old, Emerson, Thomson7, RECS80, Dish, RC5,
+    RC6 and MCE, Nokia32 and DirecTV.
   - A press sends what a Harmony Hub sends: the start, the repeat group as
     often as the device's repeat count (at least three frames for Sony),
     then the finish. A toggle bit is written as 0.

@@ -5,8 +5,10 @@
 * The user's imported protocols render to timings computed here by hand.
 * The built-in definitions agree with infrared-protocols (the oracle in
   tests/fixtures/harmony_ir_vectors.json, made by scripts/harmony/make_ir_vectors.py)
-  on every corpus code. scripts/harmony/check_ir_definitions.py checks them against
-  the Harmony IR archive at scale, offline.
+  on every corpus code and on synthetic codes for the families it encodes; the
+  others (MCE, Nokia32, DirecTV) agree with frames built here from their IRP.
+  scripts/harmony/check_ir_definitions.py checks them against the Harmony IR
+  archive at scale, offline.
 * One press follows the stock hub's rule, and every rendering builds a hub payload.
 """
 
@@ -29,6 +31,8 @@ ensure_stub_package("custom_components.sofabaton_x1s.lib", ROOT / "custom_compon
 
 from custom_components.sofabaton_x1s.lib.harmony_backup import parse_keycode, read_harmony_files  # noqa: E402
 from custom_components.sofabaton_x1s.lib.harmony_ir import (  # noqa: E402
+    EncodedSegment,
+    FixedSegment,
     RenderedCode,
     definition_from_logitech,
     find_definition,
@@ -169,7 +173,8 @@ def _close(ours: tuple[int, ...], theirs: tuple[int, ...]) -> str | None:
     return None
 
 
-@pytest.mark.parametrize("vector", VECTORS["vectors"], ids=lambda v: v["oracle"])
+@pytest.mark.parametrize("vector", VECTORS["vectors"] + VECTORS["synthetic"],
+                         ids=lambda v: f"{v['protocol']}: {v['oracle']}")
 def test_builtin_definitions_match_infrared_protocols(vector):
     code = parse_keycode(vector["keycode"])
     definition = find_definition(BUILTIN_DEFINITIONS, code.protocol)
@@ -184,6 +189,102 @@ def test_builtin_definitions_match_infrared_protocols(vector):
 
 def test_vectors_cover_every_builtin_family_in_the_corpus():
     assert {v["standard"] for v in VECTORS["vectors"]} == {"NEC1", "NECx", "Sony12", "Sony20", "RC5", "JVC", "Denon"}
+
+
+#: Built-in protocols infrared-protocols has no encoder for; tested below by hand.
+NO_ORACLE = {"Samsung 42 Bit", "JerroldO1 16 Bit", "Daewoo 16 Bit", "RCA 24 Bit 3",
+             "RCAV1 LF 24 Bit", "Mitsubishi 16 Bit 2", "SA 22 Bit", "Hitachi 24 Bit", "Thomson 12 Bit Toggle",
+             "Philips RECS80 11 Bit", "Microsoft 30 Bit", "Galaxis 16 Bit Quad Toggle", "Russound 9 Bit Quad"}
+
+
+def test_oracle_vectors_reach_every_builtin_protocol_it_can_encode():
+    covered = {v["protocol"] for v in VECTORS["vectors"] + VECTORS["synthetic"]}
+    assert covered == set(BUILTIN_DEFINITIONS) - NO_ORACLE
+
+
+@pytest.mark.parametrize("name", sorted(BUILTIN_DEFINITIONS))
+def test_every_builtin_segment_renders(name):
+    definition = BUILTIN_DEFINITIONS[name]
+    for seg_id, segment in definition.segments.items():
+        if isinstance(segment, FixedSegment):
+            token = seg_id
+        else:
+            assert isinstance(segment, EncodedSegment)
+            assert len(segment.symbols) == 1 << segment.bits_per_symbol
+            digits = segment.count if segment.bits_per_symbol == 2 else (segment.count * segment.bits_per_symbol + 3) // 4
+            token = f"{seg_id}x{'F' * digits}"
+        rendered = render_keycode(parse_keycode(f"G:{name}:()({token})():3"), definition)
+        assert rendered.repeat, f"{name} segment {seg_id} plays nothing"
+
+
+def _units(unit: float, cells) -> tuple[int, ...]:
+    return merge(int(round(m * unit)) for m in cells)
+
+
+def _render_once(keycode: str) -> tuple[int, ...]:
+    code = parse_keycode(keycode)
+    rendered = render_keycode(code, find_definition(BUILTIN_DEFINITIONS, code.protocol))
+    return merge(rendered.start + rendered.repeat)
+
+
+@pytest.mark.parametrize(("name", "bit_cell"), [("Samsung 32 Bit", (1, -1)), ("SamsungO1 32 Bit", (1, -1)),
+                                                ("LG 32 Bit", (1, -3))])
+def test_necx1_repeat_sends_the_bit_of_each_name(name, bit_cell):
+    rendered = render_keycode(parse_keycode(f"G:{name}:(0xE0E040BF)(Repeat)():3"), BUILTIN_DEFINITIONS[name])
+    # (8,-8,~D:1,1,^108m) at 564 us.
+    assert merge(rendered.repeat)[:5] == _units(564, (8, -8) + bit_cell + (1,))
+
+
+def test_mce_matches_its_irp():
+    # MCE: (6,-2,1:1,6:3,-2,2,OEM1:8,S:8,T:1,D:7,F:8,^107m) with OEM1 = 128, msb first,
+    # <-1,1|1,-1>. The keycode holds OEM1's last 6 bits, S, T, D and F complemented;
+    # its toggle (the fifteenth) is written 0, which sends T = 1.
+    s, d, f = 0x0F, 0x15, 0x6C
+    rc6_bits = "1" + "110" + "10000000" + f"{s:08b}" + "1" + f"{d:07b}" + f"{f:08b}"
+    cells = [6, -2]
+    for i, bit in enumerate(rc6_bits):
+        cells += [1, -1] if bit == "1" else [-1, 1]
+        if i == 3:
+            cells += [-2, 2]  # the trailer bit, double width, 0
+    keycode_bits = "".join("1" if b == "0" else "0" for b in rc6_bits[6:])  # from OEM1's third bit
+    keycode_bits = keycode_bits[:14] + "1" + keycode_bits[15:]  # any toggle value: written 0
+    ours = _render_once(f"G:Microsoft 30 Bit:()(0x{int(keycode_bits, 2):08X})():3")
+    theirs = _units(444, cells)
+    assert ours[:len(theirs)] == theirs
+
+
+@pytest.mark.parametrize(("toggle_segment", "x_top"), [("1", 0), ("3", 1)])
+def test_nokia32_matches_its_irp(toggle_segment, x_top):
+    # Nokia32: {36k,1p,msb}<6,-10|6,-16|6,-22|6,-28>(15,-10,D:8,S:8,T:1,X:7,F:8,6,^100m).
+    # Segment 1 or 3 is the pair (T, X's top bit), its toggle written 0.
+    d, s, x, f = 0x1B, 0x2E, (x_top << 6) | 0x25, 0xC3
+    bits = f"{d:08b}{s:08b}0{x:07b}{f:08b}"
+    pairs = [int(bits[i:i + 2], 2) for i in range(0, 32, 2)]
+    cells = [15, -10]
+    for pair in pairs:
+        cells += [6, -(10 + 6 * pair)]
+    cells += [6]
+    quad = "".join(str(p) for p in pairs)
+    keycode = f"G:Galaxis 16 Bit Quad Toggle:()(0x{quad[:8]}_{toggle_segment}x1_2x{quad[9:]})():3"
+    theirs = _units(1e6 / 36000, cells)
+    assert _render_once(keycode)[:len(theirs)] == theirs
+
+
+def test_directv_pairs_each_space_with_the_next_mark():
+    # DirecTV: {38k,600,msb}<1,-1|1,-2|2,-1|2,-2>([10][5],-2,D:4,F:8,C:4,1,-50)+. A keycode
+    # symbol is (the space before, the mark after): value 2 * (space is 1) + (mark is 2).
+    sent = [0b10, 0b01, 0b11, 0b00, 0b10, 0b11, 0b01, 0b00]  # eight public symbols
+    spaces = [2] + [1 + (p & 1) for p in sent]
+    marks = [1 + (p >> 1) for p in sent] + [1]
+    paired = "".join(str(2 * (sp == 1) + (mk == 2)) for sp, mk in zip(spaces, marks, strict=True))
+    first, repeat = [10, -2], [5, -2]
+    for p in sent:
+        first += [1 + (p >> 1), -(1 + (p & 1))]
+        repeat += [1 + (p >> 1), -(1 + (p & 1))]
+    first += [1, -50]
+    repeat += [1, -50]
+    ours = _render_once(f"G:Russound 9 Bit Quad:(0x{paired})(1x{paired})():3")
+    assert ours == _units(600, first + repeat)
 
 
 def test_protocol_lookup_ignores_case_and_spacing():
