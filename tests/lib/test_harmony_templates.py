@@ -162,7 +162,9 @@ def test_an_ip_only_harmony_device_is_offered_and_importable():
     backup = _synthetic("Network AVR", "Marantz", "SR6015", "AV Receiver",
                         ["PowerOn", "PowerOff", "VolumeUp", "VolumeDown"], outcome="skip:unsupported_transport")
     plain = build_harmony_import(backup, hub_version="X2")
-    assert [d.outcome for d in plain.devices] == ["skipped"] and len(plain.offers) == 1
+    assert [d.outcome for d in plain.devices] == ["needs"] and len(plain.offers) == 1
+    assert plain.devices[0].offer and not plain.devices[0].offer.has_ir
+    assert plain.summary()["devices_skipped"] == 0
     result = build_harmony_import(backup, hub_version="X2", answers={plain.offers[0].id: {"ip": "192.0.2.43"}})
     assert [d.outcome for d in result.devices] == ["imported"]
     assert "Network control available" in format_import(plain)
@@ -193,3 +195,36 @@ def test_cli_lists_candidates_for_offers(monkeypatch, capsys):
     assert harmony_main(["convert", str(source), "--hub", "X1S", "--discover"]) == 0
     printed = capsys.readouterr().out
     assert "AV Receiver can use Denon / Marantz receiver (HTTP)" in printed and "192.0.2.70 (Denon AVR)" in printed
+
+
+@pytest.mark.parametrize("port", [0, -1, 65536, 1.5, True, "auto", ""])
+def test_invalid_receiver_port_cannot_silently_select_a_default(port):
+    backup = _synthetic("Network AVR", "Marantz", "SR6015", "AV Receiver",
+                        ["PowerOn", "PowerOff", "VolumeUp", "VolumeDown"])
+    offer = build_harmony_import(backup, hub_version="X2").offers[0]
+    with pytest.raises(ValueError, match="port"):
+        build_harmony_import(backup, hub_version="X2", answers={offer.id: {"ip": "192.0.2.43", "port": port}})
+
+
+def _receiver_answer(answer):
+    backup = _synthetic("Network AVR", "Marantz", "SR6015", "AV Receiver",
+                        ["PowerOn", "PowerOff", "VolumeUp", "VolumeDown"])
+    offer = build_harmony_import(backup, hub_version="X2").offers[0]
+    return offer, build_harmony_import(backup, hub_version="X2", answers={offer.id: answer})
+
+
+def test_a_null_receiver_port_means_the_template_port():
+    offer, result = _receiver_answer({"ip": "192.0.2.43", "port": None})
+    assert result.devices[0].outcome == "imported" and result.devices[0].port == offer.port == 80
+
+
+@pytest.mark.parametrize("ip", ["192.0.2.300", "receiver.local", "192.168.01.2", 42])
+def test_an_unusable_receiver_address_is_refused_like_a_bad_port(ip):
+    with pytest.raises(ValueError, match="address"):
+        _receiver_answer({"ip": ip})
+
+
+@pytest.mark.parametrize("answer", [{}, {"ip": ""}, {"ip": "  ", "port": 8080}, {"ip": None}])
+def test_a_receiver_answer_without_an_address_keeps_ir(answer):
+    _offer, result = _receiver_answer(answer)
+    assert result.offers and result.devices[0].ip is None and result.devices[0].offer

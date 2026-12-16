@@ -691,10 +691,13 @@ Observed assembly rules:
 - the stored record ends in a 1-byte replay tail, so a record shorter than 2
   bytes holds no body (seen in a reported X1 backup, issue #339); treat it as
   incomplete
-- a full-device snapshot can come back without some records while a
-  single-record request (`[dev_lo, cmd_lo]`) for each of them works
-  (issue #331); the reference implementation requests every record the
-  snapshot missed on its own
+- a full-device snapshot can omit or truncate records (issue #331).
+  The library uses the cached command list to retry missing or incomplete
+  records individually (`[dev_lo, cmd_lo]`). Without that list it can retry
+  only incomplete records present in the snapshot. Two consecutive empty
+  responses or loss of hub control stop the retries. `refetched_command_ids`
+  lists successful recoveries. `missing_command_ids` includes all known
+  unresolved IDs, even if an individual retry never ran.
 
 ---
 

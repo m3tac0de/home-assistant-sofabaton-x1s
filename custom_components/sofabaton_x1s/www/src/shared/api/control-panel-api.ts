@@ -366,14 +366,16 @@ export class ControlPanelApi {
     const hass = this.hass;
     return {
       async upload(file: File): Promise<HarmonyUploadResponse> {
-        if (!hass.fetchWithAuth) throw new Error(TOOLS_CARD_STRINGS.harmony.uploadUnavailable);
+        if (!hass.fetchWithAuth) throw Object.assign(new Error(), { code: "upload_unavailable" });
         const response = await hass.fetchWithAuth(
           `/api/sofabaton_x1s/harmony/upload?filename=${encodeURIComponent(file.name)}`,
           { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } },
         );
-        const payload = (await response.json().catch(() => ({}))) as Partial<HarmonyUploadResponse> & { message?: string };
+        const payload = (await response.json().catch(() => ({}))) as Partial<HarmonyUploadResponse> & { code?: string; message?: string };
         if (!response.ok || !payload.session_id) {
-          throw new Error(payload.message || TOOLS_CARD_STRINGS.harmony.uploadFailed);
+          const code = [401, 403].includes(response.status) ? "access_denied"
+            : response.status === 413 ? "too_large" : payload.code;
+          throw Object.assign(new Error(payload.message), { code });
         }
         return payload as HarmonyUploadResponse;
       },

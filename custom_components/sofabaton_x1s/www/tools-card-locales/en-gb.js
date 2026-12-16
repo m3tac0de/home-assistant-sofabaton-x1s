@@ -31,6 +31,10 @@ var TOOLS_CARD_STRINGS_EN_GB = {
       colour: "Colour"
     }
   },
+  harmony: {
+    intro: "Import supported devices, commands, power sequences and inputs. The importer assigns recognised commands to Sofabaton buttons. Activities aren\u2019t imported. After restoring, recreate them under Hub \u2192 Activities \u2192 Add activity.",
+    unrecognized: "This file isn\u2019t a recognised Harmony backup."
+  },
   wifiCommands: {
     colorGroup: "Colour",
     favorite: "Set as favourite"

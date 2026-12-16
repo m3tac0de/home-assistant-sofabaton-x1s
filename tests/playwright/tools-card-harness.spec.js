@@ -171,6 +171,57 @@ test.describe("tools-card browser harness", () => {
     await expect(page.locator(".dialog-title").last()).toContainText("<b>客厅</b>，长按");
   });
 
+  test("Harmony chooser and review actions fit a 360 px card in every supported locale", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    const languages = await page.evaluate(() => window.__toolsCardHarness.supportedLanguages);
+    for (const language of languages) {
+      const clipped = await page.evaluate(async (lang) => {
+        const h = window.__toolsCardHarness;
+        await h.setLanguage(lang);
+        await h.loadScenario("restore-selection");
+        const card = h.getCard().shadowRoot;
+        const tab = card.querySelector("sofabaton-backup-tab");
+        tab._restoreBundle = null;
+        tab._restoreFilename = "";
+        tab.requestUpdate();
+        await tab.updateComplete;
+        const bounds = card.querySelector("ha-card").getBoundingClientRect();
+        const failures = [];
+        function check(root) {
+          for (const node of root.querySelectorAll(".restore-action-row button, .harmony, .harmony-row button")) {
+            const rect = node.getBoundingClientRect();
+            if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || node.scrollWidth > node.clientWidth + 1) {
+              failures.push(node.innerText.slice(0, 60));
+            }
+          }
+        }
+        check(tab.shadowRoot);
+        tab.shadowRoot.querySelector(".restore-action-row").lastElementChild.click();
+        await tab.updateComplete;
+        const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
+        await panel.updateComplete;
+        check(panel.shadowRoot);
+        const offer = { device: "AV Receiver", id: "http:7", family: "denon_marantz", matched: 7, total: 9, port: 80 };
+        const c = panel.controller;
+        c.result = {
+          hub_version: "X1S",
+          bundle: { devices: [{ device: { device_id: 1 } }] },
+          account: {
+            summary: { devices_imported: 1, devices_needing_answers: 0, devices_skipped: 0 },
+            devices: [{ harmony_name: offer.device, outcome: "imported", offer, source_device_id: 1 }],
+            offers: [offer], needs: [],
+          },
+        };
+        c.step = "review";
+        c.setDraft(offer.id, { enabled: true, ip: "192.0.2.7", port: "8080" });
+        await panel.updateComplete;
+        check(panel.shadowRoot);
+        return failures;
+      }, language);
+      expect(clipped, language).toEqual([]);
+    }
+  });
+
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/tests/tools-card-harness.html?width=360");

@@ -1341,6 +1341,8 @@ test.describe("remote card touchpad", () => {
     const pad = page.locator(".dpad-touchpad");
     await expect(pad).toBeVisible();
     await expect(pad).toHaveAttribute("tabindex", "0");
+    await expect(pad).toHaveAttribute("aria-label", /arrow keys.*Enter/);
+    await expect(pad).toHaveAttribute("title", /arrow keys.*Enter/);
     await expect(page.locator(".dpad-touch-toggle")).toHaveCount(0);
     const before = (await commands(page)).length;
     const box = await pad.boundingBox();

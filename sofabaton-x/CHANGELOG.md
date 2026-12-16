@@ -20,11 +20,12 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   - The report counts devices, commands, protocols, power and input
     styles, and Hue lights and scenes, with each device's manufacturer,
     model and type.
-  - It holds no names, codes or addresses, so users can share it. `--json`
-    prints it as JSON, and `--model` prints the full model for local use.
-  - The reader works in memory: it never extracts an archive, follows a
-    link, or reads past the resource files. It never copies a secret, such
-    as the Hue gateway key, into the model.
+  - The diagnostic report includes protocol names and omits user-assigned
+    device and command names, command codes and network addresses. Review
+    it before sharing. `--json` prints the report as JSON. Keep the full
+    `--model` output private.
+  - The reader processes archives in memory without extracting files to
+    disk or following links. It ignores Wifi passwords and account keys.
   - The modules behind it, `sofabaton.harmony_backup` and
     `sofabaton.harmony_report`, are provisional and not exported from the
     package root yet.
@@ -44,44 +45,40 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     often as the device's repeat count (at least three frames for Sony),
     then the finish. A toggle bit is written as 0.
   - A command whose protocol has no definition is reported as
-    `unrenderable:unknown_protocol` ("learn this button"). A keycode naming
+    `unrenderable:unknown_protocol` (use Learn to add the command). A keycode naming
     a segment its protocol lacks is reported as `malformed:keycode`, and a
     device whose power commands cannot be sent is flagged.
 - `sofabaton harmony convert FILE --hub X1|X1S|X2 [--out BUNDLE]` turns a
   Harmony backup's IR and network devices into a devices-only
-  `hub_bundle`, to restore next to what the hub holds. It touches no hub.
+  `hub_bundle`, for a merge restore. Conversion leaves the Sofabaton hub unchanged.
   Behind it are `sofabaton.harmony_import.build_harmony_import` and
   `sofabaton.harmony_network`, which are provisional and not exported from
   the package root.
   - Each device keeps Harmony's command names, fitted to the hub's limits:
     30 characters, the X1's letters, digits and spaces only, and a number
-    added to a duplicate. Commands keep Harmony's order, with ids up to
-    196.
+    added to a duplicate. Harmony import keeps up to 196 commands per device
+    in Harmony's order.
   - Power sequences become the `POWER_ON` / `POWER_OFF` device sequences,
     with waits and the power-on delay in 0.5 s steps. Direct-select inputs
-    become the input list. Known commands are bound to the hub's keys for
-    the target model.
+    become the input list. Recognized commands are assigned to
+    Sofabaton buttons for the target model.
   - Rokus send each command's ECP key. Sonos speakers get UPnP calls for
     play, pause, next, previous, relative volume, mute and unmute, and the
     TV input; repeat, shuffle, crossfade and off are skipped. Each Hue
     bridge in the automation config becomes one device: all lights on and
     off, each scene, and per light on, off, brighter and dimmer.
-  - A network device waits for what a backup cannot hold: a Roku's or
-    Sonos's address, and a Hue key. `--discover` finds Rokus and Sonos
-    speakers by the unit the backup names (SSDP), `--pair-hue` pairs with
-    each bridge after its link button is pressed, and `--answers FILE`
-    supplies either by hand. The Hue key never comes from the backup and
-    is never printed.
-  - Denon / Marantz receivers and Yamaha MusicCast receivers can become
-    Wifi devices on the X1S and X2, from each maker's public HTTP control
-    protocol (`sofabaton.harmony_templates`), whether Harmony drove them by
-    IR or over the network. The import offers it; the device stays an IR
-    device until its address is given. Then each matched command becomes a
-    GET request, and power becomes discrete on and off even where Harmony
-    only had a toggle. `--discover` lists the candidates on the network.
-  - An account lists each device and command that was not imported, and
-    why. Bluetooth devices and activities are never imported. Nothing from
-    the backup's secrets reaches the bundle.
+  - Basic conversion runs offline. `--discover` searches the LAN for Roku
+    and Sonos devices and lists receiver candidates. `--pair-hue` creates
+    a key on each unpaired bridge. Supply addresses or keys in `--answers`.
+    Keep the answers and converted bundle private. Hue commands contain
+    the pairing key. With `--json`, prompts and progress go to stderr.
+  - Compatible Denon, Marantz and Yamaha MusicCast receivers on X1S and X2
+    can use HTTP when at least three commands match. Receivers with
+    importable IR commands default to IR. Receivers without them, such as
+    network-only models, need an address before import.
+    HTTP uses GET requests for matched commands and discrete power commands.
+  - The conversion summary lists omissions and their reasons. The importer
+    skips Bluetooth and RF commands, activities and custom button layouts.
   - `sofabaton.harmony_session.HarmonySessions` keeps what a host needs
     between an upload and the restore: the parsed backup (never the file),
     the conversions, SSDP searches and Hue pairings by session id. Sessions
@@ -89,29 +86,30 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one
-  at a time, each waiting 15 s, and logs one ERROR when the hub never
-  answers. That ERROR and the per-attempt warnings come once per
+  at a time, each waiting up to 15 s with 2 s between attempts. It logs
+  one ERROR when the hub never answers. That ERROR and the per-attempt warnings come once per
   connection: later calls on the same connection log at DEBUG, so a caller
   that keeps asking a silent hub does not flood the log. The facade runs it
-  in the connect-time sync (again every 5 s while the hub stays connected
-  and unidentified) and before every hold or on-demand fetch.
+  during connection sync (with a 5 s pause between failed rounds while
+  the hub remains connected and unidentified) and before every hold or
+  on-demand fetch.
 - `HubNotIdentifiedError`, a subclass of `HubNotConnectedError`: the hub is
   connected but did not name its model on this connection. Code that
   catches `HubNotConnectedError` keeps working.
-- `X1Proxy.request_device_command_dump()`: dumps every command record of a
-  device, then reads each command the dump missed, or got without all its
-  pages, again on its own, one request at a time (issue #331). It works
-  from the device's cached command list; without one, only the commands
-  the dump started are read again. Two single reads in a row that bring
-  nothing end it. The result adds `refetched_command_ids` and
-  `missing_command_ids`, and with a command list `complete` means nothing
-  is missing. `backup_device` (and so `backup_hub_bundle` and the facade's
+- `X1Proxy.request_device_command_dump()`: requests a full snapshot and
+  retries missing or incomplete commands individually (issue #331).
+  Without a cached command list it retries only incomplete records in the
+  snapshot. Two consecutive empty responses or loss of hub control stop
+  retries. `refetched_command_ids` lists successful recoveries only.
+  `missing_command_ids` includes unresolved IDs even when no individual
+  retry ran. With a command list, `complete` means nothing is missing.
+  `backup_device` (and so `backup_hub_bundle` and the facade's
   `backup`) uses it.
 - A device backup that still lacks commands lists them as
   `missing_commands` (`command_id`, `name`), and the hub bundle collects
-  them, with each device's id and name, as `missing_commands`. Those
-  command rows keep their name only. Both keys are left out when nothing
-  is missing.
+  them with `device_id` and `device_name` under `missing_commands`.
+  Names and IDs alone cannot restore these commands. Both keys are
+  omitted when all command data is present.
 - `normalize_dump_to_blobs` marks each command `complete`: every page
   arrived and the record is long enough to hold a body next to its replay
   tail byte. It passes `refetched_command_ids` and `missing_command_ids`

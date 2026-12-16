@@ -1363,3 +1363,10 @@ test("dock errors stay 8 seconds, successes 6", () => {
   }
   assert.deepEqual(delays, [8000, 6000]);
 });
+
+test("dock flags a completed backup missing command data", async () => {
+  const notice = await runTransition({ ...RUNNING_RESTORE, operation: "backup_export" }, {
+    ...IDLE, last_operation: { operation_id: "op-7", status: "success", missing_commands: true },
+  });
+  assert.equal(notice?.tone, "error");
+});

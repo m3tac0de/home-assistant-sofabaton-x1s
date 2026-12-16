@@ -951,6 +951,29 @@ update with the same spec resumes.
 
 ## CLI and examples
 
+### Harmony backups
+
+```sh
+sofabaton harmony inspect stock.tar.gz --json
+sofabaton harmony convert stock.tar.gz --hub X1S --json
+sofabaton harmony convert stock.tar.gz --hub X1S --answers answers.json --out devices.json
+```
+
+Inspection and basic conversion run offline. Review the diagnostic report
+from `inspect` before sharing. It lists makes, models, types and protocol
+names and omits user-assigned names, command codes and network addresses.
+Keep `inspect --model`, conversion summaries, answers and backups private.
+
+Use setup IDs from `needs` and `offers` in the conversion summary as keys
+in `answers.json`. For example, `{"http:7":{"ip":"192.0.2.7","port":8080}}`
+selects HTTP for receiver `http:7`. Use `--discover` to search the local
+network for Roku and Sonos devices and list receiver candidates. For Hue,
+supply `ip` and `app_key`, or supply `ip` and use `--pair-hue`. Follow the
+link-button prompt. The converted backup includes the new key in Hue
+commands. With `--json`, prompts and progress go to stderr.
+
+### Interactive shell
+
 A CLI ships as a console script:
 
 Close the official app before `discover` or the first `run`; a hub

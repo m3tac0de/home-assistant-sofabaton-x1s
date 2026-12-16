@@ -210,6 +210,7 @@ export interface DpadTouchpadParams {
   showing: boolean;
   /** The bottom-left toggle: both faces configured and the device takes touch (or the edit preview). */
   toggle: boolean;
+  keyboardHint?: boolean;
   onToggle: () => void;
   padRef?: Ref<HTMLElement>;
   onPointerDown: (ev: PointerEvent) => void;
@@ -238,7 +239,8 @@ function renderTouchpadFace(
         aria-disabled=${dead ? "true" : nothing}
         role="application"
         aria-roledescription=${str().editor.touchpad}
-        aria-label=${str().sidebar.touchpadHelp}
+        aria-label=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : str().sidebar.touchpadHelp}
+        title=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : nothing}
         @pointerdown=${touchpad.onPointerDown}
         @pointermove=${touchpad.onPointerMove}
         @pointerup=${touchpad.onPointerUp}

@@ -59,6 +59,13 @@ def test_upload_convert_and_follow_the_hub_model(tmp_path: Path) -> None:
         assert {n["kind"] for n in body["account"]["needs"]} == {"device_ip", "hue_key"}
         for canary in CANARIES:
             assert canary not in r.text
+        receiver = body["account"]["offers"][0]["id"]
+        assert _convert(client, session_id, {receiver: {"ip": "192.0.2.1", "port": 65536}}).status_code == 422
+        assert _convert(client, session_id, {receiver: {"ip": "192.0.2.300"}}).status_code == 422
+        assert _convert(client, session_id, {receiver: {"ip": "192.0.2.1", "port": None}}).status_code == 200
+        converted = _convert(client, session_id, {receiver: {"ip": "192.0.2.1", "port": 8080}}).json()
+        row = next(d for d in converted["account"]["devices"] if d.get("offer"))
+        assert row["offer"]["has_ir"] and row["ip"] == "192.0.2.1" and row["port"] == 8080
         factory.latest(HOST).model = "X1"
         assert _convert(client, session_id).json()["account"]["offers"] == []
 
@@ -68,7 +75,7 @@ def test_a_bad_upload_and_an_unknown_session_are_problems(tmp_path: Path) -> Non
     with client:
         client.post(f"{API}/hubs", json={"host": HOST})
         r = client.post(f"{API}/harmony/upload", content=b"not a backup")
-        assert r.status_code == 422 and r.json()["type"] == "invalid_request"
+        assert r.status_code == 422 and r.json()["type"] == "harmony_unrecognized_format"
         r = _convert(client, "gone")
         assert r.status_code == 404 and r.json()["type"] == "harmony_session_expired"
 
@@ -98,6 +105,8 @@ def test_discover_and_pair_on_the_session(tmp_path: Path, monkeypatch: pytest.Mo
         assert r.status_code == 200 and r.json() == {"need_id": hue["id"], "paired": True, "ip": "192.0.2.20"}
         body = _convert(client, session_id, {roku["id"]: {"ip": "192.168.1.61"}}).json()
         assert "secretKey42" in json.dumps(body["bundle"]) and "secretKey42" not in json.dumps(body["account"])
+        assert "secretKey42" not in json.dumps(body["report"])
+        assert "192.168.1.61" not in json.dumps(body["report"])
         classes = [d["device"]["device_class"] for d in body["bundle"]["devices"]]
         assert "wifi_roku" in classes and "wifi_hue" in classes
 

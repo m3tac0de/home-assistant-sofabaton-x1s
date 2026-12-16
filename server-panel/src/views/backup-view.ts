@@ -196,6 +196,14 @@ export class SbPanelBackup extends LitElement {
       .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
       .restore-action-row { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
       .restore-action-row .primary-btn { flex: 0 0 auto; }
+    .restore-action-row.restore-choices { flex-wrap: wrap; }
+    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
+    .restore-choices button { max-width: 100%; }
+    .harmony .restore-action-row { flex-wrap: wrap; }
+    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
+    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
+    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
+    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
       .beta-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; margin-inline-start: 6px; border-radius: 999px;
         border: 1px solid color-mix(in srgb, var(--sbp-accent) 60%, var(--sbp-line)); color: var(--sbp-accent); }
 
@@ -893,7 +901,7 @@ export class SbPanelBackup extends LitElement {
     const allSelected = devices.length > 0 && this._deviceIds.length === devices.length;
     return html`
       <div class="backup-body">
-        <div class="backup-drawer-sub">${running ? S.creatingSubtitle : success ? S.readySubtitle : S.chooseSubtitle}</div>
+        <div class="backup-drawer-sub">${running ? S.creatingSubtitle : success ? (job && backupResultFacts(job).missingCommands.length ? nothing : S.readySubtitle) : S.chooseSubtitle}</div>
         ${!running && !success && !devices.length ? this._renderStatus("warning", mdiAlertCircleOutline, P.devicesUnavailable, "backup-no-devices") : nothing}
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "backup-error") : nothing}
         ${running && job
@@ -950,15 +958,15 @@ export class SbPanelBackup extends LitElement {
     const facts = backupResultFacts(job);
     return html`
       <div class="backup-complete-card" id="backup-complete">
-        <div class="backup-complete-icon">${icon(mdiCheckDecagramOutline)}</div>
-        <div class="backup-complete-title">${S.completedTitle}</div>
+        <div class="backup-complete-icon">${icon(facts.missingCommands.length ? mdiAlertOutline : mdiCheckDecagramOutline)}</div>
+        <div class="backup-complete-title">${facts.missingCommands.length ? S.incompleteTitle : S.completedTitle}</div>
         <div class="backup-complete-sub">${S.backupResultSummary(facts.activities, facts.devices)}</div>
         ${facts.missingCommands.length
           ? html`<div class="backup-missing-note" id="backup-missing" role="status">
               <div class="backup-missing-head">${icon(mdiAlertOutline)}<span>${S.missingCommands(facts.missingCommands.length)}</span></div>
               <ul class="backup-missing-list">
                 ${missingCommandLines(facts.missingCommands).map(
-                  ({ device, names }) => html`<li>${device ? html`<strong>${device}</strong>: ` : nothing}${names.join(", ")}</li>`,
+                  ({ device, names }) => html`<li>${S.commandLine(device, names)}</li>`,
                 )}
               </ul>
               <div class="backup-missing-retry">${S.missingCommandsRetry}</div>
@@ -1057,7 +1065,7 @@ export class SbPanelBackup extends LitElement {
                   continue: this._onHarmonyContinue,
                   cancel: () => this._closeHarmony(),
                 })
-              : html`<div class="restore-action-row">${picker}
+              : html`<div class="restore-action-row restore-choices">${picker}
                   <button class="secondary-btn" id="harmony-import-btn" type="button" ?disabled=${locked} @click=${() => this._openHarmony()}>
                     ${TOOLS_CARD_STRINGS.harmony.importButton}<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
                   </button>

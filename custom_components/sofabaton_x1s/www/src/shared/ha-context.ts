@@ -168,7 +168,7 @@ export interface ControlPanelRuntimeState {
   /** Registry id of a running backup/restore/sync operation. */
   operation_id?: string;
   /** When nothing runs: how the most recent registry operation ended. */
-  last_operation?: { operation_id?: string | null; status: "success" | "failed" } | null;
+  last_operation?: { operation_id?: string | null; status: "success" | "failed"; missing_commands?: boolean } | null;
   /** When nothing runs: last Wifi deploy outcome per device key. */
   last_wifi_deploys?: Record<string, "success" | "failed"> | null;
   /** The failure code of each failed deploy (see localizeWifiSyncFailure). */
@@ -678,8 +678,7 @@ export interface BackupBundlePayload {
   } | null;
   devices: BackupBundleDevicePayload[];
   activities: BackupBundleActivityPayload[];
-  /** Commands the hub did not hand over, not even one at a time: the
-   *  backup holds their names only. Absent when nothing is missing. */
+  /** Commands missing restorable data. IDs and names may still be present. Absent when nothing is missing. */
   missing_commands?: BackupMissingCommand[] | null;
 }
 
@@ -878,6 +877,9 @@ export interface HarmonyDeviceReport {
   commands?: HarmonyCommandReport[];
   power?: { style?: string; imported?: boolean; reason?: string; from?: string };
   inputs?: HarmonyInputReport[];
+  offer?: HarmonyOffer;
+  ip?: string;
+  port?: number;
   keys?: Record<string, string>;
   notes?: string[];
 }
@@ -899,6 +901,7 @@ export interface HarmonyOffer {
   family: string;
   title: string;
   port: number;
+  has_ir?: boolean;
   matched: number;
   total: number;
   ssdp_target: string;
@@ -926,7 +929,7 @@ export interface HarmonyConvertResponse {
   account: HarmonyAccount;
   /** Need ids of the Hue bridges paired in this session. */
   paired: string[];
-  /** The anonymous report (no names, codes or addresses), for support. */
+  /** Diagnostic counts and model information, without user labels, codes or addresses. */
   report: Record<string, unknown>;
 }
 

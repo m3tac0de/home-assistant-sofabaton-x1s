@@ -11,6 +11,7 @@ import {
   HARMONY_ACCEPT,
   HarmonyImportController,
   commandCounts,
+  deviceDetails,
   emptyDraft,
   joinList,
   notImportedGroups,
@@ -110,7 +111,7 @@ export class SofabatonHarmonyImport extends LitElement {
         ${c.step === "choose" ? this._renderChoose() : nothing}
         ${c.step === "working" ? html`<p class="harmony-text">${c.working}</p>` : nothing}
         ${c.step === "review" && c.result ? this._renderReview(c.result) : nothing}
-        ${c.error ? html`<div class="harmony-note error">${c.error}</div>` : nothing}
+        ${c.error ? html`<div class="harmony-note error" role="alert">${c.error}</div>` : nothing}
       </div>
     `;
   }
@@ -132,26 +133,33 @@ export class SofabatonHarmonyImport extends LitElement {
     const S = TOOLS_CARD_STRINGS.harmony;
     const c = this.controller;
     const counts = summaryCounts(result.account);
-    const deviceCount = Array.isArray(result.bundle.devices) ? result.bundle.devices.length : 0;
+    const devices = result.account.devices;
     return html`
       <p class="harmony-text">${S.convertedFor(result.hub_version)}</p>
       <div class="harmony-chips">
         <span class="harmony-chip">${S.readyChip(counts.ready)}</span>
         ${counts.needs ? html`<span class="harmony-chip">${S.needsChip(counts.needs)}</span>` : nothing}
-        ${counts.offers ? html`<span class="harmony-chip">${S.offersChip(counts.offers)}</span>` : nothing}
         ${counts.skipped ? html`<span class="harmony-chip">${S.skippedChip(counts.skipped)}</span>` : nothing}
       </div>
+      ${!devices.length ? html`<p class="harmony-text">${S.empty}</p>`
+        : html`<p class="harmony-text">${counts.ready ? S.reviewHelp : counts.needs ? S.setupFirst : S.noneSupported}</p>`}
       ${result.account.needs.map((need) => this._renderNeed(need))}
-      ${result.account.offers.map((offer) => this._renderOffer(offer))}
+      ${result.account.offers.filter(o => !devices.some(d => d.offer?.id === o.id)).map((offer) => this._renderOffer(offer))}
       <div class="harmony-card">
-        ${result.account.devices.map((device) => this._renderDevice(device))}
+        ${result.account.devices.map((device) => this._renderDevice(device, result))}
       </div>
+      <p class="harmony-note">${S.reportPrivacy}</p>
       <div class="restore-action-row">
-        <button class="primary-btn" ?disabled=${deviceCount === 0 || c.converting} @click=${this._continue}>${S.continueToRestore}</button>
+        <button class="primary-btn" ?disabled=${!c.canContinue} @click=${this._continue}>${S.continueToRestore}</button>
         <button class="secondary-btn" @click=${() => void c.copyReport()}>${S.copyReport}</button>
         <button class="secondary-btn" @click=${this._pick}>${S.chooseAnother}</button>
         <button class="secondary-btn" @click=${this._cancel}>${S.cancel}</button>
       </div>
+      ${c.hasPending ? html`<div role="status" class="harmony-note">${S.pending}</div>` : nothing}
+      ${c.canRetry ? html`<button class="secondary-btn" type="button" ?disabled=${c.locked}
+        @click=${() => void c.retry()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : nothing}
+      ${c.copyFailed ? html`<div role="alert" class="harmony-note">${S.copyFailed}</div>
+        <textarea readonly aria-label=${S.copyReport} .value=${c.reportText} @focus=${(e: Event) => (e.target as HTMLTextAreaElement).select()}></textarea>` : nothing}
       ${c.copied ? html`<div class="harmony-note">${S.reportCopied}</div>` : nothing}
     `;
   }
@@ -164,24 +172,26 @@ export class SofabatonHarmonyImport extends LitElement {
     const candidates = c.candidates[id] ?? [];
     return html`
       <div class="harmony-row">
-        <button class="secondary-btn" ?disabled=${busy} @click=${() => void c.find(id)}>${busy ? S.finding : S.findOnNetwork}</button>
+        <button class="secondary-btn" ?disabled=${c.locked} @click=${() => void c.find(id)}>${busy ? S.finding : S.findOnNetwork}</button>
       </div>
       ${candidates.length ? html`
         <div class="harmony-row">
           <span class="harmony-note">${S.candidates}</span>
           ${candidates.map((candidate) => html`
-            <button class="backup-link-btn" title=${candidate.server} @click=${() => c.setDraft(id, { ip: candidate.ip })}>${candidate.ip}</button>
+            <button class="backup-link-btn" ?disabled=${c.locked} title=${candidate.server} @click=${() => c.setDraft(id, { ip: candidate.ip })}>${candidate.ip}</button>
           `)}
         </div>
       ` : nothing}
       <div class="harmony-row">
-        <input type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
+        <input ?disabled=${c.locked} type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
           @input=${(event: Event) => c.setDraft(id, { ip: (event.target as HTMLInputElement).value })} />
         ${withPort ? html`
-          <input class="port" type="text" aria-label=${S.portLabel} placeholder=${S.portLabel} .value=${draft.port}
+          <input ?disabled=${c.locked} class="port" type="text" aria-label=${S.portLabel} placeholder=${S.portLabel} .value=${draft.port}
             @input=${(event: Event) => c.setDraft(id, { port: (event.target as HTMLInputElement).value })} />
         ` : nothing}
-        <button class="secondary-btn" ?disabled=${busy} @click=${() => void c.use(id)}>${S.useAddress}</button>
+        <button class="secondary-btn" ?disabled=${c.locked} @click=${() => void c.use(id)}>${S.useAddress}</button>
+        ${c.isPending(id) ? html`<button type="button" class="secondary-btn" ?disabled=${c.locked}
+          @click=${() => c.discard(id)}>${S.discard}</button>` : nothing}
       </div>
     `;
   }
@@ -197,10 +207,13 @@ export class SofabatonHarmonyImport extends LitElement {
         <div class="harmony-card">
           <div class="harmony-card-title">${need.device}</div>
           <p class="harmony-text">${S.hueSteps}</p>
+          <p class="harmony-text">${S.huePrivacy}</p>
           <div class="harmony-row">
-            <input type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
+            <input ?disabled=${c.locked} type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${draft.ip}
               @input=${(event: Event) => c.setDraft(need.id, { ip: (event.target as HTMLInputElement).value })} />
-            <button class="primary-btn" ?disabled=${busy} @click=${() => void c.pair(need)}>${busy ? S.pairing : S.pair}</button>
+            <button class="primary-btn" ?disabled=${c.locked} @click=${() => void c.pair(need)}>${busy ? S.pairing : S.pair}</button>
+            ${c.isPending(need.id) ? html`<button type="button" class="secondary-btn" ?disabled=${c.locked}
+              @click=${() => c.discard(need.id)}>${S.discard}</button>` : nothing}
           </div>
           ${note ? html`<div class="harmony-note">${note}</div>` : nothing}
         </div>
@@ -216,50 +229,59 @@ export class SofabatonHarmonyImport extends LitElement {
     `;
   }
 
-  private _renderOffer(offer: HarmonyOffer) {
+  private _renderOffer(offer: HarmonyOffer, inline = false) {
     const S = TOOLS_CARD_STRINGS.harmony;
     const c = this.controller;
     const draft = c.drafts[offer.id] ?? emptyDraft();
     const note = c.notes[offer.id];
     return html`
       <div class="harmony-card">
-        <div class="harmony-card-title">${offer.device}</div>
+        ${inline ? nothing : html`<div class="harmony-card-title">${offer.device}</div>`}
         <p class="harmony-text">${S.offerCovered(offer.matched, offer.total)}</p>
-        <label class="harmony-row">
-          <input type="checkbox" .checked=${draft.enabled}
-            @change=${(event: Event) => void c.toggleOffer(offer, (event.target as HTMLInputElement).checked)} />
-          <span>${S.offerToggle}</span>
-        </label>
-        ${draft.enabled ? this._renderAddress(offer.id, true) : nothing}
+        <p class="harmony-note">${offer.family === "yamaha_musiccast" ? S.yamaha : S.denon}</p>
+        ${offer.has_ir === false
+          ? c.usesHttp(offer.id) ? nothing : html`<p class="harmony-text">${S.httpRequired}</p>`
+          : html`
+          <label class="harmony-row">
+            <input ?disabled=${c.locked} type="checkbox" .checked=${draft.enabled}
+              @change=${(event: Event) => void c.toggleOffer(offer, (event.target as HTMLInputElement).checked)} />
+            <span>${S.offerToggle}</span>
+          </label>`}
+        ${offer.has_ir === false || draft.enabled ? this._renderAddress(offer.id, true) : c.isPending(offer.id)
+          ? html`<button type="button" class="secondary-btn" ?disabled=${c.locked}
+              @click=${() => c.discard(offer.id)}>${S.discard}</button>` : nothing}
         ${note ? html`<div class="harmony-note">${note}</div>` : nothing}
       </div>
     `;
   }
 
-  private _renderDevice(device: HarmonyDeviceReport) {
+  private _renderDevice(device: HarmonyDeviceReport, result: HarmonyConvertResponse) {
     const S = TOOLS_CARD_STRINGS.harmony;
     const status = device.outcome === "imported" ? S.statusReady : device.outcome === "needs" ? S.statusNeeds : S.statusSkipped;
     const counts = commandCounts(device);
     const groups = notImportedGroups(device.commands);
-    const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported");
-    const skippedInputs = [...new Set((device.inputs ?? []).filter((input) => input.outcome !== "imported").map((input) => reasonText(input.outcome)))];
-    const keys = Object.keys(device.keys ?? {});
-    const detail = device.outcome === "imported" && (groups.length || device.power || inputs.length || skippedInputs.length || keys.length);
+    const { keys, inputs, skipped, powerText, method } = deviceDetails(device, result);
+    const included = device.outcome === "imported";
+    const detail = included && (groups.length || powerText || inputs.length || skipped.length || keys.length);
     return html`
       <div class="harmony-device">
         <div class="harmony-device-head">
           <span>${device.name || device.harmony_name}</span>
-          <span class="harmony-status">${device.outcome === "imported" ? S.commandsCount(counts.imported, counts.total) : status}</span>
+          <span class="harmony-status">${status}</span>
         </div>
+        ${included ? html`<span class="harmony-note">${S.commandsCount(counts.imported, counts.total)}</span>
+          ${!counts.imported ? html`<strong class="harmony-note error">${S.noCommands}</strong>` : nothing}
+          ${method ? html`<span class="harmony-note">${method}</span>` : nothing}` : nothing}
+        ${device.offer ? this._renderOffer(device.offer, true) : nothing}
         ${device.outcome === "skipped" ? html`<div class="harmony-note">${reasonText(device.reason)}</div>` : nothing}
         ${detail ? html`
           <details>
             <summary>${S.details}</summary>
             <ul>
-              ${groups.map((group) => html`<li>${S.notImported} ${group.reason}: ${joinList(group.names)}</li>`)}
-              ${device.power ? html`<li>${S.power} ${device.power.imported ? S.powerImported : S.powerNotImported}</li>` : nothing}
-              ${inputs.length ? html`<li>${S.inputs} ${joinList(inputs.map((input) => input.name || input.harmony_name))}</li>` : nothing}
-              ${skippedInputs.map((reason) => html`<li>${S.inputs} ${reason}</li>`)}
+              ${groups.map((group) => html`<li>${S.notImported} ${joinList(group.names)}<br />${group.reason}</li>`)}
+              ${powerText ? html`<li>${S.power} ${powerText}</li>` : nothing}
+              ${inputs.length ? html`<li>${S.inputs} ${joinList(inputs)}</li>` : nothing}
+              ${skipped.map((line) => html`<li>${line}</li>`)}
               ${keys.length ? html`<li>${S.buttons} ${joinList(keys)}</li>` : nothing}
             </ul>
           </details>

@@ -1,11 +1,8 @@
-"""A shareable report of a Harmony backup, and the ``sofabaton harmony`` CLI.
+"""A diagnostic report of a Harmony backup and the ``sofabaton harmony`` CLI.
 
-The report says what an import would find, so a user can paste it into an issue
-without sharing the backup. It holds structure only: counts, outcomes and skip
-reasons, transports, protocol names, and each device's manufacturer, model and
-type (catalogue data). It never holds what the user typed or what identifies
-their home: device, input, command, light or scene names, codes, USNs, IP or
-Bluetooth addresses.
+Review the report before sharing. It includes counts, outcomes, skip reasons,
+transports, protocol names and each device's manufacturer, model and type.
+It omits user-assigned names, command codes, USNs and network addresses.
 
 Provisional API: not exported from the package root yet.
 """
@@ -14,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import json
 import pathlib
 import sys
@@ -57,7 +55,7 @@ def _device_report(index: int, device: HarmonyDevice) -> dict[str, Any]:
 
 
 def build_report(backup: HarmonyBackup) -> dict[str, Any]:
-    """The shareable report as JSON types."""
+    """The diagnostic report as JSON types."""
 
     commands = [c for d in backup.devices for c in d.commands]
     report: dict[str, Any] = {
@@ -85,7 +83,7 @@ def build_report(backup: HarmonyBackup) -> dict[str, Any]:
 
 
 def format_report(report: dict[str, Any]) -> str:
-    """The report as text, for pasting."""
+    """The diagnostic report as text."""
 
     def counts(mapping: dict[str, int]) -> str:
         return ", ".join(f"{k} {v}" for k, v in mapping.items()) or "none"
@@ -121,7 +119,7 @@ def format_report(report: dict[str, Any]) -> str:
         if device.get("input_cycle"):
             detail.append("inputs cycle with one key")
         if device.get("identified_by_usn"):
-            detail.append("found on the network by its USN")
+            detail.append("network identifier (USN) present in backup")
         if "problems" in device:
             detail.append(f"problems {counts(device['problems'])}")
         lines.append(head)
@@ -133,14 +131,15 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     """``sofabaton harmony inspect FILE [--json] [--model]`` and
     ``sofabaton harmony convert FILE --hub MODEL [--out BUNDLE] [--json]``."""
 
-    parser = argparse.ArgumentParser(prog="sofabaton harmony", description="Read a Logitech Harmony Hub backup")
+    parser = argparse.ArgumentParser(prog="sofabaton harmony", description="Inspect or convert a Logitech Harmony Hub backup")
     sub = parser.add_subparsers(dest="action", required=True)
     inspect = sub.add_parser(
         "inspect",
         help="report what an import would find",
         description="Report what an import would find in a Harmony backup (a Melodious owner bundle, a "
-                    "harmony-ng stock tar, or DeviceList.json). The report holds no names, codes or "
-                    "addresses, so it can be shared; --model prints everything, for your eyes only.",
+                    "harmony-ng stock tar, or DeviceList.json). The report includes makes, models, device types and protocol names. "
+                    "It omits user-assigned names, command codes and network addresses. Review before sharing. "
+                    "Keep --model output private.",
     )
     inspect.add_argument("file", type=pathlib.Path)
     mode = inspect.add_mutually_exclusive_group()
@@ -150,19 +149,23 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
         "convert",
         help="build a restorable devices-only backup",
         description="Convert a Harmony backup's devices into a Sofabaton hub_bundle for a hub model, to "
-                    "restore next to what the hub holds. Touches no hub. The account it prints names your "
-                    "devices and commands: it is for you, not for sharing.",
+                    "merge with existing devices and activities. Conversion leaves the Sofabaton hub unchanged. "
+                    "The conversion summary names your devices and commands. "
+                    "Keep it and the converted backup private. Discovery and pairing use your local network.",
     )
     convert.add_argument("file", type=pathlib.Path)
     convert.add_argument("--hub", required=True, type=str.upper, choices=("X1", "X1S", "X2"), help="the target hub model")
-    convert.add_argument("--out", type=pathlib.Path, help="write the hub_bundle JSON here")
-    convert.add_argument("--json", action="store_true", help="print the account as JSON")
+    convert.add_argument("--out", type=pathlib.Path, help="write the backup here. Hue commands contain the new pairing key")
+    convert.add_argument("--json", action="store_true", help="print the conversion summary as JSON")
     convert.add_argument("--answers", type=pathlib.Path,
-                         help="a JSON object of answers by need id: {\"ip:...\": {\"ip\": ...}, \"hue:...\": {\"app_key\": ...}}")
+                         help='JSON by setup ID, e.g. {"ip:...":{"ip":"192.0.2.5"}, '
+                              '"http:...":{"ip":"192.0.2.7","port":8080}, '
+                              '"hue:...":{"ip":"192.0.2.8","app_key":"..."}}. '
+                              'Omit app_key to pair with --pair-hue. Keep this file private.')
     convert.add_argument("--discover", action="store_true",
-                         help="find Rokus and Sonos speakers on this network (SSDP) by the unit the backup names")
+                         help="search for Roku and Sonos devices and list receiver candidates on the local network (SSDP)")
     convert.add_argument("--pair-hue", action="store_true",
-                         help="pair with each Hue bridge (asks you to press its link button)")
+                         help="create a new key on each unpaired Hue bridge after you press its link button")
     args = parser.parse_args(argv)
 
     try:
@@ -184,16 +187,22 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
             except (OSError, ValueError) as err:
                 print(f"error: cannot read answers from {args.answers}: {err}", file=sys.stderr)
                 return 2
-            if not isinstance(loaded, dict):
-                print("error: the answers file must hold a JSON object", file=sys.stderr)
+            if not isinstance(loaded, dict) or not all(isinstance(v, dict) for v in loaded.values()):
+                print("error: the answers file must contain a JSON object of setup IDs and their settings", file=sys.stderr)
                 return 2
             answers.update(loaded)
-        result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
-        if (args.discover or args.pair_hue) and result.needs:
-            _answer_needs(result.needs, answers, discover=args.discover, pair_hue=args.pair_hue)
-            result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
-        if args.discover and result.offers:
-            _list_offer_candidates(result.offers)
+        try:
+            # Keep JSON stdout parseable even when discovery prints progress or pairing prompts.
+            with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
+                result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
+                if (args.discover or args.pair_hue) and result.needs:
+                    _answer_needs(result.needs, answers, discover=args.discover, pair_hue=args.pair_hue)
+                    result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
+                if args.discover and result.offers:
+                    _list_offer_candidates(result.offers)
+        except ValueError as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 2
         if args.out:
             try:
                 args.out.write_text(json.dumps(result.bundle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -224,7 +233,7 @@ def _answer_needs(needs: Any, answers: dict[str, Any], *, discover: bool, pair_h
 
     found: dict[str, list[Any]] = {}
     for need in needs:
-        if need.id in answers:
+        if need.id in answers and need.kind != "hue_key":
             continue
         if need.kind == "device_ip" and discover and need.ssdp_target:
             if need.ssdp_target not in found:
@@ -238,16 +247,20 @@ def _answer_needs(needs: Any, answers: dict[str, Any], *, discover: bool, pair_h
                 print(f"did not find {need.device} (other devices of its kind: {others}); "
                       f"give its address with --answers [{need.id}]")
         elif need.kind == "hue_key" and pair_hue:
-            if not need.ip:
-                print(f"{need.device}: the backup has no usable bridge address; give it with --answers [{need.id}]")
+            supplied = answers.get(need.id, {})
+            address = supplied.get("ip") or need.ip
+            if not address or supplied.get("app_key"):
+                print(f"{need.device}: supply a valid bridge IP and key or use --pair-hue with the IP in --answers [{need.id}]")
                 continue
             for _attempt in range(2):
-                reply = input(f"Press the link button on the Hue bridge at {need.ip}, then press Enter (s to skip): ")
+                print(f"Press the link button on the Hue bridge at {address}, then press Enter (s to skip): ",
+                      end="", flush=True)
+                reply = input("")
                 if reply.strip().lower() == "s":
                     break
                 try:
-                    answers[need.id] = {"app_key": pair(need.ip)}
-                    print(f"paired with the Hue bridge at {need.ip}")
+                    answers[need.id] = {"ip": address, "app_key": pair(address)}
+                    print(f"paired with the Hue bridge at {address}")
                     break
                 except HuePairingError as err:
                     print(f"pairing failed: {err}")

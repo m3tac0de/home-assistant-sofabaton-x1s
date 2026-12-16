@@ -13,6 +13,7 @@ import {
   type BackendOperation,
   type ProgressLike,
 } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/backend-state-localization";
+import { TOOLS_CARD_STRINGS } from "../../custom_components/sofabaton_x1s/www/src/strings";
 import type { HubView, JobView } from "./panel-api";
 import { TERMINAL_JOB_STATES, humanizeSlug, problemSummary, jobFailureReason } from "./panel-api";
 import type { Draft, HubNotice, HubRuntime, PanelSnapshot } from "./panel-store";
@@ -313,6 +314,10 @@ export function noticeForJob(job: JobView, at: number): HubNotice | null {
     return { tone: "error", label: jobFailureReason(job.error), detail: problemSummary(job.error) || null, jobId: job.job_id, sticky: false, at };
   }
   if (job.status === "cancelled") return { tone: "neutral", label: "Operation cancelled.", detail: null, jobId: job.job_id, sticky: false, at };
+  const missing = (job.result as { missing_commands?: unknown } | null)?.missing_commands;
+  if (job.kind === "backup" && Array.isArray(missing) && missing.length) {
+    return { tone: "error", label: TOOLS_CARD_STRINGS.backup.incompleteTitle, detail: null, jobId: job.job_id, sticky: false, at };
+  }
   if (jobDeliveryFailed(job)) {
     const delivery = (job.result as { delivery?: { status?: string } } | null)?.delivery;
     if (delivery?.status === "not_sent") {

@@ -3132,24 +3132,42 @@ test.describe("control panel, backup", () => {
     };
     await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: 2 }));
     await page.route(`${HUB}/harmony/convert`, (route) => {
-      converts.push(route.request().postDataJSON());
-      return json(route, 200, converted);
+      const request = route.request().postDataJSON();
+      converts.push(request);
+      const ip = request.answers[converted.account.needs[0].id]?.ip;
+      if (!ip) return json(route, 200, converted);
+      // The setup card disappears as soon as the server resolves the address.
+      const resolved = structuredClone(converted);
+      const account = resolved.account;
+      account.needs = [];
+      account.devices[1] = { ...account.devices[1], outcome: "imported", ip, source_device_id: 2,
+        commands: [{ harmony_name: "Home", outcome: "imported", command_id: 1 }] };
+      account.summary = { ...account.summary, devices_imported: 2, devices_needing_answers: 0, commands_imported: 2 };
+      resolved.bundle.devices.push({ ...resolved.bundle.devices[0],
+        device: { device_id: 2, name: "Roku Express", device_class: "wifi_roku", ip_address: ip },
+        commands: [{ command_id: 1, name: "Home" }] });
+      return json(route, 200, resolved);
     });
     await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61", candidates: [{ ip: "192.168.1.61", server: "Roku" }] }));
     await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
     const view = page.locator("sb-panel-backup");
     await view.locator("#harmony-import-btn").click();
     const panel = view.locator("#harmony-import");
-    await expect(panel).toContainText("Import from a Logitech Harmony Hub");
+    await expect(panel).toContainText("Import a Logitech Harmony Hub backup");
     await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
     await expect(panel).toContainText("Converted for your X1S hub.");
     await expect(panel).toContainText("Roku Express");
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (1)", "Setup required (1)"]);
     expect(converts.at(-1)).toEqual({ session_id: "s1", answers: {} });
     await panel.locator("button", { hasText: "Find on network" }).click();
-    await expect(panel).toContainText("Found at 192.168.1.61.");
+    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (2)"]);
+    await expect(panel.locator(".harmony-device").filter({ hasText: "Roku Express" })).toContainText("IP address: 192.168.1.61");
+    await expect(panel.getByText("Find on network")).toHaveCount(0);
     expect(converts.at(-1)).toEqual({ session_id: "s1", answers: { "ip:uuid:roku:ecp:mock": { ip: "192.168.1.61" } } });
     await panel.locator("button", { hasText: "Continue to restore" }).click();
-    await expect(view.locator("#restore-from-harmony")).toBeVisible();
+    await expect(view.locator("#restore-from-harmony")).toContainText("creates a duplicate");
+    await expect(view.locator("#restore-list")).toContainText("Roku Express");
     await expect(view.locator("#restore-erase-row")).toHaveCount(0);
     await expect(view.locator("#restore-list")).toContainText("Living Room TV");
   });
@@ -3225,9 +3243,10 @@ test.describe("control panel, backup", () => {
     await expect(view.locator("#backup-missing")).toHaveCount(0);
     // A backup the hub left commands out of names them, by device.
     push({ result: result({ missing_commands: [{ device_id: 1, device_name: "TV", command_id: 2, name: "Mute" }, { device_id: 1, device_name: "TV", command_id: 5, name: null }] }) });
-    await expect(view.locator("#backup-missing")).toContainText("2 commands could not be read from the hub");
+    await expect(view.locator(".backup-complete-title")).toHaveText("Backup incomplete");
+    await expect(view.locator("#backup-missing")).toContainText("The hub didn’t return the data needed to restore these 2 commands.");
     await expect(view.locator("#backup-missing li")).toHaveText(["TV: Mute, Command 5"]);
-    await expect(view.locator("#backup-missing")).toContainText("Start the backup again to try once more.");
+    await expect(view.locator("#backup-missing")).toContainText("Create a new backup before erasing any devices.");
     await page.screenshot({ path: shot(testInfo, "backup-make-missing") });
     push({ result: result() });
     await expect(view.locator("#backup-missing")).toHaveCount(0);

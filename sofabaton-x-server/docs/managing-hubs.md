@@ -107,6 +107,13 @@ another backup starts on the same hub, it is discarded, or the server
 restarts. **The server does not keep a backup archive.** Its persistent
 cache and saved server settings are not a restorable hub backup.
 
+If you see **Backup incomplete**, check the list of commands by device.
+The backup can contain their names and IDs even though the hub did not
+return the data needed to restore them. Restore skips affected IR commands.
+Missing data for RF or Wifi devices can prevent the whole selection from
+being restored. Choose **Complete**, then **Start backup** to try again.
+Get a complete backup before erasing any devices.
+
 ### Edit a backup file
 
 Open **Backup → Edit** and choose a backup file. Edit its devices,
@@ -129,16 +136,38 @@ succeeded before rebuilding failed. Inspect the outcome before retrying.
 
 ### Import from Harmony (Beta)
 
-**Backup → Restore → Import from Harmony** converts the devices in a
-Logitech Harmony Hub backup for the selected hub and hands them to the
-restore list, where they are added next to what the hub holds. Roku and
-Sonos devices are found on the network, a Hue bridge is paired with its
-link button, and Denon, Marantz and Yamaha receivers can switch to network
-control. On a server with access set up, pairing with a Hue bridge needs
-the panel's sign-in or a token; reading and converting the file do not.
-The backup file is read and discarded; its passwords and keys are never
-read. See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
-for the files it reads, what comes over and what to check afterwards.
+Open **Backup → Restore → Import from Harmony** and choose a Logitech
+Harmony Hub backup. The Sofabaton server discards the uploaded copy, ignores
+Wifi passwords and account keys and keeps the extracted device data in a
+temporary session for up to 15 minutes.
+
+Review the command counts and button assignments for the selected hub model.
+The importer assigns recognized commands to Sofabaton buttons and skips
+custom Harmony layouts and activities.
+
+- For Roku and Sonos, choose **Find on network**. If there is no automatic
+  match, select or enter an IP address and choose **Use this address**.
+- For Hue, check or enter the bridge IP, press its link button and choose
+  **Pair** within 30 seconds. With access control enabled, pairing requires
+  sign-in or a token with write access. Upload and conversion need no token.
+  **Keep the converted backup private.** Its Hue commands contain the new key.
+- On X1S and X2, compatible Denon, Marantz and Yamaha MusicCast receivers
+  with at least three matching commands can use HTTP. Select **Use HTTP
+  instead of IR** where available. Receivers without importable IR
+  commands, such as network-only models, require HTTP.
+  Select or enter an address, check the port and choose **Use this address**.
+  Check the resulting command count because HTTP omits unmatched commands.
+
+Choose **Continue to restore** to select from the included devices. A Harmony
+restore keeps existing devices and activities. Deselect previously imported
+devices to avoid duplicates before choosing **Start restore**. Recreate
+activities under **Hub → Activities → Add activity**.
+
+See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
+for file formats, receiver ports and troubleshooting. If you need help,
+review **Copy diagnostic report** output before sharing. It includes makes,
+models, types and protocol names and omits user-assigned names, command
+codes and network addresses.
 
 ## Wifi Commands
 

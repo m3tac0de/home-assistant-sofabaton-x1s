@@ -1,14 +1,14 @@
 """Harmony import sessions (plan H5): what a host keeps between the upload and the restore.
 
 A host (the HA integration, the server) reads the uploaded backup into a session
-and drops the bytes: the session holds only the parsed model, which never holds
-a secret. The UI then works on the session by id:
+and discards the uploaded file. The importer ignores Wifi passwords and
+account keys in the backup. The UI then works on the session by id:
 
-* :meth:`HarmonySessions.convert`: the devices-only bundle, the account and the
-  anonymous report for a hub model;
+* :meth:`HarmonySessions.convert`: the devices-only bundle, the conversion summary
+  and the diagnostic report for a hub model;
 * :meth:`HarmonySessions.discover`: one SSDP search for a need or an offer;
-* :meth:`HarmonySessions.pair_hue`: pair with a Hue bridge; the key stays in the
-  session and only reaches the bundle's Hue command paths.
+* :meth:`HarmonySessions.pair_hue`: pair with a Hue bridge; conversion embeds the
+  new key from the session in the bundle's Hue command paths.
 
 Sessions expire after :data:`SESSION_TTL_S` and at most :data:`MAX_SESSIONS` are
 kept. :meth:`read`, :meth:`convert`, :meth:`discover` and :meth:`pair_hue` block
@@ -37,8 +37,9 @@ SSDP_TIMEOUT_S = 3.0
 
 
 class HarmonySessionError(ValueError):
-    """``code``: ``expired``, ``not_found``, ``no_address``, or a pairing failure
-    (``link_button``, ``unreachable``, ``refused``)."""
+    """``code``: ``expired``, ``not_found``, ``no_address``, ``invalid`` (an
+    answer the import cannot use, such as a receiver port out of range), or a
+    pairing failure (``link_button``, ``unreachable``, ``refused``)."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -107,8 +108,11 @@ class HarmonySessions:
         merged = {str(k): v for k, v in (answers or {}).items() if isinstance(v, dict)}
         for need_id, key in session.hue_keys.items():
             merged[need_id] = {**(merged.get(need_id) or {}), **key}
-        result = build_harmony_import(session.backup, hub_version=hub_version, rendered=session.rendered,
-                                      answers=merged)
+        try:
+            result = build_harmony_import(session.backup, hub_version=hub_version, rendered=session.rendered,
+                                          answers=merged)
+        except ValueError as err:
+            raise HarmonySessionError("invalid", str(err)) from err
         session.last = result
         return {
             "filename": session.filename,
@@ -124,6 +128,9 @@ class HarmonySessions:
             for target in (*session.last.needs, *session.last.offers):
                 if target.id == target_id:
                     return target
+            for device in session.last.devices:
+                if device.offer and device.offer.id == target_id:
+                    return device.offer
         return None
 
     def discover(self, session_id: Any, target_id: str) -> dict[str, Any]:

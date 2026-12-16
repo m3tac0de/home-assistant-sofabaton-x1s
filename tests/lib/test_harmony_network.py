@@ -295,3 +295,21 @@ def test_cli_discover_and_pair(monkeypatch, tmp_path, capsys):
     devices = {d["device"]["device_class"]: d for d in json.loads(out.read_text(encoding="utf-8"))["devices"]}
     assert devices["wifi_roku"]["device"]["ip_address"] == "192.0.2.61"
     assert "wifi_hue" in devices and "wifi_sonos" not in devices
+
+
+def test_cli_json_with_discovery_and_a_supplied_bridge_address(monkeypatch, tmp_path, capsys):
+    assert harmony_main(["inspect", str(SOURCE)]) == 0
+    assert "network identifier (USN) present in backup" in capsys.readouterr().out
+    needs = build_harmony_import(read_harmony_backup(SOURCE.read_bytes()), hub_version="X1S").needs
+    hue = next(n for n in needs if n.kind == "hue_key")
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({hue.id: {"ip": "192.0.2.90"}}), encoding="utf-8")
+    monkeypatch.setattr(harmony_network, "ssdp_search", lambda target, timeout: [])
+    monkeypatch.setattr(harmony_network, "pair_hue", lambda ip: KEY if ip == "192.0.2.90" else pytest.fail(ip))
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+    assert harmony_main(["convert", str(SOURCE), "--hub", "X1S", "--json", "--answers", str(answers),
+                         "--discover", "--pair-hue"]) == 0
+    captured = capsys.readouterr()
+    assert "paired with the Hue bridge at 192.0.2.90" in captured.err
+    assert KEY not in captured.out + captured.err
+    assert hue.id not in {n["id"] for n in json.loads(captured.out)["needs"]}

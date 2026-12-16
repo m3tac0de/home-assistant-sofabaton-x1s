@@ -2,8 +2,8 @@
 
 :func:`build_harmony_import` takes a read :class:`~.harmony_backup.HarmonyBackup`
 and the target hub's model and returns a :class:`HarmonyImport`: a ``hub_bundle``
-whose devices are ordinary ``device_backup`` payloads, restorable additively next
-to what the hub holds, and a report of what each device and command became.
+whose devices are ordinary ``device_backup`` payloads for a merge restore, and a
+conversion summary for each device and command.
 
 Per IR device:
 
@@ -44,7 +44,7 @@ from __future__ import annotations
 import ipaddress
 import math
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Optional
 
 from .bundle_validation import validate_new_entity_name
@@ -212,6 +212,10 @@ class DeviceReport:
     inputs: tuple[InputReport, ...] = ()
     keys: Mapping[str, str] = field(default_factory=dict)
     notes: tuple[str, ...] = ()
+    # Keep a receiver's setup attached to its row even after applying HTTP.
+    offer: Optional[Offer] = None
+    ip: Optional[str] = None
+    port: Optional[int] = None
 
     @property
     def imported_commands(self) -> int:
@@ -231,6 +235,12 @@ class DeviceReport:
             out["inputs"] = [i.to_dict() for i in self.inputs]
         if self.keys:
             out["keys"] = dict(self.keys)
+        if self.offer:
+            out["offer"] = self.offer.to_dict()
+        if self.ip:
+            out["ip"] = self.ip
+        if self.port:
+            out["port"] = self.port
         if self.notes:
             out["notes"] = list(self.notes)
         return out
@@ -265,10 +275,11 @@ class Need:
 @dataclass(frozen=True)
 class Offer:
     """Network control a template offers for a device Harmony drove by IR (or by
-    IP). The device imports as before until an answer by ``id`` gives its address
-    (``{"ip": ..., "port": ...}``, the port optional); then it becomes a Wifi device
-    with the template's commands instead. ``ssdp_target`` lists candidates on the
-    network; the backup names no unit for an IR device, so the user picks."""
+    IP). A receiver with importable IR commands defaults to IR. A receiver
+    without them (a network-only model, or one whose IR codes the importer
+    cannot send) needs an address before import. An answer by ``id`` (``{"ip": ..., "port": ...}``,
+    port optional) selects HTTP. The user chooses an address from the
+    candidates found with ``ssdp_target`` or supplies it manually."""
 
     id: str
     device: str
@@ -279,6 +290,7 @@ class Offer:
     total: int
     ssdp_target: str
     note: str = ""
+    has_ir: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items() if v not in (None, "")}
@@ -669,7 +681,7 @@ class _Device:
         report = DeviceReport(
             harmony_name=self.device.name, outcome="imported", reason=self.device_class, name=self.name,
             source_device_id=self.source_id, commands=tuple(command_reports), power=power_report,
-            inputs=tuple(input_reports), keys=key_report, notes=tuple(self.notes),
+            inputs=tuple(input_reports), keys=key_report, notes=tuple(self.notes), ip=self.ip, port=self.port,
         )
         return payload, report
 
@@ -684,6 +696,28 @@ def _ipv4(value: Any) -> Optional[str]:
         return str(ipaddress.IPv4Address(str(value or "").strip()))
     except ValueError:
         return None
+
+
+def _receiver_address(answer: Mapping[str, Any], default_port: int) -> Optional[tuple[str, int]]:
+    """The address and port an ``http:`` answer selects, or None when it gives no
+    address (the receiver keeps IR, or keeps waiting). An address or port that is
+    given but unusable raises ValueError. A missing or null port means the
+    template's port; an empty string does not."""
+
+    raw_ip = answer.get("ip")
+    if raw_ip is None or not str(raw_ip).strip():
+        return None
+    ip = _ipv4(raw_ip)
+    if ip is None:
+        raise ValueError("Receiver address must be an IPv4 address such as 192.168.1.20")
+    port = answer.get("port")
+    if port is None:
+        return ip, default_port
+    if isinstance(port, str) and port.isascii() and port.isdigit() and len(port) <= 5:
+        port = int(port)
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("Receiver port must be an integer from 1 to 65535")
+    return ip, port
 
 
 def need_id_for(device: HarmonyDevice) -> str:
@@ -704,7 +738,9 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     address, a Hue bridge's app key (and its address when the backup's is not
     usable). Until ``answers`` (by :class:`Need` id: ``{"ip": ...}``,
     ``{"app_key": ..., "ip": ...}``) supply it, the device stays out of the bundle
-    and :attr:`HarmonyImport.needs` lists what to ask."""
+    and :attr:`HarmonyImport.needs` lists what to ask. Receiver settings
+    use :attr:`HarmonyImport.offers`. An offer with ``has_ir=False`` requires
+    an address before the receiver can be included."""
 
     model = str(hub_version or "").upper()
     if model not in _MODELS:
@@ -718,13 +754,13 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     taken: set[str] = set()
     templates_allowed = DEVICE_CLASS_WIFI_IP in supported_create_classes(model)
 
-    def place(device: HarmonyDevice, device_class: str, **kwargs: Any) -> None:
+    def place(device: HarmonyDevice, device_class: str, *, offer: Optional[Offer] = None, **kwargs: Any) -> None:
         name = fit_name(device.name, model) or fit_name(device.model, model) or f"Device {len(payloads) + 1}"
         name = _unique(name, taken, model, MAX_DEVICE_NAME_LEN)
         validate_new_entity_name(name, hub_version=model)
         payload, report = _Device(device, model, len(payloads) + 1, name, device_class, **kwargs).build()
         payloads.append(payload)
-        reports.append(report)
+        reports.append(replace(report, offer=offer))
 
     for item in rendered:
         device = item.device
@@ -732,14 +768,19 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
         if template is not None:
             offer = Offer(f"http:{device.harmony_id}", device.name, template.family, template.title, template.port,
                           sum(1 for c in device.commands if template.match(c)), len(device.commands),
-                          template.ssdp_target, template.note)
-            answer = answers.get(offer.id) or {}
-            ip = _ipv4(answer.get("ip"))
-            if ip:
-                port = int(answer.get("port") or template.port)
-                place(device, DEVICE_CLASS_WIFI_IP, ip=ip, template=template, port=port)
+                          template.ssdp_target, template.note, has_ir=device.outcome == "ir")
+            address = _receiver_address(answers.get(offer.id) or {}, template.port)
+            if address:
+                ip, port = address
+                place(device, DEVICE_CLASS_WIFI_IP, ip=ip, template=template, port=port, offer=offer)
                 continue
             offers.append(offer)
+            if not offer.has_ir:
+                reports.append(DeviceReport(device.name, "needs", DEVICE_CLASS_WIFI_IP, offer=offer,
+                                            notes=("enter the receiver's IP address for HTTP control",)))
+                continue
+            place(device, DEVICE_CLASS_IR, rendered=item, offer=offer)
+            continue
         if device.outcome == "ir":
             place(device, DEVICE_CLASS_IR, rendered=item)
             continue
@@ -753,7 +794,11 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
                 needs.append(need)
                 reports.append(DeviceReport(device.name, "needs", device_class, notes=("needs its IP address",)))
             continue
-        reports.append(DeviceReport(device.name, "skipped", device.outcome.removeprefix("skip:")))
+        reason = device.outcome.removeprefix("skip:")
+        reasons = {command.outcome for command in device.commands}
+        if reason == "no_importable_commands" and len(reasons) == 1:
+            reason = reasons.pop()
+        reports.append(DeviceReport(device.name, "skipped", reason))
 
     for bridge in backup.hue_bridges:
         known_ip = hue_bridge_host(bridge.url_base)
@@ -785,16 +830,19 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
 
 
 def format_import(result: HarmonyImport) -> str:
-    """A plain-text account of an import, for the person who made it (it names
+    """A plain-text conversion summary, for the person who made it (it names
     their devices and commands, so it is not for sharing)."""
 
     summary = result.summary()
     lines = [
-        f"Harmony import for an {result.hub_version} hub: {summary['devices_imported']} devices, "
-        f"{summary['commands_imported']} commands imported "
-        f"({summary['commands_not_imported']} commands not imported)",
+        f"Harmony import for an {result.hub_version} hub",
+        f"Included in restore ({summary['devices_imported']}) · Setup required ({summary['devices_needing_answers']}) "
+        f"· Skipped ({summary['devices_skipped']})",
+        f"Commands imported ({summary['commands_imported']}) · Commands omitted ({summary['commands_not_imported']})",
         "",
     ]
+    if not result.devices:
+        lines.append("No devices found in this backup. Choose another file.")
     for device in result.devices:
         if device.outcome == "needs":
             lines.append(f"- {device.harmony_name}: waiting ({'; '.join(device.notes)})")
@@ -803,7 +851,12 @@ def format_import(result: HarmonyImport) -> str:
             lines.append(f"- {device.harmony_name}: not imported ({device.reason})")
             continue
         renamed = f" as \"{device.name}\"" if device.name != device.harmony_name else ""
-        lines.append(f"- {device.harmony_name}{renamed}: {device.imported_commands} of {len(device.commands)} commands")
+        lines.append(f"- {device.harmony_name}{renamed}: Commands ({device.imported_commands}/{len(device.commands)})")
+        if device.offer:
+            method = f"HTTP · {device.ip}:{device.port}" if device.ip else "IR"
+            lines.append(f"    {method}")
+        if not device.imported_commands:
+            lines.append("    No commands will be restored for this device.")
         missing: dict[str, list[str]] = {}
         seen: set[str] = set()
         for command in device.commands:
@@ -822,18 +875,19 @@ def format_import(result: HarmonyImport) -> str:
             lines.append(f"    power ({power.get('style')}): {state}")
         if device.inputs:
             done = [i.name or i.harmony_name for i in device.inputs if i.outcome == "imported"]
-            skipped = sorted({i.outcome for i in device.inputs if i.outcome != "imported"})
+            skipped = [f"{i.harmony_name} ({i.outcome})" for i in device.inputs if i.outcome != "imported"]
             lines.append(f"    inputs: {', '.join(done) or 'none imported'}"
                          + (f"; not imported: {', '.join(skipped)}" if skipped else ""))
         if device.keys:
-            lines.append(f"    keys: {', '.join(f'{k} = {v}' for k, v in device.keys.items())}")
+            lines.append(f"    button assignments: {', '.join(f'{k} = {v}' for k, v in device.keys.items())}")
         for note in device.notes:
             lines.append(f"    note: {note}")
     if result.offers:
-        lines += ["", "Network control available (give the address to use it instead of IR):"]
+        lines += ["", "Network control available (supply the receiver IP address to use HTTP):"]
         for offer in result.offers:
-            note = f"; {offer.note}" if offer.note else ""
-            lines.append(f"- {offer.device}: {offer.title}, {offer.matched} of {offer.total} commands{note} [{offer.id}]")
+            note = f". {offer.note}" if offer.note else ""
+            lines.append(f"- {offer.device}: {offer.title}, HTTP command matches ({offer.matched}/{offer.total})"
+                         f"{note} [{offer.id}]")
     if result.needs:
         lines += ["", "Still needed:"]
         for need in result.needs:

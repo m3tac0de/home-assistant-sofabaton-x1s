@@ -435,6 +435,8 @@ class SofabatonBackupTab extends LitElement {
     const isSuccess = String(this._backupProgress?.status || "") === "success";
     const allDevicesSelected = devices.length > 0 && this._backupDeviceIds.length === devices.length;
     const summary = this._backupResultSummary(this._backupProgress);
+    const incomplete = !!(this._backupProgress?.backup?.missing_commands
+      ?? this._backupProgress?.backup_summary?.missing_commands)?.length;
 
     return html`
       ${renderSecondaryTabContent({
@@ -445,7 +447,7 @@ class SofabatonBackupTab extends LitElement {
               ${isRunning
                 ? TOOLS_CARD_STRINGS.backup.creatingSubtitle
                 : isSuccess
-                  ? TOOLS_CARD_STRINGS.backup.readySubtitle
+                  ? incomplete ? nothing : TOOLS_CARD_STRINGS.backup.readySubtitle
                   : TOOLS_CARD_STRINGS.backup.chooseSubtitle}
             </div>
             ${!this.persistentCacheEnabled || !this.cacheHub
@@ -463,8 +465,8 @@ class SofabatonBackupTab extends LitElement {
                     const expired = !!this._backupProgress?.backup_expired;
                     return html`
                   <div class="backup-complete-card">
-                    <div class="backup-complete-icon"><ha-icon icon="mdi:check-decagram-outline"></ha-icon></div>
-                    <div class="backup-complete-title">${TOOLS_CARD_STRINGS.backup.completedTitle}</div>
+                    <div class="backup-complete-icon"><ha-icon icon=${incomplete ? "mdi:alert-outline" : "mdi:check-decagram-outline"}></ha-icon></div>
+                    <div class="backup-complete-title">${incomplete ? TOOLS_CARD_STRINGS.backup.incompleteTitle : TOOLS_CARD_STRINGS.backup.completedTitle}</div>
                     <div class="backup-complete-sub">${summary}</div>
                     ${this._renderMissingCommands(this._backupProgress)}
                     ${expired
@@ -1096,7 +1098,7 @@ class SofabatonBackupTab extends LitElement {
                 @harmony-cancel=${() => { this._harmonyOpen = false; }}
               ></sofabaton-harmony-import>
             ` : !isRunning && !isSuccess ? html`
-              <div class="restore-action-row">
+              <div class="restore-action-row restore-choices">
                 <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
                 <button class="secondary-btn" ?disabled=${this._restoreLocked()} @click=${() => { this._harmonyOpen = true; this._restoreError = null; }}>
                   ${TOOLS_CARD_STRINGS.harmony.importButton}
@@ -1511,7 +1513,7 @@ class SofabatonBackupTab extends LitElement {
         </div>
         <ul class="backup-missing-list">
           ${missingCommandLines(missing).map(
-            ({ device, names }) => html`<li>${device ? html`<strong>${device}</strong>: ` : nothing}${names.join(", ")}</li>`,
+            ({ device, names }) => html`<li>${TOOLS_CARD_STRINGS.backup.commandLine(device, names)}</li>`,
           )}
         </ul>
         <div class="backup-missing-retry">${TOOLS_CARD_STRINGS.backup.missingCommandsRetry}</div>

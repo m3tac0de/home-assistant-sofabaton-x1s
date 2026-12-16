@@ -1433,6 +1433,7 @@ export class SofabatonRemoteCard extends LitElement {
         }, touchOffered ? {
           showing: touchShowing,
           toggle: touchToggle,
+          keyboardHint: !dpadOn && !this._touchCapable,
           onToggle: () => this._toggleTouchFace(),
           padRef: this._padRef,
           onPointerDown: this._padDown,

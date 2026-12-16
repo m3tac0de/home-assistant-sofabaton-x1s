@@ -114,7 +114,7 @@ def test_household_outcomes():
     result = build_harmony_import(_backup("household"), hub_version="X1S")
     outcomes = {d.harmony_name: (d.outcome, d.reason) for d in result.devices}
     assert outcomes["Shield"] == ("skipped", "bluetooth_only")
-    assert outcomes["Garage Door"] == ("skipped", "no_importable_commands")
+    assert outcomes["Garage Door"] == ("skipped", "drop:rf")
     assert outcomes["Roku Express"] == ("needs", "wifi_roku")
     assert outcomes["Sonos"] == ("needs", "wifi_sonos")
     assert outcomes["Philips Hue"] == ("needs", "wifi_hue")
@@ -286,6 +286,8 @@ def test_cli_convert_writes_a_bundle(tmp_path, capsys):
     assert harmony_main(["convert", str(source), "--hub", "x1", "--out", str(out)]) == 0
     bundle = json.loads(out.read_text(encoding="utf-8"))
     assert bundle["kind"] == "hub_bundle" and bundle["hub"] == {"version": "X1"} and len(bundle["devices"]) == 10
-    assert "Harmony import for an X1 hub: 10 devices" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "Harmony import for an X1 hub" in printed and "Included in restore (10)" in printed
+    assert "No commands will be restored for this device." in printed
     assert harmony_main(["convert", str(source), "--hub", "X2", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["summary"]["devices_imported"] == 10

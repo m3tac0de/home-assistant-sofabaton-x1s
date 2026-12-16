@@ -126,6 +126,8 @@ For control and management within your own dashboards, the integration also incl
 
 The **Sofabaton Virtual Remote** is a customizable dashboard remote. It can start Activities, send commands, expose favorites and macros, and generate ready-to-use automation YAML through **General Options → Key capture**. Enable **hold-to-repeat** to repeat commands while holding the Volume, Channel, or Direction Pad buttons, as on the physical remote.
 
+If you configure the Virtual Remote card to show only the touchpad in place of the direction pad, you can focus it on a desktop and use the arrow keys to move and Enter for **OK**.
+
 In the card's **Device mode** the remote controls any device configured on the hub, using that device's button bindings and complete, searchable command list, independent of Activities ([documentation](https://github.com/m3tac0de/sofabaton-virtual-remote/blob/main/docs/device_mode.md)). Device mode requires the integration's **Persistent Cache** (switch it on in the Control Panel).
 
 Add the card from the dashboard card picker or use YAML, replacing the entity with the `remote` entity created for your hub:
@@ -297,7 +299,7 @@ The official Sofabaton app is probably connected through this integration's prox
 
 Check `binary_sensor.<hub>_app_connected` and `binary_sensor.<hub>_hub_connected`, then close the app to return control to Home Assistant.
 
-After every connect, command entities also wait for the hub to report its model. If they stay unavailable while the hub is connected and the app is closed, the hub is not answering; the Home Assistant log then shows an error saying the hub did not identify its model.
+After each connection, command entities also wait for the hub to report its model. If they stay unavailable while the hub is connected and the app is closed, the hub is not answering; the Home Assistant log then shows an error saying the hub did not identify its model.
 
 </details>
 

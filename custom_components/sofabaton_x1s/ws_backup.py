@@ -140,7 +140,7 @@ async def _run_backup_export_operation(
             operation_id,
             status="success",
             phase="completed",
-            message="Backup completed.",
+            message="Backup incomplete." if result.get("missing_commands") else "Backup completed.",
             completed_steps=int(result.get("_progress_total_steps") or 0),
             total_steps=int(result.get("_progress_total_steps") or 0),
             filename=_backup_result_filename(result, hub),

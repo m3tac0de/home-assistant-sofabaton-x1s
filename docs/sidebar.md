@@ -14,7 +14,7 @@ dashboard setup needed. If you have several hubs, select one in the header.
 - Use the remote buttons for the selected Activity or Device. Unassigned
   buttons are dimmed; the available controls depend on your hub model.
 - Hold a direction, volume, or channel button to repeat it. If the button has
-  a long-press binding, holding it runs that binding instead.
+  a long-press assignment, holding it runs that assignment instead.
 - On a phone, a tablet or another device with a touchscreen, tap the swipe
   button beside the direction pad to turn it into a touchpad, for use
   without looking at the screen. Swipe anywhere on it to move one

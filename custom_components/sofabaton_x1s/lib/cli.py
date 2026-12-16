@@ -975,7 +975,7 @@ def main(argv: list[str] | None = None) -> None:
             "subcommands:\n"
             "  run       proxy a hub + interactive shell (default; see 'run -h')\n"
             "  discover  scan the LAN for Sofabaton hubs (see 'discover -h')\n"
-            "  harmony   read a Logitech Harmony backup, offline (see 'harmony -h')"
+            "  harmony   inspect or convert a Logitech Harmony backup (see 'harmony -h')"
         )
         return
     command = "run"

@@ -5,11 +5,11 @@ reads it into a :class:`~.lib.harmony_session.HarmonySessions` session (only the
 parsed model is kept; the bytes are dropped) and the WebSocket commands work on
 that session:
 
-* ``harmony/convert``: the devices-only bundle, the account, the needs and offers,
-  and the anonymous report, for the selected hub's model;
+* ``harmony/convert``: the devices-only bundle, the conversion summary and
+  the diagnostic report, for the selected hub's model;
 * ``harmony/discover``: one SSDP search for a need or an offer;
-* ``harmony/pair_hue``: pair with a Hue bridge after its link button; the key
-  stays in the session and only ever reaches the bundle's Hue command paths;
+* ``harmony/pair_hue``: pair with a Hue bridge after its link button; the response
+  omits the new key, which conversion embeds in Hue command paths;
 * ``harmony/forget``: drop the session.
 
 Nothing here talks to a Sofabaton hub; the restore goes through the normal

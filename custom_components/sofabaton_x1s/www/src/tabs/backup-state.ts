@@ -592,15 +592,22 @@ export function bundleActivityOptions(bundle: BackupBundlePayload | null): Backu
 export function missingCommandLines(
   missing: readonly BackupMissingCommand[] | null | undefined,
 ): Array<{ device: string; names: string[] }> {
-  const byDevice = new Map<string, string[]>();
+  const byDevice = new Map<number | string, { device: string; names: string[] }>();
+  const labels = new Map<string, number>();
   for (const command of missing ?? []) {
-    const device = String(command.device_name || command.device_id || "").trim();
-    const name =
-      String(command.name || "").trim() ||
-      TOOLS_CARD_STRINGS.backup.unnamedCommand(Number(command.command_id || 0));
-    byDevice.set(device, [...(byDevice.get(device) ?? []), name]);
+    const device = command.device_name?.trim() || String(command.device_id ?? "");
+    const key = command.device_id ?? device;
+    if (!byDevice.has(key)) {
+      byDevice.set(key, { device, names: [] });
+      labels.set(device, (labels.get(device) ?? 0) + 1);
+    }
+    byDevice.get(key)!.names.push(command.name?.trim()
+      || TOOLS_CARD_STRINGS.common.commandFallback(Number(command.command_id ?? 0)));
   }
-  return [...byDevice].map(([device, names]) => ({ device, names }));
+  return [...byDevice].map(([key, { device, names }]) => ({
+    device: typeof key === "number" && (labels.get(device) ?? 0) > 1 ? `${device} (#${key})` : device,
+    names,
+  }));
 }
 
 export function bundleDeviceOptions(bundle: BackupBundlePayload | null): BackupSelectionOption[] {

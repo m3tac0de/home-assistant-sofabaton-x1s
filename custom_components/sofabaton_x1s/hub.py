@@ -390,8 +390,8 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
         Connecting is the one exception to "every hub request is user
         initiated": a hub that has not named its model keeps its controls
         unavailable (``controls_available``), so nobody could ask it, and
-        the question repeats every ``HUB_IDENTIFY_RETRY_S`` until the hub
-        answers. It stops when the connection ends or the Sofabaton app
+        each failed round is followed by a ``HUB_IDENTIFY_RETRY_S`` pause
+        before the next round. It stops when the connection ends or the Sofabaton app
         takes the hub; the next connect, or the app letting go, asks again.
         One series runs per connection: a second caller waits for it.
         """
@@ -430,7 +430,7 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
                 retrying = True
                 self._log.info(
                     "[%s] the hub has not named its model; its controls stay unavailable "
-                    "and it is asked again every %gs while it stays connected",
+                    "while connected, with a %gs pause between identification rounds",
                     self.entry_id,
                     self._identify_retry_s,
                 )

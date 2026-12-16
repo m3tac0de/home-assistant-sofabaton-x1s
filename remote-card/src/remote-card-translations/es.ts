@@ -66,6 +66,7 @@ export const REMOTE_CARD_STRINGS_ES = {
     modeToggle: "Cambiar entre actividades y dispositivos",
     numberPad: "Teclado numérico",
     touchpad: "Panel táctil",
+    touchpadKeyboard: "Usa las flechas para moverte y pulsa Intro para aceptar",
     touchpadHelp: "Panel táctil: desliza para moverte, toca para OK",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",

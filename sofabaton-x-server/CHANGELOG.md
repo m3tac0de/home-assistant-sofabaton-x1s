@@ -8,32 +8,31 @@ Protocol-library changes are recorded in the
 
 ### Added
 
-- Import from a Logitech Harmony Hub (Beta), in the control panel's Backup
-  tab under Restore and over REST. Upload a Harmony backup, convert its
-  devices for the hub, give the network devices what they need (find a
-  Roku or Sonos on the network, pair with a Hue bridge, or switch a Denon,
-  Marantz or Yamaha receiver to network control), then restore them next
-  to what the hub holds.
-  - `POST /harmony/upload` reads the backup into a session that keeps only
-    the parsed devices; the file itself, which may hold Wifi passwords and
-    account keys, is dropped at once and never stored.
-  - `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover` and
-    `DELETE /harmony/sessions/{session_id}` need no token, like the other
-    control routes. `POST /harmony/pair-hue` creates a key on the Hue
-    bridge and needs write access. None of them talks to the hub; the
-    bundle is restored with `POST /hubs/{hub_id}/restore`.
-- A finished backup names, by device, the commands the hub did not hand
-  over even when asked for them one at a time; the backup holds only
-  their names. The `backup` job's result lists them as
-  `missing_commands` (`device_id`, `device_name`, `command_id`, `name`),
-  empty when nothing is missing.
+- **Import from Harmony (Beta)** under **Backup → Restore** and over REST.
+  Convert supported devices for the target hub and merge the selection
+  with existing devices and activities. Discover Roku and Sonos devices,
+  pair a Hue bridge or set up HTTP for compatible Denon, Marantz and
+  Yamaha MusicCast receivers with at least three matching commands on
+  X1S and X2. Receivers without importable IR commands, such as
+  network-only models, require an address.
+  - `POST /harmony/upload` discards the uploaded file after extracting
+    device data for a temporary session. Conversion ignores Wifi passwords
+    and account keys from the file.
+  - Upload, `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover`
+    and `DELETE /harmony/sessions/{session_id}` need no token.
+    `POST /harmony/pair-hue` requires write access and creates a key on
+    the Hue bridge. Keep the converted bundle private because its Hue
+    commands contain this key. Restore with `POST /hubs/{hub_id}/restore`.
+- Incomplete backups list commands whose restore data is missing. The
+  `backup` job result lists `device_id`, `device_name`, `command_id` and
+  `name` in `missing_commands`, empty for a complete backup. Affected
+  devices list `command_id` and `name` in their own `missing_commands`.
 
 ### Fixed
 
 - One odd command record no longer stops a whole backup (issue #339), and
-  a backup asks again, one command at a time, for the commands the hub
-  left out of a device's dump. Both come from the library (see its
-  changelog).
+  the library retries missing or incomplete commands one at a time.
+  Retries stop after two consecutive empty responses or loss of hub control.
 - The control panel's activity editor shows and saves the input at its
   position in the device's inputs list, which is how the hub reads it
   (issue #340). On an X1S or X2 whose inputs were trimmed in the app, it

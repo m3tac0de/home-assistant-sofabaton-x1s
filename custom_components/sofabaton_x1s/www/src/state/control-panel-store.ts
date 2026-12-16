@@ -1478,6 +1478,7 @@ export class ControlPanelStore {
       const outcome = terminalOutcome(previousRuntime, nextRuntime);
       const entryId = nextHub?.entry_id ?? previousHub?.entry_id ?? null;
       if (outcome === "success") {
+        const incomplete = operation === "backup_export" && nextRuntime?.last_operation?.missing_commands;
         const successLabel = operation === "backup_restore"
           ? TOOLS_CARD_STRINGS.backup.restoreCompletedSuccessfully
           : operation === "backup_export"
@@ -1485,7 +1486,9 @@ export class ControlPanelStore {
             : operation === "entity_sync"
               ? TOOLS_CARD_STRINGS.activities.syncSuccess
               : TOOLS_CARD_STRINGS.backup.wifiDeviceDeployedSuccessfully;
-        this.showRuntimeCompletion({ tone: "success", label: successLabel }, entryId);
+        this.showRuntimeCompletion(incomplete
+          ? { tone: "error", label: TOOLS_CARD_STRINGS.backup.incompleteTitle }
+          : { tone: "success", label: successLabel }, entryId);
       } else if (outcome === "failed") {
         const deployError = operation === "wifi_deploy"
           ? nextRuntime?.last_wifi_deploy_errors?.[String(previousRuntime.device_key ?? "")]

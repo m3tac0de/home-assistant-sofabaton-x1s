@@ -229,3 +229,8 @@ def test_runtime_payload_reports_how_the_last_operation_ended(monkeypatch):
     assert idle["last_wifi_deploys"] == {"livingroom": "failed"}
     # Why it failed, for the dock (the code, never the backend prose).
     assert idle["last_wifi_deploy_errors"] == {"livingroom": "activities_changed"}
+
+    export = registry.create(kind="backup_export", entry_id="entry-1", initial_state={"status": "running"})
+    registry.update(export, status="success", backup={"missing_commands": [{"command_id": 1}]})
+    idle = _run(integration._async_build_control_panel_runtime_payload(hass, hub))
+    assert idle["last_operation"] == {"operation_id": export, "status": "success", "missing_commands": True}

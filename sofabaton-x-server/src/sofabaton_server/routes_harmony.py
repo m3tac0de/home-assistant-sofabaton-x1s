@@ -5,10 +5,10 @@ that keeps only the parsed model: the bytes, which may hold Wifi passwords and
 account keys, are dropped at once and never stored or logged. Then, by session:
 
 * ``POST /hubs/{hub_id}/harmony/convert``: the devices-only ``hub_bundle`` for
-  that hub's model, the account, the needs and offers, and the anonymous report;
+  that hub's model, the conversion summary and the diagnostic report;
 * ``POST /harmony/discover``: one SSDP search for a need or an offer;
 * ``POST /harmony/pair-hue``: pair with a Hue bridge after its link button (the
-  key stays in the session and reaches only the bundle's Hue command paths);
+  response omits the key, which conversion embeds in Hue command paths);
 * ``DELETE /harmony/sessions/{session_id}``: drop the session.
 
 None of these talks to a Sofabaton hub; the bundle is restored with ``POST
@@ -59,16 +59,17 @@ class HarmonyConvertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
     answers: dict[str, dict[str, Any]] = Field(default_factory=dict, description=(
-        "By need or offer id: {\"ip\": ...} for an address, {\"ip\": ..., \"port\": ...} for a template offer"))
+        'Use setup IDs from needs and offers. Supply {"ip": ...} for an address or {"ip": ..., "port": ...} '
+        'for HTTP receiver control. The optional port must be an integer from 1 to 65535.'))
 
 
 class HarmonyConvertView(BaseModel):
     filename: str
     hub_version: str
-    bundle: dict[str, Any] = Field(description="The devices-only hub_bundle, for POST /hubs/{hub_id}/restore")
-    account: dict[str, Any] = Field(description="What became of every Harmony device, with the needs and offers")
-    paired: list[str] = Field(description="Need ids of the Hue bridges paired in this session")
-    report: dict[str, Any] = Field(description="The anonymous report: no names, codes or addresses")
+    bundle: dict[str, Any] = Field(description="Devices-only hub_bundle for POST /hubs/{hub_id}/restore. Includes paired Hue keys in command paths. Keep private.")
+    account: dict[str, Any] = Field(description="Conversion summary for each device, including required setup and optional network control")
+    paired: list[str] = Field(description="Setup IDs of Hue bridges paired in this session")
+    report: dict[str, Any] = Field(description="Diagnostic report with device makes, models, types and protocols. Omits user-assigned names, command codes and network addresses.")
 
 
 class HarmonyTargetRequest(BaseModel):
@@ -112,19 +113,21 @@ async def _call(func, *args: Any) -> Any:
     try:
         return await run_in_threadpool(func, *args)
     except HarmonySessionError as err:
-        status, type_, title = _PROBLEMS.get(err.code, (422, "invalid_request", "Not possible"))
+        status, type_, title = _PROBLEMS.get(err.code, (422, "invalid_request", "Cannot complete this import step"))
         raise ApiProblem(status, type_, title, detail=str(err)) from None
 
 
 @router.post("/harmony/upload", operation_id="uploadHarmonyBackup", response_model=HarmonyUploadView,
-             summary="Read a Logitech Harmony backup (the request body) into a session; only the parsed model is kept",
+             summary="Upload a Logitech Harmony backup for conversion",
+             description="The server discards the uploaded file and keeps extracted device data for up to 15 minutes. "
+                         "It ignores Wifi passwords and account keys in the backup.",
              responses={422: {"model": Problem}})
 async def upload_harmony_backup(request: Request, filename: str = "backup") -> HarmonyUploadView:
     data = await request.body()
     try:
         result = await run_in_threadpool(_sessions(request).read, data, filename[:200])
     except HarmonyBackupError as err:
-        raise ApiProblem(422, "invalid_request", "Not a Harmony backup", detail=str(err)) from None
+        raise ApiProblem(422, f"harmony_{err.code}", "Cannot read this Harmony backup", detail=str(err)) from None
     finally:
         del data  # the upload may hold secrets: keep only the parsed model
     return HarmonyUploadView(**result)
@@ -144,7 +147,7 @@ async def convert_harmony_backup(request: Request, hub_id: str, body: HarmonyCon
 
 
 @router.post("/harmony/discover", operation_id="discoverHarmonyDevice", response_model=HarmonyDiscoverView,
-             summary="Look for a Harmony import's network device on this network (one SSDP search)",
+             summary="Search the local network for devices matching the selected Harmony device (SSDP)",
              responses=_ERRORS)
 async def discover_harmony_device(request: Request, body: HarmonyTargetRequest) -> HarmonyDiscoverView:
     result = await _call(_sessions(request).discover, body.session_id, body.target_id)
@@ -152,7 +155,9 @@ async def discover_harmony_device(request: Request, body: HarmonyTargetRequest) 
 
 
 @router.post("/harmony/pair-hue", operation_id="pairHarmonyHue", response_model=HarmonyPairView,
-             summary="Pair with a Hue bridge after its link button; the key stays in the session",
+             summary="Pair after pressing the Hue bridge link button",
+             description="Requires write access. Pairing creates a key on the bridge. The response omits this key. "
+                         "Conversion embeds it in Hue commands. Keep the converted backup private.",
              responses=_ERRORS)
 async def pair_harmony_hue(request: Request, body: HarmonyPairRequest) -> HarmonyPairView:
     result = await _call(_sessions(request).pair_hue, body.session_id, body.need_id, body.ip)

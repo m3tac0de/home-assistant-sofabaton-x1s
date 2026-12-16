@@ -990,10 +990,10 @@ test("a finished backup names the commands it could not read, by device", () => 
 
   const text = templateText((element as any)._renderMissingCommands(progress)).replace(/<[^>]+>/g, "");
 
-  assert.ok(text.includes("3 commands could not be read from the hub, so this backup does not include them:"));
+  assert.ok(text.includes("The hub didn’t return the data needed to restore these 3 commands."));
   assert.ok(text.includes("TV: Mute, Command 9"));
   assert.ok(text.includes("Amp: Input"));
-  assert.ok(text.includes("Start the backup again to try once more."));
+  assert.ok(text.includes("Create a new backup before erasing any devices."));
 });
 
 test("a finished backup with every command shows no missing-commands note", () => {

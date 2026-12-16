@@ -9,7 +9,7 @@ the requests are each protocol's own.
 
 * **Denon / Marantz** receivers: the AVR control protocol's commands over HTTP,
   ``GET /goform/formiPhoneAppDirect.xml?<command>`` (port 80; AVR-X models from
-  2016 on answer on 8080).
+  2016 onwards may need port 8080).
 * **Yamaha** receivers with MusicCast (2016 on): the Yamaha Extended Control API,
   ``GET /YamahaExtendedControl/v1/...``.
 
@@ -102,7 +102,7 @@ DENON_MARANTZ = HttpTemplate(
     manufacturers=("Denon", "Marantz"),
     port=80,
     model_prefixes=("AVR", "AVC", "SR", "NR"),
-    note="AVR-X models from 2016 on answer on port 8080",
+    note="AVR-X models from 2016 onwards may need port 8080",
     commands=(
         _t("PowerOn", _denon("PWON")),
         _t("PowerOff", _denon("PWSTANDBY")),

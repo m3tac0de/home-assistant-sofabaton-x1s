@@ -1881,7 +1881,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "By need or offer id: {\"ip\": ...} for an address, {\"ip\": ..., \"port\": ...} for a template offer",
+            "description": "Use setup IDs from needs and offers. Supply {\"ip\": ...} for an address or {\"ip\": ..., \"port\": ...} for HTTP receiver control. The optional port must be an integer from 1 to 65535.",
             "title": "Answers",
             "type": "object"
           },
@@ -1900,13 +1900,13 @@
         "properties": {
           "account": {
             "additionalProperties": true,
-            "description": "What became of every Harmony device, with the needs and offers",
+            "description": "Conversion summary for each device, including required setup and optional network control",
             "title": "Account",
             "type": "object"
           },
           "bundle": {
             "additionalProperties": true,
-            "description": "The devices-only hub_bundle, for POST /hubs/{hub_id}/restore",
+            "description": "Devices-only hub_bundle for POST /hubs/{hub_id}/restore. Includes paired Hue keys in command paths. Keep private.",
             "title": "Bundle",
             "type": "object"
           },
@@ -1919,7 +1919,7 @@
             "type": "string"
           },
           "paired": {
-            "description": "Need ids of the Hue bridges paired in this session",
+            "description": "Setup IDs of Hue bridges paired in this session",
             "items": {
               "type": "string"
             },
@@ -1928,7 +1928,7 @@
           },
           "report": {
             "additionalProperties": true,
-            "description": "The anonymous report: no names, codes or addresses",
+            "description": "Diagnostic report with device makes, models, types and protocols. Omits user-assigned names, command codes and network addresses.",
             "title": "Report",
             "type": "object"
           }
@@ -6687,7 +6687,7 @@
           }
         },
         "security": [],
-        "summary": "Look for a Harmony import's network device on this network (one SSDP search)",
+        "summary": "Search the local network for devices matching the selected Harmony device (SSDP)",
         "tags": [
           "harmony"
         ]
@@ -6695,6 +6695,7 @@
     },
     "/api/v1/harmony/pair-hue": {
       "post": {
+        "description": "Requires write access. Pairing creates a key on the bridge. The response omits this key. Conversion embeds it in Hue commands. Keep the converted backup private.",
         "operationId": "pairHarmonyHue",
         "requestBody": {
           "content": {
@@ -6789,7 +6790,7 @@
             "sessionCookie": []
           }
         ],
-        "summary": "Pair with a Hue bridge after its link button; the key stays in the session",
+        "summary": "Pair after pressing the Hue bridge link button",
         "tags": [
           "harmony"
         ]
@@ -6833,6 +6834,7 @@
     },
     "/api/v1/harmony/upload": {
       "post": {
+        "description": "The server discards the uploaded file and keeps extracted device data for up to 15 minutes. It ignores Wifi passwords and account keys in the backup.",
         "operationId": "uploadHarmonyBackup",
         "parameters": [
           {
@@ -6869,7 +6871,7 @@
           }
         },
         "security": [],
-        "summary": "Read a Logitech Harmony backup (the request body) into a session; only the parsed model is kept",
+        "summary": "Upload a Logitech Harmony backup for conversion",
         "tags": [
           "harmony"
         ]

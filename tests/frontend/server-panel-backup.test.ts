@@ -164,3 +164,14 @@ test("an edited file downloads under the card's name", () => {
   assert.equal(editedFilename("Backup.JSON"), "Backup_edited.json");
   assert.equal(editedFilename(""), "sofabaton_backup_edited.json");
 });
+
+test("missing commands stay separate when two devices have the same name", () => {
+  assert.deepEqual(missingCommandLines([
+    { device_id: 5, device_name: "TV", command_id: 1, name: "Mute" },
+    { device_id: 8, device_name: "TV", command_id: 2, name: "On" },
+    { device_id: 5, device_name: "TV", command_id: 3, name: "Off" },
+  ]), [
+    { device: "TV (#5)", names: ["Mute", "Off"] },
+    { device: "TV (#8)", names: ["On"] },
+  ]);
+});

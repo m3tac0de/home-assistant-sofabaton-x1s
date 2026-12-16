@@ -1892,6 +1892,7 @@ var REMOTE_CARD_STRINGS_EN = {
     modeToggle: "Switch between activities and devices",
     numberPad: "Number pad",
     touchpad: "Touchpad",
+    touchpadKeyboard: "Use the arrow keys to move and Enter for OK",
     touchpadHelp: "Touchpad: swipe to move, tap for OK",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
@@ -7315,7 +7316,8 @@ function renderTouchpadFace(params, touchpad, numpadOpen) {
         aria-disabled=${dead ? "true" : A}
         role="application"
         aria-roledescription=${str().editor.touchpad}
-        aria-label=${str().sidebar.touchpadHelp}
+        aria-label=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : str().sidebar.touchpadHelp}
+        title=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : A}
         @pointerdown=${touchpad.onPointerDown}
         @pointermove=${touchpad.onPointerMove}
         @pointerup=${touchpad.onPointerUp}
@@ -8909,6 +8911,7 @@ var SofabatonRemoteCard = class extends i4 {
       }, touchOffered ? {
         showing: touchShowing,
         toggle: touchToggle,
+        keyboardHint: !dpadOn && !this._touchCapable,
         onToggle: () => this._toggleTouchFace(),
         padRef: this._padRef,
         onPointerDown: this._padDown,
@@ -10480,7 +10483,8 @@ var REMOTE_CARD_STRINGS_AR = {
     modeToggle: "\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0628\u064A\u0646 \u0627\u0644\u0623\u0646\u0634\u0637\u0629 \u0648\u0627\u0644\u0623\u062C\u0647\u0632\u0629",
     numberPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
     touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
-    touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633: \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644\u060C \u0648\u0627\u0646\u0642\u0631 \u0644\u0640 OK",
+    touchpadKeyboard: "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0641\u0627\u062A\u064A\u062D \u0627\u0644\u0623\u0633\u0647\u0645 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0645\u0641\u062A\u0627\u062D \u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
+    touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633\u060C \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0627\u0646\u0642\u0631 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
     pullHandle: "\u0641\u062A\u062D \u0627\u0644\u0645\u0641\u0636\u0644\u0627\u062A \u0648\u0648\u062D\u062F\u0627\u062A \u0627\u0644\u0645\u0627\u0643\u0631\u0648",
     pullHandleCommands: "\u0641\u062A\u062D \u0627\u0644\u0623\u0648\u0627\u0645\u0631",
     close: "\u0625\u063A\u0644\u0627\u0642",
@@ -10752,6 +10756,7 @@ var REMOTE_CARD_STRINGS_DE = {
     modeToggle: "Zwischen Aktivit\xE4ten und Ger\xE4ten wechseln",
     numberPad: "Ziffernblock",
     touchpad: "Touchpad",
+    touchpadKeyboard: "Mit den Pfeiltasten navigieren, mit der Eingabetaste best\xE4tigen",
     touchpadHelp: "Touchpad: wischen zum Bewegen, tippen f\xFCr OK",
     pullHandle: "Favoriten und Makros \xF6ffnen",
     pullHandleCommands: "Befehle \xF6ffnen",
@@ -11001,6 +11006,7 @@ var REMOTE_CARD_STRINGS_ES = {
     modeToggle: "Cambiar entre actividades y dispositivos",
     numberPad: "Teclado num\xE9rico",
     touchpad: "Panel t\xE1ctil",
+    touchpadKeyboard: "Usa las flechas para moverte y pulsa Intro para aceptar",
     touchpadHelp: "Panel t\xE1ctil: desliza para moverte, toca para OK",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",
@@ -11250,6 +11256,7 @@ var REMOTE_CARD_STRINGS_FR = {
     modeToggle: "Basculer entre activit\xE9s et appareils",
     numberPad: "Pav\xE9 num\xE9rique",
     touchpad: "Pav\xE9 tactile",
+    touchpadKeyboard: "Utilisez les fl\xE8ches pour naviguer et la touche Entr\xE9e pour valider",
     touchpadHelp: "Pav\xE9 tactile\xA0: balayez pour vous d\xE9placer, touchez pour OK",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
@@ -11498,6 +11505,7 @@ var REMOTE_CARD_STRINGS_NL = {
     modeToggle: "Wisselen tussen activiteiten en apparaten",
     numberPad: "Cijfertoetsen",
     touchpad: "Touchpad",
+    touchpadKeyboard: "Gebruik de pijltjestoetsen om te navigeren en Enter om te bevestigen",
     touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
@@ -11746,7 +11754,8 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     modeToggle: "\u5728\u6D3B\u52A8\u548C\u8BBE\u5907\u4E4B\u95F4\u5207\u6362",
     numberPad: "\u6570\u5B57\u952E\u76D8",
     touchpad: "\u89E6\u63A7\u677F",
-    touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u4EE5\u79FB\u52A8\uFF0C\u8F7B\u70B9\u5373 OK",
+    touchpadKeyboard: "\u4F7F\u7528\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u6309\u56DE\u8F66\u952E\u786E\u5B9A",
+    touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u79FB\u52A8\uFF0C\u8F7B\u70B9\u786E\u5B9A",
     pullHandle: "\u6253\u5F00\u6536\u85CF\u548C\u5B8F",
     pullHandleCommands: "\u6253\u5F00\u547D\u4EE4",
     close: "\u5173\u95ED",

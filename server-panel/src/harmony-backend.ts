@@ -16,7 +16,9 @@ const CODES: Record<string, string> = {
 function ok<T>(response: ApiResponse<T>): T {
   if (response.ok && response.body !== null) return response.body;
   const type = String((response.body as { type?: unknown } | null)?.type ?? "");
-  throw Object.assign(new Error(problemText(response)), { code: CODES[type] ?? type });
+  const code = [401, 403].includes(response.status) ? "access_denied"
+    : response.status === 413 ? "too_large" : CODES[type] ?? type.replace(/^harmony_/, "");
+  throw Object.assign(new Error(problemText(response)), { code });
 }
 
 export function harmonyBackend(api: PanelApi, hubId: string): HarmonyImportBackend {
