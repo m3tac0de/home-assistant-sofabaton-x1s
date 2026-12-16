@@ -961,19 +961,21 @@ async def _main_run(argv: list[str]) -> None:
             pass
 
 
-_SUBCOMMANDS = ("run", "discover")
+_SUBCOMMANDS = ("run", "discover", "harmony")
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Entry point. ``run`` (default) opens the shell; ``discover`` scans."""
+    """Entry point. ``run`` (default) opens the shell; ``discover`` scans;
+    ``harmony`` reads a Logitech Harmony backup (offline)."""
 
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] in (["-h"], ["--help"]):
         print(
-            "usage: sofabaton [run|discover] ...\n\n"
+            "usage: sofabaton [run|discover|harmony] ...\n\n"
             "subcommands:\n"
             "  run       proxy a hub + interactive shell (default; see 'run -h')\n"
-            "  discover  scan the LAN for Sofabaton hubs (see 'discover -h')"
+            "  discover  scan the LAN for Sofabaton hubs (see 'discover -h')\n"
+            "  harmony   read a Logitech Harmony backup, offline (see 'harmony -h')"
         )
         return
     command = "run"
@@ -982,6 +984,12 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if command == "discover":
             _main_discover(args)  # sync: blocking zeroconf, no event loop
+        elif command == "harmony":
+            # Offline file reading; imported here so the shell never loads it.
+            from .harmony_report import harmony_main
+            code = harmony_main(args)
+            if code:
+                sys.exit(code)
         else:
             asyncio.run(_main_run(args))
     except KeyboardInterrupt:

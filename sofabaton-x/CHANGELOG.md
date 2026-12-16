@@ -13,6 +13,21 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ### Added
 
+- `sofabaton harmony inspect FILE`: reads a Logitech Harmony Hub backup,
+  offline, and reports what an import would find. It reads a Melodious
+  owner bundle, a stock hub tar (plain or gzip) or a bare
+  `DeviceList.json`.
+  - The report counts devices, commands, protocols, power and input
+    styles, and Hue lights and scenes, with each device's manufacturer,
+    model and type.
+  - It holds no names, codes or addresses, so users can share it. `--json`
+    prints it as JSON, and `--model` prints the full model for local use.
+  - The reader works in memory: it never extracts an archive, follows a
+    link, or reads past the resource files. It never copies a secret, such
+    as the Hue gateway key, into the model.
+  - The modules behind it, `sofabaton.harmony_backup` and
+    `sofabaton.harmony_report`, are provisional and not exported from the
+    package root yet.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,
   before it sends anything else. `identify_hub` makes up to 3 requests, one
