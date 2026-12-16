@@ -45,6 +45,7 @@ from .lib.hub_listener import bounce_hub_listener
 from .lib.network import normalize_local_address
 from .roku_listener import async_get_roku_listener
 
+from . import harmony_ws
 from . import operations
 
 from . import runtime
@@ -307,6 +308,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     if not hass.data[DOMAIN].get("backup_download_view_registered"):
         hass.http.register_view(operations.SofabatonBackupDownloadView(hass))
         hass.data[DOMAIN]["backup_download_view_registered"] = True
+
+    harmony_ws.register(hass)
 
     if not hass.data[DOMAIN].get("stop_listener_registered"):
         async def _async_handle_hass_stop(_event: Any) -> None:
