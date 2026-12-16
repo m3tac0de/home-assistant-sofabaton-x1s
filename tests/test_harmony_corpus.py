@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import sys
 import tarfile
 
 import pytest
@@ -134,3 +135,46 @@ def test_melodious_bundles_wrap_the_stock_files():
 )
 def test_keycode_convention_reproduces_known_codes(builder, call, args, keycode):
     assert getattr(builder, call)(*args)[0] == keycode
+
+
+# The harmony-ng differential script (scripts/harmony/harmony_ng_diff.py) needs the
+# network to run; these offline checks keep it in step with the corpus.
+
+
+@pytest.fixture(scope="module")
+def differential():
+    spec = importlib.util.spec_from_file_location("harmony_ng_diff", REPO / "scripts" / "harmony" / "harmony_ng_diff.py")
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    # dataclasses resolve string annotations through sys.modules[cls.__module__].
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+        yield module
+    finally:
+        sys.modules.pop(spec.name, None)
+
+
+def test_known_differences_name_real_devices_and_aspects(differential, expected):
+    for scenario, harmony_id, aspect in differential.KNOWN_DIFFERENCES:
+        ids = {d["harmony_id"] for d in expected["scenarios"][scenario]["devices"]}
+        assert harmony_id in ids, (scenario, harmony_id)
+        assert aspect in differential.ASPECTS, aspect
+
+
+def test_expected_views_build_for_every_scenario(differential, expected):
+    for scenario in differential.SCENARIOS:
+        views = differential.expected_views(scenario, expected)
+        assert [v.harmony_id for v in views] == [d["harmony_id"] for d in expected["scenarios"][scenario]["devices"]]
+
+
+def test_compare_reports_a_disagreement_and_skips_after_a_kind_mismatch(differential):
+    view = differential.DeviceView
+    agreed, diffs = differential.compare(
+        "s", [view(1, "TV", "ir", commands=("A", "B"), power=("toggle",))],
+        [view(1, "TV", "ir", commands=("A",), power=("toggle",))])
+    assert [d.aspect for d in diffs] == ["commands"]
+    assert agreed == 3  # name, kind, power
+    agreed, diffs = differential.compare(
+        "s", [view(1, "TV", "network", commands=("A",))], [view(1, "TV", "ir", commands=())])
+    assert [d.aspect for d in diffs] == ["kind"]

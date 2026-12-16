@@ -102,27 +102,56 @@ secrets:
 
 An importer's bundle, report and logs must contain none of them.
 
-## Checked against harmony-ng
+## Differential check against harmony-ng
 
-harmony-ng's `migrate_hub_configs.py` (commit `fef4c2156f3c`, 2026-12-16)
-reads every scenario and the `.tar.gz`. It finds 14, 3, 7 and 0 devices, and
-its warnings agree with `expected.json`:
+```powershell
+.venv-py313\Scripts\python scripts\harmony\harmony_ng_diff.py --verbose
+```
+
+The script fetches harmony-ng's `migrate_hub_configs.py` at a pinned commit
+(`fef4c2156f3c`, 2026-12-16). It refuses the file unless the SHA-256 matches,
+then runs it isolated on the four scenarios and the `.tar.gz`. It compares
+harmony-ng's output with `expected.json`:
+- device kind;
+- the commands read on the device's transport, and their code text;
+- power, power-on delay and power timing;
+- inputs and input count;
+- repeat count and name.
+
+Aspects after `kind` are compared only where both sides agree on the kind.
+Its `KNOWN_DIFFERENCES` table lists each deliberate difference with its
+reason. The check fails on any other difference, on a listed difference that
+no longer occurs, and when the `.tar.gz` reads differently from the household
+directory. `--tool PATH` runs a local copy, which is still hash-checked.
+`--out DIR` keeps harmony-ng's output and warnings. It needs Python 3.13 and
+is not part of CI; `tests/test_harmony_corpus.py` keeps it in step with the
+corpus offline.
+
+Result at `fef4c2156f3c`: 104 aspects agree, 10 differences are known, none
+are unexpected or stale. Every IR code comes back from harmony-ng byte for
+byte. Its warnings agree with `expected.json`:
 - multi-step inputs take their last command;
 - `InputType` 4 inputs are skipped;
 - the IR+BT TV loses its HID command;
-- inputs past 32 are cut;
 - transport 4 is unsupported;
 - the missing power step is reported.
 
-Where the corpus deliberately expects something else:
+The deliberate differences:
 
-| Case | harmony-ng | Corpus |
+| Device / aspect | harmony-ng | Corpus |
 |---|---|---|
-| Roku / Sonos (transport 64) | "unsupported stock transport 64, migrated as IR", every command dropped | network devices |
-| AV Receiver power on `PowerOn, delay 1500, InputTv` | delay action dropped; the off press's `Duration` 500 read as a delay | delay kept; `Duration` is the press length (plan U9) |
-| Garage Door (`ATI 21 Bit`) | kept as an IR device | skipped: RF |
-| Projector (`3B Technology 27 Bit`) | rendered (it bundles Logitech's 684 definitions) | "learn this button" (plan D1) |
-| Old Receiver toggle-only power | empty on/off sequences (runtime falls back to PowerToggle) | `toggle` style |
+| Roku Express, Sonos / kind | "unsupported stock transport 64, migrated as IR", every command dropped | network devices |
+| AV Receiver / power timing | delay action in `PowerOn, delay 1500, InputTv` dropped; the off press's `Duration` 500 read as a delay | delay kept; `Duration` is the press length (plan U9) |
+| Projector / power | rendered (it bundles Logitech's 684 definitions) | unavailable: "learn this button" (plan D1) |
+| Garage Door / kind | kept as an IR device | skipped: RF only |
+| Matrix Switch / input count | 32 (its cap) | 40; the hub's limit is a pending policy |
+| Corrupt Codes / power | keeps the step naming no command, with a warning | drops it |
+| HDMI-CEC Only / kind | migrated as IR | skipped: transport 4 |
+| Stringly Typed / repeat count | dropped (`"3"` is not an int) | 3 |
+| No Commands Key / kind | an empty IR device | skipped: nothing importable |
+
+harmony-ng's empty power sequences on a toggle-only device (its runtime falls
+back to `PowerToggle`) read as the `toggle` style, so they are no difference.
 
 Its CLI reads `.tar.gz` only, while its root tools write plain `.tar`; the
 importer reads both.
