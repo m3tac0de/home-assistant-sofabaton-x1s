@@ -1537,4 +1537,13 @@ export const backupTabStyles = css`
         align-self: flex-start;
       }
     }
+    .beta-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 8px;
+      margin-inline-start: 6px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--primary-color) 60%, var(--divider-color));
+      color: var(--primary-color);
+    }
 `;

@@ -47,6 +47,8 @@ export interface HassLike {
   language?: string;
   user?: { is_admin?: boolean } | null;
   callWS<T>(message: Record<string, unknown>): Promise<T>;
+  /** Home Assistant's authenticated fetch (uploads such as a Harmony backup). */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   callService?(
     domain: string,
     service: string,
@@ -841,4 +843,109 @@ export interface ControlPanelSnapshot {
   lastCommandSend: CommandSendFlash | null;
   lastHubEvent: HubEventFireEvent | null;
   hubEventsSubscribedEntryId: string | null;
+}
+
+// ── Harmony import (plan H5) ───────────────────────────────────────────
+
+export interface HarmonyUploadResponse {
+  session_id: string;
+  filename: string;
+  devices: number;
+}
+
+export interface HarmonyCommandReport {
+  harmony_name: string;
+  outcome: string;
+  command_id?: number;
+  name?: string;
+}
+
+export interface HarmonyInputReport {
+  harmony_name: string;
+  outcome: string;
+  name?: string;
+  command?: string;
+  dropped?: string[];
+}
+
+export interface HarmonyDeviceReport {
+  harmony_name: string;
+  /** imported | needs | skipped */
+  outcome: string;
+  reason: string;
+  name?: string;
+  source_device_id?: number;
+  commands?: HarmonyCommandReport[];
+  power?: { style?: string; imported?: boolean; reason?: string; from?: string };
+  inputs?: HarmonyInputReport[];
+  keys?: Record<string, string>;
+  notes?: string[];
+}
+
+export interface HarmonyNeed {
+  id: string;
+  /** device_ip | hue_key */
+  kind: string;
+  device: string;
+  device_class: string;
+  usn?: string;
+  ssdp_target?: string;
+  ip?: string;
+}
+
+export interface HarmonyOffer {
+  id: string;
+  device: string;
+  family: string;
+  title: string;
+  port: number;
+  matched: number;
+  total: number;
+  ssdp_target: string;
+  note?: string;
+}
+
+export interface HarmonyAccount {
+  hub_version: string;
+  summary: {
+    devices_imported: number;
+    devices_needing_answers: number;
+    devices_skipped: number;
+    commands_imported: number;
+    commands_not_imported: number;
+  };
+  devices: HarmonyDeviceReport[];
+  needs: HarmonyNeed[];
+  offers: HarmonyOffer[];
+}
+
+export interface HarmonyConvertResponse {
+  filename: string;
+  hub_version: string;
+  bundle: BackupBundlePayload;
+  account: HarmonyAccount;
+  /** Need ids of the Hue bridges paired in this session. */
+  paired: string[];
+  /** The anonymous report (no names, codes or addresses), for support. */
+  report: Record<string, unknown>;
+}
+
+export interface HarmonyDiscoverResponse {
+  target_id: string;
+  match: string | null;
+  candidates: Array<{ ip: string; server: string }>;
+}
+
+export interface HarmonyAnswer {
+  ip?: string;
+  port?: number;
+}
+
+/** What the Harmony import panel needs from its host (the HA card or the server panel). */
+export interface HarmonyImportBackend {
+  upload(file: File): Promise<HarmonyUploadResponse>;
+  convert(sessionId: string, answers: Record<string, HarmonyAnswer>): Promise<HarmonyConvertResponse>;
+  discover(sessionId: string, targetId: string): Promise<HarmonyDiscoverResponse>;
+  pairHue(sessionId: string, needId: string, ip?: string): Promise<{ need_id: string; paired: boolean; ip: string }>;
+  forget(sessionId: string): Promise<void>;
 }

@@ -35,6 +35,10 @@ import type {
   WifiDevicesListResponse,
   WifiEventCreateResponse,
   WifiEventsListResponse,
+  HarmonyConvertResponse,
+  HarmonyDiscoverResponse,
+  HarmonyImportBackend,
+  HarmonyUploadResponse,
 } from "../ha-context";
 import { TOOLS_CARD_STRINGS } from "../../strings";
 
@@ -355,6 +359,38 @@ export class ControlPanelApi {
       backup,
       filename,
     });
+  }
+
+  /** The Harmony import's backend calls for one hub (plan H5). */
+  harmonyBackend(entryId: string): HarmonyImportBackend {
+    const hass = this.hass;
+    return {
+      async upload(file: File): Promise<HarmonyUploadResponse> {
+        if (!hass.fetchWithAuth) throw new Error(TOOLS_CARD_STRINGS.harmony.uploadUnavailable);
+        const response = await hass.fetchWithAuth(
+          `/api/sofabaton_x1s/harmony/upload?filename=${encodeURIComponent(file.name)}`,
+          { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } },
+        );
+        const payload = (await response.json().catch(() => ({}))) as Partial<HarmonyUploadResponse> & { message?: string };
+        if (!response.ok || !payload.session_id) {
+          throw new Error(payload.message || TOOLS_CARD_STRINGS.harmony.uploadFailed);
+        }
+        return payload as HarmonyUploadResponse;
+      },
+      convert: (sessionId, answers) =>
+        hass.callWS<HarmonyConvertResponse>({
+          type: "sofabaton_x1s/harmony/convert", session_id: sessionId, entry_id: entryId, answers,
+        }),
+      discover: (sessionId, targetId) =>
+        hass.callWS<HarmonyDiscoverResponse>({ type: "sofabaton_x1s/harmony/discover", session_id: sessionId, target_id: targetId }),
+      pairHue: (sessionId, needId, ip) =>
+        hass.callWS<{ need_id: string; paired: boolean; ip: string }>({
+          type: "sofabaton_x1s/harmony/pair_hue", session_id: sessionId, need_id: needId, ...(ip ? { ip } : {}),
+        }),
+      forget: async (sessionId) => {
+        await hass.callWS({ type: "sofabaton_x1s/harmony/forget", session_id: sessionId });
+      },
+    };
   }
 
   startBackupRestore(entryId: string, backup: BackupBundlePayload, mode: "replace" | "merge") {

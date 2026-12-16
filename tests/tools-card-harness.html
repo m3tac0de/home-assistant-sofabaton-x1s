@@ -1644,6 +1644,14 @@
           },
         },
 
+        async fetchWithAuth(path, init) {
+          structuredCalls.push({ channel: "http", message: { path: String(path), method: init?.method ?? "GET" } });
+          const body = String(path).startsWith("/api/sofabaton_x1s/harmony/upload")
+            ? { session_id: "harness-session", filename: decodeURIComponent(String(path).split("filename=")[1] ?? "harmony.tar.gz"), devices: 0 }
+            : {};
+          return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+        },
+
         callWS(message) {
           const type = String(message.type ?? "");
           structuredCalls.push({ channel: "ws", message: clone(message) });
@@ -1887,6 +1895,26 @@
               });
             case "sofabaton_x1s/backup/clear_result":
               return respond(type, { ok: true });
+            // Harmony import (plan H5): a scenario may override the conversion.
+            case "sofabaton_x1s/harmony/convert":
+              return respond(type, scenario.harmonyConvert ?? {
+                filename: "harmony.tar.gz",
+                hub_version: "X1S",
+                bundle: { kind: "hub_bundle", schema_version: 5, payload_profile: "full_backup", hub: { version: "X1S" }, devices: [], activities: [] },
+                account: {
+                  hub_version: "X1S",
+                  summary: { devices_imported: 0, devices_needing_answers: 0, devices_skipped: 0, commands_imported: 0, commands_not_imported: 0 },
+                  devices: [], needs: [], offers: [],
+                },
+                paired: [],
+                report: {},
+              });
+            case "sofabaton_x1s/harmony/discover":
+              return respond(type, { target_id: String(message.target_id ?? ""), match: null, candidates: [] });
+            case "sofabaton_x1s/harmony/pair_hue":
+              return respond(type, { need_id: String(message.need_id ?? ""), paired: true, ip: String(message.ip ?? "") });
+            case "sofabaton_x1s/harmony/forget":
+              return respond(type, { forgotten: true });
             case "auth/sign_path":
               return respond(type, { path: String(message.path ?? "") });
             case "sofabaton_x1s/command_devices/list":
