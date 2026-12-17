@@ -1141,7 +1141,7 @@ export class SofabatonSidebarRemote extends LitElement {
                     <span class=${classMap({ "tp-hint": true, down: true, off: off(ID.DOWN) })}>${icon("mdi:chevron-down")}</span>
                     <span class=${classMap({ "tp-hint": true, left: true, off: off(ID.LEFT) })}>${icon("mdi:chevron-left")}</span>
                     <span class=${classMap({ "tp-hint": true, right: true, off: off(ID.RIGHT) })}>${icon("mdi:chevron-right")}</span>
-                    <span class=${classMap({ "tp-ok": true, off: off(ID.OK) })}>OK</span>
+                    <span class=${classMap({ "tp-ok": true, off: off(ID.OK) })} aria-hidden="true"></span>
                   </div>
                 </div>
                 ${numpadAvailable

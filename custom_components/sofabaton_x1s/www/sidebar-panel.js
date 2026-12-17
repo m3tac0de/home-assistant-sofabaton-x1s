@@ -3825,12 +3825,14 @@ var sidebarRemoteStyles = i`
   .touchpad[data-dir="down"] .tp-hint.down { opacity: 0.9; translate: -50% 4px; }
   .touchpad[data-dir="left"] .tp-hint.left { opacity: 0.9; translate: -4px -50%; }
   .touchpad[data-dir="right"] .tp-hint.right { opacity: 0.9; translate: 4px -50%; }
+  /* OK: a plain ring "tap here", as on the card, not a labelled pill: a tap anywhere is
+     OK, so nothing should look like a button to aim for. The carets' size and levels. */
   .tp-ok {
     position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none;
-    padding: 0.45em 1em; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--primary-color) 45%, transparent);
-    color: var(--primary-color); font-size: clamp(12px, 5cqmin, 20px); font-weight: 500; letter-spacing: 0.12em; opacity: 0.6;
+    width: clamp(22px, 11cqmin, 40px); height: clamp(22px, 11cqmin, 40px); box-sizing: border-box;
+    border-radius: 50%; border: 2px solid var(--primary-color); opacity: 0.55;
   }
-  .tp-ok.off { opacity: 0.2; }
+  .tp-ok.off { opacity: 0.22; }
   .numtoggle {
     position: absolute; width: 36px; height: 36px; border-radius: 50%;
     left: calc(50% + var(--sb-orbit-r) * 0.819 - 18px); top: calc(50% + var(--sb-orbit-r) * 0.574 - 18px);
@@ -5680,7 +5682,7 @@ var SofabatonSidebarRemote = class extends i4 {
                     <span class=${e5({ "tp-hint": true, down: true, off: off(ID.DOWN) })}>${icon("mdi:chevron-down")}</span>
                     <span class=${e5({ "tp-hint": true, left: true, off: off(ID.LEFT) })}>${icon("mdi:chevron-left")}</span>
                     <span class=${e5({ "tp-hint": true, right: true, off: off(ID.RIGHT) })}>${icon("mdi:chevron-right")}</span>
-                    <span class=${e5({ "tp-ok": true, off: off(ID.OK) })}>OK</span>
+                    <span class=${e5({ "tp-ok": true, off: off(ID.OK) })} aria-hidden="true"></span>
                   </div>
                 </div>
                 ${numpadAvailable ? b2`<div class="numpad face face-pad">
