@@ -126,20 +126,16 @@ def test_scenario_matches_expected(scenario):
             assert list(device.input_cycle) == exp["input_cycle"]["next"], where
 
 
-def test_household_hue_matches_expected():
+def test_harmonys_automation_config_is_not_read():
+    # It holds the Hue automation and its bridge key; the import has no use for either.
     backup = _scenario("household")
-    expected = EXPECTED["scenarios"]["household"]["hue"]
-    (bridge,) = backup.hue_bridges
-    assert bridge.udn == expected["gateway_udn"]
-    assert bridge.url_base == expected["url_base"]
-    assert [{"bridge_light_id": li.bridge_light_id, "name": li.name} for li in bridge.lights] == expected["lights"]
-    assert [{"scene_id": s.scene_id, "name": s.name, "fallback_cmds": len(s.cmds)} for s in bridge.scenes] == expected["scenes"]
-    assert [{"name": i.name, "reason": i.reason} for i in backup.ignored_automation] == expected["ignored"]
+    assert "AutomationConfig.json" not in backup.files
+    assert not hasattr(backup, "hue_bridges")
 
 
-def test_edge_empty_has_no_devices_and_no_hue():
+def test_edge_empty_has_no_devices():
     backup = _scenario("edge-empty")
-    assert backup.devices == () and backup.hue_bridges == ()
+    assert backup.devices == ()
 
 
 @pytest.mark.parametrize("container", [name for name, spec in EXPECTED["containers"].items() if "scenario" in spec])
@@ -149,7 +145,6 @@ def test_container_reads_as_its_scenario(container):
     reference = _scenario(spec["scenario"])
     assert backup.source == spec["format"]
     assert backup.devices == reference.devices
-    assert backup.hue_bridges == reference.hue_bridges
     assert backup.protocol_definitions == reference.protocol_definitions
 
 
@@ -250,8 +245,7 @@ def test_report_holds_nothing_personal():
     report = build_report(backup)
     assert report["devices"] == 14
     assert report["device_outcomes"]["network:roku"] == 1
-    assert report["hue"] == {"bridges": 1, "lights": 4, "scenes": 2,
-                             "ignored_automation_devices": {"not a Hue gateway (smartthings)": 1}}
+    assert "hue" not in report
 
 
 # --------------------------------------------------------------------------

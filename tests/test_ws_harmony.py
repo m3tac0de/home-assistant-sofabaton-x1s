@@ -1,6 +1,6 @@
 """The Harmony import's HA backend (ws_harmony.py), plan H5a: the upload view keeps
-only the parsed model in a short-lived session, and the WebSocket commands convert,
-discover and pair on it without ever sending a Hue key on its own."""
+only the parsed model in a short-lived session, and the WebSocket commands convert
+it and look up its Roku and Sonos devices by USN."""
 
 from __future__ import annotations
 
@@ -107,19 +107,19 @@ def test_upload_refuses_what_is_no_backup(hass):
     assert status == 400 and body["code"]
 
 
-def test_convert_returns_bundle_account_needs_offers_and_report(hass):
+def test_convert_returns_bundle_account_needs_and_report(hass):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
     result = _convert(hass, session_id)
     assert result["hub_version"] == "X1S" and result["bundle"]["kind"] == "hub_bundle"
     account = result["account"]
-    assert {n["kind"] for n in account["needs"]} == {"device_ip", "hue_key"}
-    assert [o["family"] for o in account["offers"]] == ["denon_marantz"]
+    assert {n["device"] for n in account["needs"]} == {"Roku Express", "Sonos"}
+    assert set(result) == {"filename", "hub_version", "bundle", "account", "report"}
     assert result["report"]["devices"] == 14
     text = json.dumps(result)
     for canary in CANARIES:
         assert canary not in text
-    # The model follows the hub: no HTTP offer on an X1.
-    assert _convert(hass, session_id, entry_id="x1")["account"]["offers"] == []
+    # The model follows the hub.
+    assert _convert(hass, session_id, entry_id="x1")["hub_version"] == "X1"
 
 
 def test_convert_needs_a_live_session_and_a_known_hub(hass):
@@ -145,46 +145,23 @@ def test_discover_matches_the_backup_unit(hass, monkeypatch):
     account = _convert(hass, session_id)["account"]
     roku = next(n for n in account["needs"] if n["device_class"] == "wifi_roku")
     monkeypatch.setattr(network, "ssdp_search", lambda target, timeout: [
-        network.SsdpDevice("uuid:roku:ecp:MOCK00000011", "192.0.2.61", server="Roku/9"),
+        network.SsdpDevice("uuid:roku:ecp:MOCK00000011", "192.0.2.61"),
         network.SsdpDevice("uuid:roku:ecp:OTHER", "192.0.2.62")])
     conn = _ws(ws_harmony._ws_harmony_discover, hass, session_id=session_id, target_id=roku["id"])
-    assert conn.result[1] == {"target_id": roku["id"], "match": "192.0.2.61",
-                              "candidates": [{"ip": "192.0.2.61", "server": "Roku/9"}, {"ip": "192.0.2.62", "server": ""}]}
+    assert conn.result[1] == {"target_id": roku["id"], "match": "192.0.2.61"}
+    monkeypatch.setattr(network, "ssdp_search", lambda target, timeout: [network.SsdpDevice("uuid:roku:ecp:OTHER", "192.0.2.62")])
+    conn = _ws(ws_harmony._ws_harmony_discover, hass, session_id=session_id, target_id=roku["id"])
+    assert conn.result[1] == {"target_id": roku["id"], "match": None}
     assert _ws(ws_harmony._ws_harmony_discover, hass, session_id=session_id, target_id="nope").error[1] == "not_found"
-
-
-def test_pairing_keeps_the_key_in_the_session(hass, monkeypatch):
-    session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    hue = next(n for n in _convert(hass, session_id)["account"]["needs"] if n["kind"] == "hue_key")
-    monkeypatch.setattr(network, "pair_hue", lambda ip: "secretKey42")
-    conn = _ws(ws_harmony._ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"])
-    assert conn.result[1] == {"need_id": hue["id"], "paired": True, "ip": "192.0.2.20"}
-    assert "secretKey42" not in json.dumps(conn.result)
-    result = _convert(hass, session_id)
-    assert result["paired"] == [hue["id"]]
-    assert "secretKey42" in json.dumps(result["bundle"]) and "secretKey42" not in json.dumps(result["account"])
-    assert all(n["kind"] != "hue_key" for n in result["account"]["needs"])
-
-
-def test_pairing_reports_the_link_button(hass, monkeypatch):
-    session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
-    hue = next(n for n in _convert(hass, session_id)["account"]["needs"] if n["kind"] == "hue_key")
-
-    def refuse(ip):
-        raise network.HuePairingError("link_button", "press the link button")
-
-    monkeypatch.setattr(network, "pair_hue", refuse)
-    assert _ws(ws_harmony._ws_harmony_pair_hue, hass, session_id=session_id, need_id=hue["id"]).error[1] == "link_button"
 
 
 def test_answers_join_network_devices(hass):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
     account = _convert(hass, session_id)["account"]
     roku = next(n for n in account["needs"] if n["device_class"] == "wifi_roku")
-    offer = account["offers"][0]
-    result = _convert(hass, session_id, answers={roku["id"]: {"ip": "192.0.2.61"}, offer["id"]: {"ip": "192.0.2.40"}})
+    result = _convert(hass, session_id, answers={roku["id"]: {"ip": "192.0.2.61"}})
     classes = [d["device"]["device_class"] for d in result["bundle"]["devices"]]
-    assert "wifi_roku" in classes and "wifi_ip" in classes
+    assert "wifi_roku" in classes and roku["id"] not in {n["id"] for n in result["account"]["needs"]}
 
 
 def test_forget_drops_the_session(hass):

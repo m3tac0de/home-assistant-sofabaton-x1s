@@ -143,9 +143,7 @@ If it expires, choose the file again.
    assignments, power control, inputs and reasons for omissions. A device
    with zero imported commands can still be restored, but you will need to
    add commands before you can use it.
-3. [Set up network devices](#set-up-network-devices) as needed. Check the
-   control method and address shown on each device. Apply or discard any
-   pending changes.
+3. Give each [Roku and Sonos](#roku-and-sonos) its address.
 4. Choose **Continue to restore**. Only devices marked **Included in restore**
    appear in the list. Devices marked **Setup required** or **Skipped** stay
    out of this restore.
@@ -155,27 +153,13 @@ If it expires, choose the file again.
 6. Choose **Start restore**. Test a few commands, both power sequences and
    input selection. Recreate your activities under **Hub → Activities → Add activity**.
 
-### Set up network devices
+### Roku and Sonos
 
-- **Roku and Sonos:** choose **Find on network**. Check the address if the
-  importer finds a match. Otherwise, select a candidate or enter the device's
-  IP address and choose **Use this address**.
-- **Philips Hue:** check or enter the bridge's IP address. Press the link
-  button on the bridge, then choose **Pair** within 30 seconds. Pairing
-  creates a new key. **Keep the converted backup private.** Its Hue commands
-  contain that key.
-- **Denon, Marantz and Yamaha receivers:** on X1S and X2, the importer
-  offers HTTP control when the manufacturer and receiver type or model
-  match a supported family and at least three commands match. Check that
-  your receiver supports the protocol. Yamaha requires MusicCast. Denon
-  and Marantz AVR-X models from 2016 onwards may need port 8080.
-
-  For receivers with IR, select **Use HTTP instead of IR** to switch.
-  A receiver without importable IR commands, such as a network-only model,
-  needs an address to be imported. Use **Find on network** and select a
-  candidate, or enter the IP address manually.
-  Check the port (1–65535), then choose **Use this address**. Verify the
-  HTTP address, port and command count. HTTP omits unmatched commands.
+A Harmony backup names a Roku or Sonos by its network identifier, not by its
+address. Choose **Find on network** to look the device up; the address it
+finds is applied. If it isn't found, enter the device's IP address and choose
+**Use this address**. Until it has an address, the device stays out of the
+restore.
 
 ### What comes over
 
@@ -192,10 +176,11 @@ If it expires, choose the file again.
 - **Button assignments** for recognized commands such as volume, channel,
   direction, OK, menu, playback and color keys, including extra keys and
   the number pad on X2.
-- **Network commands** for compatible receivers, Roku, Sonos and Philips Hue.
-  Sonos repeat, shuffle, crossfade and Off are skipped. A Hue bridge becomes
-  one device with commands for all lights on and off, each scene and each
-  light's on, off, brighter and dimmer controls.
+- **Network commands** for Roku and Sonos. Sonos repeat, shuffle, crossfade
+  and Off are skipped.
+
+Harmony's Philips Hue lights aren't imported. Add your Hue bridge in the
+Sofabaton app, which pairs with the bridge itself.
 
 ### Report a problem
 

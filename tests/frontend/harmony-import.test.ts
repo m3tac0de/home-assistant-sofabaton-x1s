@@ -6,7 +6,7 @@ import "../../custom_components/sofabaton_x1s/www/src/control-panel-translations
 import { setToolsCardLanguage, TOOLS_CARD_STRINGS } from "../../custom_components/sofabaton_x1s/www/src/strings";
 import {
   HarmonyImportController,
-  answersFromDrafts,
+  answersFrom,
   commandCounts,
   isIpv4,
   notImportedGroups,
@@ -64,19 +64,17 @@ function convertResult(overrides: Partial<HarmonyConvertResponse["account"]> = {
       ],
       needs: [
         { id: "ip:uuid:roku:ecp:abc", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", usn: "uuid:roku:ecp:ABC", ssdp_target: "roku:ecp" },
-        { id: "hue:bridge", kind: "hue_key", device: "Philips Hue", device_class: "wifi_hue", ip: "192.0.2.20" },
+        { id: "ip:device:9", kind: "device_ip", device: "Sonos", device_class: "wifi_sonos" },
       ],
-      offers: [{ id: "http:7", device: "AV Receiver", family: "denon_marantz", title: "Denon / Marantz receiver (HTTP)", port: 80, matched: 9, total: 9, ssdp_target: "urn:x" }],
       ...overrides,
     },
-    paired: [],
     report: { devices: 14 },
   };
 }
 
 class FakeBackend implements HarmonyImportBackend {
   calls: Array<[string, unknown]> = [];
-  pairError: (Error & { code?: string }) | null = null;
+  discoverError: (Error & { code?: string }) | null = null;
   match: string | null = "192.0.2.61";
 
   async upload(file: File) {
@@ -91,13 +89,8 @@ class FakeBackend implements HarmonyImportBackend {
 
   async discover(sessionId: string, targetId: string) {
     this.calls.push(["discover", targetId]);
-    return { target_id: targetId, match: this.match, candidates: [{ ip: "192.0.2.61", server: "Roku" }] };
-  }
-
-  async pairHue(sessionId: string, needId: string, ip?: string) {
-    this.calls.push(["pair", { needId, ip }]);
-    if (this.pairError) throw this.pairError;
-    return { need_id: needId, paired: true, ip: ip ?? "" };
+    if (this.discoverError) throw this.discoverError;
+    return { target_id: targetId, match: this.match };
   }
 
   async forget(sessionId: string) {
@@ -114,17 +107,12 @@ async function reviewedElement(backend: FakeBackend) {
   return element;
 }
 
-test("answers keep valid addresses, and offers only when switched on", () => {
-  const answers = answersFromDrafts({
-    "ip:a": { ip: "192.0.2.5", port: "", enabled: false },
-    "ip:b": { ip: "roku.local", port: "", enabled: false },
-    "http:1": { ip: "192.0.2.6", port: "8080", enabled: true },
-    "http:2": { ip: "192.0.2.7", port: "80", enabled: false },
-    "hue:bridge": { ip: "192.0.2.20", port: "", enabled: false },
-  });
-  assert.deepEqual(answers, { "ip:a": { ip: "192.0.2.5" }, "http:1": { ip: "192.0.2.6", port: 8080 } });
+test("answers carry the applied addresses", () => {
+  assert.deepEqual(answersFrom({ "ip:a": "192.0.2.5", "ip:b": "192.0.2.6" }),
+    { "ip:a": { ip: "192.0.2.5" }, "ip:b": { ip: "192.0.2.6" } });
   assert.equal(isIpv4("192.168.1.20"), true);
   assert.equal(isIpv4("256.1.1.1"), false);
+  assert.equal(isIpv4("192.168.01.2"), false);
   assert.equal(isIpv4("192.168.1"), false);
 });
 
@@ -138,7 +126,7 @@ test("reasons, groups and counts read the account", () => {
   assert.deepEqual(notImportedGroups(device.commands), [{ reason: S.reasonUnknownProtocol, names: ["Source"] }]);
   // Mute and its Mute Off count as one Harmony command.
   assert.deepEqual(commandCounts(device), { imported: 2, total: 3 });
-  assert.deepEqual(summaryCounts(convertResult().account), { ready: 1, needs: 2, offers: 1, skipped: 1 });
+  assert.deepEqual(summaryCounts(convertResult().account), { ready: 1, needs: 2, skipped: 1 });
 });
 
 test("choosing a file uploads, converts and shows the review", async () => {
@@ -149,62 +137,73 @@ test("choosing a file uploads, converts and shows the review", async () => {
   assert.equal(element.controller.step, "review");
   const text = templateText(element.render());
   const S = TOOLS_CARD_STRINGS.harmony;
-  for (const expected of [S.convertedFor("X1S"), S.readyChip(1), S.needsChip(2), "Roku Express",
-    "Philips Hue", S.hueSteps, "AV Receiver", S.offerToggle, S.commandsCount(2, 3), S.reasonBluetooth, S.continueToRestore]) {
+  for (const expected of [S.convertedFor("X1S"), S.readyChip(1), S.needsChip(2), "Roku Express", "Sonos", S.needIp,
+    S.commandsCount(2, 3), S.reasonBluetooth, S.continueToRestore]) {
     assert.ok(text.includes(expected), expected);
   }
-  // Drafts start from what the backup knows: the bridge's address, the template's port.
-  assert.equal(element.controller.drafts["hue:bridge"].ip, "192.0.2.20");
-  assert.equal(element.controller.drafts["http:7"].port, "80");
+  // Only the Roku the backup names by USN can be looked up.
+  assert.equal(text.split(S.findOnNetwork).length - 1, 1);
 });
 
-test("find on network fills the address and converts with it", async () => {
+test("find on network applies a match by USN and says when the device is missing", async () => {
   const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
-  await element.controller.find("ip:uuid:roku:ecp:abc");
+  const c = (await reviewedElement(backend)).controller as HarmonyImportController;
+  const S = TOOLS_CARD_STRINGS.harmony;
+  await c.find("ip:uuid:roku:ecp:abc");
   assert.deepEqual(backend.calls.at(-1), ["convert", { "ip:uuid:roku:ecp:abc": { ip: "192.0.2.61" } }]);
-  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.foundAt("192.0.2.61"));
+  assert.equal(c.notes["ip:uuid:roku:ecp:abc"], S.foundAt("192.0.2.61"));
+  assert.equal(c.addresses["ip:uuid:roku:ecp:abc"], "192.0.2.61");
   backend.match = null;
-  await element.controller.find("ip:uuid:roku:ecp:abc");
-  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.pickCandidate);
-  assert.deepEqual(element.controller.candidates["ip:uuid:roku:ecp:abc"], [{ ip: "192.0.2.61", server: "Roku" }]);
-});
-
-test("a typed address must be IPv4 before it is used", async () => {
-  const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
   const before = backend.calls.length;
-  element.controller.setDraft("ip:uuid:roku:ecp:abc", { ip: "roku.local" });
-  await element.controller.use("ip:uuid:roku:ecp:abc");
+  await c.find("ip:uuid:roku:ecp:abc");
+  assert.equal(c.notes["ip:uuid:roku:ecp:abc"], S.notFound);
+  assert.deepEqual(backend.calls.slice(before), [["discover", "ip:uuid:roku:ecp:abc"]]);
+  backend.discoverError = Object.assign(new Error(), { code: "other" });
+  await c.find("ip:uuid:roku:ecp:abc");
+  assert.equal(c.notes["ip:uuid:roku:ecp:abc"], S.discoveryFailed);
+  assert.equal(c.finding, null);
+});
+
+test("a typed address must be IPv4, and applied addresses travel with later conversions", async () => {
+  const backend = new FakeBackend();
+  const c = (await reviewedElement(backend)).controller as HarmonyImportController;
+  const before = backend.calls.length;
+  c.setAddress("ip:device:9", "sonos.local");
+  await c.use("ip:device:9");
   assert.equal(backend.calls.length, before);
-  assert.equal(element.controller.notes["ip:uuid:roku:ecp:abc"], TOOLS_CARD_STRINGS.harmony.invalidIp);
+  assert.equal(c.notes["ip:device:9"], TOOLS_CARD_STRINGS.harmony.invalidIp);
+  c.setAddress("ip:device:9", " 192.0.2.70 ");
+  await c.use("ip:device:9");
+  assert.deepEqual(backend.calls.at(-1), ["convert", { "ip:device:9": { ip: "192.0.2.70" } }]);
+  await c.find("ip:uuid:roku:ecp:abc");
+  assert.deepEqual(backend.calls.at(-1), ["convert", {
+    "ip:device:9": { ip: "192.0.2.70" }, "ip:uuid:roku:ecp:abc": { ip: "192.0.2.61" } }]);
 });
 
-test("pairing reports the link button and converts once paired", async () => {
+test("a failed conversion keeps the previous result; an expired session starts over", async () => {
   const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
-  const need = convertResult().account.needs[1];
-  backend.pairError = Object.assign(new Error("press it"), { code: "link_button" });
-  await element.controller.pair(need);
-  assert.equal(element.controller.notes[need.id], TOOLS_CARD_STRINGS.harmony.pairLinkButton);
-  backend.pairError = null;
-  await element.controller.pair(need);
-  assert.deepEqual(backend.calls.filter(([name]) => name === "pair").at(-1), ["pair", { needId: need.id, ip: "192.0.2.20" }]);
-  assert.equal(element.controller.notes[need.id], TOOLS_CARD_STRINGS.harmony.paired);
-  assert.equal(backend.calls.at(-1)?.[0], "convert");
+  const c = (await reviewedElement(backend)).controller as HarmonyImportController;
+  const S = TOOLS_CARD_STRINGS.harmony;
+  backend.convert = async () => { throw new Error("backend prose"); };
+  c.setAddress("ip:device:9", "192.0.2.70");
+  await c.use("ip:device:9");
+  assert.equal(c.error, S.convertFailed);
+  assert.equal(c.step, "review");
+  assert.ok(c.bundleDetail());
+  backend.convert = async () => { throw Object.assign(new Error(), { code: "expired" }); };
+  await c.use("ip:device:9");
+  assert.equal(c.step, "choose");
+  assert.equal(c.error, S.expired);
+  assert.equal(c.bundleDetail(), null);
 });
 
-test("an offer joins the answers only when switched on", async () => {
+test("an expired session during a lookup starts over", async () => {
   const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
-  const offer = convertResult().account.offers[0];
-  element.controller.setDraft(offer.id, { ip: "192.0.2.40" });
-  await element.controller.toggleOffer(offer, true);
-  assert.equal(element.controller.canContinue, false);
-  await element.controller.use(offer.id);
-  assert.deepEqual(backend.calls.at(-1), ["convert", { "http:7": { ip: "192.0.2.40", port: 80 } }]);
-  await element.controller.toggleOffer(offer, false);
-  assert.deepEqual(backend.calls.at(-1), ["convert", {}]);
+  const c = (await reviewedElement(backend)).controller as HarmonyImportController;
+  backend.discoverError = Object.assign(new Error(), { code: "expired" });
+  await c.find("ip:uuid:roku:ecp:abc");
+  assert.equal(c.step, "choose");
+  assert.equal(c.error, TOOLS_CARD_STRINGS.harmony.expired);
 });
 
 test("continue hands the bundle over and cancel forgets the session", async () => {
@@ -243,85 +242,30 @@ test("the Harmony copy is translated", () => {
   setToolsCardLanguage("en");
 });
 
-test("receiver drafts stay private to their row until applied, and block handover", async () => {
-  const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
-  const c = element.controller as HarmonyImportController;
-  const offer = c.offers[0];
-  await c.toggleOffer(offer, true);
-  c.setDraft(offer.id, { ip: "192.0.2.9" });
-  assert.equal(c.bundleDetail(), null);
-  await c.find("ip:uuid:roku:ecp:abc");
-  assert.deepEqual(backend.calls.at(-1), ["convert", { "ip:uuid:roku:ecp:abc": { ip: "192.0.2.61" } }]);
-  assert.equal(c.canContinue, false);
-  for (const port of ["", "0", "65536", "1.5", "80abc"]) {
-    c.setDraft(offer.id, { port });
-    await c.use(offer.id);
-    assert.equal(c.notes[offer.id], TOOLS_CARD_STRINGS.harmony.invalidPort);
-    assert.equal(c.bundleDetail(), null);
-  }
-  c.discard(offer.id);
-  assert.equal(c.drafts[offer.id].enabled, false);
-  assert.ok(c.bundleDetail());
-});
-
-test("a failed conversion cannot hand over the former IR result, retry reapplies the receiver", async () => {
-  const backend = new FakeBackend();
-  const element = await reviewedElement(backend);
-  const c = element.controller as HarmonyImportController;
-  const offer = c.offers[0];
-  await c.toggleOffer(offer, true);
-  c.setDraft(offer.id, { ip: "192.0.2.7", port: "8080" });
-  backend.convert = async () => { throw new Error("backend prose"); };
-  await c.use(offer.id);
-  assert.equal(c.error, TOOLS_CARD_STRINGS.harmony.convertFailed);
-  assert.equal(c.bundleDetail(), null);
-  backend.convert = async (_, answers) => {
-    assert.deepEqual(answers, { "http:7": { ip: "192.0.2.7", port: 8080 } });
-    return convertResult({ offers: [], devices: [
-      { harmony_name: "Receiver", outcome: "imported", reason: "wifi_ip", offer, ip: "192.0.2.7", port: 8080 },
-    ] });
-  };
-  await c.retry();
-  assert.ok(c.bundleDetail());
-  assert.ok(templateText(element.render()).includes("192.0.2.7:8080"));
-  backend.convert = FakeBackend.prototype.convert;
-  await c.toggleOffer(offer, false);
-  assert.deepEqual(backend.calls.at(-1), ["convert", {}]);
-});
-
-test("network-only receivers require setup and have no IR toggle", async () => {
-  const backend = new FakeBackend();
-  const offer = { ...convertResult().account.offers[0], has_ir: false };
-  backend.convert = async () => convertResult({
-    offers: [offer], needs: [], devices: [{ harmony_name: "AVR", outcome: "needs", reason: "wifi_ip", offer }],
-  }, 0);
-  const element = await reviewedElement(backend);
-  const text = templateText(element.render());
-  assert.ok(text.includes(TOOLS_CARD_STRINGS.harmony.httpRequired));
-  assert.ok(!text.includes(TOOLS_CARD_STRINGS.harmony.offerToggle));
-  assert.ok(text.includes(TOOLS_CARD_STRINGS.harmony.setupFirst));
-  assert.equal(element.controller.canContinue, false);
-  element.controller.result = convertResult({ devices: [], offers: [], needs: [] }, 0);
-  assert.ok(templateText(element.render()).includes(TOOLS_CARD_STRINGS.harmony.empty));
-});
-
-test("resolved rows confirm pairing and show localized assignments and input omissions", async () => {
+test("device rows show a network device's address and localized assignments and input omissions", async () => {
   setToolsCardLanguage("fr");
   const element = await reviewedElement(new FakeBackend());
   const c = element.controller;
-  c.result = convertResult({ offers: [], needs: [], devices: [
+  c.result = convertResult({ needs: [], devices: [
     { harmony_name: "Receiver", source_device_id: 1, outcome: "imported", reason: "ir",
       power: { style: "none", imported: false }, inputs: [{ harmony_name: "HDMI 2", outcome: "skip:command_missing" }] },
-    { harmony_name: "Bridge", outcome: "imported", reason: "wifi_hue", ip: "192.0.2.19" },
+    { harmony_name: "Roku", outcome: "imported", reason: "wifi_roku", ip: "192.0.2.19" },
   ] }, 2);
   c.result.bundle.devices[0].button_bindings = [{ button_id: 182, command_name: "VolumeUp" }];
   const S = TOOLS_CARD_STRINGS.harmony;
   const text = templateText(element.render());
-  for (const expected of [S.paired, "192.0.2.19", S.noCommands, S.noPower, S.inputSkipped("HDMI 2", S.reasonMissingInput),
+  for (const expected of [S.address("192.0.2.19"), S.noCommands, S.noPower, S.inputSkipped("HDMI 2", S.reasonMissingInput),
     S.buttons, "Volume + → VolumeUp"]) assert.ok(text.includes(expected), expected);
   assert.ok(!text.includes("VOL_UP"));
   setToolsCardLanguage("en");
+});
+
+test("an empty backup says so and cannot continue", async () => {
+  const backend = new FakeBackend();
+  backend.convert = async () => convertResult({ devices: [], needs: [] }, 0);
+  const element = await reviewedElement(backend);
+  assert.ok(templateText(element.render()).includes(TOOLS_CARD_STRINGS.harmony.empty));
+  assert.equal(element.controller.canContinue, false);
 });
 
 test("the HA upload adapter preserves error codes and localizes the response", async () => {
@@ -339,23 +283,6 @@ test("the HA upload adapter preserves error codes and localizes the response", a
     assert.equal(c.error, expected);
   }
   setToolsCardLanguage("en");
-});
-
-test("pairing distinguishes access, connectivity and expired sessions", async () => {
-  const backend = new FakeBackend();
-  const c = (await reviewedElement(backend)).controller as HarmonyImportController;
-  const need = convertResult().account.needs[1];
-  const S = TOOLS_CARD_STRINGS.harmony;
-  for (const [code, text] of [["access_denied", S.accessDenied], ["unreachable", S.pairUnreachable], ["other", S.pairFailed]]) {
-    backend.pairError = Object.assign(new Error(), { code });
-    await c.pair(need);
-    assert.equal(c.notes[need.id], text);
-  }
-  backend.pairError = Object.assign(new Error(), { code: "expired" });
-  await c.pair(need);
-  assert.equal(c.error, S.expired);
-  assert.equal(c.canRetry, false);
-  assert.equal(c.bundleDetail(), null);
 });
 
 test("copy confirms only a successful write and provides selectable JSON on failure", async () => {

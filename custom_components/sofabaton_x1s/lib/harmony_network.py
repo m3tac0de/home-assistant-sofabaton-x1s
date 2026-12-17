@@ -1,38 +1,32 @@
-"""Network devices for the Harmony import (H4): Roku, Sonos and Hue.
+"""Network devices for the Harmony import (H4): Roku and Sonos.
 
 Two halves:
 
-* **Commands** (pure): what a Harmony ``Roku IP`` / ``Sonos IP`` action, a Hue
-  light or a Hue scene becomes as a :class:`~.payloads.NetworkCommand` on the
-  hub's ``wifi_roku`` / ``wifi_sonos`` / ``wifi_hue`` classes.
-* **Host helpers** (network I/O, run by HA, the server or the CLI, never by the
-  hub): :func:`ssdp_search` finds a Roku or Sonos by the USN the backup names,
-  and :func:`pair_hue` gets a Hue app key after the user presses the bridge's
-  link button. The import never reads a key from the backup (plan D2).
+* **Commands** (pure): what a Harmony ``Roku IP`` / ``Sonos IP`` action becomes
+  as a :class:`~.payloads.NetworkCommand` on the hub's ``wifi_roku`` /
+  ``wifi_sonos`` classes.
+* **Lookup** (network I/O, run by HA, the server or the CLI, never by the hub):
+  the backup names a Roku or Sonos by its UPnP USN, not by an address, so
+  :func:`ssdp_search` and :func:`match_usn` find the address that unit has now.
 
 Roku commands follow the key in the keycode, never the command's name (Harmony's
-``OK`` sends ``Select``). Hue records mirror the ones the SofaBaton app writes
-(``api/<key>/groups/<n>/action`` with a ``Content-Length`` block counted with
-CRLF line ends). The Sonos SOAP blocks are our own reading of the UPnP services:
-no app-written Sonos record has been captured yet, so they wait for a bench (U6).
+``OK`` sends ``Select``). The Sonos SOAP blocks are our own reading of the UPnP
+services: no app-written Sonos record has been captured yet, so they wait for a
+bench (U6).
 
 Provisional API: not exported from the package root yet.
 """
 
 from __future__ import annotations
 
-import ipaddress
-import json
 import re
 import socket
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 
-from .harmony_backup import HarmonyCommand, HueBridge
+from .harmony_backup import HarmonyCommand
 from .payloads import NetworkCommand
 
 # --------------------------------------------------------------------------
@@ -61,64 +55,6 @@ def roku_command(action: str) -> NetworkCommand:
 
 
 # --------------------------------------------------------------------------
-# Hue
-# --------------------------------------------------------------------------
-
-#: Brightness step for Brighter / Dimmer (of 254).
-HUE_BRIGHTNESS_STEP = 25
-
-
-def _block(body: str, headers: tuple[str, ...] = ()) -> str:
-    """A body block as the app writes it: header lines, ``Content-Length``
-    (counted as sent, with CRLF line ends), a blank line, the body."""
-
-    length = len(body.replace("\n", "\r\n").encode("ascii"))
-    return "\n".join((*headers, f"Content-Length:{length}", "", body))
-
-
-def _hue_body(key: str, value: Any) -> str:
-    return "{\n" + f'"{key}": {json.dumps(value)}' + "\n}"
-
-
-def hue_command(app_key: str, resource: str, key: str, value: Any) -> NetworkCommand:
-    """``api/<app key>/<resource>`` with ``{"<key>": <value>}``."""
-
-    return NetworkCommand.hue(f"api/{app_key}/{resource}", _block(_hue_body(key, value)))
-
-
-def hue_bridge_commands(bridge: HueBridge, app_key: str) -> list[tuple[str, NetworkCommand]]:
-    """Every command a Hue bridge's device gets: all lights on and off, each
-    scene (recalled on the bridge), then per light on, off, brighter, dimmer."""
-
-    out: list[tuple[str, NetworkCommand]] = [
-        ("All On", hue_command(app_key, "groups/0/action", "on", True)),
-        ("All Off", hue_command(app_key, "groups/0/action", "on", False)),
-    ]
-    for scene in bridge.scenes:
-        out.append((scene.name or scene.scene_id, hue_command(app_key, "groups/0/action", "scene", scene.scene_id)))
-    for light in bridge.lights:
-        resource = f"lights/{light.bridge_light_id}/state"
-        name = light.name or f"Light {light.bridge_light_id}"
-        out += [
-            (f"{name} On", hue_command(app_key, resource, "on", True)),
-            (f"{name} Off", hue_command(app_key, resource, "on", False)),
-            (f"{name} Brighter", hue_command(app_key, resource, "bri_inc", HUE_BRIGHTNESS_STEP)),
-            (f"{name} Dimmer", hue_command(app_key, resource, "bri_inc", -HUE_BRIGHTNESS_STEP)),
-        ]
-    return out
-
-
-def hue_bridge_host(url_base: str) -> Optional[str]:
-    """The bridge's IPv4 address from the automation config's ``urlBase``."""
-
-    host = urllib.parse.urlsplit(str(url_base or "")).hostname or ""
-    try:
-        return str(ipaddress.IPv4Address(host))
-    except ValueError:
-        return None
-
-
-# --------------------------------------------------------------------------
 # Sonos
 # --------------------------------------------------------------------------
 
@@ -133,6 +69,14 @@ SONOS_SKIPPED = {
     "Crossfade": "needs_state",
     "Off": "no_off",
 }
+
+
+def _block(body: str, headers: tuple[str, ...] = ()) -> str:
+    """A body block as the app writes it: header lines, ``Content-Length``
+    (counted as sent, with CRLF line ends), a blank line, the body."""
+
+    length = len(body.replace("\n", "\r\n").encode("ascii"))
+    return "\n".join((*headers, f"Content-Length:{length}", "", body))
 
 
 def _soap(service: tuple[str, str], action: str, args: str) -> NetworkCommand:
@@ -186,7 +130,7 @@ def sonos_commands(action: str, name: str, *, usn: Optional[str]) -> tuple[list[
 
 
 # --------------------------------------------------------------------------
-# Host helpers: SSDP and Hue pairing
+# Lookup by USN
 # --------------------------------------------------------------------------
 
 
@@ -194,8 +138,6 @@ def sonos_commands(action: str, name: str, *, usn: Optional[str]) -> tuple[list[
 class SsdpDevice:
     usn: str
     ip: str
-    location: str = ""
-    server: str = ""
 
 
 def _headers(packet: bytes) -> dict[str, str]:
@@ -232,9 +174,8 @@ def ssdp_search(target: str, *, timeout: float = 2.0, interface_ip: Optional[str
             usn = headers.get("usn", "")
             if not usn:
                 continue
-            location = headers.get("location", "")
-            host = urllib.parse.urlsplit(location).hostname or sender
-            found.setdefault(usn, SsdpDevice(usn, host, location, headers.get("server", "")))
+            host = urllib.parse.urlsplit(headers.get("location", "")).hostname or sender
+            found.setdefault(usn, SsdpDevice(usn, host))
     return list(found.values())
 
 
@@ -251,53 +192,12 @@ def match_usn(usn: Optional[str], devices: list[SsdpDevice]) -> Optional[SsdpDev
     return next((d for d in devices if key and usn_key(d.usn) == key), None)
 
 
-class HuePairingError(RuntimeError):
-    """Pairing failed: ``code`` is ``link_button`` (not pressed yet), ``unreachable``
-    or ``refused``."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-#: The name the bridge lists the key under.
-HUE_DEVICE_TYPE = "sofabaton_x#harmony_import"
-
-
-def pair_hue(ip: str, *, devicetype: str = HUE_DEVICE_TYPE, timeout: float = 5.0) -> str:
-    """Ask the bridge at ``ip`` for a new app key (``POST /api``). The user must
-    have pressed the bridge's link button in the last 30 seconds. Returns the
-    key; raises :class:`HuePairingError`."""
-
-    address = str(ipaddress.IPv4Address(str(ip).strip()))
-    request = urllib.request.Request(f"http://{address}/api", data=json.dumps({"devicetype": devicetype}).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - a LAN address we were given
-            answer = json.loads(response.read().decode("utf-8", "replace"))
-    except (urllib.error.URLError, OSError, ValueError) as err:
-        raise HuePairingError("unreachable", f"no answer from a Hue bridge at {address}") from err
-    item = answer[0] if isinstance(answer, list) and answer else {}
-    key = (item.get("success") or {}).get("username") if isinstance(item, dict) else None
-    if isinstance(key, str) and key:
-        return key
-    error = (item.get("error") or {}) if isinstance(item, dict) else {}
-    if error.get("type") == 101:
-        raise HuePairingError("link_button", "press the link button on the bridge, then try again")
-    raise HuePairingError("refused", "the bridge refused the request")
-
-
 __all__ = [
-    "HUE_DEVICE_TYPE",
-    "HuePairingError",
     "SSDP_TARGET_ROKU",
     "SSDP_TARGET_SONOS",
     "SsdpDevice",
-    "hue_bridge_commands",
-    "hue_bridge_host",
     "match_usn",
     "network_action",
-    "pair_hue",
     "rincon_id",
     "roku_command",
     "sonos_commands",

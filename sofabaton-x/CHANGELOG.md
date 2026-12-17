@@ -18,14 +18,15 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   owner bundle, a stock hub tar (plain or gzip) or a bare
   `DeviceList.json`.
   - The report counts devices, commands, protocols, power and input
-    styles, and Hue lights and scenes, with each device's manufacturer,
-    model and type.
+    styles, with each device's manufacturer, model and type.
   - The diagnostic report includes protocol names and omits user-assigned
     device and command names, command codes and network addresses. Review
     it before sharing. `--json` prints the report as JSON. Keep the full
     `--model` output private.
   - The reader processes archives in memory without extracting files to
-    disk or following links. It ignores Wifi passwords and account keys.
+    disk or following links. It opens only `DeviceList.json` and
+    `ProtocolList.json`, never the Wifi passwords, account keys or Hue
+    automation a backup also holds.
   - The modules behind it, `sofabaton.harmony_backup` and
     `sofabaton.harmony_report`, are provisional and not exported from the
     package root yet.
@@ -64,24 +65,17 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     Sofabaton buttons for the target model.
   - Rokus send each command's ECP key. Sonos speakers get UPnP calls for
     play, pause, next, previous, relative volume, mute and unmute, and the
-    TV input; repeat, shuffle, crossfade and off are skipped. Each Hue
-    bridge in the automation config becomes one device: all lights on and
-    off, each scene, and per light on, off, brighter and dimmer.
-  - Basic conversion runs offline. `--discover` searches the LAN for Roku
-    and Sonos devices and lists receiver candidates. `--pair-hue` creates
-    a key on each unpaired bridge. Supply addresses or keys in `--answers`.
-    Keep the answers and converted bundle private. Hue commands contain
-    the pairing key. With `--json`, prompts and progress go to stderr.
-  - Compatible Denon, Marantz and Yamaha MusicCast receivers on X1S and X2
-    can use HTTP when at least three commands match. Receivers with
-    importable IR commands default to IR. Receivers without them, such as
-    network-only models, need an address before import.
-    HTTP uses GET requests for matched commands and discrete power commands.
+    TV input; repeat, shuffle, crossfade and off are skipped.
+  - A backup names a Roku or Sonos by its UPnP USN, not by its address.
+    Basic conversion runs offline; `--discover` finds each one on the LAN
+    by that USN (SSDP), and `--answers` supplies addresses by hand. With
+    `--json`, progress goes to stderr.
   - The conversion summary lists omissions and their reasons. The importer
-    skips Bluetooth and RF commands, activities and custom button layouts.
+    skips Bluetooth and RF commands, activities, custom button layouts and
+    Harmony's Hue automation.
   - `sofabaton.harmony_session.HarmonySessions` keeps what a host needs
     between an upload and the restore: the parsed backup (never the file),
-    the conversions, SSDP searches and Hue pairings by session id. Sessions
+    the conversions and USN lookups by session id. Sessions
     expire after 15 minutes and at most four are kept.
 - `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
   connection the engine reads the hub's banner, which names its model,

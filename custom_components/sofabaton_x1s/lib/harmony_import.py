@@ -25,16 +25,15 @@ Network devices (:mod:`.harmony_network`):
 
 * **Roku** (``wifi_roku``): each command's ECP key, as the keycode names it;
 * **Sonos** (``wifi_sonos``): the UPnP action for each Harmony action (``Mute``
-  becomes a mute and an unmute; repeat, shuffle, crossfade and off are skipped);
-* **Hue** (``wifi_hue``, one device per bridge in the automation config): all
-  lights on and off, each scene, and per light on, off, brighter and dimmer.
+  becomes a mute and an unmute; repeat, shuffle, crossfade and off are skipped).
 
-They need what a backup cannot hold: a Roku's or Sonos's current address, a Hue
-app key from pairing. :attr:`HarmonyImport.needs` lists them; the device joins
-the bundle once the ``answers`` give it.
+They need what a backup cannot hold: the device's current address.
+:attr:`HarmonyImport.needs` lists them; the device joins the bundle once the
+``answers`` give it.
 
-Bluetooth is not imported, activities never are. The bundle holds device data
-only: nothing from the backup's secrets (a Hue key comes from pairing).
+Bluetooth is not imported and activities never are. Neither is Harmony's Hue
+automation: the Sofabaton app pairs with a Hue bridge itself. The bundle holds
+device data only.
 
 Provisional API: not exported from the package root yet.
 """
@@ -44,24 +43,21 @@ from __future__ import annotations
 import ipaddress
 import math
 import unicodedata
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
 from .bundle_validation import validate_new_entity_name
-from .device_class_profiles import MAX_DEVICE_NAME_LEN, build_empty_device_block, supported_create_classes
-from .harmony_backup import HarmonyBackup, HarmonyDevice, HarmonyPower, HueBridge, PowerStep
+from .device_class_profiles import MAX_DEVICE_NAME_LEN, build_empty_device_block
+from .harmony_backup import HarmonyBackup, HarmonyDevice, PowerStep
 from .harmony_ir import RenderedDevice, render_backup
 from .harmony_network import (
     SSDP_TARGET_ROKU,
     SSDP_TARGET_SONOS,
-    hue_bridge_commands,
-    hue_bridge_host,
     network_action,
     roku_command,
     sonos_commands,
     usn_key,
 )
-from .harmony_templates import HttpTemplate, template_for
 from .backup_export import PAYLOAD_PROFILE_FULL
 from .hub_versions import (
     DEVICE_BACKUP_SCHEMA_VERSION,
@@ -70,11 +66,9 @@ from .hub_versions import (
     HUB_VERSION_X1S,
     HUB_VERSION_X2,
 )
-from .payloads import IrPayload, NetworkCommand
+from .payloads import IrPayload
 from .protocol_const import (
     DEVICE_CLASS_IR,
-    DEVICE_CLASS_WIFI_HUE,
-    DEVICE_CLASS_WIFI_IP,
     DEVICE_CLASS_WIFI_ROKU,
     DEVICE_CLASS_WIFI_SONOS,
     X2_NUMPAD_BUTTON_CODES,
@@ -106,10 +100,6 @@ _NETWORK_CLASSES = {
     "network:roku": (DEVICE_CLASS_WIFI_ROKU, SSDP_TARGET_ROKU),
     "network:sonos": (DEVICE_CLASS_WIFI_SONOS, SSDP_TARGET_SONOS),
 }
-#: Device outcomes a template may turn into a Wifi device (IR, or IP-only in Harmony).
-_TEMPLATE_OUTCOMES = ("ir", "skip:unsupported_transport", "skip:no_importable_commands")
-#: The name a Hue bridge's device gets (a number added for a second bridge).
-HUE_BRIDGE_NAME = "Philips Hue"
 _X2_ONLY_KEYS = {ButtonName.EXIT, ButtonName.DVR, ButtonName.PLAY, ButtonName.GUIDE, *X2_NUMPAD_BUTTON_CODES}
 
 #: Device-mode keys and the Harmony command types that fill them, best first. A
@@ -212,10 +202,7 @@ class DeviceReport:
     inputs: tuple[InputReport, ...] = ()
     keys: Mapping[str, str] = field(default_factory=dict)
     notes: tuple[str, ...] = ()
-    # Keep a receiver's setup attached to its row even after applying HTTP.
-    offer: Optional[Offer] = None
     ip: Optional[str] = None
-    port: Optional[int] = None
 
     @property
     def imported_commands(self) -> int:
@@ -235,12 +222,8 @@ class DeviceReport:
             out["inputs"] = [i.to_dict() for i in self.inputs]
         if self.keys:
             out["keys"] = dict(self.keys)
-        if self.offer:
-            out["offer"] = self.offer.to_dict()
         if self.ip:
             out["ip"] = self.ip
-        if self.port:
-            out["port"] = self.port
         if self.notes:
             out["notes"] = list(self.notes)
         return out
@@ -248,17 +231,11 @@ class DeviceReport:
 
 @dataclass(frozen=True)
 class Need:
-    """Something only the user's network can tell, keyed by ``id`` in the answers:
-
-    * ``device_ip``: a Roku's or Sonos's address. ``usn`` names the unit and
-      ``ssdp_target`` finds it (:func:`~.harmony_network.ssdp_search` then
-      :func:`~.harmony_network.match_usn`); otherwise the user picks or types it.
-      Answer ``{"ip": "192.0.2.5"}``.
-    * ``hue_key``: a Hue bridge's app key, from
-      :func:`~.harmony_network.pair_hue` after the link button. ``ip`` is the
-      bridge's address from the backup (None when unusable). Answer
-      ``{"app_key": ..., "ip": ...}`` (``ip`` optional when known).
-    """
+    """A Roku's or Sonos's address (``kind`` ``device_ip``), which only the user's
+    network can tell, keyed by ``id`` in the answers: ``{"ip": "192.0.2.5"}``.
+    When the backup names the unit (``usn``), ``ssdp_target`` lets a host find it
+    (:func:`~.harmony_network.ssdp_search` then
+    :func:`~.harmony_network.match_usn`); otherwise the user types it."""
 
     id: str
     kind: str
@@ -266,34 +243,9 @@ class Need:
     device_class: str
     usn: Optional[str] = None
     ssdp_target: Optional[str] = None
-    ip: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items() if v is not None}
-
-
-@dataclass(frozen=True)
-class Offer:
-    """Network control a template offers for a device Harmony drove by IR (or by
-    IP). A receiver with importable IR commands defaults to IR. A receiver
-    without them (a network-only model, or one whose IR codes the importer
-    cannot send) needs an address before import. An answer by ``id`` (``{"ip": ..., "port": ...}``,
-    port optional) selects HTTP. The user chooses an address from the
-    candidates found with ``ssdp_target`` or supplies it manually."""
-
-    id: str
-    device: str
-    family: str
-    title: str
-    port: int
-    matched: int
-    total: int
-    ssdp_target: str
-    note: str = ""
-    has_ir: bool = True
-
-    def to_dict(self) -> dict[str, Any]:
-        return {k: v for k, v in self.__dict__.items() if v not in (None, "")}
 
 
 @dataclass(frozen=True)
@@ -305,7 +257,6 @@ class HarmonyImport:
     bundle: Mapping[str, Any]
     devices: tuple[DeviceReport, ...]
     needs: tuple[Need, ...] = ()
-    offers: tuple[Offer, ...] = ()
 
     def summary(self) -> dict[str, int]:
         imported = [d for d in self.devices if d.outcome == "imported"]
@@ -319,8 +270,7 @@ class HarmonyImport:
 
     def to_dict(self) -> dict[str, Any]:
         return {"hub_version": self.hub_version, "summary": self.summary(),
-                "devices": [d.to_dict() for d in self.devices], "needs": [n.to_dict() for n in self.needs],
-                "offers": [o.to_dict() for o in self.offers]}
+                "devices": [d.to_dict() for d in self.devices], "needs": [n.to_dict() for n in self.needs]}
 
 
 # --------------------------------------------------------------------------
@@ -393,13 +343,10 @@ def _units_up(ms: int) -> int:
 
 class _Device:
     """Builds one device's payload and report: an IR device from its renderings,
-    a Roku or Sonos from its network keycodes, a Hue bridge from its lights and
-    scenes."""
+    a Roku or Sonos from its network keycodes."""
 
     def __init__(self, device: HarmonyDevice, model: str, source_id: int, name: str, device_class: str, *,
-                 rendered: Optional[RenderedDevice] = None, ip: Optional[str] = None,
-                 bridge: Optional[HueBridge] = None, app_key: Optional[str] = None,
-                 template: Optional[HttpTemplate] = None, port: Optional[int] = None) -> None:
+                 rendered: Optional[RenderedDevice] = None, ip: Optional[str] = None) -> None:
         self.device = device
         self.model = model
         self.source_id = source_id
@@ -407,11 +354,6 @@ class _Device:
         self.device_class = device_class
         self.rendered = rendered
         self.ip = ip
-        self.bridge = bridge
-        self.app_key = app_key
-        self.template = template
-        self.port = port
-        self.paths: dict[str, int] = {}  # template request path -> command id
         self.notes: list[str] = []
         self.rows: list[dict[str, Any]] = []
         self.ids: dict[str, int] = {}  # Harmony command name -> command id
@@ -446,12 +388,6 @@ class _Device:
                     continue
                 payload = IrPayload.from_raw_timings(rendering.timings_us, rendering.carrier_hz)
                 self._add(reports, command.name, command.name, payload.to_command_row)
-        elif self.template is not None:
-            self._template_commands(reports)
-        elif self.device_class == DEVICE_CLASS_WIFI_HUE:
-            assert self.bridge is not None and self.app_key
-            for name, network_command in hue_bridge_commands(self.bridge, self.app_key):
-                self._add(reports, name, name, network_command.to_command_row)
         else:
             sonos = self.device_class == DEVICE_CLASS_WIFI_SONOS
             for command in self.device.commands:
@@ -469,38 +405,6 @@ class _Device:
                 for label, network_command in built:
                     self._add(reports, command.name, label, network_command.to_command_row)
         return reports
-
-    def _http(self, reports: list[CommandReport], harmony_name: str, label: str, path: str) -> None:
-        assert self.ip and self.port
-        if path in self.paths:
-            self.ids.setdefault(harmony_name, self.paths[path])
-            reports.append(CommandReport(harmony_name, "imported", self.paths[path], self.labels[self.paths[path]]))
-            return
-        command = NetworkCommand.http(host=self.ip, port=self.port, method="GET", path=path)
-        before = len(self.rows)
-        self._add(reports, harmony_name, label, command.to_command_row)
-        if len(self.rows) > before:
-            self.paths[path] = len(self.rows)
-
-    def _template_commands(self, reports: list[CommandReport]) -> None:
-        """Each Harmony command the template knows, with Harmony's name; then the
-        template's power commands, so power works for a toggle-only device too."""
-
-        assert self.template is not None
-        for command in self.device.commands:
-            template_command = self.template.match(command)
-            if template_command is None:
-                reports.append(CommandReport(command.name, "skip:not_in_template"))
-                continue
-            self._http(reports, command.name, command.name, template_command.path)
-            for label, path in template_command.also:
-                self._http(reports, command.name, label, path)
-        for name in (self.template.power_on, self.template.power_off):
-            template_command = self.template.command(name)
-            if template_command is not None and template_command.path not in self.paths:
-                self._http([], name, name, template_command.path)
-                if template_command.path in self.paths:
-                    self.notes.append(f"added {name} from the network template")
 
     def _id(self, name: Optional[str]) -> Optional[int]:
         if not name:
@@ -550,17 +454,6 @@ class _Device:
         """``(macros, idle_behavior, report)``."""
 
         power = self.device.power
-        if self.template is not None:
-            on_command = self.template.command(self.template.power_on)
-            off_command = self.template.command(self.template.power_off)
-            if on_command and off_command and on_command.path in self.paths and off_command.path in self.paths:
-                on = [{"command_id": self.paths[on_command.path], "duration": 0, "delay": 0xFF}]
-                if power.power_on_delay_ms:
-                    self._wait(on, power.power_on_delay_ms, "power on")
-                off = [{"command_id": self.paths[off_command.path], "duration": 0, "delay": 0xFF}]
-                macros = [{"button_id": POWER_ON_BUTTON, "name": "POWER_ON", "steps": on},
-                          {"button_id": POWER_OFF_BUTTON, "name": "POWER_OFF", "steps": off}]
-                return macros, IDLE_AUTO_OFF, {"style": "discrete", "imported": True, "from": "template"}
         report: dict[str, Any] = {"style": power.style}
         if power.style == "always_on":
             report["imported"] = True
@@ -651,10 +544,7 @@ class _Device:
         block = build_empty_device_block(self.name, self.device_class, hub_version=self.model)
         block["device_id"] = self.source_id
         block["brand"] = fit_name(self.device.manufacturer, self.model)
-        if self.template is not None:
-            self.notes.append(f"network control: {self.template.title}"
-                              + (f" ({self.template.note})" if self.template.note else ""))
-        if self.ip and self.device_class != DEVICE_CLASS_WIFI_IP:
+        if self.ip:
             block["ip_address"] = self.ip
             block["channel"] = int(self.ip.rsplit(".", 1)[-1])  # as the app keeps it
         if idle is not None:
@@ -681,7 +571,7 @@ class _Device:
         report = DeviceReport(
             harmony_name=self.device.name, outcome="imported", reason=self.device_class, name=self.name,
             source_device_id=self.source_id, commands=tuple(command_reports), power=power_report,
-            inputs=tuple(input_reports), keys=key_report, notes=tuple(self.notes), ip=self.ip, port=self.port,
+            inputs=tuple(input_reports), keys=key_report, notes=tuple(self.notes), ip=self.ip,
         )
         return payload, report
 
@@ -698,28 +588,6 @@ def _ipv4(value: Any) -> Optional[str]:
         return None
 
 
-def _receiver_address(answer: Mapping[str, Any], default_port: int) -> Optional[tuple[str, int]]:
-    """The address and port an ``http:`` answer selects, or None when it gives no
-    address (the receiver keeps IR, or keeps waiting). An address or port that is
-    given but unusable raises ValueError. A missing or null port means the
-    template's port; an empty string does not."""
-
-    raw_ip = answer.get("ip")
-    if raw_ip is None or not str(raw_ip).strip():
-        return None
-    ip = _ipv4(raw_ip)
-    if ip is None:
-        raise ValueError("Receiver address must be an IPv4 address such as 192.168.1.20")
-    port = answer.get("port")
-    if port is None:
-        return ip, default_port
-    if isinstance(port, str) and port.isascii() and port.isdigit() and len(port) <= 5:
-        port = int(port)
-    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
-        raise ValueError("Receiver port must be an integer from 1 to 65535")
-    return ip, port
-
-
 def need_id_for(device: HarmonyDevice) -> str:
     """The id of a Roku's or Sonos's address need: by the backup's USN when it has
     one (stable across backups), else by the Harmony device id."""
@@ -734,13 +602,9 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     (``X1``, ``X1S`` or ``X2``). ``rendered`` reuses a :func:`~.harmony_ir.render_backup`
     result. Touches no hub.
 
-    A network device needs what the backup cannot give: a Roku's or Sonos's
-    address, a Hue bridge's app key (and its address when the backup's is not
-    usable). Until ``answers`` (by :class:`Need` id: ``{"ip": ...}``,
-    ``{"app_key": ..., "ip": ...}``) supply it, the device stays out of the bundle
-    and :attr:`HarmonyImport.needs` lists what to ask. Receiver settings
-    use :attr:`HarmonyImport.offers`. An offer with ``has_ir=False`` requires
-    an address before the receiver can be included."""
+    A Roku or Sonos needs what the backup cannot give: its address. Until
+    ``answers`` (by :class:`Need` id: ``{"ip": ...}``) supply it, the device stays
+    out of the bundle and :attr:`HarmonyImport.needs` lists what to ask."""
 
     model = str(hub_version or "").upper()
     if model not in _MODELS:
@@ -750,43 +614,25 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     payloads: list[dict[str, Any]] = []
     reports: list[DeviceReport] = []
     needs: list[Need] = []
-    offers: list[Offer] = []
     taken: set[str] = set()
-    templates_allowed = DEVICE_CLASS_WIFI_IP in supported_create_classes(model)
 
-    def place(device: HarmonyDevice, device_class: str, *, offer: Optional[Offer] = None, **kwargs: Any) -> None:
+    def place(device: HarmonyDevice, device_class: str, **kwargs: Any) -> None:
         name = fit_name(device.name, model) or fit_name(device.model, model) or f"Device {len(payloads) + 1}"
         name = _unique(name, taken, model, MAX_DEVICE_NAME_LEN)
         validate_new_entity_name(name, hub_version=model)
         payload, report = _Device(device, model, len(payloads) + 1, name, device_class, **kwargs).build()
         payloads.append(payload)
-        reports.append(replace(report, offer=offer))
+        reports.append(report)
 
     for item in rendered:
         device = item.device
-        template = template_for(device) if templates_allowed and device.outcome in _TEMPLATE_OUTCOMES else None
-        if template is not None:
-            offer = Offer(f"http:{device.harmony_id}", device.name, template.family, template.title, template.port,
-                          sum(1 for c in device.commands if template.match(c)), len(device.commands),
-                          template.ssdp_target, template.note, has_ir=device.outcome == "ir")
-            address = _receiver_address(answers.get(offer.id) or {}, template.port)
-            if address:
-                ip, port = address
-                place(device, DEVICE_CLASS_WIFI_IP, ip=ip, template=template, port=port, offer=offer)
-                continue
-            offers.append(offer)
-            if not offer.has_ir:
-                reports.append(DeviceReport(device.name, "needs", DEVICE_CLASS_WIFI_IP, offer=offer,
-                                            notes=("enter the receiver's IP address for HTTP control",)))
-                continue
-            place(device, DEVICE_CLASS_IR, rendered=item, offer=offer)
-            continue
         if device.outcome == "ir":
             place(device, DEVICE_CLASS_IR, rendered=item)
             continue
         if device.outcome in _NETWORK_CLASSES:
             device_class, target = _NETWORK_CLASSES[device.outcome]
-            need = Need(need_id_for(device), "device_ip", device.name, device_class, usn=device.usn, ssdp_target=target)
+            need = Need(need_id_for(device), "device_ip", device.name, device_class, usn=device.usn,
+                        ssdp_target=target if device.usn else None)
             ip = _ipv4((answers.get(need.id) or {}).get("ip"))
             if ip:
                 place(device, device_class, ip=ip)
@@ -800,22 +646,6 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
             reason = reasons.pop()
         reports.append(DeviceReport(device.name, "skipped", reason))
 
-    for bridge in backup.hue_bridges:
-        known_ip = hue_bridge_host(bridge.url_base)
-        need = Need(f"hue:{bridge.udn}", "hue_key", HUE_BRIDGE_NAME, DEVICE_CLASS_WIFI_HUE, ip=known_ip)
-        answer = answers.get(need.id) or {}
-        ip = _ipv4(answer.get("ip")) or known_ip
-        app_key = str(answer.get("app_key") or "").strip()
-        if ip and app_key:
-            device = HarmonyDevice(harmony_id=bridge.udn, name=HUE_BRIDGE_NAME, manufacturer="Philips",
-                                   model="Hue Bridge", display_type="Lighting", transport=None,
-                                   outcome="hue_bridge", commands=(), power=HarmonyPower("none"))
-            place(device, DEVICE_CLASS_WIFI_HUE, ip=ip, bridge=bridge, app_key=app_key)
-        else:
-            needs.append(need)
-            reports.append(DeviceReport(HUE_BRIDGE_NAME, "needs", DEVICE_CLASS_WIFI_HUE,
-                                        notes=("needs pairing: press the bridge's link button",)))
-
     bundle = {
         "kind": "hub_bundle",
         "schema_version": HUB_BUNDLE_SCHEMA_VERSION,
@@ -826,7 +656,7 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
         "devices": payloads,
         "activities": [],
     }
-    return HarmonyImport(model, bundle, tuple(reports), tuple(needs), tuple(offers))
+    return HarmonyImport(model, bundle, tuple(reports), tuple(needs))
 
 
 def format_import(result: HarmonyImport) -> str:
@@ -852,9 +682,6 @@ def format_import(result: HarmonyImport) -> str:
             continue
         renamed = f" as \"{device.name}\"" if device.name != device.harmony_name else ""
         lines.append(f"- {device.harmony_name}{renamed}: Commands ({device.imported_commands}/{len(device.commands)})")
-        if device.offer:
-            method = f"HTTP · {device.ip}:{device.port}" if device.ip else "IR"
-            lines.append(f"    {method}")
         if not device.imported_commands:
             lines.append("    No commands will be restored for this device.")
         missing: dict[str, list[str]] = {}
@@ -864,7 +691,7 @@ def format_import(result: HarmonyImport) -> str:
                 missing.setdefault(command.outcome, []).append(command.harmony_name)
             elif command.harmony_name in seen:
                 lines.append(f"    {command.harmony_name} also gives \"{command.name}\"")
-            elif command.name != command.harmony_name and device.reason != DEVICE_CLASS_WIFI_HUE:
+            elif command.name != command.harmony_name:
                 lines.append(f"    command {command.harmony_name} is \"{command.name}\"")
             seen.add(command.harmony_name)
         for outcome, names in missing.items():
@@ -882,17 +709,10 @@ def format_import(result: HarmonyImport) -> str:
             lines.append(f"    button assignments: {', '.join(f'{k} = {v}' for k, v in device.keys.items())}")
         for note in device.notes:
             lines.append(f"    note: {note}")
-    if result.offers:
-        lines += ["", "Network control available (supply the receiver IP address to use HTTP):"]
-        for offer in result.offers:
-            note = f". {offer.note}" if offer.note else ""
-            lines.append(f"- {offer.device}: {offer.title}, HTTP command matches ({offer.matched}/{offer.total})"
-                         f"{note} [{offer.id}]")
     if result.needs:
         lines += ["", "Still needed:"]
         for need in result.needs:
-            what = "its IP address" if need.kind == "device_ip" else "pairing (press the bridge's link button)"
-            lines.append(f"- {need.device}: {what} [{need.id}]")
+            lines.append(f"- {need.device}: its IP address [{need.id}]")
     return "\n".join(lines) + "\n"
 
 
@@ -904,7 +724,6 @@ __all__ = [
     "KEY_COMMANDS",
     "MAX_COMMAND_ID",
     "Need",
-    "Offer",
     "build_harmony_import",
     "fit_name",
     "format_import",

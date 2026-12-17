@@ -1904,15 +1904,12 @@
                 account: {
                   hub_version: "X1S",
                   summary: { devices_imported: 0, devices_needing_answers: 0, devices_skipped: 0, commands_imported: 0, commands_not_imported: 0 },
-                  devices: [], needs: [], offers: [],
+                  devices: [], needs: [],
                 },
-                paired: [],
                 report: {},
               });
             case "sofabaton_x1s/harmony/discover":
-              return respond(type, { target_id: String(message.target_id ?? ""), match: null, candidates: [] });
-            case "sofabaton_x1s/harmony/pair_hue":
-              return respond(type, { need_id: String(message.need_id ?? ""), paired: true, ip: String(message.ip ?? "") });
+              return respond(type, { target_id: String(message.target_id ?? ""), match: null });
             case "sofabaton_x1s/harmony/forget":
               return respond(type, { forgotten: true });
             case "auth/sign_path":

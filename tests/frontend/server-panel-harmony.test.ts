@@ -35,14 +35,14 @@ test("convert goes to the hub's route with the answers", async () => {
 test("problems become the codes the import panel reads", async () => {
   const seen: Array<{ url: string; init: RequestInit }> = [];
   const cases: Array<[string, number, string]> = [
-    ["hue_link_button", 409, "link_button"],
-    ["hue_refused", 409, "refused"],
-    ["hue_unreachable", 502, "unreachable"],
     ["harmony_session_expired", 404, "expired"],
+    ["harmony_unrecognized_format", 422, "unrecognized_format"],
+    ["hub_model_unknown", 409, "hub_model_unknown"],
+    ["anything", 401, "access_denied"],
   ];
   for (const [type, status, code] of cases) {
     const backend = harmonyBackend(api([{ status, body: { type, title: "Nope", detail: "why" } }], seen), "hub-1");
-    await assert.rejects(backend.pairHue("s1", "hue:b"), (error: Error & { code?: string }) => {
+    await assert.rejects(backend.discover("s1", "ip:x"), (error: Error & { code?: string }) => {
       assert.equal(error.code, code);
       assert.match(error.message, /Nope: why/);
       return true;

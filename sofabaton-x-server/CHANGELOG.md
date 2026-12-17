@@ -10,19 +10,14 @@ Protocol-library changes are recorded in the
 
 - **Import from Harmony (Beta)** under **Backup → Restore** and over REST.
   Convert supported devices for the target hub and merge the selection
-  with existing devices and activities. Discover Roku and Sonos devices,
-  pair a Hue bridge or set up HTTP for compatible Denon, Marantz and
-  Yamaha MusicCast receivers with at least three matching commands on
-  X1S and X2. Receivers without importable IR commands, such as
-  network-only models, require an address.
+  with existing devices and activities. Roku and Sonos devices are looked
+  up on the network by the identifier in the backup.
   - `POST /harmony/upload` discards the uploaded file after extracting
-    device data for a temporary session. Conversion ignores Wifi passwords
-    and account keys from the file.
+    device data for a temporary session. The reader opens only the device
+    files, never the Wifi passwords and account keys in the backup.
   - Upload, `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover`
-    and `DELETE /harmony/sessions/{session_id}` need no token.
-    `POST /harmony/pair-hue` requires write access and creates a key on
-    the Hue bridge. Keep the converted bundle private because its Hue
-    commands contain this key. Restore with `POST /hubs/{hub_id}/restore`.
+    and `DELETE /harmony/sessions/{session_id}` need no token. Restore with
+    `POST /hubs/{hub_id}/restore`.
 - Incomplete backups list commands whose restore data is missing. The
   `backup` job result lists `device_id`, `device_name`, `command_id` and
   `name` in `missing_commands`, empty for a complete backup. Affected

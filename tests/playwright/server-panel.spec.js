@@ -3126,9 +3126,8 @@ test.describe("control panel, backup", () => {
         summary: { devices_imported: 1, devices_needing_answers: 1, devices_skipped: 0, commands_imported: 1, commands_not_imported: 0 },
         devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }] },
           { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" }],
-        needs: [{ id: "ip:uuid:roku:ecp:mock", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" }],
-        offers: [] },
-      paired: [], report: { devices: 2 },
+        needs: [{ id: "ip:uuid:roku:ecp:mock", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" }] },
+      report: { devices: 2 },
     };
     await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: 2 }));
     await page.route(`${HUB}/harmony/convert`, (route) => {
@@ -3148,7 +3147,7 @@ test.describe("control panel, backup", () => {
         commands: [{ command_id: 1, name: "Home" }] });
       return json(route, 200, resolved);
     });
-    await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61", candidates: [{ ip: "192.168.1.61", server: "Roku" }] }));
+    await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61" }));
     await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
     const view = page.locator("sb-panel-backup");
     await view.locator("#harmony-import-btn").click();

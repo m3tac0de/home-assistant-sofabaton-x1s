@@ -53,7 +53,7 @@ every checkout.
 | Device | Transport | What it exercises |
 |---|---|---|
 | Living Room TV (Samsung) | 1 | Samsung 32 Bit (NECx); discrete power with `PowerOnDelay` 6000; `PressMinRepeats` 2; direct inputs, a doubled input, and multi-step inputs (`Exit, Exit, InputTv`; `Exit, delay, Home`); a learned code the hub recognised; numbers 0-9 for key bindings |
-| AV Receiver (Denon) | 1 | Sharp 15 Bit 2 (Denon, two-frame keycode); power on `PowerOn, delay 1500, InputTv`; power off with a 500 ms press; HTTP template candidate |
+| AV Receiver (Denon) | 1 | Sharp 15 Bit 2 (Denon, two-frame keycode); power on `PowerOn, delay 1500, InputTv`; power off with a 500 ms press |
 | Old Receiver (Onkyo) | 1 | Toshiba 32 Bit (NEC1); toggle-only power; three learned `Raw` codes (compact, dashed, lowercase digits) |
 | Blu-ray (Sony) | 1 | Sony 20 Bit |
 | Kitchen TV (Sony) | 1 | Sony 12 Bit; cycle-only inputs (`InputType` 2, inputs without commands, `NextActions` = `Input`): skipped until plan U10 |
@@ -65,15 +65,18 @@ every checkout.
 | Roku Express | 64 | `Roku IP` keycodes, names that differ from their key (`OK` = `Select`, `Exit` = `Home`, `Pause` = `Play`, `Sleep` = `PowerOff`); `AutoDetectedDevice.USN`, no IP |
 | Sonos | 64 | `Sonos IP` keycodes (`Stop` = `Pause`, `InputOptical` = `localInput`); USN, no IP |
 | Garage Door (ATI) | 1 | 433 MHz `ATI 21 Bit` only: nothing importable |
-| Soundbar (Yamaha) | 1 | `IsPowerAlwaysOn`; a JVC command; HTTP template candidate |
+| Soundbar (Yamaha) | 1 | `IsPowerAlwaysOn`; a JVC command |
 
 ## Outcome vocabulary (`expected.json`)
 
 Devices:
 - **imported:** `ir`, `network:roku`, `network:sonos`;
 - **skipped:** `skip:bluetooth_only`, `skip:unsupported_transport`,
-  `skip:no_importable_commands`;
-- **from the automation config:** `hue_bridge`.
+  `skip:no_importable_commands`.
+
+The AutomationConfig (Harmony's Hue automation) is there because real backups
+carry it with a key; the reader does not open it, and its `hue` expectation is
+kept only as a record of the mock.
 
 Commands:
 - **IR, rendered:** `ir:builtin` (a built-in definition renders it; carries `standard`, `D`, `S`,

@@ -145,18 +145,10 @@ Review the command counts and button assignments for the selected hub model.
 The importer assigns recognized commands to Sofabaton buttons and skips
 custom Harmony layouts and activities.
 
-- For Roku and Sonos, choose **Find on network**. If there is no automatic
-  match, select or enter an IP address and choose **Use this address**.
-- For Hue, check or enter the bridge IP, press its link button and choose
-  **Pair** within 30 seconds. With access control enabled, pairing requires
-  sign-in or a token with write access. Upload and conversion need no token.
-  **Keep the converted backup private.** Its Hue commands contain the new key.
-- On X1S and X2, compatible Denon, Marantz and Yamaha MusicCast receivers
-  with at least three matching commands can use HTTP. Select **Use HTTP
-  instead of IR** where available. Receivers without importable IR
-  commands, such as network-only models, require HTTP.
-  Select or enter an address, check the port and choose **Use this address**.
-  Check the resulting command count because HTTP omits unmatched commands.
+- For Roku and Sonos, choose **Find on network**. If the device isn't found,
+  enter its IP address and choose **Use this address**.
+- Harmony's Philips Hue lights aren't imported. Add the Hue bridge in the
+  Sofabaton app.
 
 Choose **Continue to restore** to select from the included devices. A Harmony
 restore keeps existing devices and activities. Deselect previously imported
@@ -164,7 +156,7 @@ devices to avoid duplicates before choosing **Start restore**. Recreate
 activities under **Hub → Activities → Add activity**.
 
 See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
-for file formats, receiver ports and troubleshooting. If you need help,
+for file formats, what comes over and troubleshooting. If you need help,
 review **Copy diagnostic report** output before sharing. It includes makes,
 models, types and protocol names and omits user-assigned names, command
 codes and network addresses.

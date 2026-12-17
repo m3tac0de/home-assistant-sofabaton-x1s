@@ -877,35 +877,22 @@ export interface HarmonyDeviceReport {
   commands?: HarmonyCommandReport[];
   power?: { style?: string; imported?: boolean; reason?: string; from?: string };
   inputs?: HarmonyInputReport[];
-  offer?: HarmonyOffer;
+  /** A Roku's or Sonos's address. */
   ip?: string;
-  port?: number;
   keys?: Record<string, string>;
   notes?: string[];
 }
 
+/** A Roku's or Sonos's address the user supplies. */
 export interface HarmonyNeed {
   id: string;
-  /** device_ip | hue_key */
+  /** device_ip */
   kind: string;
   device: string;
   device_class: string;
   usn?: string;
+  /** Set when the backup names the unit, so "Find on network" can look it up. */
   ssdp_target?: string;
-  ip?: string;
-}
-
-export interface HarmonyOffer {
-  id: string;
-  device: string;
-  family: string;
-  title: string;
-  port: number;
-  has_ir?: boolean;
-  matched: number;
-  total: number;
-  ssdp_target: string;
-  note?: string;
 }
 
 export interface HarmonyAccount {
@@ -919,7 +906,6 @@ export interface HarmonyAccount {
   };
   devices: HarmonyDeviceReport[];
   needs: HarmonyNeed[];
-  offers: HarmonyOffer[];
 }
 
 export interface HarmonyConvertResponse {
@@ -927,8 +913,6 @@ export interface HarmonyConvertResponse {
   hub_version: string;
   bundle: BackupBundlePayload;
   account: HarmonyAccount;
-  /** Need ids of the Hue bridges paired in this session. */
-  paired: string[];
   /** Diagnostic counts and model information, without user labels, codes or addresses. */
   report: Record<string, unknown>;
 }
@@ -936,12 +920,10 @@ export interface HarmonyConvertResponse {
 export interface HarmonyDiscoverResponse {
   target_id: string;
   match: string | null;
-  candidates: Array<{ ip: string; server: string }>;
 }
 
 export interface HarmonyAnswer {
-  ip?: string;
-  port?: number;
+  ip: string;
 }
 
 /** What the Harmony import panel needs from its host (the HA card or the server panel). */
@@ -949,6 +931,5 @@ export interface HarmonyImportBackend {
   upload(file: File): Promise<HarmonyUploadResponse>;
   convert(sessionId: string, answers: Record<string, HarmonyAnswer>): Promise<HarmonyConvertResponse>;
   discover(sessionId: string, targetId: string): Promise<HarmonyDiscoverResponse>;
-  pairHue(sessionId: string, needId: string, ip?: string): Promise<{ need_id: string; paired: boolean; ip: string }>;
   forget(sessionId: string): Promise<void>;
 }

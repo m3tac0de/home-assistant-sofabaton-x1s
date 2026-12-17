@@ -964,13 +964,11 @@ from `inspect` before sharing. It lists makes, models, types and protocol
 names and omits user-assigned names, command codes and network addresses.
 Keep `inspect --model`, conversion summaries, answers and backups private.
 
-Use setup IDs from `needs` and `offers` in the conversion summary as keys
-in `answers.json`. For example, `{"http:7":{"ip":"192.0.2.7","port":8080}}`
-selects HTTP for receiver `http:7`. Use `--discover` to search the local
-network for Roku and Sonos devices and list receiver candidates. For Hue,
-supply `ip` and `app_key`, or supply `ip` and use `--pair-hue`. Follow the
-link-button prompt. The converted backup includes the new key in Hue
-commands. With `--json`, prompts and progress go to stderr.
+A backup names a Roku or Sonos by its network identifier (USN), not by its
+address. `--discover` finds each one on the local network by that USN. To
+give addresses by hand, use the `needs` ids from the conversion summary as
+keys in `answers.json`, for example `{"ip:uuid:roku:ecp:x1":{"ip":"192.0.2.7"}}`.
+With `--json`, progress goes to stderr.
 
 ### Interactive shell
 

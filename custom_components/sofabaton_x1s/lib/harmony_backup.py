@@ -1,7 +1,7 @@
 """Read a Logitech Harmony Hub backup into a plain model (Harmony import, H1).
 
-A Harmony Hub keeps its setup in a few JSON resource files (``DeviceList.json``,
-``ProtocolList.json``, ``AutomationConfig.json``). Users hold them in one of these
+A Harmony Hub keeps its devices in two JSON resource files (``DeviceList.json``,
+``ProtocolList.json``). Users hold them in one of these
 containers, all of which this module reads in memory, without extracting anything
 to disk:
 
@@ -11,9 +11,9 @@ to disk:
   gzip-compressed, with relative or absolute member names;
 * a bare ``DeviceList.json``.
 
-Only the resource files are read. A backup also holds the Wi-Fi passphrase,
-account tokens and keys; none of those is opened, and the Hue gateway's
-``secret`` is never copied into the model.
+Only those two files are read. A backup also holds the Wi-Fi passphrase,
+account tokens and keys, and Harmony's Hue automation with its bridge key
+(``AutomationConfig.json``); none of those is opened.
 
 The model keeps what a Sofabaton import needs per device: its commands with
 their codes parsed, power, inputs, repeat count, and for network devices the
@@ -38,8 +38,7 @@ from typing import Any, Mapping, Optional
 # Files read from a backup, by the name the hub gives them.
 DEVICE_LIST = "DeviceList.json"
 PROTOCOL_LIST = "ProtocolList.json"
-AUTOMATION_CONFIG = "AutomationConfig.json"
-RESOURCE_FILES = (DEVICE_LIST, PROTOCOL_LIST, AUTOMATION_CONFIG)
+RESOURCE_FILES = (DEVICE_LIST, PROTOCOL_LIST)
 
 # Where a tar keeps them, best first.
 _TAR_RESOURCE_DIRS = ("data/resources/", "resources/", "")
@@ -190,44 +189,12 @@ class HarmonyDevice:
 
 
 @dataclass(frozen=True)
-class HueLight:
-    bridge_light_id: str
-    name: str
-    model: str = ""
-    colour: bool = False
-
-
-@dataclass(frozen=True)
-class HueScene:
-    scene_id: str
-    name: str
-    #: The scene as REST calls (``{"uri": "lights/1/state", "body": {...}}``).
-    cmds: tuple[Mapping[str, Any], ...] = ()
-
-
-@dataclass(frozen=True)
-class HueBridge:
-    udn: str
-    url_base: str
-    lights: tuple[HueLight, ...] = ()
-    scenes: tuple[HueScene, ...] = ()
-
-
-@dataclass(frozen=True)
-class IgnoredAutomationDevice:
-    name: str
-    reason: str
-
-
-@dataclass(frozen=True)
 class HarmonyBackup:
     source: str
     files: tuple[str, ...]
     devices: tuple[HarmonyDevice, ...]
     #: Definitions from the user's ProtocolList.json, by protocol name.
     protocol_definitions: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
-    hue_bridges: tuple[HueBridge, ...] = ()
-    ignored_automation: tuple[IgnoredAutomationDevice, ...] = ()
     problems: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -385,22 +352,18 @@ def read_harmony_files(files: Mapping[str, Any], *, source: str = "files") -> Ha
     if not isinstance(device_list, dict) or not isinstance(device_list.get("DevicesWithFeatures", []), list):
         raise HarmonyBackupError("invalid_json", f"{DEVICE_LIST} has no DevicesWithFeatures list")
     definitions = _protocol_definitions(document(PROTOCOL_LIST, required=False), problems)
-    automation = document(AUTOMATION_CONFIG, required=False)
 
     devices = tuple(
         _device(entry, definitions)
         for entry in device_list.get("DevicesWithFeatures") or []
         if isinstance(entry, dict) and isinstance(entry.get("Device"), dict)
     )
-    bridges, ignored = _automation(automation) if isinstance(automation, dict) else ((), ())
     present = tuple(name for name in RESOURCE_FILES if files.get(name) is not None)
     return HarmonyBackup(
         source=source,
         files=present,
         devices=devices,
         protocol_definitions=definitions,
-        hue_bridges=bridges,
-        ignored_automation=ignored,
         problems=tuple(problems),
     )
 
@@ -659,48 +622,6 @@ def _device(entry: dict[str, Any], definitions: Mapping[str, Any]) -> HarmonyDev
     )
 
 
-# --------------------------------------------------------------------------
-# AutomationConfig.json (Hue)
-# --------------------------------------------------------------------------
-
-
-def _dict(value: Any) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
-def _automation(doc: dict[str, Any]) -> tuple[tuple[HueBridge, ...], tuple[IgnoredAutomationDevice, ...]]:
-    gateways = {str(gid): gw for gid, gw in _dict(doc.get("gateways")).items() if isinstance(gw, dict)}
-    devices = _dict(doc.get("devices"))
-    hue_ids = [gid for gid, gw in gateways.items() if gw.get("type") == "hue"]
-    lights: dict[str, list[HueLight]] = {gid: [] for gid in hue_ids}
-    scenes: dict[str, list[HueScene]] = {gid: [] for gid in hue_ids}
-    ignored: list[IgnoredAutomationDevice] = []
-    for key, dev in devices.items():
-        if not isinstance(dev, dict):
-            continue
-        gateway = _text(dev.get("gatewayId"))
-        name = _text(dev.get("name")).strip()
-        if gateway not in lights:
-            kind = _text(_dict(gateways.get(gateway)).get("type"))
-            ignored.append(IgnoredAutomationDevice(name, f"not a Hue gateway ({kind or 'unknown'})"))
-            continue
-        if dev.get("type") == "extScene":
-            cmds = tuple(c for c in _dict(dev.get("data")).get("cmds") or [] if isinstance(c, dict))
-            scenes[gateway].append(HueScene(str(key).removeprefix("hueScene-"), name, cmds))
-        elif dev.get("type") == "lamp":
-            caps = _dict(dev.get("capabilities"))
-            colour = str(caps.get("hueSat")).lower() == "true" or str(caps.get("xy")).lower() == "true"
-            lights[gateway].append(HueLight(_text(dev.get("gatewayDeviceId")), name, _text(dev.get("model")), colour))
-        else:
-            ignored.append(IgnoredAutomationDevice(name, f"unsupported Hue device type ({_text(dev.get('type'))})"))
-    bridges = tuple(
-        HueBridge(udn=_text(gateways[gid].get("udn")) or gid, url_base=_text(gateways[gid].get("urlBase")),
-                  lights=tuple(lights[gid]), scenes=tuple(scenes[gid]))
-        for gid in hue_ids
-    )
-    return bridges, tuple(ignored)
-
-
 __all__ = [
     "HarmonyBackup",
     "HarmonyBackupError",
@@ -708,10 +629,6 @@ __all__ = [
     "HarmonyDevice",
     "HarmonyInput",
     "HarmonyPower",
-    "HueBridge",
-    "HueLight",
-    "HueScene",
-    "IgnoredAutomationDevice",
     "KeyCode",
     "KeyToken",
     "PowerStep",

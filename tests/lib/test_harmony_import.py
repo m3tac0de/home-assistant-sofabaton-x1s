@@ -74,10 +74,9 @@ def _macro(payload, button_id: int):
 
 
 def answers_for(result) -> dict:
-    """Answers for every need, as discovery and pairing would give them."""
+    """An address for every need, as discovery would give it."""
 
-    return {n.id: ({"ip": f"192.0.2.{50 + i}"} if n.kind == "device_ip" else {"app_key": f"paired-key-{i}"})
-            for i, n in enumerate(result.needs)}
+    return {n.id: {"ip": f"192.0.2.{50 + i}"} for i, n in enumerate(result.needs)}
 
 
 @pytest.mark.parametrize("answered", [False, True], ids=["unanswered", "answered"])
@@ -117,9 +116,9 @@ def test_household_outcomes():
     assert outcomes["Garage Door"] == ("skipped", "drop:rf")
     assert outcomes["Roku Express"] == ("needs", "wifi_roku")
     assert outcomes["Sonos"] == ("needs", "wifi_sonos")
-    assert outcomes["Philips Hue"] == ("needs", "wifi_hue")
-    assert [n.kind for n in result.needs] == ["device_ip", "device_ip", "hue_key"]
-    assert result.summary() == {"devices_imported": 10, "devices_needing_answers": 3, "devices_skipped": 2,
+    assert "Philips Hue" not in outcomes
+    assert [n.kind for n in result.needs] == ["device_ip", "device_ip"]
+    assert result.summary() == {"devices_imported": 10, "devices_needing_answers": 2, "devices_skipped": 2,
                                 "commands_imported": 92, "commands_not_imported": 4}
     assert result.bundle["activities"] == []
     assert [p["device"]["device_id"] for p in result.bundle["devices"]] == list(range(1, 11))

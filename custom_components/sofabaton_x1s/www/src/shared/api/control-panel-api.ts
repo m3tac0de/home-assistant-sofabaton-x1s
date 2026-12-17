@@ -385,10 +385,6 @@ export class ControlPanelApi {
         }),
       discover: (sessionId, targetId) =>
         hass.callWS<HarmonyDiscoverResponse>({ type: "sofabaton_x1s/harmony/discover", session_id: sessionId, target_id: targetId }),
-      pairHue: (sessionId, needId, ip) =>
-        hass.callWS<{ need_id: string; paired: boolean; ip: string }>({
-          type: "sofabaton_x1s/harmony/pair_hue", session_id: sessionId, need_id: needId, ...(ip ? { ip } : {}),
-        }),
       forget: async (sessionId) => {
         await hass.callWS({ type: "sofabaton_x1s/harmony/forget", session_id: sessionId });
       },

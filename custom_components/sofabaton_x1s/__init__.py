@@ -70,7 +70,6 @@ from .ws_harmony import (
     _ws_harmony_convert,
     _ws_harmony_discover,
     _ws_harmony_forget,
-    _ws_harmony_pair_hue,
 )
 
 from .ws_ir import (  # noqa: F401
@@ -258,7 +257,6 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_backup_restore)
     websocket_api.async_register_command(hass, _ws_harmony_convert)
     websocket_api.async_register_command(hass, _ws_harmony_discover)
-    websocket_api.async_register_command(hass, _ws_harmony_pair_hue)
     websocket_api.async_register_command(hass, _ws_harmony_forget)
     websocket_api.async_register_command(hass, _ws_backup_stash_edited)
     websocket_api.async_register_command(hass, _ws_backup_progress_subscribe)

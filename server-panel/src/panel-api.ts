@@ -352,10 +352,6 @@ export class PanelApi {
     return this.request<HarmonyDiscoverResponse>("POST", "harmony/discover", { body: { session_id: sessionId, target_id: targetId } });
   }
 
-  harmonyPairHue(sessionId: string, needId: string, ip?: string): Promise<ApiResponse<{ need_id: string; paired: boolean; ip: string }>> {
-    return this.request("POST", "harmony/pair-hue", { body: { session_id: sessionId, need_id: needId, ...(ip ? { ip } : {}) } });
-  }
-
   harmonyForget(sessionId: string): Promise<ApiResponse<null>> {
     return this.request<null>("DELETE", `harmony/sessions/${encodeURIComponent(sessionId)}`);
   }

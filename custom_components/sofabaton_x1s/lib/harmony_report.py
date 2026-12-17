@@ -70,13 +70,6 @@ def build_report(backup: HarmonyBackup) -> dict[str, Any]:
         "protocols": _counts(c.protocol for c in commands if c.protocol),
         "device_list": [_device_report(i, d) for i, d in enumerate(backup.devices, start=1)],
     }
-    if backup.hue_bridges or backup.ignored_automation:
-        report["hue"] = {
-            "bridges": len(backup.hue_bridges),
-            "lights": sum(len(b.lights) for b in backup.hue_bridges),
-            "scenes": sum(len(b.scenes) for b in backup.hue_bridges),
-            "ignored_automation_devices": _counts(i.reason for i in backup.ignored_automation),
-        }
     if backup.problems:
         report["problems"] = _counts(backup.problems)
     return report
@@ -96,10 +89,6 @@ def format_report(report: dict[str, Any]) -> str:
         f"commands: {report['commands']} ({counts(report['command_outcomes'])})",
         f"protocols: {counts(report['protocols'])}",
     ]
-    if "hue" in report:
-        hue = report["hue"]
-        lines.append(f"hue: {hue['bridges']} bridge(s), {hue['lights']} light(s), {hue['scenes']} scene(s); "
-                     f"ignored: {counts(hue['ignored_automation_devices'])}")
     if "problems" in report:
         lines.append(f"problems: {counts(report['problems'])}")
     lines.append("")
@@ -151,21 +140,16 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
         description="Convert a Harmony backup's devices into a Sofabaton hub_bundle for a hub model, to "
                     "merge with existing devices and activities. Conversion leaves the Sofabaton hub unchanged. "
                     "The conversion summary names your devices and commands. "
-                    "Keep it and the converted backup private. Discovery and pairing use your local network.",
+                    "Keep it and the converted backup private. Discovery uses your local network.",
     )
     convert.add_argument("file", type=pathlib.Path)
     convert.add_argument("--hub", required=True, type=str.upper, choices=("X1", "X1S", "X2"), help="the target hub model")
-    convert.add_argument("--out", type=pathlib.Path, help="write the backup here. Hue commands contain the new pairing key")
+    convert.add_argument("--out", type=pathlib.Path, help="write the converted backup here")
     convert.add_argument("--json", action="store_true", help="print the conversion summary as JSON")
     convert.add_argument("--answers", type=pathlib.Path,
-                         help='JSON by setup ID, e.g. {"ip:...":{"ip":"192.0.2.5"}, '
-                              '"http:...":{"ip":"192.0.2.7","port":8080}, '
-                              '"hue:...":{"ip":"192.0.2.8","app_key":"..."}}. '
-                              'Omit app_key to pair with --pair-hue. Keep this file private.')
+                         help='JSON by setup ID, e.g. {"ip:...":{"ip":"192.0.2.5"}}')
     convert.add_argument("--discover", action="store_true",
-                         help="search for Roku and Sonos devices and list receiver candidates on the local network (SSDP)")
-    convert.add_argument("--pair-hue", action="store_true",
-                         help="create a new key on each unpaired Hue bridge after you press its link button")
+                         help="find the backup's Roku and Sonos devices on the local network by their USN (SSDP)")
     args = parser.parse_args(argv)
 
     try:
@@ -192,14 +176,12 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
                 return 2
             answers.update(loaded)
         try:
-            # Keep JSON stdout parseable even when discovery prints progress or pairing prompts.
+            # Keep JSON stdout parseable even when discovery prints progress.
             with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
                 result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
-                if (args.discover or args.pair_hue) and result.needs:
-                    _answer_needs(result.needs, answers, discover=args.discover, pair_hue=args.pair_hue)
+                if args.discover and result.needs:
+                    _find_addresses(result.needs, answers)
                     result = build_harmony_import(backup, hub_version=args.hub, answers=answers)
-                if args.discover and result.offers:
-                    _list_offer_candidates(result.offers)
         except ValueError as err:
             print(f"error: {err}", file=sys.stderr)
             return 2
@@ -225,60 +207,28 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     return 0
 
 
-def _answer_needs(needs: Any, answers: dict[str, Any], *, discover: bool, pair_hue: bool) -> None:
-    """Fill ``answers`` from this network: SSDP for addresses, the link button for
-    Hue keys. Prints what it found; never prints a key."""
+def _find_addresses(needs: Any, answers: dict[str, Any]) -> None:
+    """Fill ``answers`` with the address of each Roku and Sonos the backup names,
+    found on this network by its USN. Prints what it found."""
 
-    from .harmony_network import HuePairingError, match_usn, pair_hue as pair, ssdp_search
+    from .harmony_network import match_usn, ssdp_search
 
     found: dict[str, list[Any]] = {}
     for need in needs:
-        if need.id in answers and need.kind != "hue_key":
+        if need.id in answers:
             continue
-        if need.kind == "device_ip" and discover and need.ssdp_target:
-            if need.ssdp_target not in found:
-                found[need.ssdp_target] = ssdp_search(need.ssdp_target, timeout=3.0)
-            match = match_usn(need.usn, found[need.ssdp_target])
-            if match:
-                answers[need.id] = {"ip": match.ip}
-                print(f"found {need.device} at {match.ip}")
-            else:
-                others = ", ".join(d.ip for d in found[need.ssdp_target]) or "none"
-                print(f"did not find {need.device} (other devices of its kind: {others}); "
-                      f"give its address with --answers [{need.id}]")
-        elif need.kind == "hue_key" and pair_hue:
-            supplied = answers.get(need.id, {})
-            address = supplied.get("ip") or need.ip
-            if not address or supplied.get("app_key"):
-                print(f"{need.device}: supply a valid bridge IP and key or use --pair-hue with the IP in --answers [{need.id}]")
-                continue
-            for _attempt in range(2):
-                print(f"Press the link button on the Hue bridge at {address}, then press Enter (s to skip): ",
-                      end="", flush=True)
-                reply = input("")
-                if reply.strip().lower() == "s":
-                    break
-                try:
-                    answers[need.id] = {"ip": address, "app_key": pair(address)}
-                    print(f"paired with the Hue bridge at {address}")
-                    break
-                except HuePairingError as err:
-                    print(f"pairing failed: {err}")
-
-
-def _list_offer_candidates(offers: Any) -> None:
-    """Print the network devices that could take each template offer. An IR
-    device names no unit, so the user picks and answers with its address."""
-
-    from .harmony_network import ssdp_search
-
-    found: dict[str, list[Any]] = {}
-    for offer in offers:
-        if offer.ssdp_target not in found:
-            found[offer.ssdp_target] = ssdp_search(offer.ssdp_target, timeout=3.0)
-        candidates = ", ".join(f"{d.ip} ({d.server})" if d.server else d.ip for d in found[offer.ssdp_target]) or "none found"
-        print(f"{offer.device} can use {offer.title}; devices on the network: {candidates}. "
-              f"To use it, answer [{offer.id}] with its address")
+        if not need.ssdp_target:
+            print(f"{need.device}: the backup does not identify it on the network; "
+                  f"give its address with --answers [{need.id}]")
+            continue
+        if need.ssdp_target not in found:
+            found[need.ssdp_target] = ssdp_search(need.ssdp_target, timeout=3.0)
+        match = match_usn(need.usn, found[need.ssdp_target])
+        if match:
+            answers[need.id] = {"ip": match.ip}
+            print(f"found {need.device} at {match.ip}")
+        else:
+            print(f"did not find {need.device} on the network; give its address with --answers [{need.id}]")
 
 
 __all__ = ["REPORT_VERSION", "build_report", "format_report", "harmony_main"]

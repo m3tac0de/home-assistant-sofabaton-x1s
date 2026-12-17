@@ -7,9 +7,8 @@ that session:
 
 * ``harmony/convert``: the devices-only bundle, the conversion summary and
   the diagnostic report, for the selected hub's model;
-* ``harmony/discover``: one SSDP search for a need or an offer;
-* ``harmony/pair_hue``: pair with a Hue bridge after its link button; the response
-  omits the new key, which conversion embeds in Hue command paths;
+* ``harmony/discover``: look for a Roku or Sonos on the network by the USN the
+  backup names;
 * ``harmony/forget``: drop the session.
 
 Nothing here talks to a Sofabaton hub; the restore goes through the normal
@@ -116,19 +115,6 @@ async def _ws_harmony_discover(hass: HomeAssistant, connection, msg: dict[str, A
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/harmony/pair_hue",
-        vol.Required("session_id"): str,
-        vol.Required("need_id"): str,
-        vol.Optional("ip"): str,
-    }
-)
-@websocket_api.async_response
-async def _ws_harmony_pair_hue(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    await _run(hass, connection, msg, sessions(hass).pair_hue, msg["session_id"], msg["need_id"], msg.get("ip"))
-
-
-@websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/harmony/forget", vol.Required("session_id"): str}
 )
 @websocket_api.async_response
@@ -138,7 +124,7 @@ async def _ws_harmony_forget(hass: HomeAssistant, connection, msg: dict[str, Any
 
 
 #: The WebSocket commands; the integration registers them with its others.
-COMMANDS = (_ws_harmony_convert, _ws_harmony_discover, _ws_harmony_pair_hue, _ws_harmony_forget)
+COMMANDS = (_ws_harmony_convert, _ws_harmony_discover, _ws_harmony_forget)
 
 
 def register(hass: HomeAssistant) -> None:

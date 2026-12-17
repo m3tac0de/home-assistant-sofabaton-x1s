@@ -201,19 +201,21 @@ test.describe("tools-card browser harness", () => {
         const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
         await panel.updateComplete;
         check(panel.shadowRoot);
-        const offer = { device: "AV Receiver", id: "http:7", family: "denon_marantz", matched: 7, total: 9, port: 80 };
         const c = panel.controller;
         c.result = {
           hub_version: "X1S",
           bundle: { devices: [{ device: { device_id: 1 } }] },
           account: {
-            summary: { devices_imported: 1, devices_needing_answers: 0, devices_skipped: 0 },
-            devices: [{ harmony_name: offer.device, outcome: "imported", offer, source_device_id: 1 }],
-            offers: [offer], needs: [],
+            summary: { devices_imported: 1, devices_needing_answers: 2, devices_skipped: 0 },
+            devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", source_device_id: 1 },
+              { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" },
+              { harmony_name: "Sonos", outcome: "needs", reason: "wifi_sonos" }],
+            needs: [{ id: "ip:uuid:roku:ecp:1", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" },
+              { id: "ip:device:9", kind: "device_ip", device: "Sonos", device_class: "wifi_sonos" }],
           },
         };
         c.step = "review";
-        c.setDraft(offer.id, { enabled: true, ip: "192.0.2.7", port: "8080" });
+        c.setAddress("ip:device:9", "192.0.2.70");
         await panel.updateComplete;
         check(panel.shadowRoot);
         return failures;

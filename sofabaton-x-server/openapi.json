@@ -1855,24 +1855,6 @@
         "title": "FavoritesOrderRequest",
         "type": "object"
       },
-      "HarmonyCandidate": {
-        "properties": {
-          "ip": {
-            "title": "Ip",
-            "type": "string"
-          },
-          "server": {
-            "default": "",
-            "title": "Server",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ip"
-        ],
-        "title": "HarmonyCandidate",
-        "type": "object"
-      },
       "HarmonyConvertRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1881,7 +1863,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "Use setup IDs from needs and offers. Supply {\"ip\": ...} for an address or {\"ip\": ..., \"port\": ...} for HTTP receiver control. The optional port must be an integer from 1 to 65535.",
+            "description": "By need id: {\"ip\": ...} for a Roku or Sonos address",
             "title": "Answers",
             "type": "object"
           },
@@ -1900,13 +1882,13 @@
         "properties": {
           "account": {
             "additionalProperties": true,
-            "description": "Conversion summary for each device, including required setup and optional network control",
+            "description": "Conversion summary for each device, with the addresses still needed",
             "title": "Account",
             "type": "object"
           },
           "bundle": {
             "additionalProperties": true,
-            "description": "Devices-only hub_bundle for POST /hubs/{hub_id}/restore. Includes paired Hue keys in command paths. Keep private.",
+            "description": "Devices-only hub_bundle for POST /hubs/{hub_id}/restore",
             "title": "Bundle",
             "type": "object"
           },
@@ -1917,14 +1899,6 @@
           "hub_version": {
             "title": "Hub Version",
             "type": "string"
-          },
-          "paired": {
-            "description": "Setup IDs of Hue bridges paired in this session",
-            "items": {
-              "type": "string"
-            },
-            "title": "Paired",
-            "type": "array"
           },
           "report": {
             "additionalProperties": true,
@@ -1938,7 +1912,6 @@
           "hub_version",
           "bundle",
           "account",
-          "paired",
           "report"
         ],
         "title": "HarmonyConvertView",
@@ -1946,13 +1919,6 @@
       },
       "HarmonyDiscoverView": {
         "properties": {
-          "candidates": {
-            "items": {
-              "$ref": "#/components/schemas/HarmonyCandidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
           "match": {
             "anyOf": [
               {
@@ -1970,63 +1936,9 @@
           }
         },
         "required": [
-          "target_id",
-          "candidates"
+          "target_id"
         ],
         "title": "HarmonyDiscoverView",
-        "type": "object"
-      },
-      "HarmonyPairRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "ip": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ip"
-          },
-          "need_id": {
-            "title": "Need Id",
-            "type": "string"
-          },
-          "session_id": {
-            "title": "Session Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id",
-          "need_id"
-        ],
-        "title": "HarmonyPairRequest",
-        "type": "object"
-      },
-      "HarmonyPairView": {
-        "properties": {
-          "ip": {
-            "title": "Ip",
-            "type": "string"
-          },
-          "need_id": {
-            "title": "Need Id",
-            "type": "string"
-          },
-          "paired": {
-            "title": "Paired",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "need_id",
-          "paired",
-          "ip"
-        ],
-        "title": "HarmonyPairView",
         "type": "object"
       },
       "HarmonyTargetRequest": {
@@ -6674,123 +6586,10 @@
               }
             },
             "description": "Validation error"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Gateway"
           }
         },
         "security": [],
-        "summary": "Search the local network for devices matching the selected Harmony device (SSDP)",
-        "tags": [
-          "harmony"
-        ]
-      }
-    },
-    "/api/v1/harmony/pair-hue": {
-      "post": {
-        "description": "Requires write access. Pairing creates a key on the bridge. The response omits this key. Conversion embeds it in Hue commands. Keep the converted backup private.",
-        "operationId": "pairHarmonyHue",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HarmonyPairRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HarmonyPairView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "No valid credential (once access is set up)"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Refused: another website's request, or a token on an admin route"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Validation error"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "tokenHeader": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "summary": "Pair after pressing the Hue bridge link button",
+        "summary": "Look for a Roku or Sonos on the local network by the USN in the backup (SSDP)",
         "tags": [
           "harmony"
         ]
@@ -12675,16 +12474,6 @@
               }
             },
             "description": "Validation error"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Gateway"
           }
         },
         "security": [],

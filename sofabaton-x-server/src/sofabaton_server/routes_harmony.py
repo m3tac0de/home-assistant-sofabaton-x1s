@@ -6,15 +6,12 @@ account keys, are dropped at once and never stored or logged. Then, by session:
 
 * ``POST /hubs/{hub_id}/harmony/convert``: the devices-only ``hub_bundle`` for
   that hub's model, the conversion summary and the diagnostic report;
-* ``POST /harmony/discover``: one SSDP search for a need or an offer;
-* ``POST /harmony/pair-hue``: pair with a Hue bridge after its link button (the
-  response omits the key, which conversion embeds in Hue command paths);
+* ``POST /harmony/discover``: look for a Roku or Sonos on the network by the USN
+  the backup names;
 * ``DELETE /harmony/sessions/{session_id}``: drop the session.
 
 None of these talks to a Sofabaton hub; the bundle is restored with ``POST
-/hubs/{hub_id}/restore``. Upload, convert, discover and forget are free like the
-other control routes; pairing creates a key on the user's bridge and needs write
-access.
+/hubs/{hub_id}/restore``. They are free like the other control routes.
 """
 
 from __future__ import annotations
@@ -35,17 +32,12 @@ from .routes_edit import _proxy
 
 router = APIRouter(prefix=API_PREFIX, tags=["harmony"])
 
-_ERRORS: dict[int | str, dict[str, Any]] = {404: {"model": Problem}, 409: {"model": Problem}, 422: {"model": Problem},
-                                          502: {"model": Problem}}
+_ERRORS: dict[int | str, dict[str, Any]] = {404: {"model": Problem}, 409: {"model": Problem}, 422: {"model": Problem}}
 _MODELS = ("X1", "X1S", "X2")
 #: Session errors as problems: (status, type, title).
 _PROBLEMS = {
     "expired": (404, "harmony_session_expired", "The Harmony backup is no longer loaded"),
     "not_found": (404, "not_found", "Nothing to act on in this session"),
-    "no_address": (422, "invalid_request", "No usable bridge address"),
-    "link_button": (409, "hue_link_button", "Press the bridge's link button first"),
-    "refused": (409, "hue_refused", "The bridge refused to pair"),
-    "unreachable": (502, "hue_unreachable", "No Hue bridge answered"),
 }
 
 
@@ -59,16 +51,14 @@ class HarmonyConvertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
     answers: dict[str, dict[str, Any]] = Field(default_factory=dict, description=(
-        'Use setup IDs from needs and offers. Supply {"ip": ...} for an address or {"ip": ..., "port": ...} '
-        'for HTTP receiver control. The optional port must be an integer from 1 to 65535.'))
+        'By need id: {"ip": ...} for a Roku or Sonos address'))
 
 
 class HarmonyConvertView(BaseModel):
     filename: str
     hub_version: str
-    bundle: dict[str, Any] = Field(description="Devices-only hub_bundle for POST /hubs/{hub_id}/restore. Includes paired Hue keys in command paths. Keep private.")
-    account: dict[str, Any] = Field(description="Conversion summary for each device, including required setup and optional network control")
-    paired: list[str] = Field(description="Setup IDs of Hue bridges paired in this session")
+    bundle: dict[str, Any] = Field(description="Devices-only hub_bundle for POST /hubs/{hub_id}/restore")
+    account: dict[str, Any] = Field(description="Conversion summary for each device, with the addresses still needed")
     report: dict[str, Any] = Field(description="Diagnostic report with device makes, models, types and protocols. Omits user-assigned names, command codes and network addresses.")
 
 
@@ -78,28 +68,9 @@ class HarmonyTargetRequest(BaseModel):
     target_id: str
 
 
-class HarmonyCandidate(BaseModel):
-    ip: str
-    server: str = ""
-
-
 class HarmonyDiscoverView(BaseModel):
     target_id: str
     match: Optional[str] = None
-    candidates: list[HarmonyCandidate]
-
-
-class HarmonyPairRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    session_id: str
-    need_id: str
-    ip: Optional[str] = None
-
-
-class HarmonyPairView(BaseModel):
-    need_id: str
-    paired: bool
-    ip: str
 
 
 def _sessions(request: Request) -> HarmonySessions:
@@ -147,21 +118,11 @@ async def convert_harmony_backup(request: Request, hub_id: str, body: HarmonyCon
 
 
 @router.post("/harmony/discover", operation_id="discoverHarmonyDevice", response_model=HarmonyDiscoverView,
-             summary="Search the local network for devices matching the selected Harmony device (SSDP)",
+             summary="Look for a Roku or Sonos on the local network by the USN in the backup (SSDP)",
              responses=_ERRORS)
 async def discover_harmony_device(request: Request, body: HarmonyTargetRequest) -> HarmonyDiscoverView:
     result = await _call(_sessions(request).discover, body.session_id, body.target_id)
     return HarmonyDiscoverView(**result)
-
-
-@router.post("/harmony/pair-hue", operation_id="pairHarmonyHue", response_model=HarmonyPairView,
-             summary="Pair after pressing the Hue bridge link button",
-             description="Requires write access. Pairing creates a key on the bridge. The response omits this key. "
-                         "Conversion embeds it in Hue commands. Keep the converted backup private.",
-             responses=_ERRORS)
-async def pair_harmony_hue(request: Request, body: HarmonyPairRequest) -> HarmonyPairView:
-    result = await _call(_sessions(request).pair_hue, body.session_id, body.need_id, body.ip)
-    return HarmonyPairView(**result)
 
 
 @router.delete("/harmony/sessions/{session_id}", operation_id="forgetHarmonySession", status_code=204,
