@@ -864,12 +864,29 @@ test.describe("tools-card browser harness", () => {
     expect(await view()).toEqual({
       tabs: [{ label: "This Hub", active: false }, { label: "All Hubs", active: true }],
       hubCard: false,
-      rows: ["Persistent Cache", "Hub Tab Clicks", "Sidebar Panel", "Network Ports"],
+      rows: ["Persistent Cache", "Hub Tab Clicks", "Sidebar Panel", "Extended hub timeouts", "Network Ports"],
       pills: 0,
     });
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("sofabaton_x1s:tools_card:view_state:v1") || "{}").selectedSettingsSection);
     expect(saved).toBe("global");
+  });
+
+  test("Extended hub timeouts: All Hubs toggle uses the approved copy and saves both ways", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("1"));
+    await page.locator(".settings-panel .secondary-tab-btn", { hasText: "All Hubs" }).click();
+    const tile = page.locator(".setting-tile").filter({ hasText: "Extended hub timeouts" });
+    await expect(tile).toContainText(
+      "Allow extra time for hub responses on slow or unreliable networks. This may solve timeout errors which prevent changes from being synced to the hub.",
+    );
+    const toggle = tile.locator("ha-switch");
+    await expect(toggle).toHaveJSProperty("checked", false);
+    await tile.click();
+    await expect(toggle).toHaveJSProperty("checked", true);
+    await expect(toggle).toHaveJSProperty("disabled", false);
+    await tile.click();
+    await expect(toggle).toHaveJSProperty("checked", false);
   });
 
   test("Network Ports: the dialog checks the ports, shows one in use, and saves all three", async ({ page }) => {

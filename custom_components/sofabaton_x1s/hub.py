@@ -29,6 +29,7 @@ from .const import (
 from .diagnostics import async_disable_hex_logging_capture, async_enable_hex_logging_capture
 from .logging_utils import get_hub_logger
 from .lib.x1_proxy import X1Proxy
+from .lib.timeouts import DEFAULT_HUB_TIMEOUTS, EXTENDED_HUB_TIMEOUTS
 
 # Re-exported: __init__.py and the tests read these from .hub.
 from .wifi_deploy import (  # noqa: F401
@@ -182,6 +183,7 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
         # CALL_ME gate and the on-demand reads consult it, and unload waits
         # for it to drain (the HA side of the facade's hub hold).
         self._hub_work = 0
+        self._extended_timeouts = False
         self._hub_idle = asyncio.Event()
         self._hub_idle.set()
         self._command_sync_progress: dict[str, dict[str, Any]] = {}
@@ -269,7 +271,14 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
         proxy.on_redundant_off_press(self._on_redundant_off_press)
         proxy.transport.set_busy_gate(self.is_long_running_task_active)
         self._hub_event_hooks_armed = False
+        proxy.timeouts = EXTENDED_HUB_TIMEOUTS if self._extended_timeouts else DEFAULT_HUB_TIMEOUTS
         return proxy
+
+    def set_extended_timeouts(self, enabled: bool) -> None:
+        """Apply between operations, leaving an active sync's deadlines alone."""
+        self._extended_timeouts = enabled
+        if self._hub_work == 0:
+            self._proxy.timeouts = EXTENDED_HUB_TIMEOUTS if enabled else DEFAULT_HUB_TIMEOUTS
 
     async def async_start(self) -> None:
         self._log.debug("[%s] Starting proxy threads", self.entry_id)
@@ -483,6 +492,7 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
         finally:
             self._hub_work -= 1
             if self._hub_work == 0:
+                self.set_extended_timeouts(self._extended_timeouts)
                 self._hub_idle.set()
                 async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
 

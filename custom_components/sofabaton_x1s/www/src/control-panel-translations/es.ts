@@ -63,6 +63,8 @@ export const TOOLS_CARD_STRINGS_ES = {
   settings: {
     loading: "Cargando…", noHubsFound: "No se encontraron hubs.", unknownHubName: "Desconocido", sectionHub: "Este hub", sectionGlobal: "Todos los hubs", activities: "Actividades", devices: "Dispositivos",
     persistentCacheTitle: "Caché persistente", persistentCacheDescription: "Guarda localmente los datos de actividades y dispositivos para acceder más rápido.",
+    extendedTimeoutsTitle: "Tiempos de espera ampliados del hub",
+    extendedTimeoutsDescription: "Permite más tiempo para las respuestas del hub en redes lentas o poco fiables. Esto puede resolver errores de tiempo de espera que impiden sincronizar los cambios con el hub.",
     hubClickActionTitle: "Clics en la pestaña Hub", hubClickActionDescription: "Elige qué ocurre al hacer clic en un comando, favorito, macro o botón de las listas de la pestaña Hub.",
     hubClickActionOptionNone: "No hacer nada", hubClickActionOptionSend: "Enviar el comando", hubClickActionOptionCopy: "Copiar el comando",
     sidebarPanelTitle: "Panel lateral", sidebarPanelDescription: (name: string) => `Añade ${name} a la barra lateral de Home Assistant: un mando a página completa para todos o solo para administradores, con un cambio a este panel de control para administradores.`,

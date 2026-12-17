@@ -36,6 +36,7 @@ export function renderSettingsTab(params: {
   hub: ControlPanelHubState | null;
   hass: HassLike | null;
   persistentCacheEnabled: boolean;
+  extendedTimeouts: boolean;
   sidebarPanelMode: SidebarPanelMode;
   /** The panel's name in the HA sidebar. */
   sidebarPanelTitle: string;
@@ -85,7 +86,7 @@ export function renderSettingsTab(params: {
 
   const busy = !!(params.pendingSettingKey || params.pendingActionKey || params.hubCommandBusy);
   const canAct = canRunHubActions(params.hass, params.hub) && !busy;
-  const settingValue = (key: Exclude<SettingKey, "persistent_cache">) => !!params.hub?.settings?.[key];
+  const settingValue = (key: Exclude<SettingKey, "persistent_cache" | "extended_timeouts">) => !!params.hub?.settings?.[key];
   // While the panel is in the sidebar its name is the user's own: a chip
   // with the rename pencil right behind it.
   const sidebarPanelDescription = params.sidebarPanelMode === "off"
@@ -268,6 +269,13 @@ export function renderSettingsTab(params: {
           <option value="all" ?selected=${params.sidebarPanelMode === "all"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAll}</option>
           <option value="admin" ?selected=${params.sidebarPanelMode === "admin"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAdmin}</option>
         </select>`,
+      })}
+      ${renderSettingTile({
+        title: TOOLS_CARD_STRINGS.settings.extendedTimeoutsTitle,
+        description: TOOLS_CARD_STRINGS.settings.extendedTimeoutsDescription,
+        classes: `toggle${busy ? " disabled" : ""}`,
+        control: html`<ha-switch .checked=${params.extendedTimeouts} .disabled=${busy} @change=${(event: Event) => { event.stopPropagation(); params.onToggleSetting("extended_timeouts", !!(event.currentTarget as HTMLInputElement).checked); }}></ha-switch>`,
+        onClick: busy ? undefined : () => params.onToggleSetting("extended_timeouts", !params.extendedTimeouts),
       })}
       ${ports
         ? renderSettingTile({

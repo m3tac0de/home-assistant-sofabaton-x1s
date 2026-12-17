@@ -477,6 +477,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         local_address=local_address,
     )
 
+    ui_settings = await runtime._async_get_ui_settings_store(hass)
+    hub.set_extended_timeouts(ui_settings.extended_timeouts)
     cache_store = await runtime._async_get_persistent_cache_store(hass)
     if cache_store.enabled:
         cache_payload = await cache_store.async_get_hub_cache(entry.entry_id)
@@ -488,6 +490,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     services.async_register_services(hass)
 
     hass.data[DOMAIN][entry.entry_id] = hub
+    hub.set_extended_timeouts(ui_settings.extended_timeouts)
 
     roku_listener = await async_get_roku_listener(hass)
     await roku_listener.async_set_listen_port(int(roku_listen_port))

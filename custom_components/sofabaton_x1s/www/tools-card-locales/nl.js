@@ -164,6 +164,8 @@ var TOOLS_CARD_STRINGS_NL = {
     devices: "Apparaten",
     persistentCacheTitle: "Permanente cache",
     persistentCacheDescription: "Sla activiteit- en apparaatgegevens lokaal op voor snellere toegang.",
+    extendedTimeoutsTitle: "Verlengde hubtime-outs",
+    extendedTimeoutsDescription: "Geef de hub meer tijd om te reageren op trage of onbetrouwbare netwerken. Dit kan time-outfouten oplossen die verhinderen dat wijzigingen met de hub worden gesynchroniseerd.",
     hubClickActionTitle: "Klikken op het tabblad Hub",
     hubClickActionDescription: "Kies wat er gebeurt wanneer je in de lijsten op het tabblad Hub op een commando, favoriet, macro of knop klikt.",
     hubClickActionOptionNone: "Niets doen",

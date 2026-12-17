@@ -673,7 +673,7 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
         evidence of a slow hub, or of a read whose end detection missed a
         case."""
 
-        window = self._burst.response_grace
+        window = self._burst.active_response_grace
         if replied:
             self._log.info(
                 "[BURST] %s ended on the %gs silence window: no frame for %.1fs, %.1fs after the "

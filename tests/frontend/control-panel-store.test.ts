@@ -520,6 +520,54 @@ test("setSetting applies optimistic state and rolls back on failure", async () =
   assert.equal(store.snapshot.state?.hubs[0].settings?.proxy_enabled, false);
 });
 
+test("extended timeout toggle is global, persists and follows the selected hub", async () => {
+  const { store } = createStore();
+  let enabled = false;
+  const requests: Record<string, unknown>[] = [];
+  store.connected();
+  store.setHass(createHass({
+    handlers: {
+      "sofabaton_x1s/control_panel/state": () => ({
+        ...baseState,
+        extended_timeouts: enabled,
+        hubs: [...baseState.hubs, { ...baseState.hubs[0], entry_id: "hub-2" }],
+      }),
+      "sofabaton_x1s/control_panel/set_setting": (message) => {
+        requests.push(message);
+        enabled = message.enabled === true;
+        return { ok: true, enabled };
+      },
+    },
+  }));
+  await store.loadState();
+  const pending = store.setSetting("extended_timeouts", true);
+  assert.equal(store.snapshot.state?.extended_timeouts, true);
+  await pending;
+  assert.equal(store.snapshot.state?.extended_timeouts, true);
+  assert.equal(requests[0].setting, "extended_timeouts");
+  assert.equal(requests[0].enabled, true);
+  assert.equal(store.snapshot.state?.hubs[0].settings?.proxy_enabled, false);
+  store.selectHub("hub-2");
+  assert.equal(store.snapshot.state?.extended_timeouts, true);
+});
+
+test("failed extended timeout toggle rolls back the global state", async () => {
+  const { store } = createStore();
+  store.connected();
+  store.setHass(createHass({
+    handlers: {
+      "sofabaton_x1s/control_panel/state": () => ({ ...baseState, extended_timeouts: false }),
+      "sofabaton_x1s/control_panel/set_setting": () => { throw new Error("save failed"); },
+    },
+  }));
+  await store.loadState();
+  const pending = store.setSetting("extended_timeouts", true);
+  assert.equal(store.snapshot.state?.extended_timeouts, true);
+  await pending;
+  assert.equal(store.snapshot.state?.extended_timeouts, false);
+  assert.equal(store.snapshot.pendingSettingKey, null);
+});
+
 test("enabling persistent cache follows up with a whole-hub refresh", async () => {
   const { store } = createStore();
   const calls: string[] = [];

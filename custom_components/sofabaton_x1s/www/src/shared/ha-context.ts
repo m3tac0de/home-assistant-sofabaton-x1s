@@ -16,6 +16,7 @@ export interface ListenerPortsResult {
 }
 export type SettingKey =
   | "persistent_cache"
+  | "extended_timeouts"
   | "hex_logging_enabled"
   | "proxy_enabled"
   | "wifi_device_enabled";
@@ -130,6 +131,7 @@ export interface HubStatePush {
 
 export interface ControlPanelStateResponse {
   persistent_cache_enabled: boolean;
+  extended_timeouts?: boolean;
   hub_click_action?: HubClickAction;
   sidebar_panel?: SidebarPanelMode;
   /** The panel's name in the HA sidebar (the product name until renamed). */

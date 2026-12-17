@@ -2,6 +2,28 @@
 
 This integration acts as a proxy between your Sofabaton hub(s) and the official app. The network path is split in two segments so you can size firewall rules and container interfaces correctly.
 
+## Extended hub timeouts
+
+If configuration sync repeatedly times out while the hub is still responding,
+enable **Extended hub timeouts** under **Settings > All Hubs** in the control
+panel. It is off by default and applies to all hubs, including hubs added later.
+The setting is saved across restarts and takes effect without restarting Home
+Assistant. A sync already in progress keeps its current timeout profile.
+
+The extended profile allows up to **300 seconds** for device/activity catalog
+reads and their response grace, **15 seconds** for X2 MQTT device-creation
+command acknowledgements, and **30 seconds** for activity-assignment mapping,
+membership confirmation and associated power-macro reads/writes. Other waits
+are unchanged. Complete responses still return immediately; incomplete or stale
+catalogs and explicit hub rejections are not treated as success.
+
+Five minutes is a catalog-read budget, not an overall sync limit. Explicit
+caller-supplied deadlines still apply. An unresponsive hub can take longer to
+report a failure. This setting mitigates slow communication; it does not repair
+network or hub problems.
+
+## Network paths
+
 ```mermaid
 %%{init: { 'sequence': { 'messageMargin': 10, 'boxMargin': 5, 'noteMargin': 5, 'mirrorActors': false }}}%%
 sequenceDiagram

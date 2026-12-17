@@ -463,7 +463,7 @@ class HubFetchMixin:
             )
 
     async def _async_refresh_devices_snapshot(
-        self, timeout_seconds: float = 15.0
+        self, timeout_seconds: float | None = None
     ) -> dict[int, dict[str, Any]]:
         """Request a fresh device burst and return the proxy-state snapshot.
 
@@ -479,6 +479,8 @@ class HubFetchMixin:
         """
 
         proxy = self._proxy
+        if timeout_seconds is None:
+            timeout_seconds = proxy.timeouts.catalog_refresh
         baseline = proxy.devices_commit_serial
         await self.hass.async_add_executor_job(proxy.request_devices)
 
@@ -534,7 +536,7 @@ class HubFetchMixin:
         return int(config.power_state) & 0xFF
 
     async def _async_refresh_activities_snapshot(
-        self, timeout_seconds: float = 15.0
+        self, timeout_seconds: float | None = None
     ) -> dict[int, dict[str, Any]]:
         """Request a fresh activities burst and return the proxy-state snapshot.
 
@@ -558,6 +560,8 @@ class HubFetchMixin:
         """
 
         proxy = self._proxy
+        if timeout_seconds is None:
+            timeout_seconds = proxy.timeouts.catalog_refresh
         baseline = proxy.activities_commit_serial
         await self.hass.async_add_executor_job(proxy.request_activities)
 
@@ -570,7 +574,7 @@ class HubFetchMixin:
         raise TimeoutError("Timed out waiting for a complete Activity list from the hub")
 
     async def async_request_catalog(
-        self, kind: str, timeout_seconds: float = 30.0
+        self, kind: str, timeout_seconds: float | None = None
     ) -> dict[int, dict[str, Any]]:
         """Send REQ_ACTIVITIES or REQ_DEVICES to the hub and wait for the burst to complete.
 
@@ -590,6 +594,8 @@ class HubFetchMixin:
         and the active-activity hint ahead of the request, which turned a
         timed-out read into a phantom power-off (issue #279 / PR #280).
         """
+        if timeout_seconds is None:
+            timeout_seconds = self._proxy.timeouts.catalog_request
         if kind == "activities":
             old_ids = await self.hass.async_add_executor_job(self._proxy.get_known_activity_ids)
             snapshot = await self._async_refresh_activities_snapshot(timeout_seconds=timeout_seconds)

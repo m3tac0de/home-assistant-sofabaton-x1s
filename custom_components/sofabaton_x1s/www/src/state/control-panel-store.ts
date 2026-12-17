@@ -1580,6 +1580,14 @@ export class ControlPanelStore {
     const hub = selectedHub(this._snapshot);
     if (!hub) return;
 
+    if (setting === "extended_timeouts") {
+      this._snapshot = {
+        ...this._snapshot,
+        state: { ...this._snapshot.state, extended_timeouts: enabled },
+      };
+      return;
+    }
+
     if (setting === "persistent_cache") {
       this._snapshot = {
         ...this._snapshot,

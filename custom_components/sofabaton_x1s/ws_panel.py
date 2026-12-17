@@ -292,6 +292,7 @@ async def _ws_get_control_panel_state(
     payload = {
         "persistent_cache_enabled": store.enabled,
         "hub_click_action": ui_settings.hub_click_action,
+        "extended_timeouts": ui_settings.extended_timeouts,
         "sidebar_panel": ui_settings.sidebar_panel_mode,
         "sidebar_panel_title": ui_settings.sidebar_panel_title,
         "tools_frontend_version": tools_frontend_version,
@@ -356,6 +357,7 @@ async def _ws_get_sidebar_state(hass: HomeAssistant, connection, msg: dict[str, 
         vol.Required("setting"): vol.In(
             [
                 "persistent_cache",
+                "extended_timeouts",
                 "hub_click_action",
                 "sidebar_panel",
                 "sidebar_panel_title",
@@ -428,6 +430,14 @@ async def _ws_control_panel_set_setting(
         )
         return
     enabled = bool(msg["enabled"])
+
+    if setting == "extended_timeouts":
+        store = await runtime._async_get_ui_settings_store(hass)
+        await store.async_set_extended_timeouts(enabled)
+        for configured_hub in runtime._get_hubs(hass.data.get(DOMAIN, {})):
+            configured_hub.set_extended_timeouts(enabled)
+        connection.send_result(msg["id"], {"ok": True, "enabled": enabled})
+        return
 
     if setting == "persistent_cache":
         store = await runtime._async_get_persistent_cache_store(hass)

@@ -161,6 +161,8 @@ var TOOLS_CARD_STRINGS_FR = {
     devices: "Appareils",
     persistentCacheTitle: "Cache persistant",
     persistentCacheDescription: "Stocker localement les donn\xE9es des activit\xE9s et des appareils pour un acc\xE8s plus rapide.",
+    extendedTimeoutsTitle: "D\xE9lais d\u2019attente prolong\xE9s du hub",
+    extendedTimeoutsDescription: "Accorder plus de temps aux r\xE9ponses du hub sur les r\xE9seaux lents ou peu fiables. Cela peut r\xE9soudre les erreurs de d\xE9lai d\u2019attente qui emp\xEAchent la synchronisation des modifications avec le hub.",
     hubClickActionTitle: "Clics dans l\u2019onglet Hub",
     hubClickActionDescription: "Choisissez ce qui se passe lorsque vous cliquez sur une commande, un favori, une macro ou une touche dans les listes de l\u2019onglet Hub.",
     hubClickActionOptionNone: "Ne rien faire",

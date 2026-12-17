@@ -34,6 +34,7 @@ from .device_create import ACK_OPCODE_STATUS, ACK_STATUS_BYTE_OK
 from .remote_sync_frames import FAMILY_ENTITY_SYNC
 from .write_batch import REMOTE_SYNC_FAMILY
 from .hub_logging import LogTag
+from .timeouts import HubTimeouts
 
 if TYPE_CHECKING:
     from .proxy_host import _ProxyHost
@@ -41,6 +42,14 @@ if TYPE_CHECKING:
 
 class ExchangeMixin(_ProxyHost if TYPE_CHECKING else object):
     """Mixin providing the exchange guard and the one-step executor."""
+
+    @property
+    def timeouts(self) -> HubTimeouts:
+        return self._burst.timeouts
+
+    @timeouts.setter
+    def timeouts(self, value: HubTimeouts) -> None:
+        self._burst.timeouts = value
 
     def _claim_wire(self, kind: str, timeout: float = 8.0) -> None:
         """Wait for a quiet wire and take it for ``kind`` in one atomic step.
