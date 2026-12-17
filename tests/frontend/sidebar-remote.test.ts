@@ -249,6 +249,9 @@ test("layout: the landscape split only when the portrait wheel would be too smal
   assert.equal(wantsLandscape(edge, false), false);
   assert.equal(wantsLandscape(edge, true), true);
   assert.equal(wantsLandscape({ ...edge, height: edge.height + 30 }, true), false);
+  // The color row switched off (sidebar-prefs.ts): the wheel gets its height and its gap.
+  const noColors = { ...phone, fixedRows: phone.fixedRows.slice(0, 4) };
+  assert.equal(portraitWheelSize(noColors), portraitWheelSize(phone) + 19 + 8);
 });
 
 // Back arrow (#320). HA only adds `from` since 2026.9.

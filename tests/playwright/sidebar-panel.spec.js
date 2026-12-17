@@ -18,6 +18,25 @@ async function open(page, query = "") {
 
 const panel = (page) => page.locator("sofabaton-x-panel");
 const remote = (page) => page.locator("sofabaton-x-panel sofabaton-sidebar-remote");
+// The options menu (docs/internal/sidebar-options-menu-plan.md): three dots in the header.
+const more = (page) => panel(page).locator(".toolbar .more");
+const optionsMenu = (page) => panel(page).locator(".menu.options");
+
+/** Picks the D-pad ("wheel") or the touchpad ("touch") in the options menu and closes it. */
+async function chooseFace(page, face) {
+  await more(page).click();
+  await optionsMenu(page).locator(`[data-face="${face}"]`).click();
+  await page.keyboard.press("Escape");
+  await expect(optionsMenu(page)).toHaveCount(0);
+}
+
+/** Flips one "Show on the remote" switch in the options menu and closes it. */
+async function flipShow(page, key) {
+  await more(page).click();
+  await optionsMenu(page).locator(`[data-show="${key}"]`).click();
+  await page.keyboard.press("Escape");
+  await expect(optionsMenu(page)).toHaveCount(0);
+}
 
 test.use({ viewport: PHONE, hasTouch: true });
 
@@ -95,11 +114,17 @@ test.describe("sidebar panel", () => {
   });
 
   test("a non-admin gets a plain icon + label, no tabs", async ({ page }) => {
-    await open(page, "admin=0");
+    await open(page, "admin=0&hubs=1");
     await expect(panel(page).locator(".tab")).toHaveCount(0);
     await expect(panel(page).locator(".title .label")).toHaveText("Virtual Remote");
     await expect(panel(page).locator(".tabs")).not.toHaveClass(/compact/);
     await expect(remote(page)).toBeVisible();
+    // Three hubs on a phone: beside the hub chip and the options menu's dots the label
+    // does not fit, so the title keeps only its icon.
+    await open(page, "admin=0");
+    await expect(panel(page).locator(".tabs")).toHaveClass(/compact/);
+    await expect(panel(page).locator(".tabs > .title .label")).toBeHidden();
+    await expect(panel(page).locator(".tabs > .title ha-icon")).toBeVisible();
   });
 
   test("a wide header shows the tab labels; a single hub hides the hub picker", async ({ page }) => {
@@ -233,12 +258,14 @@ test.describe("sidebar panel", () => {
     let r = remote(page);
     const commands = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.map((c) => c.data.command));
     await expect(r.locator(".touchpad")).toBeHidden();
-    await expect(r.locator(".padtoggle")).toHaveAttribute("aria-pressed", "false");
-    await r.locator(".padtoggle").click();
+    await more(page).click();
+    await expect(optionsMenu(page).locator("[data-face='wheel']")).toHaveAttribute("aria-checked", "true");
+    await expect(optionsMenu(page).locator("[data-face='touch']")).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await chooseFace(page, "touch");
     await expect(r.locator(".wheel")).toHaveClass(/touch/);
     await expect(r.locator(".touchpad")).toBeVisible();
     await expect(r.locator(".dir.up")).toBeHidden();
-    await expect(r.locator(".padtoggle")).toHaveAttribute("aria-pressed", "true");
     // No tap highlight: a phone's WebView paints it over the pad's whole box (desktop never shows it).
     await expect(r.locator(".touchpad")).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
     const box = await r.locator(".touchpad").boundingBox();
@@ -269,11 +296,11 @@ test.describe("sidebar panel", () => {
     const ups = (await commands()).filter((c) => c === 174).length;
     expect(ups).toBeGreaterThanOrEqual(3);
     expect(ups).toBeLessThanOrEqual(5);
-    // The face is this browser's choice: it is back after a reload, and the toggle returns the D-pad.
+    // The face is this browser's choice: it is back after a reload, and the menu returns the D-pad.
     await open(page, "switch_ms=200");
     r = remote(page);
     await expect(r.locator(".wheel")).toHaveClass(/touch/);
-    await r.locator(".padtoggle").click();
+    await chooseFace(page, "wheel");
     await expect(r.locator(".wheel")).not.toHaveClass(/touch/);
     await expect(r.locator(".dir.up")).toBeVisible();
     await expect(r.locator(".touchpad")).toBeHidden();
@@ -282,7 +309,7 @@ test.describe("sidebar panel", () => {
   test("a touchpad step is marked by a wave towards its edge, one per step, red when refused; a tap keeps the ring", async ({ page }) => {
     await open(page, "switch_ms=200");
     const r = remote(page);
-    await r.locator(".padtoggle").click();
+    await chooseFace(page, "touch");
     // Record the marks the remote adds: waves with their direction, rings, and the failed ones.
     await page.evaluate(() => {
       const app = window.__sidebarHarness.remote().shadowRoot.querySelector(".app");
@@ -374,14 +401,13 @@ test.describe("sidebar panel", () => {
   test("X2: the number pad flips over the touchpad face, and the touchpad is back when it closes", async ({ page }) => {
     await open(page, "hub=x2");
     const r = remote(page);
-    await r.locator(".padtoggle").click();
+    await chooseFace(page, "touch");
     await expect(r.locator(".touchpad")).toBeVisible();
     await expect(r.locator(".orbit.exit")).toBeVisible();
     await r.locator(".numtoggle").click();
     await expect(r.locator(".wheel")).toHaveClass(/flipped/);
     await expect(r.locator(".numpad [data-key]")).toHaveCount(12);
     await expect(r.locator(".touchpad")).toBeHidden();
-    await expect(r.locator(".padtoggle")).toBeHidden();
     await r.locator(".rockers").click({ position: { x: 5, y: 5 } });
     await expect(r.locator(".wheel")).not.toHaveClass(/flipped/);
     await expect(r.locator(".touchpad")).toBeVisible();
@@ -796,16 +822,153 @@ test.describe("sidebar panel", () => {
     });
   });
 
+  test.describe("options menu", () => {
+    test("the three dots open it; a switch changes the remote behind it and the menu stays open; Escape closes it", async ({ page }) => {
+      await open(page);
+      const r = remote(page);
+      await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+      await more(page).click();
+      await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+      const menu = optionsMenu(page);
+      // An X1S on a touch device: the D-pad / touchpad pair and the color row, no X2 groups.
+      await expect(menu.locator("[data-face]")).toHaveCount(2);
+      await expect(menu.locator("[data-show]")).toHaveCount(1);
+      await expect(menu.locator("[data-show='colors']")).toHaveAttribute("aria-checked", "true");
+      await expect(menu.locator("[data-show='colors']")).toHaveText(/Color buttons/);
+      const before = await r.locator(".wheel-wrap").boundingBox();
+      await menu.locator("[data-show='colors']").click();
+      await expect(r.locator(".colors")).toHaveCount(0);
+      await expect(menu).toBeVisible();
+      await expect(menu.locator("[data-show='colors']")).toHaveAttribute("aria-checked", "false");
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(more(page)).toBeFocused();
+      const after = await r.locator(".wheel-wrap").boundingBox();
+      expect(after.width).toBeGreaterThanOrEqual(before.width);
+      // Kept per hub in this browser: back after a reload, while another hub keeps its color row.
+      expect(await page.evaluate(() => localStorage.getItem("sofabaton_x1s:sidebar:show:remote.souterrain"))).toBe(JSON.stringify({ hide: ["colors"] }));
+      await open(page);
+      await expect(remote(page).locator(".colors")).toHaveCount(0);
+      await panel(page).locator(".hub").click();
+      await panel(page).locator(".menu .mi").nth(1).click();
+      await expect(remote(page)).toHaveJSProperty("entityId", "remote.living_room");
+      await expect(remote(page).locator(".colors")).toHaveCount(1);
+      // Showing everything again leaves nothing stored.
+      await panel(page).locator(".hub").click();
+      await panel(page).locator(".menu .mi").nth(0).click();
+      await flipShow(page, "colors");
+      await expect(remote(page).locator(".colors")).toHaveCount(1);
+      expect(await page.evaluate(() => localStorage.getItem("sofabaton_x1s:sidebar:show:remote.souterrain"))).toBeNull();
+    });
+
+    test("X2: the switches hide A/B/C, DVR/EXIT and the number pad; with all three off the orbit is empty", async ({ page }) => {
+      await open(page, "hub=x2");
+      const r = remote(page);
+      await expect(r.locator(".wheel-area")).toHaveClass(/has-orbit/);
+      // An open number pad closes when its switch goes off.
+      await r.locator(".numtoggle").click();
+      await expect(r.locator(".wheel")).toHaveClass(/flipped/);
+      await more(page).click();
+      const menu = optionsMenu(page);
+      expect(await menu.locator("[data-show]").evaluateAll((els) => els.map((el) => el.dataset.show))).toEqual(["abc", "dvr_exit", "numpad", "colors"]);
+      await menu.locator("[data-show='numpad']").click();
+      await expect(r.locator(".wheel")).not.toHaveClass(/flipped/);
+      await expect(r.locator(".numtoggle")).toHaveCount(0);
+      await menu.locator("[data-show='abc']").click();
+      await expect(r.locator(".orbit.abc")).toHaveCount(0);
+      await expect(r.locator(".orbit.exit")).toHaveCount(1);
+      await expect(r.locator(".wheel-area")).toHaveClass(/has-orbit/);
+      await menu.locator("[data-show='dvr_exit']").click();
+      await expect(r.locator(".orbit")).toHaveCount(0);
+      await expect(r.locator(".wheel-area")).not.toHaveClass(/has-orbit/);
+      // Hidden from view only: switching the groups sent nothing to the hub.
+      expect(await page.evaluate(() => window.__sidebarHarness.serviceCalls.length)).toBe(0);
+      await menu.locator("[data-show='numpad']").click();
+      await expect(r.locator(".numtoggle")).toHaveCount(1);
+      await expect(r.locator(".wheel-area")).toHaveClass(/has-orbit/);
+    });
+
+    test("a tap beside an open header menu only closes it: the touchpad under it sends nothing", async ({ page }) => {
+      await open(page, "switch_ms=200");
+      const r = remote(page);
+      await chooseFace(page, "touch");
+      const calls = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.length);
+      const before = await calls();
+      const pad = await r.locator(".touchpad").boundingBox();
+      // Low on the pad's left, clear of the menu at the top right.
+      const spot = [pad.x + pad.width * 0.2, pad.y + pad.height * 0.85];
+      await more(page).click();
+      await page.mouse.click(...spot);
+      await expect(optionsMenu(page)).toHaveCount(0);
+      await page.waitForTimeout(300);
+      expect(await calls()).toBe(before);
+      // The hub menu as well.
+      await panel(page).locator(".hub").click();
+      await page.mouse.click(...spot);
+      await expect(panel(page).locator(".menu")).toHaveCount(0);
+      await page.waitForTimeout(300);
+      expect(await calls()).toBe(before);
+      // With no menu open, the same tap is OK.
+      await page.mouse.click(...spot);
+      await expect.poll(calls).toBe(before + 1);
+    });
+
+    test("the three dots: for non-admins too, only on the remote tab, never open with the hub menu", async ({ page }) => {
+      await open(page, "admin=0");
+      await expect(more(page)).toBeVisible();
+      await open(page);
+      await more(page).click();
+      await expect(optionsMenu(page)).toBeVisible();
+      await panel(page).locator(".hub").click();
+      await expect(optionsMenu(page)).toHaveCount(0);
+      await expect(panel(page).locator(".menu")).toHaveCount(1);
+      await more(page).click();
+      await expect(optionsMenu(page)).toBeVisible();
+      await expect(panel(page).locator(".menu")).toHaveCount(1);
+      await panel(page).locator(".tab.panel").click();
+      await expect(optionsMenu(page)).toHaveCount(0);
+      await expect(more(page)).toHaveCount(0);
+      await panel(page).locator(".tab.remote").click();
+      await expect(more(page)).toBeVisible();
+    });
+
+    test("on a 320px phone the hub chip gives way: both tabs, the chip and the three dots fit", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await open(page);
+      await expect(panel(page).locator(".toolbar .tabs")).toHaveClass(/compact/);
+      const panelTab = await panel(page).locator(".tab.panel").boundingBox();
+      const chip = await panel(page).locator(".hub").boundingBox();
+      const dots = await more(page).boundingBox();
+      expect(panelTab.x + panelTab.width).toBeLessThanOrEqual(chip.x + 0.5);
+      expect(chip.x + chip.width).toBeLessThanOrEqual(dots.x + 0.5);
+      expect(dots.x + dots.width).toBeLessThanOrEqual(320);
+    });
+
+    test("captures the open menu on an X2", async ({ page }) => {
+      await open(page, "hub=x2");
+      await more(page).click();
+      // One switch off, so both states show; the remote behind has no DVR / EXIT.
+      await optionsMenu(page).locator("[data-show='dvr_exit']").click();
+      await page.waitForTimeout(400);
+      await expect(panel(page)).toHaveScreenshot("sidebar-x2-options-menu.png");
+    });
+  });
+
   test.describe("without touch", () => {
     // A desktop without a touchscreen: no touch points, no coarse pointer.
     test.use({ hasTouch: false });
 
-    test("no touchpad toggle, and the D-pad shows even when this browser chose the touchpad before", async ({ page }) => {
+    test("no touchpad choice in the menu, and the D-pad shows even when this browser chose the touchpad before", async ({ page }) => {
       await page.addInitScript(() => window.localStorage.setItem("sofabaton_x1s:sidebar:face", "touch"));
       await open(page, "hub=x2");
       const r = remote(page);
       expect(await page.evaluate(() => [navigator.maxTouchPoints, matchMedia("(any-pointer: coarse)").matches])).toEqual([0, false]);
-      await expect(r.locator(".padtoggle")).toHaveCount(0);
+      // The menu offers the key groups only: no Navigation heading, no face rows.
+      await more(page).click();
+      await expect(optionsMenu(page).locator("[data-face]")).toHaveCount(0);
+      await expect(optionsMenu(page).locator(".ms")).toHaveCount(1);
+      await expect(optionsMenu(page).locator("[data-show]")).toHaveCount(4);
+      await page.keyboard.press("Escape");
       await expect(r.locator(".wheel")).not.toHaveClass(/touch/);
       await expect(r.locator(".dir.up")).toBeVisible();
       await expect(r.locator(".touchpad")).toBeHidden();
@@ -829,7 +992,7 @@ test.describe("sidebar panel", () => {
       expect(wheel.x + wheel.width).toBeLessThanOrEqual(rockers.x + 1);
       expect(activity.width).toBeGreaterThan(wheel.width + rockers.width);
       // Every satellite stays inside the viewport.
-      for (const sel of [".orbit.a", ".orbit.exit", ".numtoggle", ".padtoggle"]) {
+      for (const sel of [".orbit.a", ".orbit.exit", ".numtoggle"]) {
         const box = await r.locator(sel).boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(844);
@@ -851,12 +1014,13 @@ test.describe("sidebar panel", () => {
       await expect(r.locator(".app")).toHaveClass(/landscape/);
       const app = await r.locator(".app").boundingBox();
       expect(app.width).toBe(830);
-      for (const sel of [".rockers", ".colors", ".media", ".wheel-wrap", ".padtoggle"]) {
+      for (const sel of [".rockers", ".colors", ".media", ".wheel-wrap"]) {
         const box = await r.locator(sel).boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(app.x);
         expect(box.x + box.width).toBeLessThanOrEqual(app.x + app.width + 0.5);
       }
-      // The wheel's column is the wheel with its satellites (the touchpad toggle on an X1S).
+      // The wheel's column is the wheel itself: an X1S has no satellites on the orbit.
+      await expect(r.locator(".wheel-area")).not.toHaveClass(/has-orbit/);
       const keys = await r.locator(".rockers").boundingBox();
       const wheel = await r.locator(".wheel-area").boundingBox();
       const gaps = [wheel.x - app.x, keys.x - (wheel.x + wheel.width), app.x + app.width - (keys.x + keys.width)];

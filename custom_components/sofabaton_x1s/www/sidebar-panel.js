@@ -648,6 +648,13 @@ var REMOTE_CARD_STRINGS_EN = {
     touchpad: "Touchpad",
     touchpadKeyboard: "Use the arrow keys to move and Enter for OK",
     touchpadHelp: "Touchpad: swipe to move, tap for OK",
+    options: "Remote options",
+    navigation: "Navigation",
+    directionPad: "Direction pad",
+    showOnRemote: "Show on the remote",
+    abcButtons: "A, B and C buttons",
+    dvrExitButtons: "DVR and EXIT buttons",
+    colorButtons: "Color buttons",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
     close: "Close",
@@ -909,6 +916,54 @@ function isLocalizedPoweredOffLabel(label) {
   if (!s4) return false;
   if (s4 === REMOTE_CARD_STRINGS_EN.card.poweredOff.toLowerCase()) return true;
   return s4 === currentStrings.card.poweredOff.toLowerCase();
+}
+
+// remote-card/src/sidebar/sidebar-prefs.ts
+var SHOW_KEYS = ["abc", "dvr_exit", "numpad", "colors"];
+var SHOW_STORAGE_PREFIX = "sofabaton_x1s:sidebar:show:";
+function isShowKey(value) {
+  return typeof value === "string" && SHOW_KEYS.includes(value);
+}
+function parseHidden(raw) {
+  if (!raw) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const hide = parsed?.hide;
+  if (!Array.isArray(hide)) return [];
+  return SHOW_KEYS.filter((key) => hide.some((entry) => isShowKey(entry) && entry === key));
+}
+function serializeHidden(hidden) {
+  const clean = SHOW_KEYS.filter((key) => hidden.includes(key));
+  return clean.length ? JSON.stringify({ hide: clean }) : null;
+}
+function withShown(hidden, key, shown) {
+  return SHOW_KEYS.filter((k2) => k2 === key ? !shown : hidden.includes(k2));
+}
+function readHidden(entity) {
+  if (!entity) return [];
+  try {
+    return typeof window === "undefined" ? [] : parseHidden(window.localStorage.getItem(`${SHOW_STORAGE_PREFIX}${entity}`));
+  } catch {
+    return [];
+  }
+}
+function writeHidden(entity, hidden) {
+  if (!entity) return;
+  try {
+    if (typeof window === "undefined") return;
+    const key = `${SHOW_STORAGE_PREFIX}${entity}`;
+    const value = serializeHidden(hidden);
+    if (value) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
+  } catch {
+  }
+}
+function orbitShown(isX2, hidden) {
+  return isX2 && ["abc", "dvr_exit", "numpad"].some((key) => !hidden.includes(key));
 }
 
 // remote-card/src/remote-card-layout.ts
@@ -3507,9 +3562,8 @@ var LANDSCAPE_HYSTERESIS = 24;
 var MIN_LANDSCAPE_WIDTH = 640;
 var PORTRAIT_WHEEL_SHARE = 0.76;
 var PORTRAIT_MAX_WIDTH = 560;
-var PORTRAIT_GAPS = 5;
 function portraitWheelSize(m2) {
-  const fixed = m2.fixedRows.reduce((sum, h3) => sum + h3, 0) + PORTRAIT_GAPS * m2.gap + m2.pad + m2.pull;
+  const fixed = m2.fixedRows.reduce((sum, h3) => sum + h3, 0) + m2.fixedRows.length * m2.gap + m2.pad + m2.pull;
   const byHeight = m2.height - fixed;
   const byWidth = PORTRAIT_WHEEL_SHARE * (Math.min(m2.width, PORTRAIT_MAX_WIDTH) - 2 * m2.pad);
   return Math.min(byHeight, byWidth);
@@ -3783,25 +3837,15 @@ var sidebarRemoteStyles = i`
   }
   .numtoggle ha-icon { --mdc-icon-size: 20px; }
   .numtoggle.pressed { transform: scale(0.9); box-shadow: none; }
-  /* The touchpad toggle, on every model: 20 deg above EXIT's seat (-25 deg), the same
-     orbit and look as the number pad toggle. Its icon shows the face it switches to. */
-  .padtoggle {
-    position: absolute; width: 36px; height: 36px; border-radius: 50%;
-    left: calc(50% + var(--sb-orbit-r) * 0.906 - 18px); top: calc(50% - var(--sb-orbit-r) * 0.423 - 18px);
-    background: var(--sb-pill); color: var(--primary-color); display: grid; place-items: center;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-    transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease, opacity 220ms ease 140ms, visibility 0s linear 0s;
-  }
-  .padtoggle ha-icon { --mdc-icon-size: 20px; }
-  .padtoggle:active { transform: scale(0.9); box-shadow: none; }
-  /* The satellites (the toggles, DVR, EXIT, A, B, C) fade with the wheel face as the
-     number pad opens and fade back in once it closes. Hidden, not displayed away,
-     so the fade can run both ways; visibility keeps them out of the tab order. */
-  .wheel-wrap.flipped .numtoggle, .wheel-wrap.flipped .padtoggle, .wheel-wrap.flipped .orbit {
+  /* The satellites (the number pad toggle, DVR, EXIT, A, B, C) fade with the wheel face
+     as the number pad opens and fade back in once it closes. Hidden, not displayed away,
+     so the fade can run both ways; visibility keeps them out of the tab order. (The
+     D-pad / touchpad choice lives in the panel's options menu, not on the orbit.) */
+  .wheel-wrap.flipped .numtoggle, .wheel-wrap.flipped .orbit {
     opacity: 0; pointer-events: none; visibility: hidden;
     transition: transform 90ms ease, opacity 160ms ease, visibility 0s linear 160ms;
   }
-  /* The pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
+  /* The number pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
      radius (50% - 16px) * sqrt2 (the toggle's old corner seat, kept so the outermost keys still
      clear the wrap by the same margin). EXIT sits 5 deg above the horizontal on the right, DVR
      and the toggle step 20 deg down from it (-5, 15, 35 deg); A, B, C mirror EXIT, DVR and the
@@ -3892,7 +3936,7 @@ var sidebarRemoteStyles = i`
   /* ---------- hover (mouse only) ---------- */
   @media (hover: hover) {
     .numpad button:not(.off):not(.pressed):hover { background: var(--sb-hover); }
-    .orbit:not(.off):not(.pressed):hover, .round:not(.pressed):hover, .numtoggle:not(.pressed):hover, .padtoggle:hover, .tile:not(.pressed):hover, .lrow:not(.pressed):hover, .row:not(.pressed):hover, .segs .close:hover, .pull .knob:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, var(--sb-pill)); }
+    .orbit:not(.off):not(.pressed):hover, .round:not(.pressed):hover, .numtoggle:not(.pressed):hover, .tile:not(.pressed):hover, .lrow:not(.pressed):hover, .row:not(.pressed):hover, .segs .close:hover, .pull .knob:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, var(--sb-pill)); }
     .row.current:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, color-mix(in srgb, var(--primary-color) 12%, var(--sb-pill))); }
     .colors button:not(.off):hover { outline: 2px solid color-mix(in srgb, var(--primary-text-color) 30%, transparent); outline-offset: 2px; }
     /* darken, never lighten: the label is white on most primaries and lightening would cost it contrast */
@@ -4132,11 +4176,11 @@ var sidebarRemoteStyles = i`
       calc(100cqw - min(max(260px, 40cqw), 460px) - var(--sb-pad))
     );
   }
+  /* has-orbit: some satellite is switched on (X2 only, sidebar-prefs.ts orbitShown); without
+     one (X1 / X1S, or every X2 group switched off) the wheel's box is the wrap itself */
   .app.landscape .remote > .wheel-area.has-orbit { --sb-wheel-box: 1.408; --sb-wheel-box-off: -9px; }
-  /* X1 / X1S: the touchpad toggle is the only satellite, at -25 deg on the same orbit
-     (it reaches 0.641 D - 2.5px right of centre); the box mirrors that reach on the
-     left so the wheel stays centred in its column: 1.282 D - 5px */
-  .app.landscape .remote > .wheel-area.has-toggle { --sb-wheel-box: 1.282; --sb-wheel-box-off: -5px; }
+  /* the color row switched off: three key tracks beside the wheel instead of four */
+  .app.landscape .remote.no-colors { grid-template-rows: auto repeat(3, minmax(0, 1fr)); }
   .app.landscape .remote:has(> .notice) > .wheel-area { grid-row: 3 / -1; }
   .app.landscape .remote > .nav, .app.landscape .remote > .media, .app.landscape .remote > .rockers, .app.landscape .remote > .colors { grid-column: 2; width: 100%; }
   .app.landscape .wheel-wrap { width: min(100cqh, calc((100cqw - var(--sb-wheel-box-off)) / var(--sb-wheel-box))); }
@@ -4145,7 +4189,7 @@ var sidebarRemoteStyles = i`
   .app.landscape .sheet.dsheet { height: auto; max-height: 100%; border-radius: 22px 22px 0 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .padtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
+    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
     .dock .sc.new { animation: none; }
     .ring, .wave { animation-duration: 1ms; }
     .wheel[data-tilt], .pill[data-tilt] { transform: none; }
@@ -4812,8 +4856,11 @@ var SofabatonSidebarRemote = class extends i4 {
     this._numpadPageKey = "";
     /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
     this._touchFace = readTouchpadFace();
+    /** The key groups hidden on `_hiddenEntity`'s hub, read once per entity (sidebar-prefs.ts). */
+    this._hiddenEntity = "";
+    this._hidden = [];
     /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
-     *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
+     *  touchpad is not offered and the D-pad shows, whatever was stored. */
     this._touchCapable = true;
     this._coarsePointer = null;
     /** The pointer driving the touchpad, so a second finger is ignored. */
@@ -4965,6 +5012,35 @@ var SofabatonSidebarRemote = class extends i4 {
   get store() {
     return this._store;
   }
+  /** The options menu's rows and their current values (the panel renders the menu). */
+  get options() {
+    return {
+      touchCapable: this._touchCapable,
+      touchFace: this._touchFace,
+      isX2: this._store.isX2(),
+      hidden: [...this._hiddenKeys()]
+    };
+  }
+  /** The options menu's Navigation choice: the touchpad face or the D-pad. */
+  setTouchFace(touch) {
+    if (touch === this._touchFace) return;
+    this._touchFace = touch;
+    writeTouchpadFace(touch);
+    this._touchpad.cancel();
+    this._endPad();
+    this._numpadOpen = false;
+    this.requestUpdate();
+  }
+  /** The options menu's switches: show or hide a key group on this hub. */
+  setShown(key, shown) {
+    const hidden = this._hiddenKeys();
+    if (hidden.includes(key) === !shown) return;
+    this._hidden = withShown(hidden, key, shown);
+    writeHidden(this._entityId, this._hidden);
+    if (key === "numpad" && !shown) this._numpadOpen = false;
+    if (key === "colors") this._layoutMeasured = false;
+    this.requestUpdate();
+  }
   // ---------- lifecycle ----------
   connectedCallback() {
     super.connectedCallback();
@@ -5037,8 +5113,10 @@ var SofabatonSidebarRemote = class extends i4 {
     const remote = root.querySelector(".remote");
     const pull = root.querySelector(".pull");
     if (!remote || !pull) return;
-    const rows = [".activity", ".nav", ".media", ".rockers", ".colors"].map((sel) => root.querySelector(sel)).filter((el) => el != null);
-    if (rows.length < 5) return;
+    const rows = [".activity", ".nav", ".media", ".rockers"].map((sel) => root.querySelector(sel)).filter((el) => el != null);
+    if (rows.length < 4) return;
+    const colors = root.querySelector(".colors");
+    if (colors) rows.push(colors);
     const cs = getComputedStyle(remote);
     this._layoutMeasured = true;
     const landscape = wantsLandscape({
@@ -5220,13 +5298,14 @@ var SofabatonSidebarRemote = class extends i4 {
     this._numpadOpen = !this._numpadOpen;
     this.requestUpdate();
   }
-  _toggleTouchpad() {
-    this._touchFace = !this._touchFace;
-    writeTouchpadFace(this._touchFace);
-    this._touchpad.cancel();
-    this._endPad();
-    this._numpadOpen = false;
-    this.requestUpdate();
+  /** The hidden key groups of this hub (sidebar-prefs.ts), read once per entity. */
+  _hiddenKeys() {
+    if (this._hiddenEntity !== this._entityId) {
+      this._hiddenEntity = this._entityId;
+      this._hidden = readHidden(this._entityId);
+      this._layoutMeasured = false;
+    }
+    return this._hidden;
   }
   _readTouchCapable() {
     const capable = deviceHasTouch({
@@ -5517,7 +5596,11 @@ var SofabatonSidebarRemote = class extends i4 {
       showMedia: true,
       showDvr: true
     });
-    const numpadAvailable = isX2 && store.anyKeyBound(NUMPAD_KEY_IDS);
+    const hidden = this._hiddenKeys();
+    const showAbc = isX2 && !hidden.includes("abc");
+    const showDvrExit = !hidden.includes("dvr_exit");
+    const showColors = !hidden.includes("colors");
+    const numpadAvailable = isX2 && !hidden.includes("numpad") && store.anyKeyBound(NUMPAD_KEY_IDS);
     const pageKey = `${derived.mode}:${deviceMode ? derived.deviceId ?? "" : derived.activityId ?? ""}`;
     if (!numpadAvailable || pageKey !== this._numpadPageKey) this._numpadOpen = false;
     this._numpadPageKey = pageKey;
@@ -5543,7 +5626,7 @@ var SofabatonSidebarRemote = class extends i4 {
     const playPause = isX2 ? b2`<div class=${e5({ pill: true, off: allOff(ID.PLAY, ID.PAUSE) })}>${key(ID.PLAY, { seg: true }, icon("mdi:play-outline"))}${key(ID.PAUSE, { seg: true }, icon("mdi:pause"))}</div>` : b2`<div class=${e5({ pill: true, single: true, off: allOff(ID.PAUSE) })}>${key(ID.PAUSE, { seg: true }, icon("mdi:play-pause"))}</div>`;
     return b2`
       <div class=${e5({ app: true, landscape: this._landscape, inert: busy.inert, busy: busy.busy, pick: busy.reason === "no-device" || busy.reason === "off", "powered-off": busy.reason === "off", open: this._sheet != null, "dock-open": this._dockSheetOpen })} data-mode=${derived.mode}>
-        <main class="remote" aria-busy=${busy.busy ? "true" : "false"}>
+        <main class=${e5({ remote: true, "no-colors": !showColors })} aria-busy=${busy.busy ? "true" : "false"}>
           <div class="activity">
             ${modeAvailable ? b2`<button class="round mode" type="button" title=${s4.sidebar.modeToggle} aria-label=${s4.sidebar.modeToggle} @click=${this._toggleMode}>
                   ${icon(deviceMode ? "mdi:audio-video" : "mdi:play-circle-outline")}
@@ -5561,7 +5644,7 @@ var SofabatonSidebarRemote = class extends i4 {
           ${derived.noActivitiesMessage ? b2`<div class="notice">${derived.noActivitiesMessage}</div>` : A}
 
           <div class="sp"></div>
-          <div class=${e5({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 && this._touchCapable })}>
+          <div class=${e5({ "wheel-area": true, "has-orbit": orbitShown(isX2, hidden) })}>
             <div class=${e5({ "wheel-wrap": true, flipped: this._numpadOpen, touch: touchFace })}>
               <div class=${e5({ wheel: true, flipped: this._numpadOpen, touch: touchFace })}>
                 <div class="face face-wheel">
@@ -5602,14 +5685,11 @@ var SofabatonSidebarRemote = class extends i4 {
                     </div>` : A}
               </div>
               ${numpadAvailable ? b2`<button class="numtoggle" type="button" aria-label=${s4.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>` : A}
-              ${this._touchCapable ? b2`<button class="padtoggle" type="button" aria-label=${s4.sidebar.touchpad} aria-pressed=${touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
-                    ${icon(touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
-                  </button>` : A}
-              ${vis.dvr ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : A}
-              ${vis.exit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : A}
-              ${isX2 ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : A}
-              ${isX2 ? key(ID.B, { orbit: true, abc: true, b: true }, "B") : A}
-              ${isX2 ? key(ID.C, { orbit: true, abc: true, c: true }, "C") : A}
+              ${vis.dvr && showDvrExit ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : A}
+              ${vis.exit && showDvrExit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : A}
+              ${showAbc ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : A}
+              ${showAbc ? key(ID.B, { orbit: true, abc: true, b: true }, "B") : A}
+              ${showAbc ? key(ID.C, { orbit: true, abc: true, c: true }, "C") : A}
             </div>
           </div>
           <div class="sp"></div>
@@ -5640,9 +5720,9 @@ var SofabatonSidebarRemote = class extends i4 {
             </div>
           </div>
 
-          <div class="colors">
-            ${key(ID.RED, { red: true }, "")}${key(ID.GREEN, { green: true }, "")}${key(ID.YELLOW, { yellow: true }, "")}${key(ID.BLUE, { blue: true }, "")}
-          </div>
+          ${showColors ? b2`<div class="colors">
+                ${key(ID.RED, { red: true }, "")}${key(ID.GREEN, { green: true }, "")}${key(ID.YELLOW, { yellow: true }, "")}${key(ID.BLUE, { blue: true }, "")}
+              </div>` : A}
 
           <div class="sp"></div>
         </main>
@@ -5842,6 +5922,8 @@ var SofabatonXPanel = class extends i4 {
     this._compact = false;
     this._tabsObserver = null;
     this._menuOpen = false;
+    /** The options menu (three dots, remote tab only); never open with the hub menu. */
+    this._optionsOpen = false;
     this._controlPanel = null;
     this._controlPanelLoading = false;
     this._controlPanelFailed = false;
@@ -5851,6 +5933,22 @@ var SofabatonXPanel = class extends i4 {
     this._errUntil = 0;
     this._onVisibility = null;
     this._onOutside = null;
+    this._closeMenus = () => {
+      this._menuOpen = false;
+      this._optionsOpen = false;
+      this.requestUpdate();
+    };
+    /** Escape closes an open header menu and hands focus back to its button. */
+    this._onKeydown = (ev) => {
+      if (ev.key !== "Escape" || !this._menuOpen && !this._optionsOpen) return;
+      const opener = this.renderRoot.querySelector(this._menuOpen ? ".hub" : ".more");
+      this._menuOpen = false;
+      this._optionsOpen = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.requestUpdate();
+      opener?.focus();
+    };
     this._onRemoteFailed = () => {
       this._errUntil = Date.now() + 900;
       this.requestUpdate();
@@ -5918,15 +6016,18 @@ var SofabatonXPanel = class extends i4 {
     };
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onOutside = (ev) => {
-      if (!this._menuOpen) return;
+      if (!this._menuOpen && !this._optionsOpen) return;
       const menu = this.renderRoot.querySelector(".menu");
-      const chip = this.renderRoot.querySelector(".hub");
+      const opener = this.renderRoot.querySelector(this._menuOpen ? ".hub" : ".more");
+      const scrim = this.renderRoot.querySelector(".menu-scrim");
       const path = ev.composedPath();
-      if (menu && path.includes(menu) || chip && path.includes(chip)) return;
+      if (menu && path.includes(menu) || opener && path.includes(opener) || scrim && path.includes(scrim)) return;
       this._menuOpen = false;
+      this._optionsOpen = false;
       this.requestUpdate();
     };
     document.addEventListener("pointerdown", this._onOutside, { capture: true });
+    this.addEventListener("keydown", this._onKeydown);
     this.addEventListener("sidebar-remote-failed", this._onRemoteFailed);
     void this._poll();
   }
@@ -5936,6 +6037,7 @@ var SofabatonXPanel = class extends i4 {
     this._pollTimer = null;
     if (this._onVisibility) document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._onOutside) document.removeEventListener("pointerdown", this._onOutside, { capture: true });
+    this.removeEventListener("keydown", this._onKeydown);
     this.removeEventListener("sidebar-remote-failed", this._onRemoteFailed);
     this._tabsObserver?.disconnect();
     this._tabsObserver = null;
@@ -5988,6 +6090,7 @@ var SofabatonXPanel = class extends i4 {
   _selectHub(entryId, remember = true) {
     this._selected = entryId;
     this._menuOpen = false;
+    this._optionsOpen = false;
     if (remember) this._storeHub(entryId);
     if (this._controlPanel && entryId) {
       this._controlPanel.setConfig({ fill_height: true, host: "panel", hub: entryId });
@@ -6002,6 +6105,7 @@ var SofabatonXPanel = class extends i4 {
    *  path (replace, not push), so a reload or a share lands on the same tab. */
   async _setView(view, fromUser = true) {
     if (view === "panel" && !this.isAdmin) return;
+    this._optionsOpen = false;
     if (fromUser && this._subview) this._replacePath(view);
     if (view === "remote") {
       if (this._view !== "remote") {
@@ -6105,6 +6209,7 @@ var SofabatonXPanel = class extends i4 {
     const runtime = hub?.runtime_state ?? null;
     const remote = this.renderRoot.querySelector(SIDEBAR_REMOTE_TAG);
     const inFlight = Boolean(remote?.store.isLoadingActive()) && runtime?.kind !== "operation_running";
+    const remoteShown = hub != null && !(this._view === "panel" && this._controlPanel);
     const dotClass = {
       dot: true,
       down: !reachable,
@@ -6124,6 +6229,7 @@ var SofabatonXPanel = class extends i4 {
           <div class="probe" aria-hidden="true"><span class="title"><ha-icon .icon=${"mdi:remote-tv"}></ha-icon><span>${s4.sidebar.title}</span></span></div>
         </div>`;
     return b2`
+      ${this._menuOpen || this._optionsOpen ? b2`<div class="menu-scrim" @click=${this._closeMenus} @contextmenu=${(ev) => ev.preventDefault()}></div>` : A}
       <div class="header">
         <div class="toolbar">
           ${this._subview ? b2`<button class="back" type="button" aria-label=${s4.sidebar.back} title=${s4.sidebar.back} @click=${this._back}>
@@ -6132,13 +6238,21 @@ var SofabatonXPanel = class extends i4 {
           ${tabs}
           ${this._hubs.length > 1 ? b2`<button class="hub" type="button" aria-haspopup="menu" aria-expanded=${this._menuOpen ? "true" : "false"} aria-label=${s4.sidebar.hubMenu} @click=${() => {
       this._menuOpen = !this._menuOpen;
+      this._optionsOpen = false;
       this.requestUpdate();
     }}>
                 <span class=${e5(dotClass)}></span>
                 <span class="name">${hub?.name || hub?.entry_id || ""}</span>
                 <ha-icon .icon=${"mdi:menu-down"}></ha-icon>
               </button>` : A}
-          ${this._menuOpen ? this._renderMenu() : A}
+          ${remoteShown ? b2`<button class="more" type="button" aria-haspopup="menu" aria-expanded=${this._optionsOpen ? "true" : "false"} aria-label=${s4.sidebar.options} title=${s4.sidebar.options} @click=${() => {
+      this._optionsOpen = !this._optionsOpen;
+      this._menuOpen = false;
+      this.requestUpdate();
+    }}>
+                <ha-icon .icon=${"mdi:dots-vertical"}></ha-icon>
+              </button>` : A}
+          ${this._menuOpen ? this._renderMenu() : this._optionsOpen && remoteShown ? this._renderOptions(remote) : A}
         </div>
       </div>
       <div class="content">
@@ -6160,6 +6274,58 @@ var SofabatonXPanel = class extends i4 {
       @click=${() => this._setView(view)}
     >${icon}<span class="label">${label}</span></button>`;
   }
+  /** The options menu (docs/internal/sidebar-options-menu-plan.md): this browser's
+   *  D-pad / touchpad choice (touch devices only) and the key groups to show on
+   *  this hub (the X2 groups on an X2 only). A pick changes the remote behind it
+   *  and the menu stays open. */
+  _renderOptions(remote) {
+    if (!remote) return A;
+    const s4 = str();
+    const o5 = remote.options;
+    const icon = (name) => b2`<ha-icon .icon=${name}></ha-icon>`;
+    const face = (touch, glyph2, label2) => {
+      const current = o5.touchFace === touch;
+      return b2`<button class=${e5({ mi: true, current })} role="menuitemradio" aria-checked=${current ? "true" : "false"} type="button" data-face=${touch ? "touch" : "wheel"} @click=${() => {
+        remote.setTouchFace(touch);
+        this.requestUpdate();
+      }}>
+        <span class="glyph" aria-hidden="true">${icon(glyph2)}</span><span>${label2}</span>${current ? b2`<ha-icon class="check" .icon=${"mdi:check"}></ha-icon>` : b2`<span></span>`}
+      </button>`;
+    };
+    const label = {
+      abc: s4.sidebar.abcButtons,
+      dvr_exit: s4.sidebar.dvrExitButtons,
+      numpad: s4.sidebar.numberPad,
+      colors: s4.sidebar.colorButtons
+    };
+    const glyph = {
+      abc: b2`<span class="glyph txt" aria-hidden="true">ABC</span>`,
+      dvr_exit: b2`<span class="glyph txt" aria-hidden="true">DVR</span>`,
+      numpad: b2`<span class="glyph" aria-hidden="true">${icon("mdi:dialpad")}</span>`,
+      colors: b2`<span class="glyph colors" aria-hidden="true"><span class="red"></span><span class="green"></span><span class="yellow"></span><span class="blue"></span></span>`
+    };
+    const rows = SHOW_KEYS.filter((key) => key === "colors" || o5.isX2);
+    return b2`<div class="menu options" role="menu" aria-label=${s4.sidebar.options}>
+      ${o5.touchCapable ? b2`<div class="ms" aria-hidden="true">${s4.sidebar.navigation}</div>
+          <div role="group" aria-label=${s4.sidebar.navigation}>
+            ${face(false, "mdi:gamepad-circle-outline", s4.sidebar.directionPad)}
+            ${face(true, "mdi:gesture-swipe", s4.sidebar.touchpad)}
+          </div>
+          <div class="sep" role="separator"></div>` : A}
+      <div class="ms" aria-hidden="true">${s4.sidebar.showOnRemote}</div>
+      <div role="group" aria-label=${s4.sidebar.showOnRemote}>
+        ${rows.map((key) => {
+      const on = !o5.hidden.includes(key);
+      return b2`<button class="mi" role="menuitemcheckbox" aria-checked=${on ? "true" : "false"} type="button" data-show=${key} @click=${() => {
+        remote.setShown(key, !on);
+        this.requestUpdate();
+      }}>
+            ${glyph[key]}<span>${label[key]}</span><span class=${e5({ sw: true, on })} aria-hidden="true"></span>
+          </button>`;
+    })}
+      </div>
+    </div>`;
+  }
   _renderMenu() {
     const s4 = str();
     return b2`<div class="menu" role="menu">
@@ -6179,6 +6345,8 @@ SofabatonXPanel.styles = i`
     :host {
       display: flex;
       flex-direction: column;
+      /* the containing block of the menu scrim, so it covers this panel and not HA's sidebar */
+      position: relative;
       box-sizing: border-box;
       height: 100vh;
       height: 100dvh;
@@ -6255,11 +6423,19 @@ SofabatonXPanel.styles = i`
     .back ha-icon { --mdc-icon-size: 24px; }
     :host([dir="rtl"]) .back ha-icon { transform: scaleX(-1); }
     .back:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+    /* The chip gives way (its name ellipsizes) before the compact tabs would be clipped:
+       on a narrow phone the three-dot button leaves little room beside a long hub name. */
+    .tabs.compact { min-width: min-content; }
     .hub {
-      display: flex; align-items: center; gap: 6px; height: 34px; padding-block: 0; padding-inline: 12px 8px; border-radius: 17px; flex: 0 0 auto;
+      display: flex; align-items: center; gap: 6px; height: 34px; padding-block: 0; padding-inline: 12px 8px; border-radius: 17px; flex: 0 1 auto; min-width: 0;
       font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; max-width: 45vw;
       background: color-mix(in srgb, currentColor 12%, transparent);
     }
+    /* the options menu's button: ha-icon-button metrics, at the end like HA's dashboard menu */
+    .more { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; margin-inline-start: 4px; }
+    .more ha-icon { --mdc-icon-size: 24px; }
+    .more:hover, .more[aria-expanded="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
+    .more:active { background: color-mix(in srgb, currentColor 22%, transparent); }
     .hub .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hub ha-icon { --mdc-icon-size: 18px; opacity: 0.7; flex: 0 0 auto; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #7f9a72; transition: background 0.15s, box-shadow 0.15s; }
@@ -6279,7 +6455,34 @@ SofabatonXPanel.styles = i`
     .mi.current { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
     .mi.current ha-icon { opacity: 1; }
     .mi:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
-    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* The options menu: the hub menu's rows, a small heading per group, a check on the
+       picked face and a switch per key group. Each group shows a likeness of its keys. */
+    .menu.options { min-width: 264px; }
+    .menu.options .mi { grid-template-columns: 28px 1fr auto; }
+    .ms { padding: 10px 16px 4px; font-size: 12px; font-weight: var(--ha-font-weight-medium, 500); letter-spacing: 0.02em; color: var(--secondary-text-color); }
+    .sep { height: 1px; margin: 6px 0; background: var(--divider-color, color-mix(in srgb, var(--primary-text-color) 12%, transparent)); }
+    .mi .check { color: var(--primary-color); opacity: 1; }
+    .glyph { display: grid; place-items: center; width: 28px; height: 24px; opacity: 0.8; }
+    .glyph ha-icon { --mdc-icon-size: 22px; }
+    .glyph.txt { height: 18px; border-radius: 9px; font-size: 9px; font-weight: 600; letter-spacing: 0.04em; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+    .glyph.colors { grid-template-columns: repeat(2, 8px); gap: 3px; place-content: center; opacity: 1; }
+    .glyph.colors span { width: 8px; height: 8px; border-radius: 50%; }
+    /* the color row's own tones (sidebar-remote-styles.ts .colors) */
+    .glyph.colors .red { background: #c0504d; }
+    .glyph.colors .green { background: #5f8f64; }
+    .glyph.colors .yellow { background: #c9a23f; }
+    .glyph.colors .blue { background: #5a86b1; }
+    .sw { position: relative; width: 34px; height: 20px; border-radius: 10px; flex: 0 0 auto; background: color-mix(in srgb, var(--primary-text-color) 28%, transparent); transition: background 0.15s; }
+    .sw::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--card-background-color, #fff); transition: inset-inline-start 0.15s; }
+    .sw.on { background: var(--primary-color); }
+    .sw.on::after { inset-inline-start: 17px; background: var(--text-primary-color, #fff); }
+    @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
+    /* Under an open header menu, over the content: a tap beside the menu only closes it.
+       Without it, that tap would also press whatever lies under it (a touchpad tap is OK,
+       sent to the TV). The header stays above it, so its tabs and buttons work as usual. */
+    .menu-scrim { position: absolute; inset: 0; z-index: 3; -webkit-tap-highlight-color: transparent; }
+    /* its own stacking layer, so nothing in the remote rises above the scrim or the header */
+    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
     .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); width: 100%; }
     sofabaton-control-panel { display: block; height: 100%; }
@@ -6350,6 +6553,13 @@ var REMOTE_CARD_STRINGS_AR = {
     touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
     touchpadKeyboard: "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0641\u0627\u062A\u064A\u062D \u0627\u0644\u0623\u0633\u0647\u0645 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0645\u0641\u062A\u0627\u062D \u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
     touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633\u060C \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0627\u0646\u0642\u0631 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
+    options: "\u062E\u064A\u0627\u0631\u0627\u062A \u062C\u0647\u0627\u0632 \u0627\u0644\u062A\u062D\u0643\u0645",
+    navigation: "\u0627\u0644\u062A\u0646\u0642\u0644",
+    directionPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0627\u062A\u062C\u0627\u0647\u0627\u062A",
+    showOnRemote: "\u0625\u0638\u0647\u0627\u0631 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632 \u0627\u0644\u062A\u062D\u0643\u0645",
+    abcButtons: `\u0627\u0644\u0623\u0632\u0631\u0627\u0631 ${isolate("A")} \u0648${isolate("B")} \u0648${isolate("C")}`,
+    dvrExitButtons: `\u0632\u0631\u0651\u0627 ${DVR} \u0648${isolate("EXIT")}`,
+    colorButtons: "\u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u0623\u0644\u0648\u0627\u0646",
     pullHandle: "\u0641\u062A\u062D \u0627\u0644\u0645\u0641\u0636\u0644\u0627\u062A \u0648\u0648\u062D\u062F\u0627\u062A \u0627\u0644\u0645\u0627\u0643\u0631\u0648",
     pullHandleCommands: "\u0641\u062A\u062D \u0627\u0644\u0623\u0648\u0627\u0645\u0631",
     close: "\u0625\u063A\u0644\u0627\u0642",
@@ -6554,7 +6764,8 @@ registerRemoteCardTranslation("en-gb", {
     noFavorites: "No favourites available"
   },
   sidebar: {
-    pullHandle: "Open favourites and macros"
+    pullHandle: "Open favourites and macros",
+    colorButtons: "Colour buttons"
   },
   editor: {
     fieldLabels: {
@@ -6623,6 +6834,13 @@ var REMOTE_CARD_STRINGS_DE = {
     touchpad: "Touchpad",
     touchpadKeyboard: "Mit den Pfeiltasten navigieren, mit der Eingabetaste best\xE4tigen",
     touchpadHelp: "Touchpad: wischen zum Bewegen, tippen f\xFCr OK",
+    options: "Optionen der Fernbedienung",
+    navigation: "Navigation",
+    directionPad: "Steuerkreuz",
+    showOnRemote: "Auf der Fernbedienung zeigen",
+    abcButtons: "Tasten A, B und C",
+    dvrExitButtons: "Tasten DVR und EXIT",
+    colorButtons: "Farbtasten",
     pullHandle: "Favoriten und Makros \xF6ffnen",
     pullHandleCommands: "Befehle \xF6ffnen",
     close: "Schlie\xDFen",
@@ -6873,6 +7091,13 @@ var REMOTE_CARD_STRINGS_ES = {
     touchpad: "Panel t\xE1ctil",
     touchpadKeyboard: "Usa las flechas para moverte y pulsa Intro para aceptar",
     touchpadHelp: "Panel t\xE1ctil: desliza para moverte, toca para OK",
+    options: "Opciones del mando",
+    navigation: "Navegaci\xF3n",
+    directionPad: "Control direccional",
+    showOnRemote: "Mostrar en el mando",
+    abcButtons: "Botones A, B y C",
+    dvrExitButtons: "Botones DVR y EXIT",
+    colorButtons: "Botones de colores",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",
     close: "Cerrar",
@@ -7123,6 +7348,13 @@ var REMOTE_CARD_STRINGS_FR = {
     touchpad: "Pav\xE9 tactile",
     touchpadKeyboard: "Utilisez les fl\xE8ches pour naviguer et la touche Entr\xE9e pour valider",
     touchpadHelp: "Pav\xE9 tactile\xA0: balayez pour vous d\xE9placer, touchez pour OK",
+    options: "Options de la t\xE9l\xE9commande",
+    navigation: "Navigation",
+    directionPad: "Pav\xE9 directionnel",
+    showOnRemote: "Afficher sur la t\xE9l\xE9commande",
+    abcButtons: "Touches A, B et C",
+    dvrExitButtons: "Touches DVR et EXIT",
+    colorButtons: "Touches de couleur",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
     close: "Fermer",
@@ -7372,6 +7604,13 @@ var REMOTE_CARD_STRINGS_NL = {
     touchpad: "Touchpad",
     touchpadKeyboard: "Gebruik de pijltjestoetsen om te navigeren en Enter om te bevestigen",
     touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
+    options: "Opties voor de afstandsbediening",
+    navigation: "Navigatie",
+    directionPad: "Richtingsknoppen",
+    showOnRemote: "Tonen op de afstandsbediening",
+    abcButtons: "Knoppen A, B en C",
+    dvrExitButtons: "Knoppen DVR en EXIT",
+    colorButtons: "Kleurknoppen",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
     close: "Sluiten",
@@ -7621,6 +7860,13 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     touchpad: "\u89E6\u63A7\u677F",
     touchpadKeyboard: "\u4F7F\u7528\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u6309\u56DE\u8F66\u952E\u786E\u5B9A",
     touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u79FB\u52A8\uFF0C\u8F7B\u70B9\u786E\u5B9A",
+    options: "\u9065\u63A7\u5668\u9009\u9879",
+    navigation: "\u5BFC\u822A",
+    directionPad: "\u65B9\u5411\u952E",
+    showOnRemote: "\u5728\u9065\u63A7\u5668\u4E0A\u663E\u793A",
+    abcButtons: "A\u3001B\u3001C \u6309\u952E",
+    dvrExitButtons: "DVR \u548C EXIT \u6309\u952E",
+    colorButtons: "\u5F69\u8272\u6309\u952E",
     pullHandle: "\u6253\u5F00\u6536\u85CF\u548C\u5B8F",
     pullHandleCommands: "\u6253\u5F00\u547D\u4EE4",
     close: "\u5173\u95ED",

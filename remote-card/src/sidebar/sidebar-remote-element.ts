@@ -25,12 +25,26 @@ import {
   writeTouchpadFace, type TouchpadDirection, type TouchpadTarget,
 } from "./sidebar-touchpad";
 import { wantsLandscape } from "./sidebar-layout";
+import { orbitShown, readHidden, withShown, writeHidden, type ShowKey } from "./sidebar-prefs";
 import { sidebarRemoteStyles } from "./sidebar-remote-styles";
 import { entityTile, entityTileBadge, entityTileStyles, renderEntityTile } from "../entity-icons/entity-tile";
 import { isMatterClass, renderMatterGlyph } from "../entity-icons/matter-icon";
 import { applySidebarTheme } from "./sidebar-remote-theme";
 
 export const SIDEBAR_REMOTE_TAG = "sofabaton-sidebar-remote";
+
+/** What the panel's options menu offers for the hub on screen
+ *  (docs/internal/sidebar-options-menu-plan.md). */
+export interface SidebarRemoteOptions {
+  /** The device takes touch: only then is the D-pad / touchpad choice offered. */
+  touchCapable: boolean;
+  /** The touchpad is this browser's choice (kept even where touch is missing). */
+  touchFace: boolean;
+  /** The X2 key groups (A/B/C, DVR/EXIT, the number pad) apply. */
+  isX2: boolean;
+  /** The key groups hidden on this hub, in menu order. */
+  hidden: ShowKey[];
+}
 
 type SheetPane = "favorites" | "macros" | "commands" | "activities" | "devices";
 type Derived = ReturnType<RemoteCardStore["deriveRuntimeState"]>;
@@ -163,8 +177,11 @@ export class SofabatonSidebarRemote extends LitElement {
   private _numpadPageKey = "";
   /** The D-pad's touchpad face is showing (sidebar-touchpad.ts); kept per browser. */
   private _touchFace = readTouchpadFace();
+  /** The key groups hidden on `_hiddenEntity`'s hub, read once per entity (sidebar-prefs.ts). */
+  private _hiddenEntity = "";
+  private _hidden: ShowKey[] = [];
   /** The device takes touch (sidebar-touchpad.ts deviceHasTouch): without it the
-   *  touchpad toggle is not offered and the D-pad shows, whatever was stored. */
+   *  touchpad is not offered and the D-pad shows, whatever was stored. */
   private _touchCapable = true;
   private _coarsePointer: MediaQueryList | null = null;
   private readonly _touchpad: TouchpadGesture;
@@ -276,6 +293,39 @@ export class SofabatonSidebarRemote extends LitElement {
     return this._store;
   }
 
+  /** The options menu's rows and their current values (the panel renders the menu). */
+  get options(): SidebarRemoteOptions {
+    return {
+      touchCapable: this._touchCapable,
+      touchFace: this._touchFace,
+      isX2: this._store.isX2(),
+      hidden: [...this._hiddenKeys()],
+    };
+  }
+
+  /** The options menu's Navigation choice: the touchpad face or the D-pad. */
+  setTouchFace(touch: boolean): void {
+    if (touch === this._touchFace) return;
+    this._touchFace = touch;
+    writeTouchpadFace(touch);
+    this._touchpad.cancel();
+    this._endPad();
+    this._numpadOpen = false;
+    this.requestUpdate();
+  }
+
+  /** The options menu's switches: show or hide a key group on this hub. */
+  setShown(key: ShowKey, shown: boolean): void {
+    const hidden = this._hiddenKeys();
+    if (hidden.includes(key) === !shown) return;
+    this._hidden = withShown(hidden, key, shown);
+    writeHidden(this._entityId, this._hidden);
+    if (key === "numpad" && !shown) this._numpadOpen = false;
+    // A row more or less changes the portrait wheel: measure again once it rendered.
+    if (key === "colors") this._layoutMeasured = false;
+    this.requestUpdate();
+  }
+
   // ---------- lifecycle ----------
 
   connectedCallback(): void {
@@ -375,10 +425,14 @@ export class SofabatonSidebarRemote extends LitElement {
     const remote = root.querySelector(".remote") as HTMLElement | null;
     const pull = root.querySelector(".pull") as HTMLElement | null;
     if (!remote || !pull) return;
-    const rows = [".activity", ".nav", ".media", ".rockers", ".colors"]
+    // The activity line and three key rows are always there; the color row can
+    // be switched off in the options menu.
+    const rows = [".activity", ".nav", ".media", ".rockers"]
       .map((sel) => root.querySelector(sel) as HTMLElement | null)
       .filter((el): el is HTMLElement => el != null);
-    if (rows.length < 5) return;
+    if (rows.length < 4) return;
+    const colors = root.querySelector(".colors") as HTMLElement | null;
+    if (colors) rows.push(colors);
     const cs = getComputedStyle(remote);
     this._layoutMeasured = true;
     const landscape = wantsLandscape({
@@ -591,13 +645,15 @@ export class SofabatonSidebarRemote extends LitElement {
     this.requestUpdate();
   }
 
-  private _toggleTouchpad(): void {
-    this._touchFace = !this._touchFace;
-    writeTouchpadFace(this._touchFace);
-    this._touchpad.cancel();
-    this._endPad();
-    this._numpadOpen = false;
-    this.requestUpdate();
+  /** The hidden key groups of this hub (sidebar-prefs.ts), read once per entity. */
+  private _hiddenKeys(): ShowKey[] {
+    if (this._hiddenEntity !== this._entityId) {
+      this._hiddenEntity = this._entityId;
+      this._hidden = readHidden(this._entityId);
+      // Another hub, maybe another color row: measure again once it rendered.
+      this._layoutMeasured = false;
+    }
+    return this._hidden;
   }
 
   // ---------- the touchpad face (sidebar-touchpad.ts) ----------
@@ -980,8 +1036,13 @@ export class SofabatonSidebarRemote extends LitElement {
       showDvr: true,
     });
 
-    // Number pad: X2, any keypad key bound on the current page; resets on page change.
-    const numpadAvailable = isX2 && store.anyKeyBound(NUMPAD_KEY_IDS);
+    // The key groups switched off in the options menu (sidebar-prefs.ts).
+    const hidden = this._hiddenKeys();
+    const showAbc = isX2 && !hidden.includes("abc");
+    const showDvrExit = !hidden.includes("dvr_exit");
+    const showColors = !hidden.includes("colors");
+    // Number pad: X2, not switched off, any keypad key bound on the current page; resets on page change.
+    const numpadAvailable = isX2 && !hidden.includes("numpad") && store.anyKeyBound(NUMPAD_KEY_IDS);
     const pageKey = `${derived.mode}:${deviceMode ? (derived.deviceId ?? "") : (derived.activityId ?? "")}`;
     if (!numpadAvailable || pageKey !== this._numpadPageKey) this._numpadOpen = false;
     this._numpadPageKey = pageKey;
@@ -1025,7 +1086,7 @@ export class SofabatonSidebarRemote extends LitElement {
 
     return html`
       <div class=${classMap({ app: true, landscape: this._landscape, inert: busy.inert, busy: busy.busy, pick: busy.reason === "no-device" || busy.reason === "off", "powered-off": busy.reason === "off", open: this._sheet != null, "dock-open": this._dockSheetOpen })} data-mode=${derived.mode}>
-        <main class="remote" aria-busy=${busy.busy ? "true" : "false"}>
+        <main class=${classMap({ remote: true, "no-colors": !showColors })} aria-busy=${busy.busy ? "true" : "false"}>
           <div class="activity">
             ${modeAvailable
               ? html`<button class="round mode" type="button" title=${s.sidebar.modeToggle} aria-label=${s.sidebar.modeToggle} @click=${this._toggleMode}>
@@ -1047,7 +1108,7 @@ export class SofabatonSidebarRemote extends LitElement {
           ${derived.noActivitiesMessage ? html`<div class="notice">${derived.noActivitiesMessage}</div>` : nothing}
 
           <div class="sp"></div>
-          <div class=${classMap({ "wheel-area": true, "has-orbit": isX2, "has-toggle": !isX2 && this._touchCapable })}>
+          <div class=${classMap({ "wheel-area": true, "has-orbit": orbitShown(isX2, hidden) })}>
             <div class=${classMap({ "wheel-wrap": true, flipped: this._numpadOpen, touch: touchFace })}>
               <div class=${classMap({ wheel: true, flipped: this._numpadOpen, touch: touchFace })}>
                 <div class="face face-wheel">
@@ -1092,16 +1153,11 @@ export class SofabatonSidebarRemote extends LitElement {
               ${numpadAvailable
                 ? html`<button class="numtoggle" type="button" aria-label=${s.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>`
                 : nothing}
-              ${this._touchCapable
-                ? html`<button class="padtoggle" type="button" aria-label=${s.sidebar.touchpad} aria-pressed=${touchFace ? "true" : "false"} @click=${this._toggleTouchpad}>
-                    ${icon(touchFace ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe")}
-                  </button>`
-                : nothing}
-              ${vis.dvr ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : nothing}
-              ${vis.exit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : nothing}
-              ${isX2 ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : nothing}
-              ${isX2 ? key(ID.B, { orbit: true, abc: true, b: true }, "B") : nothing}
-              ${isX2 ? key(ID.C, { orbit: true, abc: true, c: true }, "C") : nothing}
+              ${vis.dvr && showDvrExit ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : nothing}
+              ${vis.exit && showDvrExit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : nothing}
+              ${showAbc ? key(ID.A, { orbit: true, abc: true, a: true }, "A") : nothing}
+              ${showAbc ? key(ID.B, { orbit: true, abc: true, b: true }, "B") : nothing}
+              ${showAbc ? key(ID.C, { orbit: true, abc: true, c: true }, "C") : nothing}
             </div>
           </div>
           <div class="sp"></div>
@@ -1134,9 +1190,11 @@ export class SofabatonSidebarRemote extends LitElement {
             </div>
           </div>
 
-          <div class="colors">
-            ${key(ID.RED, { red: true }, "")}${key(ID.GREEN, { green: true }, "")}${key(ID.YELLOW, { yellow: true }, "")}${key(ID.BLUE, { blue: true }, "")}
-          </div>
+          ${showColors
+            ? html`<div class="colors">
+                ${key(ID.RED, { red: true }, "")}${key(ID.GREEN, { green: true }, "")}${key(ID.YELLOW, { yellow: true }, "")}${key(ID.BLUE, { blue: true }, "")}
+              </div>`
+            : nothing}
 
           <div class="sp"></div>
         </main>

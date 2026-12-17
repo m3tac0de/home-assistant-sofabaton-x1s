@@ -15,12 +15,18 @@ dashboard setup needed. If you have several hubs, select one in the header.
   buttons are dimmed; the available controls depend on your hub model.
 - Hold a direction, volume, or channel button to repeat it. If the button has
   a long-press assignment, holding it runs that assignment instead.
-- On a phone, a tablet or another device with a touchscreen, tap the swipe
-  button beside the direction pad to turn it into a touchpad, for use
-  without looking at the screen. Swipe anywhere on it to move one
-  step, keep your finger down at the end of a swipe to repeat, and tap
-  anywhere on it for **OK**. The same button brings the direction pad back.
-  Your choice is saved in this browser.
+- On a phone, a tablet or another device with a touchscreen, you can turn
+  the direction pad into a touchpad, for use without looking at the screen:
+  open the three-dot menu (**⋮**) at the top right and choose **Touchpad**.
+  Swipe anywhere on it to move one step, keep your finger down at the end of
+  a swipe to repeat, and tap anywhere on it for **OK**. Choose
+  **Direction pad** in the same menu to bring it back. Your choice is saved
+  in this browser.
+- Under **Show on the remote** in the same menu, switch off buttons you
+  don't use: the color buttons, and on an X2 the A, B and C buttons, the DVR
+  and EXIT buttons and the number pad. On a small screen, hiding the color
+  buttons leaves more room for the direction pad. These choices are saved in
+  this browser, separately for each hub.
 - Tap the handle at the bottom for **Favorites** and **Macros** in Activity
   mode, or a searchable **Commands** list in Device mode.
 - Tap the pin next to an item in those lists to put it on the dock beside

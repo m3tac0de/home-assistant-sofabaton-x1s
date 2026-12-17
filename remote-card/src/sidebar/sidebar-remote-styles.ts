@@ -270,25 +270,15 @@ export const sidebarRemoteStyles = css`
   }
   .numtoggle ha-icon { --mdc-icon-size: 20px; }
   .numtoggle.pressed { transform: scale(0.9); box-shadow: none; }
-  /* The touchpad toggle, on every model: 20 deg above EXIT's seat (-25 deg), the same
-     orbit and look as the number pad toggle. Its icon shows the face it switches to. */
-  .padtoggle {
-    position: absolute; width: 36px; height: 36px; border-radius: 50%;
-    left: calc(50% + var(--sb-orbit-r) * 0.906 - 18px); top: calc(50% - var(--sb-orbit-r) * 0.423 - 18px);
-    background: var(--sb-pill); color: var(--primary-color); display: grid; place-items: center;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-    transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease, opacity 220ms ease 140ms, visibility 0s linear 0s;
-  }
-  .padtoggle ha-icon { --mdc-icon-size: 20px; }
-  .padtoggle:active { transform: scale(0.9); box-shadow: none; }
-  /* The satellites (the toggles, DVR, EXIT, A, B, C) fade with the wheel face as the
-     number pad opens and fade back in once it closes. Hidden, not displayed away,
-     so the fade can run both ways; visibility keeps them out of the tab order. */
-  .wheel-wrap.flipped .numtoggle, .wheel-wrap.flipped .padtoggle, .wheel-wrap.flipped .orbit {
+  /* The satellites (the number pad toggle, DVR, EXIT, A, B, C) fade with the wheel face
+     as the number pad opens and fade back in once it closes. Hidden, not displayed away,
+     so the fade can run both ways; visibility keeps them out of the tab order. (The
+     D-pad / touchpad choice lives in the panel's options menu, not on the orbit.) */
+  .wheel-wrap.flipped .numtoggle, .wheel-wrap.flipped .orbit {
     opacity: 0; pointer-events: none; visibility: hidden;
     transition: transform 90ms ease, opacity 160ms ease, visibility 0s linear 160ms;
   }
-  /* The pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
+  /* The number pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
      radius (50% - 16px) * sqrt2 (the toggle's old corner seat, kept so the outermost keys still
      clear the wrap by the same margin). EXIT sits 5 deg above the horizontal on the right, DVR
      and the toggle step 20 deg down from it (-5, 15, 35 deg); A, B, C mirror EXIT, DVR and the
@@ -379,7 +369,7 @@ export const sidebarRemoteStyles = css`
   /* ---------- hover (mouse only) ---------- */
   @media (hover: hover) {
     .numpad button:not(.off):not(.pressed):hover { background: var(--sb-hover); }
-    .orbit:not(.off):not(.pressed):hover, .round:not(.pressed):hover, .numtoggle:not(.pressed):hover, .padtoggle:hover, .tile:not(.pressed):hover, .lrow:not(.pressed):hover, .row:not(.pressed):hover, .segs .close:hover, .pull .knob:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, var(--sb-pill)); }
+    .orbit:not(.off):not(.pressed):hover, .round:not(.pressed):hover, .numtoggle:not(.pressed):hover, .tile:not(.pressed):hover, .lrow:not(.pressed):hover, .row:not(.pressed):hover, .segs .close:hover, .pull .knob:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, var(--sb-pill)); }
     .row.current:not(.pressed):hover { background: color-mix(in srgb, var(--primary-text-color) 10%, color-mix(in srgb, var(--primary-color) 12%, var(--sb-pill))); }
     .colors button:not(.off):hover { outline: 2px solid color-mix(in srgb, var(--primary-text-color) 30%, transparent); outline-offset: 2px; }
     /* darken, never lighten: the label is white on most primaries and lightening would cost it contrast */
@@ -619,11 +609,11 @@ export const sidebarRemoteStyles = css`
       calc(100cqw - min(max(260px, 40cqw), 460px) - var(--sb-pad))
     );
   }
+  /* has-orbit: some satellite is switched on (X2 only, sidebar-prefs.ts orbitShown); without
+     one (X1 / X1S, or every X2 group switched off) the wheel's box is the wrap itself */
   .app.landscape .remote > .wheel-area.has-orbit { --sb-wheel-box: 1.408; --sb-wheel-box-off: -9px; }
-  /* X1 / X1S: the touchpad toggle is the only satellite, at -25 deg on the same orbit
-     (it reaches 0.641 D - 2.5px right of centre); the box mirrors that reach on the
-     left so the wheel stays centred in its column: 1.282 D - 5px */
-  .app.landscape .remote > .wheel-area.has-toggle { --sb-wheel-box: 1.282; --sb-wheel-box-off: -5px; }
+  /* the color row switched off: three key tracks beside the wheel instead of four */
+  .app.landscape .remote.no-colors { grid-template-rows: auto repeat(3, minmax(0, 1fr)); }
   .app.landscape .remote:has(> .notice) > .wheel-area { grid-row: 3 / -1; }
   .app.landscape .remote > .nav, .app.landscape .remote > .media, .app.landscape .remote > .rockers, .app.landscape .remote > .colors { grid-column: 2; width: 100%; }
   .app.landscape .wheel-wrap { width: min(100cqh, calc((100cqw - var(--sb-wheel-box-off)) / var(--sb-wheel-box))); }
@@ -632,7 +622,7 @@ export const sidebarRemoteStyles = css`
   .app.landscape .sheet.dsheet { height: auto; max-height: 100%; border-radius: 22px 22px 0 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .padtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
+    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
     .dock .sc.new { animation: none; }
     .ring, .wave { animation-duration: 1ms; }
     .wheel[data-tilt], .pill[data-tilt] { transform: none; }
