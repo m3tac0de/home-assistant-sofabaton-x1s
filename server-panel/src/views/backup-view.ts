@@ -145,6 +145,8 @@ export class SbPanelBackup extends LitElement {
       .backup-body > *, .restore-body > *, .edit-body > *, .backup-config-view > *, .restore-config-view > *, .edit-config-view > * { flex: 0 0 auto; }
       .backup-body > .backup-config-view, .restore-body > .restore-config-view, .edit-body > .edit-config-view,
       .backup-config-view > .selection-card, .restore-config-view > .selection-card, .edit-config-view > .selection-card { flex: 0 1 auto; min-height: 0; }
+      /* The Harmony import scrolls as one block, as the card's restore body does, so a long device list stays inside the frame. */
+      .restore-body > .harmony { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
       .backup-drawer-sub { color: var(--sbp-muted); font-size: 13px; line-height: 1.5; }
       .backup-section-title { color: var(--sbp-text); font-size: 13px; font-weight: 700; }
 

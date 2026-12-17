@@ -3171,6 +3171,54 @@ test.describe("control panel, backup", () => {
     await expect(view.locator("#restore-list")).toContainText("Living Room TV");
   });
 
+  test("Restore: a long Harmony review scrolls down to its last device and actions", async ({ page }) => {
+    const state = { hubs: [LIVING], seen: [] };
+    await mockServer(page, state);
+    await snapshotRoute(page);
+    const names = Array.from({ length: 14 }, (_, i) => `Device ${i + 1}`);
+    const converted = {
+      filename: "stock.tar.gz", hub_version: "X1S",
+      bundle: { kind: "hub_bundle", schema_version: 5, complete: true, payload_profile: "full_backup", hub: { version: "X1S" },
+        devices: names.map((name, i) => ({ kind: "device_backup", schema_version: 4, complete: true, payload_profile: "full_backup",
+          device: { device_id: i + 1, name, device_class: "ir", idle_behavior: 1 },
+          commands: [{ command_id: 1, name: "PowerOn", restore_data: { transport: "hub_code_record", library_type: 13, button_code: 0, data_hex: RAW_HEX } }],
+          button_bindings: [], macros: [], key_sort: null, input_record: null })),
+        activities: [] },
+      account: { hub_version: "X1S",
+        summary: { devices_imported: names.length, devices_needing_answers: 0, devices_skipped: 0, commands_imported: names.length, commands_not_imported: 0 },
+        devices: names.map((name, i) => ({ harmony_name: name, outcome: "imported", reason: "ir", name, source_device_id: i + 1,
+          commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }], power: { style: "discrete", imported: true } })),
+        needs: [] },
+      report: { devices: names.length },
+    };
+    await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: names.length }));
+    await page.route(`${HUB}/harmony/convert`, (route) => json(route, 200, converted));
+    await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
+    const view = page.locator("sb-panel-backup");
+    await view.locator("#harmony-import-btn").click();
+    const panel = view.locator("#harmony-import");
+    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
+    await expect(panel).toContainText("Device 14");
+    // The list scrolls inside the panel's frame instead of running out of it.
+    const inFrame = (selector) => view.evaluate((el, sel) => {
+      const frame = el.shadowRoot.querySelector(".backup-panel").getBoundingClientRect();
+      const node = el.shadowRoot.querySelector(sel).getBoundingClientRect();
+      return node.top >= frame.top - 1 && node.bottom <= frame.bottom + 1;
+    }, selector);
+    expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+    expect(await inFrame("#harmony-import")).toBe(true);
+    const last = panel.locator(".harmony-device").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await inFrame("#harmony-import .harmony-device:last-of-type")).toBe(true);
+    const proceed = panel.locator("#harmony-continue");
+    await proceed.scrollIntoViewIfNeeded();
+    await expect(proceed).toBeInViewport();
+    expect(await inFrame("#harmony-continue")).toBe(true);
+    await proceed.click();
+    await expect(view.locator("#restore-from-harmony")).toBeVisible();
+  });
+
   test("a hub below the firmware floor shows the card's block on every backup section", async ({ page }) => {
     const state = { hubs: [{ ...LIVING, status: { ...CONTROL, firmware_version: 2, firmware_min_supported: 5, firmware_unsupported: true, firmware_outdated: true } }], seen: [] };
     await mockServer(page, state);

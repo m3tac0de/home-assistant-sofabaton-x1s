@@ -34,6 +34,10 @@ export class SofabatonHarmonyImport extends LitElement {
   static styles = [
     backupTabStyles,
     css`
+      /* backupTabStyles sizes the Backup tab's own host to the space left over
+         (flex: 1, overflow hidden). The import sits inside the tab's scrolling
+         restore body, so it takes its natural height and that body scrolls it. */
+      :host { display: block; flex: 0 0 auto; min-height: auto; overflow: visible; }
       .harmony { display: grid; gap: 12px; align-content: start; }
       .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .harmony-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }

@@ -224,6 +224,28 @@ test.describe("tools-card browser harness", () => {
     }
   });
 
+  test("a long Harmony review scrolls in the restore body down to its last device and actions", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?scenario=harmony-all-set&width=360");
+    await expect(page.locator("#active-scenario-name")).toHaveText(/Everything set up/);
+    const result = await page.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-backup-tab");
+      const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
+      const body = tab.shadowRoot.querySelector(".restore-body");
+      const rows = panel.shadowRoot.querySelectorAll(".harmony-device");
+      const actions = panel.shadowRoot.querySelector(".restore-action-row");
+      const overflows = body.scrollHeight > body.clientHeight + 1;
+      body.scrollTop = body.scrollHeight;
+      await new Promise((r) => setTimeout(r, 50));
+      const inside = (el) => {
+        const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+        return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+      };
+      return { overflows, clipped: panel.scrollHeight > panel.clientHeight + 1, last: inside(rows[rows.length - 1]), actions: inside(actions) };
+    });
+    expect(result).toEqual({ overflows: true, clipped: false, last: true, actions: true });
+  });
+
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/tests/tools-card-harness.html?width=360");
