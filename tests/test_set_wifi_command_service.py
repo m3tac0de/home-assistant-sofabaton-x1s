@@ -24,6 +24,7 @@ entity_sync_module = importlib.import_module("custom_components.sofabaton_x1s.en
 runtime_module = importlib.import_module("custom_components.sofabaton_x1s.runtime")
 
 from custom_components.sofabaton_x1s.lib.activity_sync import build_device_sync_plan
+from custom_components.sofabaton_x1s.lib.blob_decoders import try_decode_blob
 from custom_components.sofabaton_x1s.lib.payloads import NetworkCommand
 
 DEVICE_ID = 5
@@ -342,6 +343,28 @@ def test_overwrite_keeps_a_url_record_a_url_record(monkeypatch) -> None:
     assert result["record"] == "url"
     _baseline, edited = _synced(hub)
     assert _row(edited, 1)["restore_data"]["decoded"]["fields"]["url"] == "http://192.168.1.20/new"
+
+
+def test_overwrite_reads_a_url_record_made_in_the_ios_app(monkeypatch) -> None:
+    # #329: the iOS app's length leaves out its own 2 bytes, so this stored
+    # record used to stay undecoded and the overwrite refused it. Bytes as
+    # captured from the app on an X2 (tests/test_wifi_https_codec.py).
+    ios_record = bytes.fromhex(
+        "00 3a 00 1c 68 74 74 70 3a 2f 2f 31 39 32 2e 31 36 38 2e 32 2e 31 37 36 3a 38 37 36 35 2f 63 32"
+        " 00 01 0d 41 75 74 68 6f 72 69 7a 61 74 69 6f 6e 00 0a 42 61 73 69 63 20 74 65 73 74"
+    )
+    hub = _FakeHub(version="X2")
+    hub.stored = try_decode_blob("wifi_ip", ios_record)
+    _wire(monkeypatch, hub)
+
+    result = _run({"command_id": 1, "url": "http://192.168.1.20:8080/new-path", "method": "GET"})
+
+    assert result["record"] == "url"
+    baseline, edited = _synced(hub)
+    decoded = _row(edited, 1)["restore_data"]["decoded"]
+    assert decoded["fields"] == {"url": "http://192.168.1.20:8080/new-path", "method": "GET", "headers": [], "body": ""}
+    assert decoded["trailer_hex"] == ""
+    assert [step.kind for step in build_device_sync_plan(baseline, edited, DEVICE_ID)] == ["command_payload"]
 
 
 def test_overwrite_switching_to_a_url_record_drops_the_trailer(monkeypatch) -> None:
