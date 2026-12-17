@@ -3810,13 +3810,16 @@ var sidebarRemoteStyles = i`
   /* Nothing to send (veiled, powered off, nothing bound): no press, no pointer cursor.
      The veil sets pointer-events: none on the remote, but the face turns it back on. */
   .touchpad.dead { pointer-events: none; cursor: default; }
-  .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.3; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
+  /* A bound direction's caret stays quieter than a D-pad arrow (the pad is one surface,
+     not four keys) but well clear of an unbound one, which matches a disabled arrow's
+     0.8 x 0.28: at 0.3 a bound caret read as a disabled arrow. */
+  .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.55; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
   .tp-hint ha-icon { --mdc-icon-size: clamp(22px, 11cqmin, 40px); }
   .tp-hint.up { left: 50%; top: 6%; translate: -50% 0; }
   .tp-hint.down { left: 50%; bottom: 6%; translate: -50% 0; }
   .tp-hint.left { top: 50%; left: 6%; translate: 0 -50%; }
   .tp-hint.right { top: 50%; right: 6%; translate: 0 -50%; }
-  .tp-hint.off { opacity: 0.1; }
+  .tp-hint.off { opacity: 0.22; }
   /* The swipe in progress lights its chevron and nudges it outward. */
   .touchpad[data-dir="up"] .tp-hint.up { opacity: 0.9; translate: -50% -4px; }
   .touchpad[data-dir="down"] .tp-hint.down { opacity: 0.9; translate: -50% 4px; }

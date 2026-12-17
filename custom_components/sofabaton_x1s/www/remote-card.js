@@ -2680,10 +2680,13 @@ var REMOTE_CARD_CSS = `
         pointer-events: none;
         cursor: default;
       }
+      /* A bound direction's caret stays quieter than a D-pad arrow (the pad is
+         one surface, not four keys) but well clear of an unbound one: at 0.35
+         a bound caret read as a disabled key. */
       .tp-hint {
         position: absolute;
         display: grid;
-        opacity: 0.35;
+        opacity: 0.55;
         pointer-events: none;
         --mdc-icon-size: clamp(20px, 6cqw, 30px);
         transition: opacity 160ms ease, translate 160ms ease;
@@ -2692,7 +2695,7 @@ var REMOTE_CARD_CSS = `
       .tp-hint--down { left: 50%; bottom: 14px; translate: -50% 0; }
       .tp-hint--left { top: 50%; left: 16px; translate: 0 -50%; }
       .tp-hint--right { top: 50%; right: 16px; translate: 0 -50%; }
-      .tp-hint.off { opacity: 0.12; }
+      .tp-hint.off { opacity: 0.22; }
       .dpad-touchpad[data-dir="up"] .tp-hint--up { opacity: 0.95; translate: -50% -3px; }
       .dpad-touchpad[data-dir="down"] .tp-hint--down { opacity: 0.95; translate: -50% 3px; }
       .dpad-touchpad[data-dir="left"] .tp-hint--left { opacity: 0.95; translate: -3px -50%; }
