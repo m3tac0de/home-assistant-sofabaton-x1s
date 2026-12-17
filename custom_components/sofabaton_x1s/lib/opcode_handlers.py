@@ -750,7 +750,7 @@ class _CatalogDeviceRowHandler(BaseFrameHandler):
             )
             if not accepted:
                 return
-            proxy._burst.start("devices", now=now)
+            proxy._burst.start("devices", now=now, window=proxy.list_row_window("devices"))
             proxy._log.info(
                 "[DEV] #%s/%s id=0x%04X (%d) class=%s/0x%02X brand='%s' name='%s'",
                 row_idx,
@@ -935,7 +935,7 @@ class _CatalogActivityRowHandler(BaseFrameHandler):
             )
             if not accepted:
                 return
-            proxy._burst.start("activities", now=now)
+            proxy._burst.start("activities", now=now, window=proxy.list_row_window("activities"))
             if row_idx == 1:
                 proxy._log.info("[ACT] reset active (start of new activities list)")
         elif activity_label:
@@ -1063,8 +1063,10 @@ class ActivityMapHandler(BaseFrameHandler):
         )
 
         if len(seen_rows) == expected_rows:
-            proxy._pending_activity_map_requests.discard(act_lo)
+            # Complete first, then drop the pending flag: a waiter that sees
+            # the request gone reads the outcome from the complete set.
             proxy._activity_map_complete.add(act_lo)
+            proxy._pending_activity_map_requests.discard(act_lo)
             proxy.try_finish_activity_map_burst(act_lo)
 
     def _burst_activity(self, proxy: "X1Proxy") -> int | None:

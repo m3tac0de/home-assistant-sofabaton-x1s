@@ -34,6 +34,7 @@ from .device_create import (
 )
 from .device_class_profiles import build_empty_device_payload
 from .devices import patch_record_appearance, validate_appearance
+from .proxy_catalog import LIST_READ_CEILING_S
 from .protocol_const import (
     BUTTONNAME_BY_CODE,
     ButtonName,
@@ -91,7 +92,13 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
             if act_lo in self._activity_map_complete:
                 return True
             if act_lo not in self._pending_activity_map_requests:
-                break
+                # The read ended. A completed map is marked complete before
+                # its pending flag drops, so the last row can land between
+                # the two checks above: look once more before giving up.
+                if act_lo in self._activity_map_complete:
+                    return True
+                self._log.warning("[ACTMAP] activity map read ended incomplete act=0x%02X", act_lo)
+                return False
             time.sleep(0.05)
         self._log.warning("[ACTMAP] timeout waiting for activity map burst act=0x%02X", act_lo)
         return False
@@ -243,7 +250,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         # follow-up is reported alongside the success instead.
         confirmed_activities: list[int] = []
         unconfirmed_activities: list[int] = []
-        refreshed = self._request_activities_and_wait(timeout=15.0)
+        refreshed = self._request_activities_and_wait()
         if not refreshed:
             self._log.warning(
                 "[DELETE] activities could not be re-read after deleting dev=0x%02X; "
@@ -325,21 +332,17 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         committed. The kind's commit serial is the signal: a burst of
         another kind (a queued keymap read starting right after), an
         incomplete burst that never commits (L-P5), or one that starts and
-        ends between two polls cannot fool it."""
+        ends between two polls cannot fool it. The wait ends with the read
+        (see wait_for_list_commit); ``timeout`` is its ceiling."""
 
         serial_attr = "_devices_commit_serial" if kind == "devices" else "_activities_commit_serial"
         before = getattr(self, serial_attr)
         request = self.request_devices if kind == "devices" else self.request_activities
         if not request():
             return False
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if getattr(self, serial_attr) != before:
-                return True
-            time.sleep(0.01)
-        return getattr(self, serial_attr) != before
+        return self.wait_for_list_commit(kind, before, timeout=timeout)
 
-    def _request_activities_and_wait(self, *, timeout: float = 15.0) -> bool:
+    def _request_activities_and_wait(self, *, timeout: float = LIST_READ_CEILING_S) -> bool:
         """Kick an activities refresh and block until it is committed."""
 
         return self._request_catalog_and_wait("activities", timeout=timeout)
@@ -462,7 +465,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
             known[int(dev_id) & 0xFF] = int(raw_body[3])
         return known
 
-    def _request_devices_and_wait(self, *, timeout: float = 15.0) -> bool:
+    def _request_devices_and_wait(self, *, timeout: float = LIST_READ_CEILING_S) -> bool:
         """Kick a devices refresh and block until it is committed."""
 
         return self._request_catalog_and_wait("devices", timeout=timeout)

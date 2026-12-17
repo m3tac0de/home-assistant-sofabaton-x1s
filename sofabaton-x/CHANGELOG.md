@@ -125,8 +125,38 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   the request, and whether the hub sent anything at all. A healthy hub
   never logs it; the line is evidence of a slow hub, or of a read whose
   end detection missed a case. No timeout values changed.
+- A device or activity list waits up to 15 s (`LIST_ROW_GAP_S`) for its
+  next row while rows the hub announced are still missing. Before, it was
+  discarded after 5 s of silence, while the rest was still on its way: an
+  X2 paused 7.4 s between rows 5 and 6 of 10 and then sent the rest (logs
+  from PR #342 by MasterDevwi). The wait for the first row stays 5 s.
+- A wait for a list commit ends with the read: `wait_for_list_commit`
+  returns False once the read is over without a complete list, instead of
+  at its deadline, and `catalog_read_outstanding(kind)` says whether a
+  read is still queued, on the wire or about to be retried. The list
+  re-reads before and after writes (device delete, reorders, assignment)
+  default to a 60 s ceiling (`LIST_READ_CEILING_S`) instead of 15 s.
+- A write waits for a device or activity list the hub is still sending,
+  also past the 8 s wire-claim wait, instead of sending into the middle of
+  the reply.
+- X2 MQTT device creation waits up to 15 s for each command
+  acknowledgement (was 5 s), and adding a device to an activity waits up
+  to 30 s for the activity map, the membership confirmations and the power
+  macros (was 5 s). A complete reply still returns at once. Contributed
+  by MasterDevwi (PR #342).
 
 ### Fixed
+
+- Adding a device to an activity no longer confirms membership against an
+  incomplete activity map. A map read that ended on silence counted as
+  complete, so a slow hub could have the write drop members whose rows had
+  not arrived. A map now counts as complete once rows 1 to N have arrived,
+  and a STATUS_ACK 0x07 after member rows ends the read as incomplete (the
+  byte is still consumed, never left for the next request). Contributed by
+  MasterDevwi (PR #342).
+- The silence log line for a device or activity list said the hub sent
+  nothing and counted from the last row. It now counts from the request
+  and names the window that ran out.
 
 - A command record of 1 byte no longer aborts a whole backup with "blob is
   too short to contain a replay-tail checksum" (issue #339).

@@ -47,6 +47,22 @@ if TYPE_CHECKING:
 
 ACTIVITY_INCOMPLETE_RETRY_DELAY_S = 0.75
 
+# How long a device or activity list read waits for its next row once the
+# hub has said how many rows the list holds and some are still missing.
+# The hub is mid-reply then, so giving up early only throws the list away
+# while the rest is still coming: an X2 paused 7.4 s between rows 5 and 6
+# of 10 and then sent the rest, after the read had already been discarded
+# on the 5 s window (PR #342 logs). The wait for the first row stays at the
+# scheduler's response_grace.
+LIST_ROW_GAP_S = 15.0
+
+# The ceiling on waiting for a device or activity list to commit. The wait
+# normally ends with the read itself (wait_for_list_commit): about 5 s when
+# the hub never answers, LIST_ROW_GAP_S when it stops mid-list. The ceiling
+# covers a request queued behind other hub work and a list that keeps
+# arriving slowly, so it sits well past one row gap.
+LIST_READ_CEILING_S = 60.0
+
 
 def _to_export_view():
     from .x1_proxy import to_export_view
@@ -657,6 +673,63 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             sender=self._send_cmd_frame,
         )
 
+    def list_row_window(self, kind: str) -> float | None:
+        """The silence window for a device or activity list read after the
+        row just ingested: ``LIST_ROW_GAP_S`` while the hub has announced
+        more rows than have arrived, else ``None`` (the scheduler's
+        default). A complete list never waits on it: its last row finishes
+        the read."""
+
+        if kind == "devices":
+            expected = self._device_pending_expected_rows
+            seen = self._device_pending_rows
+        elif kind == "activities":
+            expected = self._activity_pending_expected_rows
+            seen = self._activity_pending_rows
+        else:
+            return None
+        if expected is None or expected <= 0 or len(seen) >= expected:
+            return None
+        return LIST_ROW_GAP_S
+
+    def catalog_read_outstanding(self, kind: str) -> bool:
+        """A ``devices`` or ``activities`` read is queued, on the wire, or
+        (X2 activities) about to be retried: its outcome is still to come.
+
+        Callers that wait for a commit use it to stop waiting once the read
+        is over without one. The request generation is cleared by the
+        burst-end listener after it commits, so a read that just ended is
+        still outstanding until its commit is visible."""
+
+        if self._burst.has_read(kind):
+            return True
+        if kind == "devices":
+            return self._device_request_inflight is not None
+        if kind == "activities":
+            return (
+                self._activity_request_inflight is not None
+                or self._activity_retry_due_at is not None
+            )
+        return False
+
+    def wait_for_list_commit(self, kind: str, before: int, *, timeout: float = LIST_READ_CEILING_S) -> bool:
+        """Block until a ``devices`` or ``activities`` list commits past
+        commit serial ``before``. Returns as soon as the read is over:
+        True with a commit, False without one, so ``timeout`` is only the
+        ceiling for a read that keeps going."""
+
+        serial_attr = "_devices_commit_serial" if kind == "devices" else "_activities_commit_serial"
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if getattr(self, serial_attr) != before:
+                return True
+            if not self.catalog_read_outstanding(kind):
+                # Over. A commit is counted before the read stops being
+                # outstanding, so this last look cannot miss it.
+                return getattr(self, serial_attr) != before
+            time.sleep(0.01)
+        return getattr(self, serial_attr) != before
+
     def _on_read_abandoned(self, kind: str, elapsed_s: float) -> None:
         """A read was in flight when the hub connection changed; the
         scheduler ended it at once instead of waiting out its silence
@@ -675,7 +748,7 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
         evidence of a slow hub, or of a read whose end detection missed a
         case."""
 
-        window = self._burst.response_grace
+        window = self._burst.window
         if replied:
             self._log.info(
                 "[BURST] %s ended on the %gs silence window: no frame for %.1fs, %.1fs after the "
@@ -803,10 +876,11 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
                 self._reset_pending_activity_snapshot(self._activity_request_inflight)
             if self._doubt_empty_catalog("activities", self._activity_request_inflight, bool(self.state.activities)):
                 # Not committed: the burst ends incomplete (discarded) and
-                # one re-request decides. See _doubt_empty_catalog.
-                finished = self._burst.finish("activities", can_issue=self.can_issue_commands, sender=self._send_cmd_frame)
+                # one re-request decides. See _doubt_empty_catalog. The
+                # re-request is queued before the burst ends, so the read
+                # never looks over (catalog_read_outstanding) in between.
                 self.request_activities()
-                return finished
+                return self._burst.finish("activities", can_issue=self.can_issue_commands, sender=self._send_cmd_frame)
             self._activity_pending_expected_rows = 0
             finished = self._burst.finish(
                 "activities",
@@ -821,9 +895,8 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             if self._device_pending_generation != self._device_request_inflight:
                 self._reset_pending_device_snapshot(self._device_request_inflight)
             if self._doubt_empty_catalog("devices", self._device_request_inflight, bool(self.state.devices)):
-                finished = self._burst.finish("devices", can_issue=self.can_issue_commands, sender=self._send_cmd_frame)
                 self.request_devices()
-                return finished
+                return self._burst.finish("devices", can_issue=self.can_issue_commands, sender=self._send_cmd_frame)
             self._device_pending_expected_rows = 0
             finished = self._burst.finish(
                 "devices",
@@ -849,32 +922,38 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             "activity_map",
         ):
             base, _, ent = kind.partition(":")
+            # Member rows already arrived: this 0x07 cannot mean "no
+            # members". It still ends the read, so it is consumed here and
+            # never left in the ack queue for the next exchange to take as
+            # its own reply, but the map stays incomplete.
+            partial_map = False
             if base == "activity_map" and ent.isdigit():
                 act_lo = int(ent) & 0xFF
-                if act_lo in self._activity_map_rows:
-                    self._log.warning(
-                        "[ACTMAP] ignoring empty-table acknowledgement after member rows act=0x%02X",
-                        act_lo,
-                    )
-                    return False
-                self._activity_map_complete.add(act_lo)
+                partial_map = act_lo in self._activity_map_rows
+                if not partial_map:
+                    self._activity_map_complete.add(act_lo)
             finished = self._burst.finish(
                 kind,
                 can_issue=self.can_issue_commands,
                 sender=self._send_cmd_frame,
             )
             if finished:
-                base, _, ent = kind.partition(":")
                 if base == "buttons" and ent.isdigit():
                     # An empty keymap is a definitive answer: record the
                     # entity so ``ent_lo in state.buttons`` (the fetch/
                     # completeness predicate) treats it as fetched instead
                     # of waiting out the timeout and reporting incomplete.
                     self.state.buttons.setdefault(int(ent) & 0xFF, set())
-                self._log.info(
-                    "[CATALOG] STATUS_ACK 0x07 indicates an empty %s reply; finishing burst",
-                    kind,
-                )
+                if partial_map:
+                    self._log.warning(
+                        "[ACTMAP] STATUS_ACK 0x07 after member rows ends %s incomplete",
+                        kind,
+                    )
+                else:
+                    self._log.info(
+                        "[CATALOG] STATUS_ACK 0x07 indicates an empty %s reply; finishing burst",
+                        kind,
+                    )
             return finished
 
         return False
@@ -1201,7 +1280,6 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
                 len(self._activity_pending_rows),
                 generation,
             )
-        self._activity_request_inflight = None
 
         if not complete:
             expected = self._activity_pending_expected_rows
@@ -1219,6 +1297,9 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
                 # must not leave the check armed for an unrelated later
                 # burst, which would then report a phantom redundant OFF.
                 self._pending_redundant_off_check = False
+        # Cleared only now, after any retry is scheduled: until then the
+        # read still counts as outstanding (catalog_read_outstanding).
+        self._activity_request_inflight = None
         self._reset_pending_activity_snapshot()
 
     def get_macros_for_activity(self, act_id: int, *, fetch_if_missing: bool = True) -> tuple[list[dict[str, int | str]], bool]:

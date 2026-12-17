@@ -212,6 +212,11 @@ def _run_create_sequence(*args, **kwargs):
 
 
 _X1_IMPORT_COMMAND_ACK_TIMEOUT = 10.0
+# Command records of an X2 MQTT device ack in 1-4 s and now and then past
+# 5 s; a 5 s timeout rolled the whole create back while the hub was still
+# working on the write (PR #342, contributed by MasterDevwi).
+_X2_MQTT_COMMAND_ACK_TIMEOUT = 15.0
+_COMMAND_ACK_TIMEOUT = 5.0
 
 
 @dataclass
@@ -1127,9 +1132,9 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
         parts = self._device_replay_parts(
             request, new_device_id, device_class,
             command_ack_timeout=(
-                15.0
+                _X2_MQTT_COMMAND_ACK_TIMEOUT
                 if self.hub_version == HUB_VERSION_X2 and device_class == "wifi_mqtt"
-                else 5.0
+                else _COMMAND_ACK_TIMEOUT
             ),
         )
         post_steps = []

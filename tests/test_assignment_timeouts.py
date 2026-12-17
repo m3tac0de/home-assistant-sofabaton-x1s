@@ -120,17 +120,37 @@ def test_empty_table_reply_only_completes_an_empty_mapping(monkeypatch, partial)
     if partial:
         _member(proxy, 1, 2, 1)
 
-    assert proxy.note_catalog_status_ack(0x07) is not partial
+    # The 0x07 ends the read either way, so it is consumed and never left
+    # for the next exchange to take as its own reply. Only a map without
+    # member rows counts as complete.
+    assert proxy.note_catalog_status_ack(0x07) is True
+    assert proxy._burst.idle()
     assert (101 in proxy._activity_map_complete) is not partial
-    if partial:
-        assert proxy._burst.active
-        proxy._burst.tick(
-            proxy._burst.last_ts + 1, can_issue=lambda: True, sender=lambda *_: None,
-        )
-        assert 101 not in proxy._activity_map_complete
-    else:
-        assert proxy._burst.idle()
-        assert proxy._wait_for_activity_map_burst(101)
+    assert 101 not in proxy._activity_map_rows
+    assert proxy._wait_for_activity_map_burst(101) is not partial
+
+
+def test_last_row_landing_between_waiter_checks_counts_as_complete(monkeypatch):
+    proxy = X1Proxy("127.0.0.1", proxy_enabled=False)
+    monkeypatch.setattr(proxy, "can_issue_commands", lambda: True)
+    monkeypatch.setattr(proxy, "_send_cmd_frame", lambda *_: None)
+    assert proxy.request_activity_mapping(101)
+    _member(proxy, 1, 2, 1)
+
+    class _LastRowAfterFirstLook(set):
+        looked = False
+
+        def __contains__(self, item):
+            found = set.__contains__(self, item)
+            if not self.looked:
+                # The frame thread delivers the final row right after the
+                # waiter's "complete?" check and before its "pending?" one.
+                self.looked = True
+                _member(proxy, 2, 2, 2)
+            return found
+
+    proxy._activity_map_complete = _LastRowAfterFirstLook(proxy._activity_map_complete)
+    assert proxy._wait_for_activity_map_burst(101)
 
 
 @pytest.mark.parametrize("ending", ["disconnect", "dropped"])
