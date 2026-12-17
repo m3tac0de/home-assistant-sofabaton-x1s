@@ -3966,20 +3966,32 @@ var sidebarRemoteStyles = i`
   @keyframes ring-err { 0% { transform: scale(0.55); opacity: 0.7; } 30% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(1.3); opacity: 0; } }
   /* The touchpad's step mark (sidebar-touchpad.ts): the ring's stroke, colour and timing,
      as the top quarter of a circle (only its top border is drawn), turned to the step's
-     direction and travelling from the pad's centre towards that edge. */
+     direction and travelling from the pad's centre a little past that edge, so the step
+     reads as leaving the pad. The layer is the wheel's box, after the wheel and before
+     the satellites: above the pad, under the X2's round keys.
+     The arc's circle is half the pad (radius R/2). It starts at half scale and ends at
+     full scale moved 65% of its own size out: its crest ends at R/2 + 0.65R = 1.15R,
+     past the rim, where the satellites (from about 1.09R on a phone) cover it. Its fade
+     runs on time, not on the travel's ease-out: on the shared curve it was nearly gone
+     before the rim; now the crest crosses the rim at about 40% of its time, still at
+     about 0.6, and fades out past it. */
+  .waves { position: absolute; inset: 0; pointer-events: none; }
   .wave {
-    position: absolute; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--primary-color);
-    pointer-events: none; z-index: 8; opacity: 0; --wave-rot: 0deg;
-    animation: wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; will-change: transform, opacity;
+    position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; box-sizing: border-box;
+    border-radius: 50%; border: 2px solid transparent; border-top-color: var(--primary-color);
+    pointer-events: none; opacity: 0; --wave-rot: 0deg;
+    animation: wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards, wave-fade 520ms linear forwards;
+    will-change: transform, opacity;
   }
   .wave[data-dir="right"] { --wave-rot: 90deg; }
   .wave[data-dir="down"] { --wave-rot: 180deg; }
   .wave[data-dir="left"] { --wave-rot: 270deg; }
   .wave.err { border-top-color: var(--sb-err); }
   @keyframes wave {
-    from { transform: rotate(var(--wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
-    to { transform: rotate(var(--wave-rot)) translateY(calc(-1 * var(--wave-travel, 40px))) scale(1); opacity: 0; }
+    from { transform: rotate(var(--wave-rot)) translateY(0) scale(0.5); }
+    to { transform: rotate(var(--wave-rot)) translateY(-65%) scale(1); }
   }
+  @keyframes wave-fade { 0% { opacity: 0.75; } 35% { opacity: 0.65; } 100% { opacity: 0; } }
 
   /* ---------- pull handle ---------- */
   .pull {
@@ -5203,22 +5215,17 @@ var SofabatonSidebarRemote = class extends i4 {
     setTimeout(() => ring.remove(), 1500);
   }
   /** The touchpad's transmit mark: an arc of the ring's stroke that leaves the pad's
-   *  centre and travels towards its edge in the step's direction. One per step, so a
-   *  held swipe shows its repeats; red for a refused send. */
+   *  centre and travels a little past its rim in the step's direction. One per step,
+   *  so a held swipe shows its repeats; red for a refused send. It is drawn in the
+   *  wheel's own layer (`.waves`, sized and placed by CSS), above the pad and under
+   *  the satellites, so the part past the rim slides under the X2's round keys. */
   _wave(pad, direction, failed = false) {
-    const app = this.renderRoot.querySelector(".app");
-    if (!app || !pad) return;
-    const base = app.getBoundingClientRect();
-    const r4 = pad.getBoundingClientRect();
-    const size = Math.min(r4.width, r4.height);
-    const d3 = size * 0.5;
+    const layer = this.renderRoot.querySelector(".waves");
+    if (!layer || !pad) return;
     const wave = document.createElement("div");
     wave.className = failed ? "wave err" : "wave";
     wave.dataset.dir = direction;
-    const left = r4.left + r4.width / 2 - base.left + app.scrollLeft - d3 / 2;
-    const top = r4.top + r4.height / 2 - base.top + app.scrollTop - d3 / 2;
-    wave.style.cssText = `left:${left}px;top:${top}px;width:${d3}px;height:${d3}px;--wave-travel:${size * 0.2}px`;
-    app.appendChild(wave);
+    layer.appendChild(wave);
     wave.addEventListener("animationend", () => wave.remove());
     setTimeout(() => wave.remove(), 1500);
   }
@@ -5689,6 +5696,7 @@ var SofabatonSidebarRemote = class extends i4 {
                       ${NUMPAD_ORDER.map((n4, i6) => b2`<button class=${e5({ off: off(n4.id) })} style="--i:${i6}" data-key=${n4.id} type="button" aria-label=${s4.keys[KEY_BY_ID[n4.id]] ?? n4.label}>${n4.label}</button>`)}
                     </div>` : A}
               </div>
+              <div class="waves"></div>
               ${numpadAvailable ? b2`<button class="numtoggle" type="button" aria-label=${s4.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>` : A}
               ${vis.dvr && showDvrExit ? key(ID.DVR, { orbit: true, dvr: true }, "DVR") : A}
               ${vis.exit && showDvrExit ? key(ID.EXIT, { orbit: true, exit: true }, "EXIT") : A}

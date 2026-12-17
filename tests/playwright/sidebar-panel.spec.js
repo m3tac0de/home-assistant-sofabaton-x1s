@@ -320,7 +320,7 @@ test.describe("sidebar panel", () => {
           if (node.classList?.contains("wave")) window.__marks.push(`wave:${node.dataset.dir}${err}`);
           else if (node.classList?.contains("ring")) window.__marks.push(`ring${err}`);
         }
-      }).observe(app, { childList: true });
+      }).observe(app, { childList: true, subtree: true });
     });
     const marks = () => page.evaluate(() => window.__marks.slice());
     const commands = () => page.evaluate(() => window.__sidebarHarness.serviceCalls.map((c) => c.data.command));
@@ -339,15 +339,26 @@ test.describe("sidebar panel", () => {
     const shift = await page.evaluate(() => {
       const root = window.__sidebarHarness.remote().shadowRoot;
       const wave = [...root.querySelectorAll(".wave")].pop();
-      const animation = wave.getAnimations()[0];
-      animation.pause();
+      // Its travel (the fade runs beside it on its own timing).
+      const animations = wave.getAnimations();
+      for (const a of animations) a.pause();
+      const animation = animations.find((a) => a.animationName === "wave");
       animation.currentTime = 260;
       const w = wave.getBoundingClientRect();
       const p = root.querySelector(".touchpad").getBoundingClientRect();
-      return { dx: w.left + w.width / 2 - (p.left + p.width / 2), dy: w.top + w.height / 2 - (p.top + p.height / 2) };
+      // At its end the crest is a little past the pad's rim (1.15 x the radius).
+      animation.currentTime = 519;
+      const end = wave.getBoundingClientRect();
+      return {
+        dx: w.left + w.width / 2 - (p.left + p.width / 2),
+        dy: w.top + w.height / 2 - (p.top + p.height / 2),
+        past: (end.right - (p.left + p.width / 2)) / (p.width / 2),
+      };
     });
     expect(shift.dx).toBeGreaterThan(10);
     expect(Math.abs(shift.dy)).toBeLessThan(3);
+    expect(shift.past).toBeGreaterThan(1.1);
+    expect(shift.past).toBeLessThan(1.2);
     // Straight after one another: a swipe right after the last one must count too (the
     // wheel used to tilt back in 3D, and the hit test missed the pad meanwhile).
     await swipe(at(0.5, 0.3), at(0.5, 0.7));

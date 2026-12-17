@@ -527,24 +527,17 @@ export class SofabatonSidebarRemote extends LitElement {
   }
 
   /** The touchpad's transmit mark: an arc of the ring's stroke that leaves the pad's
-   *  centre and travels towards its edge in the step's direction. One per step, so a
-   *  held swipe shows its repeats; red for a refused send. */
+   *  centre and travels a little past its rim in the step's direction. One per step,
+   *  so a held swipe shows its repeats; red for a refused send. It is drawn in the
+   *  wheel's own layer (`.waves`, sized and placed by CSS), above the pad and under
+   *  the satellites, so the part past the rim slides under the X2's round keys. */
   private _wave(pad: Element | null, direction: TouchpadDirection, failed = false): void {
-    const app = this.renderRoot.querySelector(".app") as HTMLElement | null;
-    if (!app || !pad) return;
-    const base = app.getBoundingClientRect();
-    const r = pad.getBoundingClientRect();
-    const size = Math.min(r.width, r.height);
-    // The arc is the top quarter of a circle half the pad's size; it starts at
-    // half scale near the centre and ends at full scale just inside the rim.
-    const d = size * 0.5;
+    const layer = this.renderRoot.querySelector(".waves") as HTMLElement | null;
+    if (!layer || !pad) return;
     const wave = document.createElement("div");
     wave.className = failed ? "wave err" : "wave";
     wave.dataset.dir = direction;
-    const left = r.left + r.width / 2 - base.left + app.scrollLeft - d / 2;
-    const top = r.top + r.height / 2 - base.top + app.scrollTop - d / 2;
-    wave.style.cssText = `left:${left}px;top:${top}px;width:${d}px;height:${d}px;--wave-travel:${size * 0.2}px`;
-    app.appendChild(wave);
+    layer.appendChild(wave);
     wave.addEventListener("animationend", () => wave.remove());
     setTimeout(() => wave.remove(), 1500);
   }
@@ -1150,6 +1143,7 @@ export class SofabatonSidebarRemote extends LitElement {
                     </div>`
                   : nothing}
               </div>
+              <div class="waves"></div>
               ${numpadAvailable
                 ? html`<button class="numtoggle" type="button" aria-label=${s.sidebar.numberPad} aria-pressed=${this._numpadOpen ? "true" : "false"} @click=${this._toggleNumpad}>${icon("mdi:dialpad")}</button>`
                 : nothing}
