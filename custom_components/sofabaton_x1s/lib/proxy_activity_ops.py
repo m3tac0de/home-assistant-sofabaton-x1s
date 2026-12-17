@@ -59,6 +59,7 @@ log = logging.getLogger("x1proxy")
 # rewrite that follows never ran, leaving the favorite's slot in the 0x61
 # table). Same window as the sync engine's key delete.
 _FAV_DELETE_ACK_TIMEOUT = 30.0
+_ACTIVITY_ASSIGN_TIMEOUT = 30.0
 
 
 # Position of the tail token block inside a CATALOG_ROW_ACTIVITY payload.
@@ -89,6 +90,8 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         while time.monotonic() < deadline:
             if act_lo in self._activity_map_complete:
                 return True
+            if act_lo not in self._pending_activity_map_requests:
+                break
             time.sleep(0.05)
         self._log.warning("[ACTMAP] timeout waiting for activity map burst act=0x%02X", act_lo)
         return False
@@ -767,7 +770,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
     ) -> dict[str, Any] | None:
         """Add ``device_id`` to ``activity_id`` and replay POWER_ON/OFF macro updates."""
 
-        timeout = self.timeouts.activity_assignment
+        timeout = _ACTIVITY_ASSIGN_TIMEOUT
         if not self.can_issue_commands():
             self._log.info("[ACTIVITY_ASSIGN] add_device_to_activity ignored: proxy client is connected")
             return None

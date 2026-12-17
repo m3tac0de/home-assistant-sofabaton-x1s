@@ -196,9 +196,6 @@ export const TOOLS_CARD_STRINGS_EN = {
     devices: "Devices",
     persistentCacheTitle: "Persistent Cache",
     persistentCacheDescription: "Store activity and device data locally for faster access.",
-    extendedTimeoutsTitle: "Extended hub timeouts",
-    extendedTimeoutsDescription:
-      "Allow extra time for hub responses on slow or unreliable networks. This may solve timeout errors which prevent changes from being synced to the hub.",
     hubClickActionTitle: "Hub Tab Clicks",
     hubClickActionDescription:
       "Choose what happens when you click a command, favorite, macro, or button in the Hub tab lists.",

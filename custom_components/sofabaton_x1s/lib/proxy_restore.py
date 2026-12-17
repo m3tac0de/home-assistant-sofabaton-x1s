@@ -1127,7 +1127,7 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
         parts = self._device_replay_parts(
             request, new_device_id, device_class,
             command_ack_timeout=(
-                self.timeouts.mqtt_command_ack
+                15.0
                 if self.hub_version == HUB_VERSION_X2 and device_class == "wifi_mqtt"
                 else 5.0
             ),

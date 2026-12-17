@@ -160,8 +160,6 @@ var TOOLS_CARD_STRINGS_ES = {
     devices: "Dispositivos",
     persistentCacheTitle: "Cach\xE9 persistente",
     persistentCacheDescription: "Guarda localmente los datos de actividades y dispositivos para acceder m\xE1s r\xE1pido.",
-    extendedTimeoutsTitle: "Tiempos de espera ampliados del hub",
-    extendedTimeoutsDescription: "Permite m\xE1s tiempo para las respuestas del hub en redes lentas o poco fiables. Esto puede resolver errores de tiempo de espera que impiden sincronizar los cambios con el hub.",
     hubClickActionTitle: "Clics en la pesta\xF1a Hub",
     hubClickActionDescription: "Elige qu\xE9 ocurre al hacer clic en un comando, favorito, macro o bot\xF3n de las listas de la pesta\xF1a Hub.",
     hubClickActionOptionNone: "No hacer nada",

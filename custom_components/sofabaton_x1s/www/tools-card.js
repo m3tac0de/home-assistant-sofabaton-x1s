@@ -2684,8 +2684,6 @@ var TOOLS_CARD_STRINGS_EN = {
     devices: "Devices",
     persistentCacheTitle: "Persistent Cache",
     persistentCacheDescription: "Store activity and device data locally for faster access.",
-    extendedTimeoutsTitle: "Extended hub timeouts",
-    extendedTimeoutsDescription: "Allow extra time for hub responses on slow or unreliable networks. This may solve timeout errors which prevent changes from being synced to the hub.",
     hubClickActionTitle: "Hub Tab Clicks",
     hubClickActionDescription: "Choose what happens when you click a command, favorite, macro, or button in the Hub tab lists.",
     hubClickActionOptionNone: "Do nothing",
@@ -6652,13 +6650,6 @@ var ControlPanelStore = class {
     if (!this._snapshot.state) return;
     const hub = selectedHub(this._snapshot);
     if (!hub) return;
-    if (setting === "extended_timeouts") {
-      this._snapshot = {
-        ...this._snapshot,
-        state: { ...this._snapshot.state, extended_timeouts: enabled }
-      };
-      return;
-    }
     if (setting === "persistent_cache") {
       this._snapshot = {
         ...this._snapshot,
@@ -7336,16 +7327,6 @@ function renderSettingsTab(params) {
           <option value="all" ?selected=${params.sidebarPanelMode === "all"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAll}</option>
           <option value="admin" ?selected=${params.sidebarPanelMode === "admin"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAdmin}</option>
         </select>`
-  })}
-      ${renderSettingTile({
-    title: TOOLS_CARD_STRINGS.settings.extendedTimeoutsTitle,
-    description: TOOLS_CARD_STRINGS.settings.extendedTimeoutsDescription,
-    classes: `toggle${busy ? " disabled" : ""}`,
-    control: b2`<ha-switch .checked=${params.extendedTimeouts} .disabled=${busy} @change=${(event) => {
-      event.stopPropagation();
-      params.onToggleSetting("extended_timeouts", !!event.currentTarget.checked);
-    }}></ha-switch>`,
-    onClick: busy ? void 0 : () => params.onToggleSetting("extended_timeouts", !params.extendedTimeouts)
   })}
       ${ports ? renderSettingTile({
     title: TOOLS_CARD_STRINGS.settings.portsTitle,
@@ -28931,7 +28912,6 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
       hub,
       hass: this._snapshot.hass,
       persistentCacheEnabled: cacheEnabled,
-      extendedTimeouts: this._snapshot.state?.extended_timeouts ?? false,
       sidebarPanelMode: sidebarPanelMode(this._snapshot),
       sidebarPanelTitle: sidebarPanelTitle(this._snapshot),
       hubClickAction: hubClickAction(this._snapshot),

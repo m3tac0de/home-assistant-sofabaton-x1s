@@ -51,7 +51,7 @@ def normalize_sidebar_panel_title(value: Any) -> str:
 
 
 class UiSettingsStore:
-    """Global (all-hubs) control-panel settings, persisted across restarts."""
+    """Global (all-hubs) control-panel UI settings, persisted across restarts."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Store[dict[str, Any]] = Store(
@@ -62,15 +62,11 @@ class UiSettingsStore:
         self._data: dict[str, Any] = {
             "hub_click_action": HUB_CLICK_ACTION_NONE,
             "sidebar_panel": SIDEBAR_PANEL_DEFAULT,
-            "extended_timeouts": False,
         }
 
     async def async_load(self) -> None:
         loaded = await self._store.async_load()
         if isinstance(loaded, dict):
-            extended_timeouts = loaded.get("extended_timeouts")
-            if isinstance(extended_timeouts, bool):
-                self._data["extended_timeouts"] = extended_timeouts
             action = loaded.get("hub_click_action")
             if action in HUB_CLICK_ACTIONS:
                 self._data["hub_click_action"] = action
@@ -82,15 +78,6 @@ class UiSettingsStore:
                 title = normalize_sidebar_panel_title(title)
                 if title and len(title) <= SIDEBAR_PANEL_TITLE_MAX:
                     self._data["sidebar_panel_title"] = title
-
-    @property
-    def extended_timeouts(self) -> bool:
-        return self._data["extended_timeouts"]
-
-    async def async_set_extended_timeouts(self, enabled: bool) -> None:
-        data = {**self._data, "extended_timeouts": enabled}
-        await self._store.async_save(data)
-        self._data = data
 
     @property
     def hub_click_action(self) -> str:

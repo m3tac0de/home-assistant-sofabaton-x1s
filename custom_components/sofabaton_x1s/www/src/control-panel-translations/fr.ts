@@ -64,8 +64,6 @@ export const TOOLS_CARD_STRINGS_FR = {
   settings: {
     loading: "Chargement…", noHubsFound: "Aucun hub trouvé.", unknownHubName: "Inconnu", sectionHub: "Ce hub", sectionGlobal: "Tous les hubs", activities: "Activités", devices: "Appareils",
     persistentCacheTitle: "Cache persistant", persistentCacheDescription: "Stocker localement les données des activités et des appareils pour un accès plus rapide.",
-    extendedTimeoutsTitle: "Délais d’attente prolongés du hub",
-    extendedTimeoutsDescription: "Accorder plus de temps aux réponses du hub sur les réseaux lents ou peu fiables. Cela peut résoudre les erreurs de délai d’attente qui empêchent la synchronisation des modifications avec le hub.",
     hubClickActionTitle: "Clics dans l’onglet Hub", hubClickActionDescription: "Choisissez ce qui se passe lorsque vous cliquez sur une commande, un favori, une macro ou une touche dans les listes de l’onglet Hub.",
     hubClickActionOptionNone: "Ne rien faire", hubClickActionOptionSend: "Envoyer la commande", hubClickActionOptionCopy: "Copier la commande",
     sidebarPanelTitle: "Panneau latéral", sidebarPanelDescription: (name: string) => `Ajouter ${name} à la barre latérale de Home Assistant : une télécommande pleine page pour tous ou pour les administrateurs seulement, avec un basculement vers ce panneau de contrôle pour les administrateurs.`,

@@ -124,6 +124,7 @@ ENTITY_TABLES: tuple[EntityTable, ...] = (
     EntityTable("_favorite_label_requests", ACTIVITY, "favorites", _proxy("_favorite_label_requests"), shape="value_sets", cached=False),
     EntityTable("_pending_activity_map_requests", ACTIVITY, "favorites", _proxy("_pending_activity_map_requests"), cached=False),
     EntityTable("_activity_map_complete", ACTIVITY, "favorites", _proxy("_activity_map_complete"), cached=False),
+    EntityTable("_activity_map_rows", ACTIVITY, "favorites", _proxy("_activity_map_rows"), cached=False),
     # Quick-access order (family 0x61); a favorites write re-reads it separately.
     EntityTable("state.activity_favorites_order", ACTIVITY, "favorites_order", _state("activity_favorites_order"), persisted="activity_favorites_order"),
     # Macros. The macro read fills state.activity_macros for devices too

@@ -28,7 +28,6 @@ if TYPE_CHECKING:
     from .macros import MacroAssembler, MacroRecord
     from .proxy_backup_export import _SyncBurstWaiter
     from .state_helpers import ActivityCache, BurstScheduler
-    from .timeouts import HubTimeouts
 
 
 class _WireHost(Protocol):
@@ -53,9 +52,6 @@ class _WireHost(Protocol):
     mdns_instance: str
     mdns_txt: Dict[str, str]
     proxy_id: str
-
-    @property
-    def timeouts(self) -> HubTimeouts: ...
 
     def _send_cmd_frame(self, opcode: int, payload: bytes) -> None: ...
     def _send_family_frame(self, family: int, payload: bytes) -> None: ...
@@ -145,6 +141,7 @@ class _CacheHost(Protocol):
     _activity_inputs_lock: threading.Lock
     _activity_inputs_payloads: list[bytes]
     _activity_map_complete: set[int]
+    _activity_map_rows: dict[int, tuple[int, set[int]]]
     _activity_row_payloads: dict[int, bytes]
     _commands_complete: set[int]
     _device_key_sort_lock: threading.Lock

@@ -66,8 +66,6 @@ export const TOOLS_CARD_STRINGS_DE = {
   settings: {
     loading: "Wird geladen…", noHubsFound: "Keine Hubs gefunden.", unknownHubName: "Unbekannt", sectionHub: "Dieser Hub", sectionGlobal: "Alle Hubs", activities: "Aktivitäten", devices: "Geräte",
     persistentCacheTitle: "Dauerhafter Cache", persistentCacheDescription: "Aktivitäts- und Gerätedaten für schnelleren Zugriff lokal speichern.",
-    extendedTimeoutsTitle: "Verlängerte Hub-Zeitlimits",
-    extendedTimeoutsDescription: "Mehr Zeit für Hub-Antworten in langsamen oder unzuverlässigen Netzwerken zulassen. Dies kann Zeitüberschreitungen beheben, die verhindern, dass Änderungen mit dem Hub synchronisiert werden.",
     hubClickActionTitle: "Klicks im Hub-Tab", hubClickActionDescription: "Wähle aus, was beim Anklicken eines Befehls, Favoriten, Makros oder einer Taste in den Listen des Hub-Tabs geschieht.",
     hubClickActionOptionNone: "Nichts tun", hubClickActionOptionSend: "Befehl senden", hubClickActionOptionCopy: "Befehl kopieren",
     sidebarPanelTitle: "Seitenleisten-Panel", sidebarPanelDescription: (name: string) => `${name} zur Home-Assistant-Seitenleiste hinzufügen: eine seitenfüllende Fernbedienung für alle oder nur für Administratoren, mit einem Wechsel zu dieser Steuerzentrale für Administratoren.`,

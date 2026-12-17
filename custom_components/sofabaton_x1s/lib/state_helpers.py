@@ -8,7 +8,6 @@ from collections import defaultdict, deque
 from typing import Any, Callable, Deque, Dict, Literal, Mapping, Optional
 
 from .hub_versions import HUB_VERSION_X1
-from .timeouts import DEFAULT_HUB_TIMEOUTS
 from .commands import (
     COMMAND_RECORD_STRIDE_X1,
     COMMAND_RECORD_STRIDE_X1S_X2,
@@ -575,8 +574,6 @@ class BurstScheduler:
     def __init__(self, *, idle_s: float = 0.15, response_grace: float = 5.0) -> None:
         self.idle_s = idle_s
         self.response_grace = response_grace
-        self.active_response_grace = response_grace
-        self.timeouts = DEFAULT_HUB_TIMEOUTS
         self.active = False
         self.kind: str | None = None
         self.last_ts = 0.0
@@ -664,12 +661,7 @@ class BurstScheduler:
             self.active = True
             self.kind = kind
             base = time.monotonic() if now is None else now
-            grace = self.response_grace
-            catalog_grace = self.timeouts.catalog_grace
-            if kind in ("devices", "activities") and catalog_grace is not None:
-                grace = max(grace, catalog_grace)
-            self.active_response_grace = grace
-            self.last_ts = base + grace
+            self.last_ts = base + self.response_grace
             self._started_ts = base
             self._first_deadline = self.last_ts
             self._abandoned_kind = None
@@ -782,7 +774,7 @@ class BurstScheduler:
         hub's last frame, and whether the hub sent any frame at all."""
 
         replied = self.last_ts > self._first_deadline
-        last_frame = self.last_ts - self.active_response_grace
+        last_frame = self.last_ts - self.response_grace
         return (
             self.kind or "generic",
             max(0.0, now - self._started_ts),

@@ -90,8 +90,6 @@ export const TOOLS_CARD_STRINGS_ZH_HANS = {
   settings: {
     loading: "正在加载…", noHubsFound: "未找到 Hub。", unknownHubName: "未知", sectionHub: "此 Hub", sectionGlobal: "所有 Hub", activities: "活动", devices: "设备",
     persistentCacheTitle: "持久缓存", persistentCacheDescription: "将活动和设备数据保存在本地，以便更快访问。",
-    extendedTimeoutsTitle: "延长 Hub 超时时间",
-    extendedTimeoutsDescription: "在缓慢或不稳定的网络中，为 Hub 响应预留更多时间。这可能解决导致更改无法同步到 Hub 的超时错误。",
     hubClickActionTitle: "Hub 列表点击操作",
     hubClickActionDescription: "选择在 Hub 选项卡的列表中点击命令、收藏、宏或按键时执行的操作。",
     hubClickActionOptionNone: "不执行操作", hubClickActionOptionSend: "发送命令", hubClickActionOptionCopy: "复制命令",

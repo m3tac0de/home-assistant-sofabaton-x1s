@@ -307,6 +307,12 @@ def test_prime_buttons_requests_activity_map_before_favorite_command_resolution(
     loop.close()
 
 
+def test_refresh_devices_snapshot_default_timeout_is_15_seconds():
+    assert (
+        SofabatonHub._async_refresh_devices_snapshot.__defaults__ == (15.0,)
+    )
+
+
 def test_prime_buttons_skips_activity_map_when_cached(monkeypatch):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)

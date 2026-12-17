@@ -1694,8 +1694,6 @@
                 mock.contents.enabled = Boolean(message.enabled);
               } else if (message.setting === "hub_click_action") {
                 mock.state.hub_click_action = String(message.value ?? "none");
-              } else if (message.setting === "extended_timeouts") {
-                mock.state.extended_timeouts = Boolean(message.enabled);
               } else if (message.setting === "sidebar_panel") {
                 mock.state.sidebar_panel = String(message.value ?? "off");
               } else if (message.setting === "sidebar_panel_title") {

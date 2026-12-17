@@ -1223,7 +1223,6 @@ class SofabatonControlPanelCard extends LitElement {
       hub,
       hass: this._snapshot.hass,
       persistentCacheEnabled: cacheEnabled,
-      extendedTimeouts: this._snapshot.state?.extended_timeouts ?? false,
       sidebarPanelMode: sidebarPanelMode(this._snapshot),
       sidebarPanelTitle: sidebarPanelTitle(this._snapshot),
       hubClickAction: hubClickAction(this._snapshot),

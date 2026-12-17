@@ -161,8 +161,6 @@ var TOOLS_CARD_STRINGS_DE = {
     devices: "Ger\xE4te",
     persistentCacheTitle: "Dauerhafter Cache",
     persistentCacheDescription: "Aktivit\xE4ts- und Ger\xE4tedaten f\xFCr schnelleren Zugriff lokal speichern.",
-    extendedTimeoutsTitle: "Verl\xE4ngerte Hub-Zeitlimits",
-    extendedTimeoutsDescription: "Mehr Zeit f\xFCr Hub-Antworten in langsamen oder unzuverl\xE4ssigen Netzwerken zulassen. Dies kann Zeit\xFCberschreitungen beheben, die verhindern, dass \xC4nderungen mit dem Hub synchronisiert werden.",
     hubClickActionTitle: "Klicks im Hub-Tab",
     hubClickActionDescription: "W\xE4hle aus, was beim Anklicken eines Befehls, Favoriten, Makros oder einer Taste in den Listen des Hub-Tabs geschieht.",
     hubClickActionOptionNone: "Nichts tun",

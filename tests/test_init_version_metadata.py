@@ -2,7 +2,6 @@ import asyncio
 import re
 from pathlib import Path
 from types import SimpleNamespace
-import pytest
 
 from homeassistant.components import frontend
 from custom_components.sofabaton_x1s.__init__ import (
@@ -270,14 +269,10 @@ class _FakeHub:
     async def async_restore_persistent_cache(self, payload):
         self.restored_cache = payload
 
-    def set_extended_timeouts(self, enabled):
-        self.extended_timeouts = enabled
-
     async def async_sync_authoritative_identity_before_setup(self):
         return None
 
     async def async_start(self):
-        self.started_with_extended_timeouts = self.extended_timeouts
         self.started = True
 
     async def async_stop(self):
@@ -642,19 +637,12 @@ def test_async_setup_entry_reregisters_storage_resources_after_last_hub_reenable
     assert listener.registered == [("entry-1", False)]
 
 
-@pytest.mark.parametrize("extended_timeouts", [False, True])
-def test_async_setup_entry_keeps_yaml_loader_path_unchanged(monkeypatch, extended_timeouts) -> None:
+def test_async_setup_entry_keeps_yaml_loader_path_unchanged(monkeypatch) -> None:
     hass = _FakeHass(lovelace=_FakeLovelace(_FakeResources([], loaded=True), resource_mode="yaml"))
     added_loader_urls = []
     registered_modules = []
     entry = _FakeEntry()
     _patch_setup_entry_runtime(monkeypatch)
-    monkeypatch.setattr(
-        "custom_components.sofabaton_x1s.runtime._async_get_ui_settings_store",
-        lambda hass: asyncio.sleep(0, result=SimpleNamespace(
-            extended_timeouts=extended_timeouts, sidebar_panel_mode="off"
-        )),
-    )
 
     monkeypatch.setattr(
         "custom_components.sofabaton_x1s.frontend_resources._async_has_community_remote_card",
@@ -684,7 +672,6 @@ def test_async_setup_entry_keeps_yaml_loader_path_unchanged(monkeypatch, extende
 
     assert asyncio.run(async_setup(hass, {})) is True
     assert asyncio.run(async_setup_entry(hass, entry)) is True
-    assert hass.data["sofabaton_x1s"][entry.entry_id].started_with_extended_timeouts is extended_timeouts
     assert registered_modules == []
     assert added_loader_urls == [
         "/sofabaton_x1s/www/card-loader.js?v=0.5.7&inject_remote=1&remote_v=0.1.6"

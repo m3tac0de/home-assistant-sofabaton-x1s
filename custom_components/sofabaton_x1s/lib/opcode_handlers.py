@@ -1035,9 +1035,16 @@ class ActivityMapHandler(BaseFrameHandler):
         row_idx = payload[0]
         total_rows = payload[3]
         dev_lo = payload[7]
-        if dev_lo == 0:
+        expected_rows, seen_rows = proxy._activity_map_rows.setdefault(act_lo, (total_rows, set()))
+        if expected_rows != total_rows or not 1 <= row_idx <= total_rows or dev_lo == 0:
+            proxy._activity_map_rows[act_lo] = (-1, set())
+            proxy._log.warning(
+                "[ACTMAP] invalid or inconsistent member row=%d/%d act=0x%02X",
+                row_idx, total_rows, act_lo,
+            )
             return
 
+        seen_rows.add(row_idx)
         proxy.state.record_activity_member(act_lo, dev_lo)
 
         now = time.monotonic()
@@ -1055,7 +1062,7 @@ class ActivityMapHandler(BaseFrameHandler):
             dev_lo,
         )
 
-        if self._is_last_page(payload):
+        if len(seen_rows) == expected_rows:
             proxy._pending_activity_map_requests.discard(act_lo)
             proxy._activity_map_complete.add(act_lo)
             proxy.try_finish_activity_map_burst(act_lo)
@@ -1073,14 +1080,6 @@ class ActivityMapHandler(BaseFrameHandler):
         if proxy._pending_activity_map_requests:
             return next(iter(proxy._pending_activity_map_requests))
         return None
-
-    def _is_last_page(self, payload: bytes) -> bool:
-        if len(payload) < 4:
-            return False
-        page_no = payload[0]
-        total_pages = payload[3]
-        return total_pages > 0 and page_no >= total_pages
-
 
 @register_handler(
     opcode_families_low=(FAMILY_KEYMAP,),
