@@ -5903,15 +5903,26 @@ function backStepsBack(state, historyLength, haVersion) {
 }
 var PANEL_URL_PATH = "/sofabaton-x";
 var VIEW_PATHS = { remote: "/virtual-remote", panel: "/control-panel" };
-function viewForPath(path) {
+var HUB_SEGMENT = /^remote\.[a-z0-9_]+$/;
+function parsePanelPath(path) {
   const clean = String(path ?? "").replace(/\/+$/, "");
   for (const [view, sub] of Object.entries(VIEW_PATHS)) {
-    if (clean === sub) return view;
+    if (clean === sub) return { view, hub: null };
+    if (!clean.startsWith(`${sub}/`)) continue;
+    const rest = clean.slice(sub.length + 1);
+    if (rest.includes("/")) return { view: null, hub: null };
+    let segment = rest;
+    try {
+      segment = decodeURIComponent(rest);
+    } catch {
+    }
+    segment = segment.trim().toLowerCase();
+    return { view, hub: HUB_SEGMENT.test(segment) ? segment : null };
   }
-  return null;
+  return { view: null, hub: null };
 }
-function pathForView(view) {
-  return VIEW_PATHS[view];
+function pathForView(view, hub = null) {
+  return hub ? `${VIEW_PATHS[view]}/${hub}` : VIEW_PATHS[view];
 }
 function pickHub(hubs, remembered) {
   if (!hubs.length) return null;
@@ -5931,6 +5942,12 @@ var SofabatonXPanel = class extends i4 {
     /** Opened on the Control Panel's path before `hass` named the user: the
      *  admin check, and the tab, wait for it. */
     this._routeWantsPanel = false;
+    /** The remote entity a hub link names, as the URL has it (null on a plain path). */
+    this._routeHub = null;
+    /** The link's hub is not found yet: it waits for the hub list. */
+    this._routeHubPending = false;
+    /** The hub on screen came from a hub link: shown for this visit, never remembered. */
+    this._hubFromLink = false;
     /** Tab labels hidden because the labelled strip does not fit beside the hub picker. */
     this._compact = false;
     this._tabsObserver = null;
@@ -6001,13 +6018,25 @@ var SofabatonXPanel = class extends i4 {
   /** HA's route for the panel: `/sofabaton-x` opens as before; the sub-paths
    *  `/virtual-remote` and `/control-panel` open that tab as a subview, with a
    *  back arrow in place of the menu button (like hass-subpage), so a
-   *  dashboard can link straight to one tab and the user can come back. */
+   *  dashboard can link straight to one tab and the user can come back.
+   *  A remote entity after either (`/virtual-remote/remote.living_room`)
+   *  opens that hub for this visit; this browser's remembered hub stays. */
   set route(value) {
     const path = String(value?.path ?? "");
-    const view = viewForPath(path);
+    const { view, hub } = parsePanelPath(path);
     this._subview = view != null;
     this._routeWantsPanel = view === "panel" && !this._hass?.user;
     if (view != null && view !== this._view && !this._routeWantsPanel) void this._setView(view, false);
+    if (hub !== this._routeHub) {
+      this._routeHub = hub;
+      this._routeHubPending = hub != null;
+      if (hub == null && this._hubFromLink) {
+        this._hubFromLink = false;
+        const stored = this._readStoredHub();
+        this._selectHub(this._hubs.length ? pickHub(this._hubs, stored) : stored, false);
+      }
+      this._applyRouteHub();
+    }
     this.requestUpdate();
   }
   set panel(_value) {
@@ -6024,6 +6053,8 @@ var SofabatonXPanel = class extends i4 {
   connectedCallback() {
     super.connectedCallback();
     this._selected = this._readStoredHub();
+    this._hubFromLink = false;
+    this._routeHubPending = this._routeHub != null;
     this._onVisibility = () => {
       if (document.visibilityState === "visible") void this._poll();
     };
@@ -6091,14 +6122,33 @@ var SofabatonXPanel = class extends i4 {
   }
   _applyHubs(hubs) {
     this._hubs = hubs;
-    const next = pickHub(hubs, this._selected);
-    if (next !== this._selected) this._selectHub(next, false);
+    if (!this._applyRouteHub()) {
+      const next = pickHub(hubs, this._selected);
+      if (next !== this._selected) this._selectHub(next, false);
+    }
     this.requestUpdate();
   }
-  /** Select a hub by config-entry id (the menu's action; harnesses and audits use it too). */
+  /** Show the hub a hub link names, once the hub list is in: its remote
+   *  entity carries the hub's entry id. Shown for this visit only, never
+   *  remembered. An entity that names no hub leaves the usual pick.
+   *  Returns whether the link's hub was applied. */
+  _applyRouteHub() {
+    if (!this._routeHubPending || !this._routeHub || !this._hass?.states || !this._hubs.length) return false;
+    this._routeHubPending = false;
+    const entryId = String(this._hass.states[this._routeHub]?.attributes?.entry_id ?? "");
+    if (!entryId || !this._hubs.some((hub) => hub.entry_id === entryId)) return false;
+    this._hubFromLink = true;
+    if (entryId !== this._selected) this._selectHub(entryId, false);
+    return true;
+  }
+  /** Select a hub by config-entry id (the menu's action; harnesses and audits use it too).
+   *  Remembered in this browser, as always. On a hub link the address follows,
+   *  so a reload or a share shows the hub picked. */
   selectHub(entryId) {
     if (!this._hubs.some((hub) => hub.entry_id === entryId)) return;
+    this._hubFromLink = false;
     this._selectHub(entryId);
+    if (this._routeHub) this._replacePath(this._view, entityForHub(this._hass, entryId));
   }
   _selectHub(entryId, remember = true) {
     this._selected = entryId;
@@ -6162,8 +6212,13 @@ var SofabatonXPanel = class extends i4 {
      default dashboard. The companion apps (Android's back button, iOS) ride
      on that same history, so the panel keeps to the same state shape and the
      same `location-changed` event instead of inventing its own. */
-  _replacePath(view) {
-    const path = `${PANEL_URL_PATH}${pathForView(view)}`;
+  /** `hub`: the remote entity a hub link names; a tab switch keeps the current one. */
+  _replacePath(view, hub = this._routeHub) {
+    if (hub !== this._routeHub) {
+      this._routeHub = hub;
+      this._routeHubPending = false;
+    }
+    const path = `${PANEL_URL_PATH}${pathForView(view, hub)}`;
     if (typeof window === "undefined" || window.location.pathname === path) return;
     const current = window.history.state ?? {};
     const data = current.root ? { root: true } : void 0;
@@ -6345,7 +6400,7 @@ var SofabatonXPanel = class extends i4 {
       ${this._hubs.map((hub) => {
       const entityId = entityForHub(this._hass, hub.entry_id);
       const reachable = hub.hub_connected !== false && this._hass?.states?.[entityId ?? ""]?.state !== "unavailable";
-      return b2`<button class=${e5({ mi: true, current: hub.entry_id === this._selected })} role="menuitemradio" aria-checked=${hub.entry_id === this._selected ? "true" : "false"} type="button" @click=${() => this._selectHub(hub.entry_id)}>
+      return b2`<button class=${e5({ mi: true, current: hub.entry_id === this._selected })} role="menuitemradio" aria-checked=${hub.entry_id === this._selected ? "true" : "false"} type="button" @click=${() => this.selectHub(hub.entry_id)}>
           <ha-icon .icon=${"mdi:remote"}></ha-icon>
           <span>${hub.name || hub.entry_id}${hub.version ? b2`<small>${hub.version}</small>` : A}</span>
           <span class=${e5({ dot: true, down: !reachable })} title=${reachable ? s4.sidebar.hubReachable : s4.sidebar.hubUnreachable}></span>

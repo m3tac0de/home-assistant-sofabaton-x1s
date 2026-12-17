@@ -833,6 +833,70 @@ test.describe("sidebar panel", () => {
     });
   });
 
+  test.describe("hub links", () => {
+    const storedHub = (page) => page.evaluate(() => window.localStorage.getItem("sofabaton_x1s:sidebar:hub"));
+    const reroute = (page, path) => page.evaluate((p) => { window.__sidebarHarness.panel().route = { prefix: "/sofabaton-x", path: p }; }, path);
+
+    test("/virtual-remote/<remote entity> opens that hub for this visit; the remembered hub stays", async ({ page }) => {
+      await open(page, "hub=x2&path=/virtual-remote/remote.souterrain");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      await expect(panel(page).locator(".back")).toBeVisible();
+      expect(await page.evaluate(() => window.__sidebarHarness.remote().entityId)).toBe("remote.souterrain");
+      expect(await storedHub(page)).toBe("x2-entry");
+      // A later hub poll keeps the link's hub.
+      await page.waitForTimeout(4500);
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      // A tab switch keeps the hub in the address.
+      await panel(page).locator(".tab.panel").click();
+      expect(new URL(page.url()).pathname).toBe("/sofabaton-x/control-panel/remote.souterrain");
+    });
+
+    test("back on a plain path, the remembered hub returns", async ({ page }) => {
+      await open(page, "hub=x2&path=/virtual-remote/remote.souterrain");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      await reroute(page, "/virtual-remote");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Living room");
+      expect(await storedHub(page)).toBe("x2-entry");
+    });
+
+    test("a menu pick on a hub link is remembered and the address follows", async ({ page }) => {
+      await open(page, "hub=x2&path=/virtual-remote/remote.souterrain");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      await panel(page).locator(".hub").click();
+      await panel(page).locator(".menu .mi").nth(2).click();
+      await expect(panel(page).locator(".hub .name")).toHaveText("Bedroom");
+      expect(new URL(page.url()).pathname).toBe("/sofabaton-x/virtual-remote/remote.bedroom");
+      expect(await storedHub(page)).toBe("x1-entry");
+      // HA hands the new address back through `route`: still the picked hub.
+      await reroute(page, "/virtual-remote/remote.bedroom");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Bedroom");
+    });
+
+    test("a menu pick on a plain tab path keeps the address plain", async ({ page }) => {
+      await open(page, "path=/virtual-remote");
+      const before = new URL(page.url()).pathname;
+      await panel(page).locator(".hub").click();
+      await panel(page).locator(".menu .mi").nth(1).click();
+      await expect(panel(page).locator(".hub .name")).toHaveText("Living room");
+      expect(new URL(page.url()).pathname).toBe(before);
+      expect(await storedHub(page)).toBe("x2-entry");
+    });
+
+    test("an entity that names no hub opens the tab with the remembered hub", async ({ page }) => {
+      await open(page, "hub=x2&path=/virtual-remote/remote.nope");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Living room");
+      await expect(panel(page).locator(".back")).toBeVisible();
+    });
+
+    test("/control-panel/<remote entity> hands the link's hub to the control panel", async ({ page }) => {
+      await page.goto(`${HARNESS}?hub=x2&path=/control-panel/remote.souterrain`);
+      await expect(panel(page).locator("sofabaton-control-panel")).toHaveCount(1, { timeout: 15000 });
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      expect(await page.evaluate(() => window.__sidebarHarness.panel().selectedHub)).toBe("x1s-entry");
+      expect(await storedHub(page)).toBe("x2-entry");
+    });
+  });
+
   test.describe("options menu", () => {
     test("the three dots open it; a switch changes the remote behind it and the menu stays open; Escape closes it", async ({ page }) => {
       await open(page);

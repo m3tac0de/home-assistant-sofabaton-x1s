@@ -23,7 +23,7 @@ export type SettingKey =
 export type HubClickAction = "none" | "send" | "copy";
 /** Global setting: the "Sofabaton X" sidebar panel is absent, shown to
  *  every user, or to Home Assistant administrators only. */
-export type SidebarPanelMode = "off" | "all" | "admin";
+export type SidebarPanelMode = "off" | "all" | "admin" | "links";
 /** Keys the settings tab can hold pending while the backend persists them. */
 export type PendingSettingKey = SettingKey | "hub_click_action" | "sidebar_panel" | "listener_ports";
 export type HubAction = "find_remote" | "sync_remote";

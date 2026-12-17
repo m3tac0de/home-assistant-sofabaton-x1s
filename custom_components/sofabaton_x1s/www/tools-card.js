@@ -2691,10 +2691,11 @@ var TOOLS_CARD_STRINGS_EN = {
     hubClickActionOptionCopy: "Copy the command",
     sidebarPanelTitle: "Sidebar Panel",
     // The name is the panel's sidebar name (renameable while it is shown).
-    sidebarPanelDescription: (name) => `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators.`,
+    sidebarPanelDescription: (name) => `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators. Links only keeps it out of the sidebar, while dashboards can still link to it.`,
     sidebarPanelOptionOff: "Off",
     sidebarPanelOptionAll: "All users",
     sidebarPanelOptionAdmin: "Admins only",
+    sidebarPanelOptionLinks: "Links only",
     renameSidebarPanel: "Rename sidebar panel",
     sidebarPanelNameLabel: "Name in the sidebar",
     sidebarPanelNameHelper: "The same for everyone who sees the panel, up to 30 characters. Leave it empty to use Sofabaton X.",
@@ -4933,7 +4934,7 @@ function persistentCacheEnabled(snapshot) {
 }
 function sidebarPanelMode(snapshot) {
   const mode = snapshot.state?.sidebar_panel;
-  return mode === "all" || mode === "admin" ? mode : "off";
+  return mode === "all" || mode === "admin" || mode === "links" ? mode : "off";
 }
 function sidebarPanelTitle(snapshot) {
   const title = String(snapshot.state?.sidebar_panel_title ?? "").trim();
@@ -6033,7 +6034,7 @@ var ControlPanelStore = class {
       this.emit();
     }
   }
-  /** Persist the global sidebar-panel mode ("off" / "all" / "admin"), same
+  /** Persist the global sidebar-panel mode ("off" / "all" / "admin" / "links"), same
    *  optimistic-update + rollback flow as the Hub-tab click behavior. */
   async setSidebarPanelMode(value) {
     const hub = selectedHub(this._snapshot);
@@ -7116,7 +7117,8 @@ function renderSettingsTab(params) {
   const busy = !!(params.pendingSettingKey || params.pendingActionKey || params.hubCommandBusy);
   const canAct = canRunHubActions(params.hass, params.hub) && !busy;
   const settingValue = (key) => !!params.hub?.settings?.[key];
-  const sidebarPanelDescription = params.sidebarPanelMode === "off" ? TOOLS_CARD_STRINGS.settings.sidebarPanelDescription(params.sidebarPanelTitle) : phraseWithName(
+  const sidebarPanelInSidebar = params.sidebarPanelMode === "all" || params.sidebarPanelMode === "admin";
+  const sidebarPanelDescription = !sidebarPanelInSidebar ? TOOLS_CARD_STRINGS.settings.sidebarPanelDescription(params.sidebarPanelTitle) : phraseWithName(
     TOOLS_CARD_STRINGS.settings.sidebarPanelDescription,
     params.sidebarPanelTitle,
     b2`<button
@@ -7290,13 +7292,14 @@ function renderSettingsTab(params) {
       event.stopPropagation();
       const value = event.currentTarget.value;
       params.onSelectSidebarPanelMode(
-        value === "all" || value === "admin" ? value : "off"
+        value === "all" || value === "admin" || value === "links" ? value : "off"
       );
     }}
         >
           <option value="off" ?selected=${params.sidebarPanelMode === "off"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionOff}</option>
           <option value="all" ?selected=${params.sidebarPanelMode === "all"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAll}</option>
           <option value="admin" ?selected=${params.sidebarPanelMode === "admin"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAdmin}</option>
+          <option value="links" ?selected=${params.sidebarPanelMode === "links"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionLinks}</option>
         </select>`
   })}
       ${ports ? renderSettingTile({

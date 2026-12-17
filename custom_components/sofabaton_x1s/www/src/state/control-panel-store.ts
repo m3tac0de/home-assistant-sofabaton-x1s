@@ -901,7 +901,7 @@ export class ControlPanelStore {
     }
   }
 
-  /** Persist the global sidebar-panel mode ("off" / "all" / "admin"), same
+  /** Persist the global sidebar-panel mode ("off" / "all" / "admin" / "links"), same
    *  optimistic-update + rollback flow as the Hub-tab click behavior. */
   async setSidebarPanelMode(value: SidebarPanelMode) {
     const hub = selectedHub(this._snapshot);

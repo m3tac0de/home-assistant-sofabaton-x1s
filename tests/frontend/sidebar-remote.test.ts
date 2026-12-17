@@ -8,7 +8,7 @@ import test from "node:test";
 import { sidebarHoldKind, SIDEBAR_REPEAT_KEYS } from "../../remote-card/src/sidebar/sidebar-hold";
 import { sidebarBusyState } from "../../remote-card/src/sidebar/sidebar-busy";
 import { resolveSidebarTheme } from "../../remote-card/src/sidebar/sidebar-remote-theme";
-import { backStepsBack, entityForHub, pathForView, pickHub, viewForPath } from "../../remote-card/src/sidebar/sidebar-panel-element";
+import { backStepsBack, entityForHub, parsePanelPath, pathForView, pickHub, viewForPath } from "../../remote-card/src/sidebar/sidebar-panel-element";
 import { REMOTE_CARD_STRINGS_EN, setRemoteCardLanguage, str } from "../../remote-card/src/remote-card-strings";
 import "../../remote-card/src/remote-card-translations/ar";
 import "../../remote-card/src/remote-card-translations/de";
@@ -124,6 +124,26 @@ test("routes: the tab paths map both ways, anything else is the plain panel", ()
   assert.equal(viewForPath("/nope"), null);
   assert.equal(pathForView("remote"), "/virtual-remote");
   assert.equal(pathForView("panel"), "/control-panel");
+});
+
+test("routes: a remote entity after a tab path is a hub link; the plain paths name no hub", () => {
+  assert.deepEqual(parsePanelPath("/virtual-remote"), { view: "remote", hub: null });
+  assert.deepEqual(parsePanelPath("/control-panel"), { view: "panel", hub: null });
+  assert.deepEqual(parsePanelPath("/virtual-remote/remote.living_room"), { view: "remote", hub: "remote.living_room" });
+  assert.deepEqual(parsePanelPath("/control-panel/remote.living_room/"), { view: "panel", hub: "remote.living_room" });
+  // As HA writes entity ids: lowercase, and an encoded or upper-case link still matches.
+  assert.deepEqual(parsePanelPath("/virtual-remote/Remote.Living_Room"), { view: "remote", hub: "remote.living_room" });
+  assert.deepEqual(parsePanelPath("/virtual-remote/remote%2Eden"), { view: "remote", hub: "remote.den" });
+  // Not a remote entity: the tab still opens, with the usual hub.
+  assert.deepEqual(parsePanelPath("/virtual-remote/light.den"), { view: "remote", hub: null });
+  assert.deepEqual(parsePanelPath("/virtual-remote/living room"), { view: "remote", hub: null });
+  assert.deepEqual(parsePanelPath("/virtual-remote/%E0%A4%A"), { view: "remote", hub: null });
+  // Deeper paths, and a hub without a tab, are the plain panel as before.
+  assert.deepEqual(parsePanelPath("/virtual-remote/remote.den/extra"), { view: null, hub: null });
+  assert.deepEqual(parsePanelPath("/remote.den"), { view: null, hub: null });
+  assert.equal(viewForPath("/virtual-remote/remote.den"), "remote");
+  assert.equal(pathForView("remote", "remote.den"), "/virtual-remote/remote.den");
+  assert.equal(pathForView("panel", null), "/control-panel");
 });
 
 test("strings: the sidebar section exists in English with every operation label", () => {

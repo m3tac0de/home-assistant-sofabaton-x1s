@@ -54,6 +54,9 @@ Under **Control Panel → Settings → Sidebar Panel**, choose:
 - **All users** (default): everyone gets the remote; administrators also get
   the Control Panel.
 - **Admins only**: only administrators can access the sidebar panel.
+- **Links only**: no sidebar entry for anyone, while the
+  [navigation paths](#-link-from-a-dashboard) keep working for everyone. Use
+  this when your dashboards link to the remote.
 - **Off**: remove the sidebar panel.
 
 This setting applies to all hubs and takes effect immediately. If the panel
@@ -62,8 +65,8 @@ to enable it again.
 
 ## ◇ Rename the sidebar entry
 
-While the panel is on, the **Sidebar Panel** setting shows the entry's name
-with a pencil next to it. Select the pencil, enter a new name of up to 30
+While the panel is in the sidebar, the **Sidebar Panel** setting shows the
+entry's name with a pencil next to it. Select the pencil, enter a new name of up to 30
 characters, and select **Save**. The sidebar updates right away.
 
 The name is the same for everyone who sees the panel. Leave it empty to go
@@ -84,11 +87,14 @@ to arrange your own sidebar:
 
 You can also press and hold the sidebar header to enter edit mode.
 
+This hides the entry for you only. To hide it for everyone, choose
+**Links only** under [Choose who sees it](#-choose-who-sees-it).
+
 Hiding the entry keeps the remote and Control Panel views available through
 [dashboard navigation links](#-link-from-a-dashboard). Keep the integration's
-**Sidebar Panel** setting on **All users** or **Admins only**: setting it to
-**Off** removes the panel and its navigation destinations. Administrator-only
-access still applies when opening a view through a link.
+**Sidebar Panel** setting on **All users**, **Admins only** or **Links only**:
+setting it to **Off** removes the panel and its navigation destinations.
+Administrator-only access still applies when opening a view through a link.
 
 ## ◇ Link from a dashboard
 
@@ -101,3 +107,29 @@ Use these paths as dashboard navigation targets:
 | Control Panel (administrators) | `/sofabaton-x/control-panel`  |
 
 The tab-specific paths include a back arrow to return to the previous view.
+
+### Link to one hub
+
+With several hubs, add a hub's remote entity ID to a tab-specific path to
+open that hub directly:
+
+| Destination                                 | Path                                          |
+| ------------------------------------------- | --------------------------------------------- |
+| Virtual Remote for one hub                  | `/sofabaton-x/virtual-remote/<remote entity>` |
+| Control Panel for one hub (administrators)  | `/sofabaton-x/control-panel/<remote entity>`  |
+
+For example, a dashboard button for the living room hub:
+
+```yaml
+tap_action:
+  action: navigate
+  navigation_path: /sofabaton-x/virtual-remote/remote.living_room_remote
+```
+
+Replace `remote.living_room_remote` with your hub's remote entity ID; see
+[names and entity IDs](entities.md#-names-and-entity-ids).
+
+A hub link opens that hub for that visit only. The paths without a hub keep
+showing the hub you last chose in the header. Choosing another hub in the
+header while on a hub link updates the address to that hub. If the entity ID
+doesn't belong to one of your hubs, the usual hub opens.

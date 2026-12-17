@@ -2,6 +2,7 @@
   "name": "Sofabaton X",
   "content_in_root": false,
   "filename": "sofabaton_x1s.zip",
+  "homeassistant": "2026.3.0",
   "render_readme": true,
   "zip_release": true
 }

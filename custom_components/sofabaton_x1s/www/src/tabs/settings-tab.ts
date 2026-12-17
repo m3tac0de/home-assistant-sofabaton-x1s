@@ -87,8 +87,10 @@ export function renderSettingsTab(params: {
   const canAct = canRunHubActions(params.hass, params.hub) && !busy;
   const settingValue = (key: Exclude<SettingKey, "persistent_cache">) => !!params.hub?.settings?.[key];
   // While the panel is in the sidebar its name is the user's own: a chip
-  // with the rename pencil right behind it.
-  const sidebarPanelDescription = params.sidebarPanelMode === "off"
+  // with the rename pencil right behind it. Off or links only, the sidebar
+  // shows no name, so there is nothing to rename there.
+  const sidebarPanelInSidebar = params.sidebarPanelMode === "all" || params.sidebarPanelMode === "admin";
+  const sidebarPanelDescription = !sidebarPanelInSidebar
     ? TOOLS_CARD_STRINGS.settings.sidebarPanelDescription(params.sidebarPanelTitle)
     : phraseWithName(
       TOOLS_CARD_STRINGS.settings.sidebarPanelDescription,
@@ -260,13 +262,14 @@ export function renderSettingsTab(params: {
             event.stopPropagation();
             const value = (event.currentTarget as HTMLSelectElement).value;
             params.onSelectSidebarPanelMode(
-              value === "all" || value === "admin" ? value : "off",
+              value === "all" || value === "admin" || value === "links" ? value : "off",
             );
           }}
         >
           <option value="off" ?selected=${params.sidebarPanelMode === "off"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionOff}</option>
           <option value="all" ?selected=${params.sidebarPanelMode === "all"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAll}</option>
           <option value="admin" ?selected=${params.sidebarPanelMode === "admin"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionAdmin}</option>
+          <option value="links" ?selected=${params.sidebarPanelMode === "links"}>${TOOLS_CARD_STRINGS.settings.sidebarPanelOptionLinks}</option>
         </select>`,
       })}
       ${ports

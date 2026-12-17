@@ -20,16 +20,20 @@ HUB_CLICK_ACTIONS = (
     HUB_CLICK_ACTION_COPY,
 )
 
-# The "Sofabaton X" sidebar panel: absent, for every user, or admins only
-# (HA's require_admin, the same gate a dashboard's "admin only" sets).
-# On for every user by default: non-admins only get the remote.
+# The "Sofabaton X" sidebar panel: absent, for every user, admins only
+# (HA's require_admin, the same gate a dashboard's "admin only" sets), or
+# links only (registered for every user but never in the sidebar: its paths
+# stay navigation targets). On for every user by default: non-admins only
+# get the remote.
 SIDEBAR_PANEL_OFF = "off"
 SIDEBAR_PANEL_ALL = "all"
 SIDEBAR_PANEL_ADMIN = "admin"
+SIDEBAR_PANEL_LINKS = "links"
 SIDEBAR_PANEL_MODES = (
     SIDEBAR_PANEL_OFF,
     SIDEBAR_PANEL_ALL,
     SIDEBAR_PANEL_ADMIN,
+    SIDEBAR_PANEL_LINKS,
 )
 SIDEBAR_PANEL_DEFAULT = SIDEBAR_PANEL_ALL
 

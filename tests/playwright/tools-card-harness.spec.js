@@ -896,6 +896,20 @@ test.describe("tools-card browser harness", () => {
     expect(saved).toBe("global");
   });
 
+  test("Sidebar Panel: Links only reads back and drops the rename pencil", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("settings-global-ports"));
+    const tile = page.locator(".setting-tile", { has: page.locator(".setting-title", { hasText: "Sidebar Panel" }) });
+    const select = tile.locator("select");
+    await expect(select.locator("option")).toHaveText(["Off", "All users", "Admins only", "Links only"]);
+    await select.selectOption("all");
+    await expect(tile.locator(".setting-inline-rename-btn")).toBeVisible();
+    await select.selectOption("links");
+    await expect(select).toHaveValue("links");
+    await expect(tile.locator(".setting-inline-rename-btn")).toHaveCount(0);
+    await expect(tile).toContainText("Links only keeps it out of the sidebar, while dashboards can still link to it.");
+  });
+
   test("Network Ports: the dialog checks the ports, shows one in use, and saves all three", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("settings-global-ports"));

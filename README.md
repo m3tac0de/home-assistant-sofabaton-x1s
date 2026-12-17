@@ -38,7 +38,7 @@ Local, bidirectional control of Sofabaton **X1**, **X1S**, and **X2** hubs from 
 
 Requirements:
 
-- Home Assistant **2026.1 or newer**
+- Home Assistant **2026.3 or newer**
 - A Sofabaton X1, X1S, or X2 hub
 - Network access between Home Assistant and the hub
 - Permission for Home Assistant to accept inbound TCP connections from the hub

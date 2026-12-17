@@ -3,7 +3,10 @@
 The Control Panel card's global "Sidebar Panel" setting (all users by
 default) adds a panel to Home Assistant's sidebar, for every user or for
 administrators only (HA's ``require_admin``: the
-sidebar entry and the URL are both withheld from non-admins).
+sidebar entry and the URL are both withheld from non-admins). "Links only"
+registers the panel for every user but keeps it out of everyone's sidebar
+(HA's ``show_in_sidebar``, Home Assistant 2026.3 and later, the floor in
+hacs.json): its paths stay dashboard navigation targets.
 The panel is a plain custom panel: the frontend loads ``sidebar-panel.js``
 (the sidebar remote plus the panel shell; it pulls ``tools-card.js`` in
 only when an admin opens the control panel) and mounts the
@@ -17,6 +20,7 @@ it); a rename re-registers the panel the same way.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
@@ -25,6 +29,7 @@ from . import frontend_resources, runtime
 from .const import DOMAIN
 from .ui_settings_store import (
     SIDEBAR_PANEL_ADMIN,
+    SIDEBAR_PANEL_LINKS,
     SIDEBAR_PANEL_OFF,
     SIDEBAR_PANEL_TITLE_DEFAULT,
 )
@@ -59,6 +64,7 @@ async def async_sync_sidebar_panel(hass: HomeAssistant) -> bool:
             hass,
             require_admin=mode == SIDEBAR_PANEL_ADMIN,
             title=ui_settings.sidebar_panel_title,
+            in_sidebar=mode != SIDEBAR_PANEL_LINKS,
         )
     return sidebar_panel_registered(hass)
 
@@ -68,6 +74,7 @@ async def async_register_sidebar_panel(
     *,
     require_admin: bool = False,
     title: str = SIDEBAR_PANEL_TITLE,
+    in_sidebar: bool = True,
 ) -> None:
     """Register (or refresh) the sidebar panel.
 
@@ -75,12 +82,17 @@ async def async_register_sidebar_panel(
     change of mode or name while already on) from raising; the frontend
     re-reads the panel list either way, so an all-users -> admins-only
     switch or a rename takes effect live.
+
+    ``in_sidebar=False`` (links only) keeps the title, so the browser tab
+    still carries the panel's name. ``show_in_sidebar`` is passed only then:
+    the other modes register exactly as before.
     """
     domain_data = hass.data.setdefault(DOMAIN, {})
     version = await frontend_resources._async_get_integration_version(hass)
     module_url = frontend_resources._frontend_resource_url(
         frontend_resources._SIDEBAR_PANEL_FILENAME, version
     )
+    extra: dict[str, Any] = {} if in_sidebar else {"show_in_sidebar": False}
     frontend.async_register_built_in_panel(
         hass,
         "custom",
@@ -97,6 +109,7 @@ async def async_register_sidebar_panel(
         },
         require_admin=require_admin,
         update=True,
+        **extra,
     )
     if not domain_data.get(_REGISTERED_KEY):
         _LOGGER.info(
@@ -104,7 +117,7 @@ async def async_register_sidebar_panel(
             DOMAIN,
             title,
             module_url,
-            "admins only" if require_admin else "all users",
+            "admins only" if require_admin else "all users" if in_sidebar else "links only",
         )
     domain_data[_REGISTERED_KEY] = True
 
