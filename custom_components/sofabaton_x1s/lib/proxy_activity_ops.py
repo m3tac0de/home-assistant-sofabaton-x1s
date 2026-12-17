@@ -59,6 +59,7 @@ log = logging.getLogger("x1proxy")
 # rewrite that follows never ran, leaving the favorite's slot in the 0x61
 # table). Same window as the sync engine's key delete.
 _FAV_DELETE_ACK_TIMEOUT = 30.0
+_ACTIVITY_ASSIGN_TIMEOUT = 30.0
 
 
 # Position of the tail token block inside a CATALOG_ROW_ACTIVITY payload.
@@ -89,6 +90,8 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         while time.monotonic() < deadline:
             if act_lo in self._activity_map_complete:
                 return True
+            if act_lo not in self._pending_activity_map_requests:
+                break
             time.sleep(0.05)
         self._log.warning("[ACTMAP] timeout waiting for activity map burst act=0x%02X", act_lo)
         return False
@@ -767,6 +770,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
     ) -> dict[str, Any] | None:
         """Add ``device_id`` to ``activity_id`` and replay POWER_ON/OFF macro updates."""
 
+        timeout = _ACTIVITY_ASSIGN_TIMEOUT
         if not self.can_issue_commands():
             self._log.info("[ACTIVITY_ASSIGN] add_device_to_activity ignored: proxy client is connected")
             return None
@@ -788,7 +792,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         if not self.request_activity_mapping(act_lo):
             self._log.warning("[ACTIVITY_ASSIGN] failed to request activity map for act=0x%02X", act_lo)
             return None
-        if not self._wait_for_activity_map_burst(act_lo, timeout=5.0):
+        if not self._wait_for_activity_map_burst(act_lo, timeout=timeout):
             return None
 
         current_members = self.state.get_activity_members(act_lo)
@@ -828,7 +832,9 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
                 member & 0xFF,
                 include_flag,
             )
-            outcome = self._status_exchange("assign_confirm", OP_ACTIVITY_DEVICE_CONFIRM, payload)
+            outcome = self._status_exchange(
+                "assign_confirm", OP_ACTIVITY_DEVICE_CONFIRM, payload, timeout=timeout
+            )
             if outcome is not AckOutcome.acked:
                 self._log.warning(
                     "[ACTIVITY_ASSIGN] 0x024F %s dev=0x%02X include=0x%02X",
@@ -865,7 +871,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
                 # back to an empty source record so the save below builds the
                 # power macro from scratch.
                 source_record: MacroRecord | None = None
-                deadline = time.monotonic() + 5.0
+                deadline = time.monotonic() + timeout
                 while source_record is None:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -926,7 +932,7 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
             macro_ack = self._send_paged_macro_save(
                 payload=updated_payload,
                 macro_button=macro_button,
-                ack_timeout=5.0,
+                ack_timeout=timeout,
             )
 
             if macro_ack is None:

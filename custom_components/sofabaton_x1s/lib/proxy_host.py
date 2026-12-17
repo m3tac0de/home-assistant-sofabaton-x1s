@@ -141,6 +141,7 @@ class _CacheHost(Protocol):
     _activity_inputs_lock: threading.Lock
     _activity_inputs_payloads: list[bytes]
     _activity_map_complete: set[int]
+    _activity_map_rows: dict[int, tuple[int, set[int]]]
     _activity_row_payloads: dict[int, bytes]
     _commands_complete: set[int]
     _device_key_sort_lock: threading.Lock

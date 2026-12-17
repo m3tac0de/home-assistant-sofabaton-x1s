@@ -334,6 +334,7 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
         self._macros_complete: set[int] = set()
         self._pending_activity_map_requests: set[int] = set()
         self._activity_map_complete: set[int] = set()
+        self._activity_map_rows: dict[int, tuple[int, set[int]]] = {}
         self._activity_row_payloads: dict[int, bytes] = {}
         self._device_request_serial = 0
         self._device_request_inflight: int | None = None
@@ -1835,7 +1836,7 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
                 return
 
             self._pending_activity_map_requests.discard(act_lo)
-            self._activity_map_complete.add(act_lo)
+            self._activity_map_rows.pop(act_lo, None)
         else:
             self._pending_activity_map_requests.clear()
 
@@ -1868,6 +1869,7 @@ class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, Exchan
             self._pending_macro_requests.discard(ent_lo)
         elif prefix == "activity_map":
             self._pending_activity_map_requests.discard(ent_lo)
+            self._activity_map_rows.pop(ent_lo, None)
         elif prefix == "commands":
             pending = self._pending_command_requests.get(ent_lo)
             if pending is not None:

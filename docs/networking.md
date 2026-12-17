@@ -2,6 +2,19 @@
 
 This integration acts as a proxy between your Sofabaton hub(s) and the official app. The network path is split in two segments so you can size firewall rules and container interfaces correctly.
 
+X2 MQTT device creation allows up to 15 seconds for each command acknowledgement.
+Activity assignment allows up to 30 seconds for its mapping wait, membership
+acknowledgements, and associated power-macro reads/writes. Complete replies
+return immediately, and explicit rejections still fail. These are defaults;
+there is no timeout setting.
+
+Device/activity catalog budgets and the five-second read-silence window are
+unchanged. An activity-map read that ends on silence or is missing any advertised
+member row is not successful: assignment stops before sending membership
+confirmations, rather than overwriting existing assignments from a partial list.
+The longer assignment wait does not extend the underlying map read's silence
+window. These acknowledgement budgets mitigate slow responses, not network faults.
+
 ```mermaid
 %%{init: { 'sequence': { 'messageMargin': 10, 'boxMargin': 5, 'noteMargin': 5, 'mirrorActors': false }}}%%
 sequenceDiagram

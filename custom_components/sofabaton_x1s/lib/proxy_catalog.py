@@ -190,6 +190,8 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             )
             return False
 
+        self._activity_map_complete.discard(act_lo)
+        self._activity_map_rows.pop(act_lo, None)
         self._pending_activity_map_requests.add(act_lo)
         self._log.info("[ACTMAP] local request act=0x%02X (%d)", act_lo, act_lo)
         return self.enqueue_cmd(
@@ -846,6 +848,16 @@ class CatalogMixin(_ProxyHost if TYPE_CHECKING else object):
             "commands",
             "activity_map",
         ):
+            base, _, ent = kind.partition(":")
+            if base == "activity_map" and ent.isdigit():
+                act_lo = int(ent) & 0xFF
+                if act_lo in self._activity_map_rows:
+                    self._log.warning(
+                        "[ACTMAP] ignoring empty-table acknowledgement after member rows act=0x%02X",
+                        act_lo,
+                    )
+                    return False
+                self._activity_map_complete.add(act_lo)
             finished = self._burst.finish(
                 kind,
                 can_issue=self.can_issue_commands,

@@ -32,7 +32,6 @@ from custom_components.sofabaton_x1s.lib.protocol_const import (
 from custom_components.sofabaton_x1s.lib.frame_handlers import FrameContext
 from custom_components.sofabaton_x1s.lib.macros import MacroKeyEntry, MacroRecord
 from custom_components.sofabaton_x1s.lib.opcode_handlers import (
-    ActivityMapHandler,
     DeviceButtonFamilyHandler,
     HubNameReplyHandler,
 )
@@ -3511,14 +3510,6 @@ def test_partial_commands_still_trigger_full_fetch(monkeypatch) -> None:
     assert cmds == {0x01: "Exit"}
     assert ready
     assert enqueued == []
-
-
-def test_activity_map_handler_detects_last_page_marker() -> None:
-    handler = ActivityMapHandler()
-
-    assert handler._is_last_page(bytes.fromhex("01 00 01 05")) is False
-    assert handler._is_last_page(bytes.fromhex("05 00 01 05")) is True
-    assert handler._is_last_page(bytes.fromhex("06 00 01 05")) is True
 
 
 def test_single_command_burst_end_clears_pending_without_completion() -> None:

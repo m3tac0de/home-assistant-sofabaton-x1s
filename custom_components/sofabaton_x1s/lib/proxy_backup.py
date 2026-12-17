@@ -505,6 +505,7 @@ class CacheBackupMixin(_ProxyHost if TYPE_CHECKING else object):
         self._pending_command_requests.clear()
         self._pending_macro_requests.clear()
         self._pending_activity_map_requests.clear()
+        self._activity_map_rows.clear()
 
     def clear_cached_entity_detail(self, ent_id: int, *, kind: str) -> None:
         """Forget one id in every table of its kind (see entity_tables).
