@@ -322,18 +322,20 @@ class HubProxyEventsMixin:
                 self.entry_id,
                 connected,
             )
+            # Registration also reports the current state. By the time this
+            # callback runs a cached activity may already need buttons, but
+            # only a connected-to-disconnected transition returns control.
+            was_connected = self.client_connected
             self.client_connected = connected
             async_dispatcher_send(self.hass, signal_client(self.entry_id))
 
-            if not connected and self._after_app_left_has_work():
+            if was_connected and not connected and self._after_app_left_has_work():
                 self.hass.async_create_task(self._async_after_app_left())
         self.hass.loop.call_soon_threadsafe(_inner)
 
     def _after_app_left_has_work(self) -> bool:
         """Whether control coming back is worth a task: an activity to re-prime,
-        or a controllable hub that this connection never identified. The
-        engine also reports "no app" when a listener registers, before the
-        hub is even connected; that one has nothing to do."""
+        or a controllable hub that this connection never identified."""
 
         if self.current_activity is not None:
             return True
