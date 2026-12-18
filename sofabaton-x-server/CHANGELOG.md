@@ -59,8 +59,9 @@ marks it Beta.
   editor. The web remote and the embedded remote then show the direction
   pad's touchpad face: a swipe moves one step in its direction and a tap
   is OK. A device with a touchscreen gets a toggle in the direction pad's
-  corner. With the Direction pad switched off, the touchpad stands alone
-  on any device and takes a mouse, the arrow keys and Enter.
+  corner. With the Direction pad switched off, the remote shows only the
+  touchpad, which then also works on a computer with the mouse, the arrow
+  keys and Enter.
 
 ### Changed
 

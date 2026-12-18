@@ -224,11 +224,13 @@ The Virtual Remote has its own `CARD_VERSION` in
 `remote-card/src/remote-card-shared.ts`. When an integration release includes
 card changes, coordinate a release in the separate card repository: rebuild
 and copy the HA bundle, update the card README's version badge and guides, and
-publish the matching card release. Home Assistant installations with the card
-installed separately through Marketplace or HACS use that copy instead of the
-integration's bundled card after a restart, so updating the integration alone
-does not update their remote. Keep the installation instructions (Marketplace,
-HACS, manual) aligned in both repositories.
+publish the matching card release. That release is for users of the Official
+Sofabaton Hub integration, which does not include the card. Sofabaton X
+includes the card, and its documentation tells users not to install it
+separately: a separate copy replaces the bundled card after a restart and
+stops updating with the integration. The card README keeps the Marketplace,
+HACS and manual instructions for Official Sofabaton Hub users only, and tells
+Sofabaton X users how to remove a separate copy.
 
 For the coordinated 0.7.4 release, prepare the integration release body
 from [docs/releases/0.7.4.md](docs/releases/0.7.4.md). The companion versions

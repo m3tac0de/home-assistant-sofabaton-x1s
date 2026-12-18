@@ -10,9 +10,10 @@ Changes since `sofabaton-x-remote-v0.1.4`.
   touchpad face: a swipe moves one step in its direction and a tap is OK.
   A layout's Direction pad row has a Touchpad switch, on by default. With
   both switched on, a device with a touchscreen gets a toggle in the
-  direction pad's corner. With the Direction pad switched off, the
-  touchpad stands alone on any device: a mouse drags and clicks it, and
-  when it has focus the arrow keys move and Enter is OK. While nothing can
+  direction pad's corner. With the Direction pad switched off, the remote
+  shows only the touchpad, which then also works on a computer: drag
+  across it with the mouse and click for OK, or select it and use the
+  arrow keys and Enter. While nothing can
   be sent, the touchpad is disabled like the direction pad's keys.
 - The element's attributes, methods and events are unchanged. The minimum
   server version remains 0.2.2; server 0.4.0 ships the corresponding

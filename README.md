@@ -145,7 +145,7 @@ entity: remote.<hub>_remote
 
 <img src="https://raw.githubusercontent.com/m3tac0de/sofabaton-virtual-remote/refs/heads/main/screenshots/virtual-remote-01.png" width="220" alt="Sofabaton Virtual Remote showing Activity controls"> <img src="https://raw.githubusercontent.com/m3tac0de/sofabaton-virtual-remote/refs/heads/main/screenshots/virtual-remote-02.png" width="220" alt="Sofabaton Virtual Remote showing remote buttons"> <img src="https://raw.githubusercontent.com/m3tac0de/sofabaton-virtual-remote/refs/heads/main/screenshots/virtual-remote-03.png" width="220" alt="Sofabaton Virtual Remote configuration editor">
 
-The card is also available as a separate install through Marketplace or HACS. You don't need it: Sofabaton X already includes the card. A separately installed card takes over from the bundled one after a Home Assistant restart, and is updated on its own, not with the integration. See the [card installation guide](https://github.com/m3tac0de/sofabaton-virtual-remote#-installation).
+The card updates with each integration release, so there is no need to install it separately. If you did install it separately in the past, [remove that copy](https://github.com/m3tac0de/sofabaton-virtual-remote#included-with-sofabaton-x) so the card from the integration takes over again.
 
 ### Sofabaton Control Panel
 
