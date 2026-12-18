@@ -171,6 +171,112 @@ test.describe("tools-card browser harness", () => {
     await expect(page.locator(".dialog-title").last()).toContainText("<b>客厅</b>，长按");
   });
 
+  test("Harmony chooser and review actions fit a 360 px card in every supported locale", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    const languages = await page.evaluate(() => window.__toolsCardHarness.supportedLanguages);
+    for (const language of languages) {
+      const clipped = await page.evaluate(async (lang) => {
+        const h = window.__toolsCardHarness;
+        await h.setLanguage(lang);
+        await h.loadScenario("restore-selection");
+        const card = h.getCard().shadowRoot;
+        const tab = card.querySelector("sofabaton-backup-tab");
+        tab._restoreBundle = null;
+        tab._restoreFilename = "";
+        tab.requestUpdate();
+        await tab.updateComplete;
+        const bounds = card.querySelector("ha-card").getBoundingClientRect();
+        const failures = [];
+        function check(root) {
+          for (const node of root.querySelectorAll(".restore-action-row button, .harmony, .harmony-row button")) {
+            const rect = node.getBoundingClientRect();
+            if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || node.scrollWidth > node.clientWidth + 1) {
+              failures.push(node.innerText.slice(0, 60));
+            }
+          }
+        }
+        check(tab.shadowRoot);
+        tab.shadowRoot.querySelector(".restore-action-row").lastElementChild.click();
+        await tab.updateComplete;
+        const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
+        await panel.updateComplete;
+        check(panel.shadowRoot);
+        const c = panel.controller;
+        c.result = {
+          hub_version: "X1S",
+          bundle: { devices: [{ device: { device_id: 1 } }] },
+          account: {
+            summary: { devices_imported: 1, devices_needing_answers: 2, devices_skipped: 0 },
+            devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", source_device_id: 1 },
+              { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" },
+              { harmony_name: "Sonos", outcome: "needs", reason: "wifi_sonos" }],
+            needs: [{ id: "ip:uuid:roku:ecp:1", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" },
+              { id: "ip:device:9", kind: "device_ip", device: "Sonos", device_class: "wifi_sonos" }],
+          },
+        };
+        c.step = "review";
+        c.setAddress("ip:device:9", "192.0.2.70");
+        await panel.updateComplete;
+        check(panel.shadowRoot);
+        return failures;
+      }, language);
+      expect(clipped, language).toEqual([]);
+    }
+  });
+
+  test("Harmony address errors stay beside the device until cleared, and a model change requires a successful retry", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("harmony-err-convert"));
+    const panel = page.locator("sofabaton-harmony-import");
+    const sonos = panel.locator(".harmony-card").filter({ has: page.locator(".harmony-card-title", { hasText: "Sonos" }) });
+    const proceed = panel.getByRole("button", { name: "Continue to restore" });
+    await expect(sonos.getByRole("status")).toContainText("Sonos won’t be restored");
+    await expect(proceed).toBeDisabled();
+    await sonos.getByRole("button", { name: "Clear address" }).click();
+    await expect(proceed).toBeEnabled();
+    await panel.evaluate((element) => {
+      const current = element.controller.result;
+      let attempts = 0;
+      element.backend = {
+        async convert() {
+          if (++attempts === 1) throw new Error();
+          const result = structuredClone(current);
+          result.hub_version = result.account.hub_version = result.bundle.hub.version = "X2";
+          return result;
+        },
+      };
+      element.hubVersion = "X2";
+    });
+    await expect(panel.getByRole("alert")).toContainText("You’re still viewing the X1S conversion");
+    await expect(proceed).toBeDisabled();
+    await panel.getByRole("button", { name: "Retry" }).click();
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    await expect(panel).toContainText("Converted for your X2 hub");
+    await expect(proceed).toBeEnabled();
+  });
+
+  test("a long Harmony review scrolls in the restore body down to its last device and actions", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?scenario=harmony-all-set&width=360");
+    await expect(page.locator("#active-scenario-name")).toHaveText(/Everything set up/);
+    const result = await page.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-backup-tab");
+      const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
+      const body = tab.shadowRoot.querySelector(".restore-body");
+      const rows = panel.shadowRoot.querySelectorAll(".harmony-device");
+      const actions = panel.shadowRoot.querySelector(".restore-action-row");
+      const overflows = body.scrollHeight > body.clientHeight + 1;
+      body.scrollTop = body.scrollHeight;
+      await new Promise((r) => setTimeout(r, 50));
+      const inside = (el) => {
+        const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+        return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+      };
+      return { overflows, clipped: panel.scrollHeight > panel.clientHeight + 1, last: inside(rows[rows.length - 1]), actions: inside(actions) };
+    });
+    expect(result).toEqual({ overflows: true, clipped: false, last: true, actions: true });
+  });
+
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto("/tests/tools-card-harness.html?width=360");
@@ -819,6 +925,24 @@ test.describe("tools-card browser harness", () => {
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("sofabaton_x1s:tools_card:view_state:v1") || "{}").selectedSettingsSection);
     expect(saved).toBe("global");
+  });
+
+  test("Sidebar Panel: Links only reads back and drops the rename pencil", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("settings-global-ports"));
+    const tile = page.locator(".setting-tile", { has: page.locator(".setting-title", { hasText: "Sidebar Panel" }) });
+    const select = tile.locator("select");
+    await expect(select.locator("option")).toHaveText(["Off", "All users", "Admins only", "Links only"]);
+    await select.selectOption("all");
+    await expect(tile.locator(".setting-inline-rename-btn")).toBeVisible();
+    await select.selectOption("links");
+    await expect(select).toHaveValue("links");
+    await expect(tile.locator(".setting-inline-rename-btn")).toHaveCount(0);
+    await expect(tile).toContainText("All users can open the remote through a link. Only administrators can open the Control Panel here.");
+    await select.selectOption("admin");
+    await expect(tile).toContainText("Only administrators can see the sidebar entry");
+    await select.selectOption("off");
+    await expect(tile).toContainText("links to this panel stop working");
   });
 
   test("Network Ports: the dialog checks the ports, shows one in use, and saves all three", async ({ page }) => {

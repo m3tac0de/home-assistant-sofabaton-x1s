@@ -35,6 +35,7 @@ import {
   removeActivityMacroStep,
   reorderActivityMacroSteps,
   updateActivityMacroStep,
+  deviceMacroKeepsTrailingWait,
   deviceMacroStepItems,
   removeDeviceMacroStep,
   reorderDeviceMacroSteps,
@@ -323,10 +324,11 @@ test("deleteBundleDeviceCommand also removes the deleted command's trailing dela
     { device_id: 1, command_id: 11 },
     { device_id: 255, command_id: 255, delay: 3 },
   ]);
-  // Impact reflects both removed rows (command + its trailing delay).
+  // Impact counts steps as the editor shows them: the command and its
+  // trailing delay are one step.
   assert.deepEqual(
     bundleDeleteImpact(b, { kind: "command", deviceId: 1, commandId: 10 }),
-    { favorites: 0, macroSteps: 2, powerSteps: 0, activities: 0, bindings: 0, members: 0 },
+    { favorites: 0, macroSteps: 1, powerSteps: 0, activities: 0, bindings: 0, members: 0 },
   );
 });
 
@@ -361,11 +363,11 @@ test("deleteBundleDeviceCommand prunes the device's own power-macro steps", () =
   assert.deepEqual(macros.find((m) => m.button_id === 198)!.steps, [{ command_id: 3, duration: 0 }]);
   // The device user macro is pruned too.
   assert.deepEqual(macros.find((m) => m.button_id === 5)!.steps, []);
-  // Impact: 2 power-macro rows (step + consumed delay) named separately from
-  // the 1 user-macro step.
+  // Impact: 1 power-sequence step (its consumed delay is part of it), named
+  // separately from the 1 user-macro step.
   assert.deepEqual(
     bundleDeleteImpact(b, { kind: "command", deviceId: 1, commandId: 2 }),
-    { favorites: 0, macroSteps: 1, powerSteps: 2, activities: 0, bindings: 0, members: 0 },
+    { favorites: 0, macroSteps: 1, powerSteps: 1, activities: 0, bindings: 0, members: 0 },
   );
 });
 
@@ -914,9 +916,10 @@ test("deviceInputChoices groups configured inputs under their hub (renamed) name
     activities: [],
   };
   const choices = deviceInputChoices(bundle, 4);
+  // The hub's order, not the entries' ordinal bytes (issue #340).
   assert.deepEqual(
     choices.inputs.map((item) => [item.commandId, item.label]),
-    [[21, "Input 1"], [22, "Turntable (Input 2)"]],
+    [[22, "Turntable (Input 2)"], [21, "Input 1"]],
   );
   assert.deepEqual(choices.others.map((item) => [item.commandId, item.label]), [[10, "Power"], [23, "Input 3"]]);
   // A device without an inputs page has no input group: every command is an "other".
@@ -953,6 +956,91 @@ test("clearActivityDeviceInput resets the input ordinal to 0", () => {
   assert.equal(activityMemberViews(cleared, 101).find((d) => d.deviceId === 1)!.inputOrdinal, 0);
 });
 
+// Issue #340: an X2 Marantz whose inputs page was trimmed in the vendor app.
+// The entries' ordinal bytes (input_index) are not their positions; the hub
+// resolves a 0xC5 step's duration as the 1-based position in this list.
+function trimmedInputsBundle(inputDuration: number) {
+  return {
+    kind: "hub_bundle",
+    schema_version: 5,
+    hub: { version: "X2" },
+    devices: [{
+      device: { device_id: 1, name: "Marantz AV 20" },
+      commands: [
+        { command_id: 34, name: "Input aux1" },
+        { command_id: 36, name: "Input blu-ray" },
+        { command_id: 38, name: "Input cbl/sat" },
+        { command_id: 41, name: "Input game" },
+        { command_id: 42, name: "Input heos" },
+        { command_id: 44, name: "Input media player" },
+        { command_id: 53, name: "Input tv audio" },
+        { command_id: 60, name: "Input phono" },
+      ],
+      input_record: { entries: [
+        { command_id: 34, input_index: 5, name: "WiiM Pro Plus" },
+        { command_id: 36, input_index: 7, name: "Blu-ray" },
+        { command_id: 38, input_index: 9, name: "KPN TV+ Box" },
+        { command_id: 41, input_index: 1, name: "XBOX Series X" },
+        { command_id: 42, input_index: 13, name: "HEOS" },
+        { command_id: 44, input_index: 15, name: "Google TV" },
+        { command_id: 53, input_index: 24, name: "HDMI eARC" },
+      ] },
+    }],
+    activities: [{
+      device: { device_id: 104, name: "WiiM Pro Plus", entity_type: "activity" },
+      referenced_source_device_ids: [1],
+      favorite_slots: [],
+      button_bindings: [],
+      macros: [
+        { button_id: 198, name: "POWER_ON", steps: [
+          { device_id: 1, command_id: 198, button_code: 0, duration: 1, delay: 255 },
+          { device_id: 1, command_id: 197, button_code: 0, duration: inputDuration, delay: 255 },
+        ] },
+        { button_id: 199, name: "POWER_OFF", steps: [
+          { device_id: 1, command_id: 199, button_code: 0, duration: 1, delay: 255 },
+        ] },
+      ],
+    }],
+  };
+}
+
+function marantzInputStep(bundle: { activities?: Array<{ macros?: Array<{ button_id?: number | null; steps?: Array<{ command_id?: number | null; duration?: number | null }> | null }> | null }> | null }) {
+  return bundle.activities![0].macros!
+    .find((macro) => macro.button_id === 198)!.steps!
+    .find((step) => step.command_id === 197)!;
+}
+
+test("an input step resolves by position in the inputs list, not by input_index (#340)", () => {
+  // duration 5 is the 5th entry (HEOS), not the entry whose byte is 5 (WiiM).
+  const heos = activityMemberViews(trimmedInputsBundle(5), 104)[0];
+  assert.deepEqual([heos.inputCommandId, heos.inputCommandName], [42, "HEOS"]);
+  const wiim = activityMemberViews(trimmedInputsBundle(1), 104)[0];
+  assert.deepEqual([wiim.inputCommandId, wiim.inputCommandName], [34, "WiiM Pro Plus"]);
+  const step = activityMacroStepItems(trimmedInputsBundle(4), 104, 198).find((item) => item.kind === "input")!;
+  assert.equal(step.commandId, 41);
+  assert.equal(step.label, "Input · Marantz AV 20: XBOX Series X");
+  // The dialog lists the inputs in the hub's order.
+  assert.deepEqual(
+    deviceInputChoices(trimmedInputsBundle(1), 1).inputs.map((item) => item.commandId),
+    [34, 36, 38, 41, 42, 44, 53],
+  );
+});
+
+test("setActivityDeviceInput writes the input's position, not its input_index (#340)", () => {
+  const wiim = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 34);
+  assert.equal(marantzInputStep(wiim).duration, 1);
+  assert.equal(wiim.devices![0].input_record!.entries!.length, 7);
+  const heos = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 42);
+  assert.equal(marantzInputStep(heos).duration, 5);
+  // A command that is not an input yet is appended: position 8, and an
+  // ordinal byte above every byte on the page.
+  const phono = setActivityDeviceInput(trimmedInputsBundle(0), 104, 1, 60);
+  assert.equal(marantzInputStep(phono).duration, 8);
+  const appended = phono.devices![0].input_record!.entries!.at(-1)!;
+  assert.deepEqual([appended.command_id, appended.input_index], [60, 25]);
+  assert.equal(activityMemberViews(phono, 104)[0].inputCommandId, 60);
+});
+
 function deviceMacroBundle() {
   return {
     kind: "hub_bundle",
@@ -968,9 +1056,7 @@ function deviceMacroBundle() {
 }
 
 test("deviceMacroStepItems folds the trailing delay onto its command as wait", () => {
-  // Two commands, no delay yet → command items with wait 0. (Two because
-  // the LAST group's wait is normalized to 0, so a single-command macro
-  // can never hold a wait.)
+  // Two commands, no delay yet → command items with wait 0.
   const base = addDeviceMacroCommandStep(deviceMacroBundle(), 1, 198, 11, 0);
   assert.deepEqual(
     deviceMacroStepItems(base, 1, 198).map((i) => [i.kind, i.label, i.hold, i.wait]),
@@ -996,10 +1082,58 @@ test("setDeviceMacroStepWait inserts, updates in place, and no-ops at zero", () 
   // Re-setting patches the existing delay in place (kept even at 0).
   const upd = setDeviceMacroStepWait(ins, 1, 198, 0, 0);
   assert.deepEqual(steps(upd).map((s) => [s.command_id, s.delay]), [[10, 0], [255, 0], [11, 0xFF]]);
-  // A wait aimed at the LAST group is normalized straight back to 0:
-  // trailing dead time never persists.
+  // A wait on the LAST group of a power sequence persists: it is the
+  // device's boot delay before the activity carries on (issue #341).
   const tail = setDeviceMacroStepWait(base, 1, 198, 1, 6);
-  assert.deepEqual(steps(tail).map((s) => [s.command_id, s.delay]), [[10, 0], [11, 0xFF], [255, 0]]);
+  assert.deepEqual(steps(tail).map((s) => [s.command_id, s.delay]), [[10, 0], [11, 0xFF], [255, 6]]);
+  assert.deepEqual(deviceMacroStepItems(tail, 1, 198).map((i) => i.wait), [0, 6]);
+});
+
+test("a single-step power-on sequence holds a delay after its only step (#341)", () => {
+  const steps = (b: BackupBundlePayload) =>
+    b.devices[0].macros!.find((m) => m.button_id === 198)!.steps!;
+  const waited = setDeviceMacroStepWait(deviceMacroBundle(), 1, 198, 0, 10); // 5.0 s
+  assert.deepEqual(steps(waited).map((s) => [s.command_id, s.delay]), [[10, 0], [255, 10]]);
+  assert.deepEqual(deviceMacroStepItems(waited, 1, 198).map((i) => [i.label, i.wait]), [["Power", 10]]);
+  // Power-off sequences keep theirs too.
+  let off = addDeviceMacroCommandStep(deviceMacroBundle(), 1, 199, 10);
+  off = setDeviceMacroStepWait(off, 1, 199, 0, 4);
+  assert.deepEqual(deviceMacroStepItems(off, 1, 199).map((i) => i.wait), [4]);
+});
+
+test("editing a power sequence keeps a trailing delay set in the app (#341)", () => {
+  // As the app stores it: Power, then Vol Up with a 4.0 s delay after it.
+  const bundle = deviceMacroBundle();
+  bundle.devices[0].macros = [{ button_id: 198, name: "POWER_ON", steps: [
+    { command_id: 10, duration: 0, delay: 0xFF },
+    { command_id: 11, duration: 0, delay: 0xFF },
+    { command_id: 255, duration: 255, delay: 8 },
+  ] }];
+  const steps = (b: BackupBundlePayload) =>
+    b.devices[0].macros!.find((m) => m.button_id === 198)!.steps!;
+  // An unrelated edit (a hold on the first step) leaves the delay alone.
+  const held = updateDeviceMacroStep(bundle, 1, 198, 0, { hold: 2 });
+  assert.deepEqual(steps(held).map((s) => [s.command_id, s.duration, s.delay]), [
+    [10, 2, 0xFF], [11, 0, 0xFF], [255, 255, 8],
+  ]);
+  // Deleting the last step makes the first one last; the delay goes with
+  // the deleted step and the new last step shows its own (none).
+  const removed = removeDeviceMacroStep(bundle, 1, 198, 1);
+  assert.deepEqual(steps(removed).map((s) => [s.command_id, s.delay]), [[10, 0xFF]]);
+  // A reorder carries the delay with its step, also when it lands first.
+  const reordered = reorderDeviceMacroSteps(bundle, 1, 198, [1, 0]);
+  assert.deepEqual(steps(reordered).map((s) => [s.command_id, s.delay]), [[11, 0xFF], [255, 8], [10, 0xFF]]);
+  assert.equal(deviceMacroKeepsTrailingWait(198), true);
+  assert.equal(deviceMacroKeepsTrailingWait(199), true);
+});
+
+test("a device macro that is not a power sequence still zeroes its trailing wait", () => {
+  let b = addDeviceMacroCommandStep(deviceMacroBundle(), 1, 1, 10);
+  b = setDeviceMacroStepWait(b, 1, 1, 0, 6);
+  const macro = b.devices[0].macros!.find((m) => m.button_id === 1)!;
+  // The inserted delay row is patched straight back to 0 (kept, never deleted).
+  assert.deepEqual(macro.steps!.map((s) => [s.command_id, s.delay]), [[10, 0xFF], [255, 0]]);
+  assert.equal(deviceMacroKeepsTrailingWait(1), false);
 });
 
 test("addDeviceMacroCommandStep appends with a hold (delay sentinel 0xFF), and creates the macro if absent", () => {
@@ -1043,16 +1177,27 @@ test("a command's attached wait follows it through reorder and remove", () => {
   assert.deepEqual(steps(removed).map((s) => s.command_id), [11, 11]);
 });
 
-test("a wait that lands on the final step is normalized to 0", () => {
+test("a wait that lands on the final step is normalized to 0, except in a power sequence", () => {
+  // A device macro that is not a power sequence: the trailing wait is dead time.
+  let macro = addDeviceMacroCommandStep(deviceMacroBundle(), 1, 1, 10, 0);
+  macro = addDeviceMacroCommandStep(macro, 1, 1, 11, 0); // commands [10, 11]
+  macro = setDeviceMacroStepWait(macro, 1, 1, 0, 6); // command 10 waits 6
+  const macroSteps = (b: typeof macro) => b.devices[0].macros!.find((m) => m.button_id === 1)!.steps!;
+  // Reordering command 10 to the end zeroes its now-trailing wait.
+  const macroReordered = reorderDeviceMacroSteps(macro, 1, 1, [1, 0]);
+  assert.deepEqual(deviceMacroStepItems(macroReordered, 1, 1).map((i) => [i.commandId, i.wait]), [[11, 0], [10, 0]]);
+  // Removing the final step zeroes the wait of the step that becomes last.
+  const macroRemoved = removeDeviceMacroStep(macro, 1, 1, 1);
+  assert.deepEqual(macroSteps(macroRemoved).map((s) => [s.command_id, s.delay]), [[10, 0xFF], [255, 0]]);
+
+  // The power-on sequence keeps it: the device's boot delay (#341).
   let two = addDeviceMacroCommandStep(deviceMacroBundle(), 1, 198, 11, 0); // commands [10, 11]
   two = setDeviceMacroStepWait(two, 1, 198, 0, 6); // command 10 waits 6
   const steps = (b: typeof two) => b.devices[0].macros!.find((m) => m.button_id === 198)!.steps!;
-  // Reordering command 10 to the end zeroes its now-trailing wait.
   const reordered = reorderDeviceMacroSteps(two, 1, 198, [1, 0]);
-  assert.deepEqual(deviceMacroStepItems(reordered, 1, 198).map((i) => [i.commandId, i.wait]), [[11, 0], [10, 0]]);
-  // Removing the final step zeroes the wait of the step that becomes last.
+  assert.deepEqual(deviceMacroStepItems(reordered, 1, 198).map((i) => [i.commandId, i.wait]), [[11, 0], [10, 6]]);
   const removed = removeDeviceMacroStep(two, 1, 198, 1);
-  assert.deepEqual(steps(removed).map((s) => [s.command_id, s.delay]), [[10, 0], [255, 0]]);
+  assert.deepEqual(steps(removed).map((s) => [s.command_id, s.delay]), [[10, 0], [255, 6]]);
 });
 
 function userMacroBundle() {
@@ -1395,11 +1540,12 @@ test("activityMemberRemovalImpact counts scoped user-visible references only", (
     activityMemberRemovalImpact(b, 101, 2),
     { favorites: 0, macroSteps: 1, powerSteps: 0, activities: 0, bindings: 2, members: 0 },
   );
-  // Device 1: favorite + OK short-press binding + Combo step (with its wait
-  // row consumed) — power-ref rows are managed detail and never counted.
+  // Device 1: favorite + OK short-press binding + one Combo step (its wait
+  // row goes with it, not counted on its own). Power-ref rows are managed
+  // detail and never counted.
   assert.deepEqual(
     activityMemberRemovalImpact(b, 101, 1),
-    { favorites: 1, macroSteps: 2, powerSteps: 0, activities: 0, bindings: 1, members: 0 },
+    { favorites: 1, macroSteps: 1, powerSteps: 0, activities: 0, bindings: 1, members: 0 },
   );
 });
 

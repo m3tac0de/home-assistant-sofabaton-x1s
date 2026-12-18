@@ -421,9 +421,27 @@ def _encode_wifi_ip(decoded: Dict[str, Any]) -> bytes:
 # URL names the target, ``https`` included. These records live on an
 # ordinary ``wifi_ip`` device, so the ``wifi_ip`` decoder reads them too
 # (below) instead of a device class of their own.
+#
+# Records made in the vendor's iOS app differ in two ways (#329; captured
+# from the app on an X2 2026-12-17, scripts/hub-bench/bench_349_*):
+#   * T leaves out its own 2 bytes: T = len(region) - 2, with or without
+#     headers or a body;
+#   * header key and value lengths count characters, not bytes, so a
+#     non-ASCII header has lengths shorter than its UTF-8 text.
+# The hub stores them as sent. It does not bound the body by T: the body
+# it sends is everything after the last header. The reader accepts both
+# app forms, and only when they reproduce the record byte for byte; the
+# writer always writes the layout above, which also repairs the second
+# form (the hub mangles a header whose lengths count characters).
 
 WIFI_HTTPS_METHODS: Tuple[str, ...] = ("GET", "POST", "PUT")
 _WIFI_HTTPS_SCHEMES = ("http://", "https://")
+
+# Private decoded key naming the app form a record was read in; see
+# ``try_decode_blob``, which keeps it out of the public fields.
+_APP_FORM_KEY = "_app_form"
+_APP_FORM_LENGTH = "length_excludes_itself"
+_APP_FORM_HEADER_CHARS = "header_lengths_in_characters"
 
 
 def render_wifi_https_blob_body(
@@ -441,6 +459,19 @@ def render_wifi_https_blob_body(
     :func:`render_wifi_ip_blob_body`.
     """
 
+    return _render_wifi_https(url=url, method=method, headers=headers, body=body, app_form=())
+
+
+def _render_wifi_https(
+    *,
+    url: str,
+    method: str,
+    headers: Sequence[Sequence[str]],
+    body: str,
+    app_form: Sequence[str],
+) -> bytes:
+    """The request region, in our layout or (to check a read) an app form."""
+
     method_name = str(method or "").upper()
     if method_name not in WIFI_HTTPS_METHODS:
         raise ValueError(
@@ -453,6 +484,7 @@ def render_wifi_https_blob_body(
     header_pairs = [tuple(pair) for pair in headers]
     if len(header_pairs) > 0xFF:
         raise ValueError(f"wifi_https takes at most 255 headers, got {len(header_pairs)}")
+    in_characters = _APP_FORM_HEADER_CHARS in app_form
 
     out = bytearray()
     out += len(url_bytes).to_bytes(2, "big")
@@ -462,20 +494,103 @@ def render_wifi_https_blob_body(
     for pair in header_pairs:
         if len(pair) != 2:
             raise ValueError(f"wifi_https header must be a (key, value) pair: {pair!r}")
-        key_bytes = str(pair[0]).encode("utf-8")
-        value_bytes = str(pair[1]).encode("utf-8")
-        if not key_bytes or len(key_bytes) > 0xFF:
+        key_text, value_text = str(pair[0]), str(pair[1])
+        key_bytes = key_text.encode("utf-8")
+        value_bytes = value_text.encode("utf-8")
+        key_len = len(key_text) if in_characters else len(key_bytes)
+        value_len = len(value_text) if in_characters else len(value_bytes)
+        if not key_bytes or key_len > 0xFF:
             raise ValueError(f"wifi_https header key must be 1..255 bytes: {pair[0]!r}")
-        out.append(len(key_bytes))
+        if value_len > 0xFFFF:
+            raise ValueError(f"wifi_https header value is {value_len} long, the limit is 65535")
+        out.append(key_len)
         out += key_bytes
-        out += len(value_bytes).to_bytes(2, "big")
+        out += value_len.to_bytes(2, "big")
         out += value_bytes
     out += str(body or "").encode("utf-8")
 
-    total = len(out) + 2
+    total = len(out) + (0 if _APP_FORM_LENGTH in app_form else 2)
     if total > 0xFFFF:
         raise ValueError(f"wifi_https request region is {total} bytes, the limit is 65535")
     return total.to_bytes(2, "big") + bytes(out)
+
+
+def _take_utf8_characters(raw: bytes, pos: int, count: int) -> int:
+    """Offset just past ``count`` UTF-8 characters from ``pos``."""
+
+    for _ in range(count):
+        if pos >= len(raw):
+            raise ValueError("wifi_https header runs past the record")
+        lead = raw[pos]
+        if lead < 0x80:
+            width = 1
+        elif lead >> 5 == 0b110:
+            width = 2
+        elif lead >> 4 == 0b1110:
+            width = 3
+        elif lead >> 3 == 0b11110:
+            width = 4
+        else:
+            raise ValueError("wifi_https header is not UTF-8")
+        pos += width
+    if pos > len(raw):
+        raise ValueError("wifi_https header runs past the record")
+    return pos
+
+
+def _parse_wifi_https_app_form(raw: bytes, in_characters: bool) -> Dict[str, Any]:
+    """Read an app-made record: T = len - 2, the body runs to the end.
+
+    Header lengths count bytes, or characters when ``in_characters``.
+    Raises ``ValueError`` when the record does not read this way, or when
+    rendering the result in the same form does not give ``raw`` back.
+    """
+
+    url_len = int.from_bytes(raw[2:4], "big")
+    pos = 4 + url_len
+    if pos + 2 > len(raw):
+        raise ValueError("wifi_https url runs past the record")
+    url = raw[4:pos].decode("utf-8")
+    method_code = raw[pos]
+    if method_code >= len(WIFI_HTTPS_METHODS):
+        raise ValueError(f"wifi_https method byte {method_code} is unknown")
+    header_count = raw[pos + 1]
+    pos += 2
+    headers: list = []
+    for _ in range(header_count):
+        if pos + 1 > len(raw):
+            raise ValueError("wifi_https header runs past the record")
+        key_len = raw[pos]
+        start = pos + 1
+        key_end = _take_utf8_characters(raw, start, key_len) if in_characters else start + key_len
+        if key_end + 2 > len(raw):
+            raise ValueError("wifi_https header key runs past the record")
+        value_len = int.from_bytes(raw[key_end : key_end + 2], "big")
+        value_start = key_end + 2
+        value_end = (
+            _take_utf8_characters(raw, value_start, value_len)
+            if in_characters
+            else value_start + value_len
+        )
+        if value_end > len(raw):
+            raise ValueError("wifi_https header value runs past the record")
+        headers.append([raw[start:key_end].decode("utf-8"), raw[value_start:value_end].decode("utf-8")])
+        pos = value_end
+    form = [_APP_FORM_LENGTH] + ([_APP_FORM_HEADER_CHARS] if in_characters else [])
+    fields = {
+        "url": url,
+        "method": WIFI_HTTPS_METHODS[method_code],
+        "headers": headers,
+        "body": raw[pos:].decode("utf-8"),
+        "trailer_hex": "",
+        _APP_FORM_KEY: form,
+    }
+    again = _render_wifi_https(
+        url=url, method=fields["method"], headers=headers, body=fields["body"], app_form=form
+    )
+    if again != raw:
+        raise ValueError("wifi_https record does not read back in the app's form")
+    return fields
 
 
 def parse_wifi_https_blob_body(data: Any) -> Dict[str, Any]:
@@ -483,8 +598,10 @@ def parse_wifi_https_blob_body(data: Any) -> Dict[str, Any]:
 
     Returns ``{"url", "method", "headers", "body", "trailer_hex"}`` with
     ``headers`` as a list of ``[key, value]`` pairs. Inverse of
-    :func:`render_wifi_https_blob_body` plus the trailer. Raises
-    ``ValueError`` for anything that does not follow the layout.
+    :func:`render_wifi_https_blob_body` plus the trailer. A record in one
+    of the iOS app's forms (see above) reads with its whole tail as the
+    body, no trailer, and one more key, ``_app_form``, naming the form.
+    Raises ``ValueError`` for anything that does not follow the layout.
     """
 
     raw = _coerce_blob_bytes(data)
@@ -495,6 +612,14 @@ def parse_wifi_https_blob_body(data: Any) -> Dict[str, Any]:
         raise ValueError(
             f"wifi_https declared length {total} does not fit a {len(raw)}-byte blob"
         )
+    if total == len(raw) - 2:
+        # The iOS app's length. Our layout with a 2-byte trailer looks the
+        # same; it only reads as an app form when the tail is text.
+        for in_characters in (False, True):
+            try:
+                return _parse_wifi_https_app_form(raw, in_characters)
+            except ValueError:  # includes UnicodeDecodeError
+                continue
     url_len = int.from_bytes(raw[2:4], "big")
     pos = 4 + url_len
     if pos + 2 > total:
@@ -548,12 +673,15 @@ def _encode_wifi_ip_record(decoded: Dict[str, Any]) -> bytes:
     if "url" not in decoded:
         return _encode_wifi_ip(decoded)
     trailer = bytes.fromhex(str(decoded.get("trailer_hex") or "").replace(" ", ""))
+    # ``_app_form`` only reaches here from try_decode_blob's own round trip;
+    # the editor's decoded blocks never carry it, so edits write our layout.
     return (
-        render_wifi_https_blob_body(
+        _render_wifi_https(
             url=str(decoded["url"]),
             method=str(decoded["method"]),
             headers=[tuple(pair) for pair in decoded.get("headers") or ()],
             body=str(decoded.get("body") or ""),
+            app_form=tuple(decoded.get(_APP_FORM_KEY) or ()),
         )
         + trailer
     )
@@ -1153,7 +1281,12 @@ def try_decode_blob(device_class: Any, data: Any) -> Dict[str, Any] | None:
     # while the per-class encoder takes a flat dict because that is
     # easier to write. Keep both shapes in sync.
     trailer_hex = decoded.pop("trailer_hex", "")
+    # Keys starting with "_" tell the encoder how to reproduce this exact
+    # record (a URL record in an app form); they are not fields, so an
+    # edited block re-encodes in our own layout.
+    private = {key: decoded.pop(key) for key in [k for k in decoded if str(k).startswith("_")]}
     flat_for_encode = dict(decoded)
+    flat_for_encode.update(private)
     flat_for_encode["trailer_hex"] = trailer_hex
 
     try:

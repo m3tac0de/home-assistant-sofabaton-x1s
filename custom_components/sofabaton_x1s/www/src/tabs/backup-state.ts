@@ -9,6 +9,7 @@ import type {
   BackupBundleMacroRow,
   BackupBundleMacroStep,
   BackupBundlePayload,
+  BackupMissingCommand,
   CacheHubState,
 } from "../shared/ha-context";
 import { BACKUP_BUNDLE_SCHEMA_VERSION } from "../shared/ha-context";
@@ -584,6 +585,29 @@ export function bundleActivityOptions(bundle: BackupBundlePayload | null): Backu
     .filter((option) => option.id > 0)
     .sort(compareByHubOrder)
     .map(({ id, label, meta }) => ({ id, label, meta }));
+}
+
+/** The commands a finished backup lacks, one line per device in the order
+ *  the backup lists them: the device's name and its commands' names. */
+export function missingCommandLines(
+  missing: readonly BackupMissingCommand[] | null | undefined,
+): Array<{ device: string; names: string[] }> {
+  const byDevice = new Map<number | string, { device: string; names: string[] }>();
+  const labels = new Map<string, number>();
+  for (const command of missing ?? []) {
+    const device = command.device_name?.trim() || String(command.device_id ?? "");
+    const key = command.device_id ?? device;
+    if (!byDevice.has(key)) {
+      byDevice.set(key, { device, names: [] });
+      labels.set(device, (labels.get(device) ?? 0) + 1);
+    }
+    byDevice.get(key)!.names.push(command.name?.trim()
+      || TOOLS_CARD_STRINGS.common.commandFallback(Number(command.command_id ?? 0)));
+  }
+  return [...byDevice].map(([key, { device, names }]) => ({
+    device: typeof key === "number" && (labels.get(device) ?? 0) > 1 ? `${device} (#${key})` : device,
+    names,
+  }));
 }
 
 export function bundleDeviceOptions(bundle: BackupBundlePayload | null): BackupSelectionOption[] {
@@ -1612,13 +1636,16 @@ function filterMacroSteps(
   return result;
 }
 
-/** Count of steps a `shouldRemove` predicate strips, including consumed delays. */
+/**
+ * Count of steps a `shouldRemove` predicate strips, as the editor shows
+ * them: a command with its attached wait is one step. The delay rows that
+ * filterMacroSteps takes along with a command are not counted on their own.
+ */
 function countRemovedMacroSteps(
   steps: BackupBundleMacroStep[] | null | undefined,
   shouldRemove: (step: BackupBundleMacroStep) => boolean,
 ): number {
-  const original = (steps ?? []).length;
-  return original - filterMacroSteps(steps, shouldRemove).length;
+  return (steps ?? []).filter((step) => !isMacroDelayStep(step) && shouldRemove(step)).length;
 }
 
 function clearBindingLongPress(binding: BackupBundleButtonBinding): BackupBundleButtonBinding {
@@ -2397,7 +2424,7 @@ export interface BackupActivityMemberView {
   deviceName: string;
   /** Device has a 0xC6 power-on ref step. Missing rows are repaired. */
   powersOn: boolean;
-  /** 1-based ordinal from the device's 0xC5 input step; 0 = unset. */
+  /** 1-based input position from the device's 0xC5 input step; 0 = unset. */
   inputOrdinal: number;
   inputCommandId: number | null;
   inputCommandName: string | null;
@@ -2562,11 +2589,19 @@ function findDevice(bundle: BackupBundlePayload | null, deviceId: number): Backu
   return (bundle?.devices ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(deviceId));
 }
 
-function inputEntryOrdinal(entry: BackupBundleInputEntry): number {
+// The entry's own ordinal byte (X1S/X2). Opaque: the vendor app keeps it
+// when other inputs are removed, so it is NOT the entry's position and an
+// input step never resolves against it (issue #340). Only used to give an
+// appended entry a byte no other entry has.
+function inputEntryByte(entry: BackupBundleInputEntry): number {
   return Number(entry?.input_index ?? entry?.ordinal ?? 0);
 }
 
-/** A device's configured inputs (TV inputs etc.), sorted by ordinal. */
+/**
+ * A device's configured inputs (TV inputs etc.) in the hub's order.
+ * `ordinal` is the input's 1-based position in that list, which is what
+ * an activity's 0xC5 input step selects.
+ */
 export function deviceInputEntries(
   bundle: BackupBundlePayload | null,
   deviceId: number,
@@ -2574,13 +2609,12 @@ export function deviceInputEntries(
   const device = findDevice(bundle, deviceId);
   const entries = device?.input_record?.entries ?? [];
   return entries
-    .map((entry) => ({
+    .map((entry, index) => ({
       commandId: Number(entry?.command_id || 0),
-      ordinal: inputEntryOrdinal(entry),
+      ordinal: index + 1,
       name: String(entry?.name || entry?.label || "").trim(),
     }))
-    .filter((entry) => entry.commandId > 0)
-    .sort((left, right) => left.ordinal - right.ordinal);
+    .filter((entry) => entry.commandId > 0);
 }
 
 /**
@@ -2614,9 +2648,10 @@ export function deviceInputChoices(
 
 /**
  * Ensure `commandId` exists as an input on the device, returning the new
- * bundle and the input's 1-based ordinal. Reuse-or-append: an existing
- * input for that command keeps its ordinal; otherwise a fresh entry is
- * appended (ordinal = max + 1) with the synthetic fid.
+ * bundle and the input's 1-based position (what the 0xC5 step selects).
+ * Reuse-or-append: an existing input for that command keeps its position;
+ * otherwise a fresh entry is appended at the end with the synthetic fid
+ * and an ordinal byte one above the highest on the page.
  */
 function ensureDeviceInput(
   bundle: BackupBundlePayload,
@@ -2627,15 +2662,15 @@ function ensureDeviceInput(
   const cId = Number(commandId);
   const device = findDevice(bundle, dId);
   const existingEntries = device?.input_record?.entries ?? [];
-  const reused = existingEntries.find((entry) => Number(entry?.command_id || 0) === cId);
-  if (reused) {
-    return { bundle, ordinal: inputEntryOrdinal(reused) };
+  const reusedIndex = existingEntries.findIndex((entry) => Number(entry?.command_id || 0) === cId);
+  if (reusedIndex >= 0) {
+    return { bundle, ordinal: reusedIndex + 1 };
   }
-  const nextOrdinal = existingEntries.reduce((max, entry) => Math.max(max, inputEntryOrdinal(entry)), 0) + 1;
+  const nextByte = existingEntries.reduce((max, entry) => Math.max(max, inputEntryByte(entry)), 0) + 1;
   const newEntry: BackupBundleInputEntry = {
     command_id: cId,
     fid: synthesizeCommandCode(cId),
-    input_index: nextOrdinal,
+    input_index: nextByte,
     name: commandLabelFor(bundle, dId, cId) || TOOLS_CARD_STRINGS.common.inputFallback(cId),
   };
   const nextBundle: BackupBundlePayload = {
@@ -2647,7 +2682,7 @@ function ensureDeviceInput(
       return { ...entry, input_record: record };
     }),
   };
-  return { bundle: nextBundle, ordinal: nextOrdinal };
+  return { bundle: nextBundle, ordinal: existingEntries.length + 1 };
 }
 
 /**
@@ -2826,12 +2861,29 @@ function applyGroupWait(group: MacroStepGroup, waitByte: number, isActivity: boo
 }
 
 /**
- * Zero the wait attached to the LAST group. Nothing runs after the final
- * step, so its wait is dead time — the editor hides that row outright, and
- * every step mutation lands through this normalizer so the stored tail
- * converges on wait 0 (imported macros with a trailing delay self-heal on
- * their first edit). Follows applyGroupWait semantics: an existing delay
- * row is patched to 0, never deleted, and none is materialized.
+ * True when a device macro's last step keeps its wait: the device's
+ * power-on and power-off sequences (198 / 199). An activity plays such a
+ * sequence in the middle of its own, so the trailing delay holds back the
+ * activity's next step (the next device, or the input) until the device
+ * has booted (or shut down): it is not dead time. The hub plays a device's
+ * power-on sequence only when the device is off, so the delay adds no wait
+ * when the device is already on. The SofaBaton app shows a Delay on that
+ * step too. The editor renders the last wait for these sequences and their
+ * mutations skip zeroTrailingGroupWait.
+ */
+export function deviceMacroKeepsTrailingWait(buttonId: number): boolean {
+  return INTERNAL_POWER_MACRO_BUTTON_IDS.has(Number(buttonId));
+}
+
+/**
+ * Zero the wait attached to the LAST group. In activity macros (and any
+ * other device macro) nothing runs after the final step, so its wait is
+ * dead time: the editor hides that row outright, and every step mutation
+ * lands through this normalizer so the stored tail converges on wait 0
+ * (imported macros with a trailing delay self-heal on their first edit).
+ * Device power sequences are exempt (deviceMacroKeepsTrailingWait).
+ * Follows applyGroupWait semantics: an existing delay row is patched to 0,
+ * never deleted, and none is materialized.
  */
 function zeroTrailingGroupWait(
   steps: BackupBundleMacroStep[],
@@ -2882,11 +2934,12 @@ function updateDeviceMacro(
       const macros = [...(device.macros ?? [])];
       const index = macros.findIndex((macro) => Number(macro?.button_id || 0) === bId);
       const existing = index >= 0 ? macros[index] : null;
+      const steps = transform(existing?.steps ?? []);
       const next: BackupBundleMacroRow = {
         ...(existing ?? {}),
         button_id: bId,
         name: existing?.name ?? defaultMacroName(bId),
-        steps: zeroTrailingGroupWait(transform(existing?.steps ?? []), false),
+        steps: deviceMacroKeepsTrailingWait(bId) ? steps : zeroTrailingGroupWait(steps, false),
       };
       if (index >= 0) macros[index] = next;
       else macros.push(next);

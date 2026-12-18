@@ -51,9 +51,14 @@ class _FakeHub:
     def __init__(self):
         self.hub_connected = True
         self.client_connected = False
+        self.hub_identified = True
         self.play_calls = []
         self.play_return = True
         self.hub_firmware_version = 7
+
+    @property
+    def controls_available(self) -> bool:
+        return self.hub_connected and not self.client_connected and self.hub_identified
 
     async def async_play_ir_blob(self, blob: bytes, *, inter_frame_delay: float = 0.08):
         self.play_calls.append(blob)
@@ -125,6 +130,9 @@ def test_availability_mirrors_remote_entity_gates():
     assert entity.available is False
     hub.client_connected = False
     hub.hub_connected = False
+    assert entity.available is False
+    hub.hub_connected = True
+    hub.hub_identified = False  # the hub has not named its model yet
     assert entity.available is False
 
 

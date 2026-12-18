@@ -871,14 +871,13 @@ def baseline_snapshot_from_bundle(
         label = str(row.get("command_label") or row.get("name") or "")
         slots[cid] = WifiCommandSlot(command_id=cid, label=label)
 
-    # device input list: input_record entries ordered by input_index
+    # device input list: input_record entries in the hub's order (an
+    # activity's input step selects by position; ``input_index`` is the
+    # entry's opaque ordinal byte, issue #340)
     input_command_ids: list[int] = []
     entries = (device_entry.get("input_record") or {}).get("entries") or []
-    for entry in sorted(
-        (e for e in entries if isinstance(e, Mapping)),
-        key=lambda e: int(e.get("input_index") or 0),
-    ):
-        if entry.get("command_id") is not None:
+    for entry in entries:
+        if isinstance(entry, Mapping) and entry.get("command_id") is not None:
             input_command_ids.append(int(entry.get("command_id")))
 
     # power ids: the device-scope 198/199 macros' single row

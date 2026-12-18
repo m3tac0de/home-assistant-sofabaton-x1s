@@ -60,10 +60,20 @@ byte 7..26   label               (20 bytes, ASCII, null-padded)
 ```
 byte 0       key_id              (1-byte command id)
 byte 1..6    fid                 (6-byte big-endian opaque id)
-byte 7       ordinal             (1-based position; redundant with
-                                  the row index but emitted on the wire)
+byte 7       ordinal             (a per-entry number; NOT the row's
+                                  position, see below)
 byte 8..47   label               (40 bytes, UTF-16BE, null-padded)
 ```
+
+An activity selects an input by its **1-based row position** in this
+list: the `duration` byte of the activity's POWER_ON `(device, 0xC5)`
+step. The X1S/X2 ordinal byte does not take part. On a list nobody
+edited the two agree, but the vendor app keeps an entry's ordinal when
+other inputs are removed, so on a trimmed list they differ (issue #340,
+an X2 with ordinals `5 7 9 1 13 15 24` on rows 1-7; a step with duration
+5 selected row 5). Treat the byte as opaque: write it back as read,
+and never reorder the rows by it, since moving a row re-points every
+activity step that selects it.
 
 The `fid` is opaque at this layer; consumers that need to correlate
 it with command records do so via the catalog or command-list family.

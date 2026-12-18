@@ -583,6 +583,8 @@ def test_sync_command_config_refreshes_devices_before_managed_delete(monkeypatch
 
     def _request_devices():
         request_calls["count"] += 1
+        # Like the real send: the request is in flight until its list commits.
+        hub._proxy._begin_device_request()
         loop.call_later(
             0.05,
             lambda: (

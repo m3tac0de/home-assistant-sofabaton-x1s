@@ -100,8 +100,9 @@ class SofabatonInfraredEmitter(InfraredEmitterEntity):
     @property
     def available(self) -> bool:
         # Mirrors the remote entity: TCP-connected hub, vendor app not
-        # holding the proxy (the single-writer gate for play_ir_blob).
-        return self._hub.hub_connected and not self._hub.client_connected
+        # holding the proxy (the single-writer gate for play_ir_blob), hub
+        # identified on this connection.
+        return self._hub.controls_available
 
     @property
     def device_info(self) -> DeviceInfo:

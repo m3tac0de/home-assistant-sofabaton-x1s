@@ -27,6 +27,7 @@ platforms and build your own integrations.
 | Edit devices, commands and IR payloads | **Hub → Devices** |
 | Change activity buttons, favorites, macros, power sequences and inputs | **Hub → Activities** |
 | Create, edit or restore a backup | **Backup → Make / Edit / Restore** |
+| Import devices from a Logitech Harmony Hub backup (beta) | **Backup → Restore → Import from Harmony**; see [Import from Harmony](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/managing-hubs.md#import-from-harmony-beta) |
 | Control equipment and customize your web remote | **Remote → Card / Layout** |
 | Set up remote buttons for an integration to use | **Wifi Commands** |
 | Show a hub in Apple Home as a TV, or Wifi Commands as Apple Home buttons (beta) | **Hub settings → Apple Home** in the cog menu, or **Wifi Commands**; see [Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md) |
@@ -65,7 +66,7 @@ Pick the way that fits where it will run:
   server in its own Python environment and upgrades with one command:
 
   ```sh
-  pipx install "sofabaton-x-server>=0.3.0,<0.4"
+  pipx install "sofabaton-x-server>=0.4.0,<0.5"
   sofabaton-x-server --data-dir <a folder for its data>
   ```
 
@@ -183,15 +184,17 @@ For a bug report, [open an issue](https://github.com/m3tac0de/home-assistant-sof
 with your server version, hub model and firmware, installation method,
 relevant logs and steps to reproduce the problem.
 
-This README describes **0.3.0**, using **API 1** and
-**sofabaton-x >=0.2.8,<0.3**. Read the
+This README describes **0.4.0**, using **API 1** and
+**sofabaton-x >=0.2.9,<0.3**. Read the
 [changelog and upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/CHANGELOG.md)
-when updating. This release adds Apple Home, in beta: a hub as a TV, and
-Wifi Commands as Apple Home buttons. The container image includes it; a
-pipx or pip install adds it with the `homekit` extra, see
+when updating. This release adds Import from Harmony, in beta: it turns
+a Logitech Harmony Hub backup's IR, Roku and Sonos devices into devices
+for your hub. The web remote's direction pad gains a touchpad face. Apple
+Home, in beta since 0.3.0, needs the `homekit` extra, which the container
+image includes; see
 [Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md#before-you-start). Existing access
-settings, hub registrations, Wifi Devices and saved layouts carry forward
-without conversion.
+settings, hub registrations, Wifi Devices, Apple Home pairings and saved
+layouts carry forward without conversion.
 
 ## Development
 

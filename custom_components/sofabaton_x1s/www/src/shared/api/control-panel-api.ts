@@ -35,6 +35,10 @@ import type {
   WifiDevicesListResponse,
   WifiEventCreateResponse,
   WifiEventsListResponse,
+  HarmonyConvertResponse,
+  HarmonyDiscoverResponse,
+  HarmonyImportBackend,
+  HarmonyUploadResponse,
 } from "../ha-context";
 import { TOOLS_CARD_STRINGS } from "../../strings";
 
@@ -355,6 +359,36 @@ export class ControlPanelApi {
       backup,
       filename,
     });
+  }
+
+  /** The Harmony import's backend calls for one hub (plan H5). */
+  harmonyBackend(entryId: string): HarmonyImportBackend {
+    const hass = this.hass;
+    return {
+      async upload(file: File): Promise<HarmonyUploadResponse> {
+        if (!hass.fetchWithAuth) throw Object.assign(new Error(), { code: "upload_unavailable" });
+        const response = await hass.fetchWithAuth(
+          `/api/sofabaton_x1s/harmony/upload?filename=${encodeURIComponent(file.name)}`,
+          { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } },
+        );
+        const payload = (await response.json().catch(() => ({}))) as Partial<HarmonyUploadResponse> & { code?: string; message?: string };
+        if (!response.ok || !payload.session_id) {
+          const code = [401, 403].includes(response.status) ? "access_denied"
+            : response.status === 413 ? "too_large" : payload.code;
+          throw Object.assign(new Error(payload.message), { code });
+        }
+        return payload as HarmonyUploadResponse;
+      },
+      convert: (sessionId, answers) =>
+        hass.callWS<HarmonyConvertResponse>({
+          type: "sofabaton_x1s/harmony/convert", session_id: sessionId, entry_id: entryId, answers,
+        }),
+      discover: (sessionId, targetId) =>
+        hass.callWS<HarmonyDiscoverResponse>({ type: "sofabaton_x1s/harmony/discover", session_id: sessionId, target_id: targetId }),
+      forget: async (sessionId) => {
+        await hass.callWS({ type: "sofabaton_x1s/harmony/forget", session_id: sessionId });
+      },
+    };
   }
 
   startBackupRestore(entryId: string, backup: BackupBundlePayload, mode: "replace" | "merge") {

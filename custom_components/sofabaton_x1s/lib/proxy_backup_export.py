@@ -297,9 +297,9 @@ class BackupExportMixin(_ProxyHost if TYPE_CHECKING else object):
         raw_dump_class = _bx.uses_raw_command_dump(normalized_device_class)
 
         if include_blobs:
-            dump = self.request_ir_command_dump(
-                dev_lo, command_id=None, timeout=max(wait_timeout, 15.0)
-            )
+            # The command list was read above, so every command the dump
+            # misses is asked for again on its own.
+            dump = self.request_device_command_dump(dev_lo, timeout=max(wait_timeout, 15.0))
             if raw_dump_class:
                 blob_source = dump
             else:
@@ -389,14 +389,25 @@ class BackupExportMixin(_ProxyHost if TYPE_CHECKING else object):
         # A structural capture intentionally has no blobs, so it counts as
         # "complete" for the blobs dimension (nothing was meant to be fetched).
         blobs_complete = not include_blobs
+        missing_command_ids: set[int] = set()
         if include_blobs and isinstance(blob_source, dict):
             blobs_complete = bool(blob_source.get("complete"))
             for command in blob_source.get("commands", []):
                 if not isinstance(command, dict):
                     continue
                 command_id = int(command.get("command_id", 0)) & 0xFF
-                if command_id:
-                    blob_by_command[command_id] = dict(command)
+                if not command_id:
+                    continue
+                # A record missing pages, or too short to hold a body, is
+                # not a payload: restoring it would write a broken command.
+                if command.get("complete") is False:
+                    missing_command_ids.add(command_id)
+                    continue
+                blob_by_command[command_id] = dict(command)
+            missing_command_ids.update(
+                int(cmd) & 0xFF for cmd in blob_source.get("missing_command_ids") or []
+            )
+            missing_command_ids -= set(blob_by_command)
 
         command_metadata = (
             self.state.command_metadata.get(dev_lo, {})
@@ -448,6 +459,14 @@ class BackupExportMixin(_ProxyHost if TYPE_CHECKING else object):
                 hub_owned or skip_macros or dev_lo in self._macros_complete,
                 blobs_complete,
                 hub_owned or key_sort_row is not None,
+                # An inputs read that timed out leaves no record, exactly
+                # like a device with no inputs page. Only the second is a
+                # known value; calling the first complete would have a
+                # restore or sync treat the missing inputs as intended.
+                hub_owned
+                or skip_inputs
+                or isinstance(input_record, dict)
+                or dev_lo in getattr(self, "_input_records_absent", ()),
                 # A device with no idle record on the hub (0x07 to the read)
                 # is complete without the byte: absent is a known value.
                 hub_owned
@@ -469,6 +488,13 @@ class BackupExportMixin(_ProxyHost if TYPE_CHECKING else object):
             ),
             fetched_at=self.state.detail_fetched_at["device"].get(dev_lo),
         )
+        if missing_command_ids:
+            # Commands whose payload the hub did not hand over, even when
+            # asked for one at a time: their rows keep the name only.
+            payload["missing_commands"] = [
+                {"command_id": cmd, "name": label_map.get(cmd)}
+                for cmd in sorted(missing_command_ids)
+            ]
         self._annotate_projection(payload, "device", dev_lo)
         return payload
 

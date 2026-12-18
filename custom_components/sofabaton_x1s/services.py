@@ -30,7 +30,12 @@ from .lib.bundle_validation import validate_new_entity_name
 from .lib.device_class_profiles import supported_create_classes
 from .lib.devices import validate_appearance
 from .lib.payloads import CommandRecord, NetworkCommand
-from .lib.protocol_const import DEVICE_CLASS_WIFI_IP, DEVICE_CLASS_WIFI_MQTT, normalize_device_class
+from .lib.protocol_const import (
+    DEVICE_CLASS_WIFI_IP,
+    DEVICE_CLASS_WIFI_MQTT,
+    WIFI_URL_RECORD_CODE,
+    normalize_device_class,
+)
 from . import runtime
 from . import entity_sync
 from .ws_backup import (
@@ -550,6 +555,15 @@ def _wifi_command_headers(raw: Any) -> list[list[str]]:
     return pairs
 
 
+# ``existing`` for a stored URL record (code 0x21) that does not decode:
+# only the kind counts, the trailer is empty (set_wifi_command).
+_URL_RECORD_STAND_IN: Mapping[str, Any] = {
+    "class": DEVICE_CLASS_WIFI_IP,
+    "fields": {"url": ""},
+    "trailer_hex": "",
+}
+
+
 def _wifi_command_payload(
     *,
     url: Any,
@@ -815,18 +829,25 @@ async def _async_handle_set_wifi_command(call: ServiceCall):
         runtime._raise_if_hub_operation_locked(hass, hub, "set_wifi_command")
         async with runtime._hub_work(hub):
             fetched = await hub.async_fetch_blob(device_id=device_id, command_id=command_id)
-        existing = next(
+        stored_row = next(
             (
-                row.get("decoded")
+                row
                 for row in (fetched or {}).get("commands") or []
                 if int(row.get("command_id") or 0) == command_id
             ),
             None,
-        )
+        ) or {}
+        existing = stored_row.get("decoded")
         if not isinstance(existing, Mapping) or existing.get("class") != DEVICE_CLASS_WIFI_IP:
-            raise HomeAssistantError(
-                f"Could not read the stored record of command {command_id} on device {device_id}"
-            )
+            if stored_row.get("library_type") != WIFI_URL_RECORD_CODE:
+                raise HomeAssistantError(
+                    f"Could not read the stored record of command {command_id} on device {device_id}"
+                )
+            # A URL record we cannot read: text in another encoding than
+            # UTF-8, or a header the app dropped but still counts. The new
+            # command replaces it whole and a URL record keeps no trailer,
+            # so its kind is all the overwrite needs.
+            existing = _URL_RECORD_STAND_IN
 
     payload = _wifi_command_payload(
         url=call.data.get("url"),

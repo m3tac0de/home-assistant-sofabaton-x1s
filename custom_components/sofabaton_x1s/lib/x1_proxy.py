@@ -96,6 +96,7 @@ from .proxy_activity_sync import ActivitySyncMixin
 from .proxy_ack_waiters import AckWaitersMixin
 from .proxy_catalog import CatalogMixin
 from .proxy_exchange import ExchangeMixin
+from .proxy_identity import IdentityMixin
 from .proxy_frame_decode import FrameDecodeMixin, _hexdump
 from .proxy_ir_blob import IrBlobMixin
 
@@ -261,7 +262,7 @@ def _normalize_mdns_instance(name: str) -> str:
 # ============================================================================
 # Proxy
 # ============================================================================
-class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWaitersMixin, ActivityOpsMixin, ActivitySyncMixin, CacheBackupMixin, WifiDeviceMixin, HubMqttMixin, RestoreMixin, BackupExportMixin, WriteBatchMixin, X2RemotesMixin):
+class X1Proxy(IdentityMixin, FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWaitersMixin, ActivityOpsMixin, ActivitySyncMixin, CacheBackupMixin, WifiDeviceMixin, HubMqttMixin, RestoreMixin, BackupExportMixin, WriteBatchMixin, X2RemotesMixin):
     def __init__(
         self,
         real_hub_ip: str,
@@ -333,6 +334,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         self._macros_complete: set[int] = set()
         self._pending_activity_map_requests: set[int] = set()
         self._activity_map_complete: set[int] = set()
+        self._activity_map_rows: dict[int, tuple[int, set[int]]] = {}
         self._activity_row_payloads: dict[int, bytes] = {}
         self._device_request_serial = 0
         self._device_request_inflight: int | None = None
@@ -425,10 +427,14 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         self._banner_info_lock = threading.Lock()
         self._banner_info_event = threading.Event()
         self._banner_info: dict[str, Any] = {}
+        self._init_hub_identity()
         self._idle_behavior_lock = threading.Lock()
         self._idle_behavior_events: dict[int, threading.Event] = {}
         self._idle_behavior_values: dict[int, int] = {}
         self._idle_behavior_absent: set[int] = set()  # hub answered 0x07: no idle record
+        # Devices whose inputs read the hub refused: it holds no inputs page.
+        # A read that timed out is in neither this set nor the records.
+        self._input_records_absent: set[int] = set()
         self._idle_behavior_pending: int | None = None
         # Settling gate for externally-learned activity changes (MQTT
         # push on X2): armed by apply_external_activity_state, released
@@ -481,6 +487,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         self.on_burst_end("activities", self.handle_active_state)
         self._burst.on_any_burst_end(lambda _key: self.bump_cache_generation())  # W0 generation
         self._burst.on_dropped(self._on_read_dropped)
+        self._burst.on_silence_end(self._on_read_silence_end)
+        self._burst.on_abandoned(self._on_read_abandoned)
         self._hub_connected: bool = False
         self._client_connected: bool = False
 
@@ -751,6 +759,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
         expects_burst: bool = False,
         burst_kind: str | None = None,
     ) -> bool:
+        if not self._identity_allows(opcode, where="queue"):
+            return False
         sent = self._burst.queue_or_send(
             opcode=opcode,
             payload=payload,
@@ -1048,14 +1058,12 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
                 self._banner_info = dict(parsed)
                 changed = True
 
+        # The live banner decides the model, also when it equals a banner
+        # restored from an earlier session's cache.
+        if self.hub_version != model:
+            self._log.info("[BANNER] model corrected from %s to %s", self.hub_version, model)
+            self.hub_version = model
         if changed:
-            if self.hub_version != model:
-                self._log.info(
-                    "[BANNER] model corrected from %s to %s",
-                    self.hub_version,
-                    model,
-                )
-                self.hub_version = model
             self._log.info(
                 "[BANNER] model=%s batch=%s fw=%d name=%s",
                 model,
@@ -1064,6 +1072,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
                 banner_name or "<unknown>",
             )
 
+        self._mark_hub_identified(model)
         self._banner_info_event.set()
         return parsed
 
@@ -1710,6 +1719,10 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
     
     def _notify_hub_state(self, connected: bool) -> None:
         self._hub_connected = connected
+        # Every connection identifies the hub afresh (proxy_identity) and
+        # starts on a quiet wire: a read the old link had in flight ends.
+        self._reset_hub_identity()
+        self._burst.abandon()
         if not connected:
             # No ACK_READY can arrive on a dead link; don't make queued
             # commands sit out the settle timeout for nothing.
@@ -1823,7 +1836,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
                 return
 
             self._pending_activity_map_requests.discard(act_lo)
-            self._activity_map_complete.add(act_lo)
+            self._activity_map_rows.pop(act_lo, None)
         else:
             self._pending_activity_map_requests.clear()
 
@@ -1856,6 +1869,7 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
             self._pending_macro_requests.discard(ent_lo)
         elif prefix == "activity_map":
             self._pending_activity_map_requests.discard(ent_lo)
+            self._activity_map_rows.pop(ent_lo, None)
         elif prefix == "commands":
             pending = self._pending_command_requests.get(ent_lo)
             if pending is not None:
@@ -1893,6 +1907,8 @@ class X1Proxy(FrameDecodeMixin, IrBlobMixin, CatalogMixin, ExchangeMixin, AckWai
             self._app_devices_deadline = None
 
     def _send_cmd_frame(self, opcode: int, payload: bytes) -> None:
+        if not self._identity_allows(opcode, where="send"):
+            return
         frame = self._build_frame(opcode, payload)
         if opcode == OP_REQ_DEVICES:
             self._begin_device_request()

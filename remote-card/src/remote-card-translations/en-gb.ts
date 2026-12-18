@@ -13,6 +13,7 @@ registerRemoteCardTranslation("en-gb", {
   },
   sidebar: {
     pullHandle: "Open favourites and macros",
+    colorButtons: "Colour buttons",
   },
   editor: {
     fieldLabels: {

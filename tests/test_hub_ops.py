@@ -13,6 +13,17 @@ from custom_components.sofabaton_x1s.lib.backup_export import (
 from tests.hub_fakes import FakeHass
 
 
+
+def _inputs_page_absent(proxy):
+    """Stand in for an inputs read the hub refuses: it holds no page for the device."""
+
+    def fetch(device_id, **_kwargs):
+        proxy._input_records_absent.add(device_id & 0xFF)
+        return None
+
+    return fetch
+
+
 def test_async_fetch_blob_normalizes_tail_and_descriptor(monkeypatch):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -86,6 +97,7 @@ def test_async_fetch_blob_normalizes_tail_and_descriptor(monkeypatch):
                 },
                 "replay_tail_checksum": replay_tail,
                 "command_checksum": replay_tail,
+                "complete": True,
             }
         ],
     }
@@ -887,7 +899,7 @@ def test_async_backup_device_emits_hub_code_record_for_network_callback_device(m
         lambda ent_id, fetch_if_missing=True: ([], True),
     )
     monkeypatch.setattr(hub._proxy, "get_cached_macro_records", lambda ent_id: [])
-    monkeypatch.setattr(hub._proxy, "fetch_device_input_record", lambda *args, **kwargs: None)
+    monkeypatch.setattr(hub._proxy, "fetch_device_input_record", _inputs_page_absent(hub._proxy))
     monkeypatch.setattr(
         hub._proxy,
         "fetch_device_key_sort",
@@ -1000,7 +1012,7 @@ def test_async_backup_device_emits_hub_code_record_restore_data_for_bt_and_rf(
         lambda ent_id, fetch_if_missing=True: ([], True),
     )
     monkeypatch.setattr(hub._proxy, "get_cached_macro_records", lambda ent_id: [])
-    monkeypatch.setattr(hub._proxy, "fetch_device_input_record", lambda *args, **kwargs: None)
+    monkeypatch.setattr(hub._proxy, "fetch_device_input_record", _inputs_page_absent(hub._proxy))
     monkeypatch.setattr(
         hub._proxy,
         "fetch_device_key_sort",

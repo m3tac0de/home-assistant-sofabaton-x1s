@@ -784,6 +784,7 @@ var LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_macros_button",
   "show_favorites_button",
   "show_device_toggle",
@@ -817,6 +818,7 @@ var DEVICE_LAYOUT_KEYS = [
   "show_colors",
   "show_abc",
   "show_numpad",
+  "show_touchpad",
   "show_commands_button",
   "show_power_button",
   "show_device_toggle",
@@ -885,6 +887,7 @@ var DEVICE_LAYOUT_DEFAULTS = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_commands_button: true,
   show_power_button: true,
   show_device_toggle: true,
@@ -1119,6 +1122,12 @@ function numpadEnabled(layout) {
   }
   return true;
 }
+function touchpadEnabled(layout) {
+  if (typeof layout?.show_touchpad === "boolean") {
+    return layout.show_touchpad;
+  }
+  return true;
+}
 var POWERED_OFF_LABELS = /* @__PURE__ */ new Set(["powered off", "powered_off", "off"]);
 
 // remote-card/src/remote-card-compat.ts
@@ -1202,6 +1211,7 @@ var REMOTE_CARD_STRINGS_EN = {
     hubMenu: "Choose a hub",
     back: "Back",
     hubReachable: "Reachable",
+    linkMissing: (name) => `The linked hub couldn\u2019t be found. Showing ${name}.`,
     hubUnreachable: "Unreachable",
     noHubs: "No Sofabaton hub is set up yet.",
     hubUnavailable: "Hub unavailable",
@@ -1213,6 +1223,16 @@ var REMOTE_CARD_STRINGS_EN = {
     off: "Off",
     modeToggle: "Switch between activities and devices",
     numberPad: "Number pad",
+    touchpad: "Touchpad",
+    touchpadKeyboard: "Use the arrow keys to move and Enter for OK",
+    touchpadHelp: "Touchpad: swipe to move, tap for OK",
+    options: "Remote options",
+    navigation: "Navigation",
+    directionPad: "Direction pad",
+    showOnRemote: "Show on the remote",
+    abcButtons: "A, B and C buttons",
+    dvrExitButtons: "DVR and EXIT buttons",
+    colorButtons: "Color buttons",
     pullHandle: "Open favorites and macros",
     pullHandleCommands: "Open commands",
     close: "Close",
@@ -1334,6 +1354,7 @@ var REMOTE_CARD_STRINGS_EN = {
     mediaControls: "Playback",
     dvr: "DVR",
     numpad: "Number pad",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Reset layout",
     shortcutSlotLeft: "Left shortcut",
     shortcutSlotMiddle: "Middle shortcut",
@@ -2482,6 +2503,188 @@ var REMOTE_CARD_CSS = `
         opacity: 0;
         pointer-events: none;
       }
+      /* Touchpad face (sidebar/sidebar-touchpad.ts): the whole D-pad group is
+         the pad, edge to edge, on the group's own surface and border; the
+         toggles sit on top of it in the corners. The keys face stays in flow,
+         invisible, to keep the height, so the rows below never move. Swapped
+         in place by the bottom-left toggle; the keypad still flips over it. */
+      .dpad-face--touch {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .dpad--touch .dpad-face--keys {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .dpad--touch .dpad-face--touch {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .dpad--touch.dpad--numpad-open .dpad-face--touch {
+        transform: rotateX(180deg);
+        opacity: 0;
+      }
+      .dpad-touchpad {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: inherit;
+        color: var(--sb-key-label-color, var(--primary-color));
+        cursor: pointer;
+        outline: none;
+        /* Every gesture on the pad is the card's: no scroll, zoom, selection,
+           callout or tap highlight (a phone's WebView paints that over the
+           whole box). */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .dpad-touchpad::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--sb-overlay-press, color-mix(in srgb, var(--primary-text-color, #000) 18%, transparent));
+        opacity: 0;
+        transition: opacity 120ms ease;
+        pointer-events: none;
+      }
+      .dpad-touchpad.pressed::before {
+        opacity: 0.5;
+      }
+      .dpad-touchpad:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary-color, #03a9f4) 55%, transparent);
+        outline-offset: -2px;
+      }
+      /* Nothing to send (powered off, nothing bound, the card busy): dimmed and
+         as dead as the D-pad's disabled keys, no press and no pointer cursor. */
+      .dpad-touchpad.off {
+        opacity: 0.45;
+        pointer-events: none;
+        cursor: default;
+      }
+      /* A bound direction's caret stays quieter than a D-pad arrow (the pad is
+         one surface, not four keys) but well clear of an unbound one: at 0.35
+         a bound caret read as a disabled key. */
+      .tp-hint {
+        position: absolute;
+        display: grid;
+        opacity: 0.55;
+        pointer-events: none;
+        --mdc-icon-size: clamp(20px, 6cqw, 30px);
+        transition: opacity 160ms ease, translate 160ms ease;
+      }
+      .tp-hint--up { left: 50%; top: 14px; translate: -50% 0; }
+      .tp-hint--down { left: 50%; bottom: 14px; translate: -50% 0; }
+      .tp-hint--left { top: 50%; left: 16px; translate: 0 -50%; }
+      .tp-hint--right { top: 50%; right: 16px; translate: 0 -50%; }
+      .tp-hint.off { opacity: 0.22; }
+      .dpad-touchpad[data-dir="up"] .tp-hint--up { opacity: 0.95; translate: -50% -3px; }
+      .dpad-touchpad[data-dir="down"] .tp-hint--down { opacity: 0.95; translate: -50% 3px; }
+      .dpad-touchpad[data-dir="left"] .tp-hint--left { opacity: 0.95; translate: -3px -50%; }
+      .dpad-touchpad[data-dir="right"] .tp-hint--right { opacity: 0.95; translate: 3px -50%; }
+      /* OK: the D-pad's language-neutral circle, as a ring "tap here". */
+      .tp-ok {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: clamp(18px, 6cqw, 28px);
+        height: clamp(18px, 6cqw, 28px);
+        translate: -50% -50%;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .tp-ok.off { opacity: 0.15; }
+      /* A step's mark: an arc that travels from the centre towards the swipe's
+         edge; a tap's mark: a ring from the fingertip. */
+      .tp-wave {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        border-top-color: var(--primary-color);
+        pointer-events: none;
+        opacity: 0;
+        --sb-wave-rot: 0deg;
+        animation: tp-wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      .tp-wave[data-dir="right"] { --sb-wave-rot: 90deg; }
+      .tp-wave[data-dir="down"] { --sb-wave-rot: 180deg; }
+      .tp-wave[data-dir="left"] { --sb-wave-rot: 270deg; }
+      .tp-wave.err { border-top-color: var(--error-color, #db4437); }
+      @keyframes tp-wave {
+        from { transform: rotate(var(--sb-wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
+        to { transform: rotate(var(--sb-wave-rot)) translateY(calc(-1 * var(--sb-wave-travel, 40px))) scale(1); opacity: 0; }
+      }
+      .tp-ring {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid var(--primary-color);
+        pointer-events: none;
+        animation: tp-ring 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes tp-ring {
+        from { transform: scale(0.55); opacity: 0.55; }
+        to { transform: scale(1.9); opacity: 0; }
+      }
+      /* The touchpad toggle: the number pad toggle's twin, in the bottom-left
+         dead corner. Its icon shows the face it switches to. */
+      .dpad-touch-toggle {
+        position: absolute;
+        left: 2px;
+        bottom: 2px;
+        z-index: 2;
+        box-sizing: content-box;
+        width: clamp(26px, 7cqw, 34px);
+        height: clamp(26px, 7cqw, 34px);
+        margin: 0;
+        padding: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 0;
+        background: transparent;
+        color: var(--sb-key-label-color, var(--primary-color));
+        opacity: 0.45;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+        font-size: 16px;
+        line-height: 1;
+        -webkit-tap-highlight-color: transparent;
+        transition: opacity 200ms ease;
+      }
+      .dpad-touch-toggle::before {
+        content: "";
+        position: absolute;
+        inset: 8px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+        pointer-events: none;
+      }
+      .dpad-touch-toggle:hover,
+      .dpad-touch-toggle:focus-visible {
+        opacity: 0.85;
+        outline: none;
+      }
+      .dpad--numpad-open .dpad-touch-toggle {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* Over the touchpad both toggles sit on the pad's corners: keep them above it. */
+      .dpad--touch .dpad-numpad-toggle {
+        z-index: 2;
+      }
+
       /* D-pad off, number pad on: the keypad is the group. */
       .dpad--numpad-only {
         perspective: none;
@@ -2502,8 +2705,14 @@ var REMOTE_CARD_CSS = `
       }
       @media (prefers-reduced-motion: reduce) {
         .dpad-face,
-        .dpad-numpad-toggle {
+        .dpad-numpad-toggle,
+        .dpad-touch-toggle,
+        .tp-hint {
           transition: none;
+        }
+        .tp-wave,
+        .tp-ring {
+          animation-duration: 1ms;
         }
       }
 
@@ -3227,6 +3436,122 @@ var LongPressTimer = class {
   }
 };
 
+// remote-card/src/sidebar/sidebar-touchpad.ts
+var TOUCHPAD_FACE_STORAGE_KEY = "sofabaton_x1s:sidebar:face";
+function readTouchpadFace() {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(TOUCHPAD_FACE_STORAGE_KEY) === "touch";
+  } catch {
+    return false;
+  }
+}
+function writeTouchpadFace(touch) {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(TOUCHPAD_FACE_STORAGE_KEY, touch ? "touch" : "wheel");
+  } catch {
+  }
+}
+var COARSE_POINTER_QUERY = "(any-pointer: coarse)";
+function deviceHasTouch(signals) {
+  const points = Number(signals.maxTouchPoints);
+  return Number.isFinite(points) && points > 0 || signals.anyCoarsePointer === true;
+}
+var TOUCHPAD_SWIPE_SHARE = 0.1;
+var TOUCHPAD_SWIPE_MIN_PX = 24;
+var TOUCHPAD_SWIPE_MAX_PX = 48;
+function touchpadSwipeThreshold(padSize) {
+  const share = Number.isFinite(padSize) && padSize > 0 ? padSize * TOUCHPAD_SWIPE_SHARE : 0;
+  return Math.min(TOUCHPAD_SWIPE_MAX_PX, Math.max(TOUCHPAD_SWIPE_MIN_PX, share));
+}
+function swipeDirection(dx, dy, threshold) {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (Math.max(ax, ay) < threshold) return null;
+  if (ax >= ay) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
+}
+var TouchpadGesture = class {
+  constructor(handlers, timers = {}) {
+    this.handlers = handlers;
+    this.timers = timers;
+    this.start = null;
+    this.threshold = TOUCHPAD_SWIPE_MIN_PX;
+    this.direction = null;
+    this.repeat = null;
+    this.long = null;
+    this.longFired = false;
+  }
+  /** True from a touch down to its end. */
+  get active() {
+    return this.start != null;
+  }
+  down(at, threshold) {
+    this.stop();
+    this.start = { x: at.x, y: at.y };
+    this.threshold = threshold > 0 ? threshold : TOUCHPAD_SWIPE_MIN_PX;
+    this.direction = null;
+    this.longFired = false;
+    if (this.handlers.hasOkLongPress() && this.handlers.canSend("ok")) {
+      const from = this.start;
+      this.long = new LongPressTimer(() => {
+        this.longFired = true;
+        this.handlers.haptic();
+        this.handlers.onOkLongPress(from);
+      }, this.timers.longPress);
+      this.long.start();
+    }
+  }
+  move(at) {
+    const start = this.start;
+    if (!start || this.direction || this.longFired) return;
+    const direction = swipeDirection(at.x - start.x, at.y - start.y, this.threshold);
+    if (!direction) return;
+    this.direction = direction;
+    this.long?.stop();
+    this.long = null;
+    if (!this.handlers.canSend(direction)) return;
+    const point = { x: at.x, y: at.y };
+    this.handlers.onActiveDirection(direction);
+    this.handlers.haptic();
+    this.handlers.onDirection(direction, point, 0);
+    if (this.handlers.repeats && !this.handlers.repeats(direction)) return;
+    this.repeat = new HoldRepeatTimer((index) => {
+      if (index === 1) this.handlers.haptic();
+      this.handlers.onDirection(direction, point, index);
+    }, this.timers.repeat);
+    this.repeat.start();
+  }
+  /** The touch lifted: a tap is OK unless the touch swiped or long-pressed. */
+  up() {
+    const start = this.start;
+    if (!start) return;
+    const swiped = this.direction != null;
+    const longFired = this.stop();
+    if (swiped || longFired) return;
+    if (!this.handlers.canSend("ok")) return;
+    this.handlers.haptic();
+    this.handlers.onOk(start);
+  }
+  /** The touch was taken away (cancel, lost capture): nothing more is sent. */
+  cancel() {
+    this.stop();
+  }
+  /** Ends the touch and its timers. Returns whether the long press fired. */
+  stop() {
+    const hadTouch = this.start != null;
+    this.repeat?.stop();
+    this.repeat = null;
+    if (this.long?.stop()) this.longFired = true;
+    this.long = null;
+    const longFired = this.longFired;
+    this.start = null;
+    this.direction = null;
+    this.longFired = false;
+    if (hadTouch) this.handlers.onActiveDirection(null);
+    return longFired;
+  }
+};
+
 // remote-card/src/remote-card-state.ts
 function hasOwn(obj, key) {
   return obj != null && Object.prototype.hasOwnProperty.call(obj, key);
@@ -3620,7 +3945,7 @@ function customFavoritesSignature(items) {
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.2.9";
+var CARD_VERSION = "0.3.0";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
 var PREVIEW_ACTIVITY_CACHE_KEY = "__sofabatonPreviewActivityCache__";
@@ -6268,6 +6593,9 @@ var DPAD_KEYS = [
   { key: "right", id: ID.RIGHT, cmd: ID.RIGHT, label: "", icon: "mdi:chevron-right", extraClass: "area-right" },
   { key: "down", id: ID.DOWN, cmd: ID.DOWN, label: "", icon: "mdi:chevron-down", extraClass: "area-down" }
 ];
+function dpadKeySpec(key) {
+  return DPAD_KEYS.find((spec) => spec.key === key);
+}
 var NUMPAD_KEYS = [
   { key: "num1", id: ID.NUM_1, cmd: ID.NUM_1, label: "1", icon: "", size: "small" },
   { key: "num2", id: ID.NUM_2, cmd: ID.NUM_2, label: "2", icon: "", size: "small" },
@@ -6341,9 +6669,40 @@ function renderKey(params, spec) {
     ></sb-key-button>
   `;
 }
-function renderDpad(params, visible, numpad = null) {
+function renderTouchpadFace(params, touchpad, numpadOpen) {
+  const off = (id) => !params.disableAll && !params.editMode && !params.isEnabled(id);
+  const dead = params.disableAll || [ID.UP, ID.DOWN, ID.LEFT, ID.RIGHT, ID.OK].every(off);
+  const hint = (dir, id, icon8) => b2`<span class="tp-hint tp-hint--${dir}${off(id) ? " off" : ""}"><ha-icon icon=${icon8} aria-hidden="true"></ha-icon></span>`;
+  return b2`
+    <div class="dpad-face dpad-face--touch" ?inert=${!touchpad.showing || numpadOpen}>
+      <div
+        class="dpad-touchpad${dead ? " off" : ""}"
+        ${touchpad.padRef ? n5(touchpad.padRef) : A}
+        tabindex=${dead ? "-1" : "0"}
+        aria-disabled=${dead ? "true" : A}
+        role="application"
+        aria-roledescription=${str().editor.touchpad}
+        aria-label=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : str().sidebar.touchpadHelp}
+        title=${touchpad.keyboardHint ? str().sidebar.touchpadKeyboard : A}
+        @pointerdown=${touchpad.onPointerDown}
+        @pointermove=${touchpad.onPointerMove}
+        @pointerup=${touchpad.onPointerUp}
+        @pointercancel=${touchpad.onPointerCancel}
+        @lostpointercapture=${touchpad.onPointerCancel}
+        @keydown=${touchpad.onKeydown}
+        @contextmenu=${(ev) => ev.preventDefault()}
+      >
+        ${hint("up", ID.UP, "mdi:chevron-up")}${hint("down", ID.DOWN, "mdi:chevron-down")}
+        ${hint("left", ID.LEFT, "mdi:chevron-left")}${hint("right", ID.RIGHT, "mdi:chevron-right")}
+        <span class="tp-ok${off(ID.OK) ? " off" : ""}" aria-hidden="true"></span>
+      </div>
+    </div>
+  `;
+}
+function renderDpad(params, visible, numpad = null, touchpad = null) {
   const ready = Boolean(numpad?.available);
-  if (!visible) {
+  const touchOnly = !visible && Boolean(touchpad?.showing);
+  if (!visible && !touchOnly) {
     if (!ready) return A;
     return b2`
       <div class="dpad dpad--numpad-only" ${numpad?.hostRef ? n5(numpad.hostRef) : A}>
@@ -6354,10 +6713,12 @@ function renderDpad(params, visible, numpad = null) {
     `;
   }
   const open = ready && Boolean(numpad?.open);
+  const touchShowing = Boolean(touchpad?.showing);
   const className = [
     "dpad",
     ready ? "dpad--numpad-ready" : "",
-    open ? "dpad--numpad-open" : ""
+    open ? "dpad--numpad-open" : "",
+    touchShowing ? "dpad--touch" : ""
   ].filter(Boolean).join(" ");
   const onKeydown = (ev) => {
     if (!open || ev.key !== "Escape") return;
@@ -6378,9 +6739,22 @@ function renderDpad(params, visible, numpad = null) {
       @keydown=${ready ? onKeydown : null}
       @focusout=${ready ? onFocusout : null}
     >
-      <div class="dpad-face dpad-face--keys" ?inert=${open}>
+      <div class="dpad-face dpad-face--keys" ?inert=${open || touchShowing} aria-hidden=${touchShowing ? "true" : A}>
         ${DPAD_KEYS.map((k2) => renderKey(params, k2))}
       </div>
+      ${touchpad && (touchShowing || touchpad.toggle) ? renderTouchpadFace(params, touchpad, open) : A}
+      ${touchpad?.toggle ? b2`
+            <button
+              type="button"
+              class="dpad-touch-toggle"
+              aria-label=${str().editor.touchpad}
+              aria-pressed=${touchShowing ? "true" : "false"}
+              ?inert=${open}
+              @click=${() => touchpad.onToggle()}
+            >
+              <ha-icon icon=${touchShowing ? "mdi:gamepad-circle-outline" : "mdi:gesture-swipe"} aria-hidden="true"></ha-icon>
+            </button>
+          ` : A}
       ${ready ? b2`
             <div class="dpad-face dpad-face--numpad" ?inert=${!open}>
               ${NUMPAD_KEYS.map((k2) => renderKey(params, k2))}
@@ -6951,10 +7325,81 @@ var SofabatonRemoteCard = class extends i4 {
     this._loadIndicatorRef = e5();
     this._mfContainerRef = e5();
     this._dpadRef = e5();
+    // The D-pad's touchpad face (sidebar/sidebar-touchpad.ts): the face this
+    // browser chose (shared with the sidebar remote), whether the device takes
+    // touch (the toggle is only offered then), and the gesture in progress.
+    this._touchFace = readTouchpadFace();
+    this._touchCapable = true;
+    this._coarsePointer = null;
+    this._padRef = e5();
+    this._padPointer = null;
+    /** The key gate the D-pad was last rendered with, for the gesture's sends. */
+    this._padKeyGate = { disableAll: true, editMode: false };
+    this._touchpad = new TouchpadGesture({
+      canSend: (target) => this._padCanSend(target),
+      hasOkLongPress: () => this._longPressForSpec(dpadKeySpec("ok")),
+      onDirection: (direction, _at, index) => this._padStep(direction, index),
+      onOk: (at) => this._padTap(at),
+      onOkLongPress: () => this._onKeyPress(dpadKeySpec("ok"), new CustomEvent(LONG_PRESS_EVENT_TYPE)),
+      onActiveDirection: (direction) => {
+        const pad = this._padRef.value;
+        if (!pad) return;
+        if (direction) pad.dataset.dir = direction;
+        else delete pad.dataset.dir;
+      },
+      haptic: () => this._fireEvent("haptic", "light"),
+      repeats: (direction) => longPressEnabledForKey(this._store.config, direction)
+    });
     this._macrosOverlayRef = e5();
     this._favoritesOverlayRef = e5();
     this._commandsOverlayRef = e5();
     this._macroFavoritesRowRef = e5();
+    // ---------- the D-pad's touchpad face ----------
+    this._onPointerChange = () => this._readTouchCapable();
+    this._padDown = (ev) => {
+      if (ev.isPrimary === false || typeof ev.button === "number" && ev.button !== 0) return;
+      if (this._padPointer != null) return;
+      if (!["up", "down", "left", "right", "ok"].some((target) => this._padCanSend(target))) return;
+      const pad = ev.currentTarget;
+      ev.preventDefault();
+      try {
+        pad.setPointerCapture?.(ev.pointerId);
+      } catch {
+      }
+      this._padPointer = ev.pointerId;
+      pad.classList.add("pressed");
+      const rect = pad.getBoundingClientRect();
+      this._touchpad.down({ x: ev.clientX, y: ev.clientY }, touchpadSwipeThreshold(Math.min(rect.width, rect.height)));
+    };
+    this._padMove = (ev) => {
+      if (ev.pointerId === this._padPointer) this._touchpad.move({ x: ev.clientX, y: ev.clientY });
+    };
+    this._padUp = (ev) => {
+      if (ev.pointerId !== this._padPointer) return;
+      this._touchpad.up();
+      this._padPointer = null;
+      this._padRef.value?.classList.remove("pressed");
+    };
+    this._padCancel = (ev) => {
+      if (ev.pointerId !== this._padPointer) return;
+      this._touchpad.cancel();
+      this._padPointer = null;
+      this._padRef.value?.classList.remove("pressed");
+    };
+    /** Arrow keys and Enter / Space on the focused pad. */
+    this._padKeydown = (ev) => {
+      const target = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", " ": "ok" }[ev.key];
+      if (!target) return;
+      ev.preventDefault();
+      if (!this._padCanSend(target)) return;
+      this._fireEvent("haptic", "light");
+      if (target === "ok") {
+        const r6 = ev.currentTarget.getBoundingClientRect();
+        this._padTap({ x: r6.left + r6.width / 2, y: r6.top + r6.height / 2 });
+      } else {
+        this._padStep(target, 0);
+      }
+    };
     this._store = new RemoteCardStore(
       () => this.requestUpdate(),
       {
@@ -7046,6 +7491,9 @@ var SofabatonRemoteCard = class extends i4 {
     super.connectedCallback();
     this._store.connected();
     this._installOutsideCloseHandler();
+    this._coarsePointer = typeof window.matchMedia === "function" ? window.matchMedia(COARSE_POINTER_QUERY) : null;
+    this._coarsePointer?.addEventListener?.("change", this._onPointerChange);
+    this._readTouchCapable();
     if (!this._onResize) {
       this._onResize = () => {
         if (!this._store.activeDrawer) return;
@@ -7070,6 +7518,10 @@ var SofabatonRemoteCard = class extends i4 {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._removeOutsideCloseHandler();
+    this._coarsePointer?.removeEventListener?.("change", this._onPointerChange);
+    this._coarsePointer = null;
+    this._touchpad.cancel();
+    this._padPointer = null;
     if (this._onResize) {
       window.removeEventListener("resize", this._onResize);
       this._onResize = null;
@@ -7232,8 +7684,74 @@ var SofabatonRemoteCard = class extends i4 {
   }
   /** Run a control request: a refusal ends any activity wait instead of
    *  escaping as an unhandled rejection (CR-F4a-7). */
-  _control(request) {
-    request.catch(() => this._store.controlFailed());
+  /** `onFail` adds a send's own failure mark (a touchpad step's red wave). */
+  _control(request, onFail) {
+    request.catch(() => {
+      this._store.controlFailed();
+      onFail?.();
+    });
+  }
+  _readTouchCapable() {
+    const capable = deviceHasTouch({
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : void 0,
+      anyCoarsePointer: this._coarsePointer?.matches
+    });
+    if (capable === this._touchCapable) return;
+    this._touchCapable = capable;
+    this.requestUpdate();
+  }
+  _toggleTouchFace() {
+    this._touchFace = !this._touchFace;
+    writeTouchpadFace(this._touchFace);
+    this._touchpad.cancel();
+    this._numpadOpen = false;
+    this._fireEvent("haptic", "light");
+    this.requestUpdate();
+  }
+  /** The same gate as the D-pad's keys (renderKey). */
+  _padCanSend(target) {
+    const { disableAll, editMode } = this._padKeyGate;
+    return !disableAll && (editMode || this._store.isEnabled(dpadKeySpec(target).id));
+  }
+  /** A swipe step (index 0) or one of its repeats, sent as the arrow key would be. A
+   *  repeat goes out as index + 1: Key capture records index 0 and 1, and the swipe
+   *  itself is the press, so its first repeat must not record a second one. */
+  _padStep(direction, index) {
+    const ev = index > 0 ? new CustomEvent(HOLD_REPEAT_EVENT_TYPE, { detail: index + 1 }) : void 0;
+    this._padWave(direction);
+    this._onKeyPress(dpadKeySpec(direction), ev, () => this._padWave(direction, true));
+  }
+  _padTap(at) {
+    this._padRing(at);
+    this._onKeyPress(dpadKeySpec("ok"));
+  }
+  /** A step's mark: an arc that leaves the pad's centre towards the swipe's edge. */
+  _padWave(direction, failed = false) {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const w2 = pad.clientWidth;
+    const h7 = pad.clientHeight;
+    const d5 = Math.min(w2, h7) * 0.5;
+    const along = direction === "left" || direction === "right" ? w2 : h7;
+    const wave = document.createElement("div");
+    wave.className = failed ? "tp-wave err" : "tp-wave";
+    wave.dataset.dir = direction;
+    wave.style.cssText = `left:${w2 / 2 - d5 / 2}px;top:${h7 / 2 - d5 / 2}px;width:${d5}px;height:${d5}px;--sb-wave-travel:${Math.max(0, along / 2 - d5 / 2 - Math.min(w2, h7) * 0.05)}px`;
+    pad.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+    setTimeout(() => wave.remove(), 1500);
+  }
+  /** A tap's mark: a ring from the fingertip, as a press. */
+  _padRing(at) {
+    const pad = this._padRef.value;
+    if (!pad) return;
+    const r6 = pad.getBoundingClientRect();
+    const ring = document.createElement("div");
+    ring.className = "tp-ring";
+    ring.style.cssText = `left:${at.x - r6.left - 30}px;top:${at.y - r6.top - 30}px`;
+    pad.appendChild(ring);
+    ring.addEventListener("animationend", () => ring.remove());
+    setTimeout(() => ring.remove(), 1500);
   }
   /**
    * Single stable entry point for the activity/device dropdown. The select's
@@ -7545,6 +8063,16 @@ var SofabatonRemoteCard = class extends i4 {
       this._numpadOpen = false;
     }
     this._numpadPageKey = numpadPageKey;
+    const dpadOn = Boolean(layoutConfig.show_dpad);
+    const touchpadOn = touchpadEnabled(layoutConfig);
+    const touchOffered = touchpadOn && (!dpadOn || this._editMode || this._touchCapable);
+    const touchToggle = dpadOn && touchOffered;
+    const touchShowing = touchOffered && (!dpadOn || this._touchFace);
+    if (!touchShowing && this._padPointer != null) {
+      this._touchpad.cancel();
+      this._padPointer = null;
+    }
+    this._padKeyGate = { disableAll, editMode: this._editMode };
     const keyParams = {
       isX2: derived.isX2,
       buttonVisibility: runtimeButtonVisibility({
@@ -7746,7 +8274,18 @@ var SofabatonRemoteCard = class extends i4 {
         hostRef: this._dpadRef,
         onOpen: () => this._openNumpad(),
         onClose: (restoreFocus) => this._closeNumpad(restoreFocus)
-      }),
+      }, touchOffered ? {
+        showing: touchShowing,
+        toggle: touchToggle,
+        keyboardHint: !dpadOn && !this._touchCapable,
+        onToggle: () => this._toggleTouchFace(),
+        padRef: this._padRef,
+        onPointerDown: this._padDown,
+        onPointerMove: this._padMove,
+        onPointerUp: this._padUp,
+        onPointerCancel: this._padCancel,
+        onKeydown: this._padKeydown
+      } : null),
       nav: () => renderNavRow(keyParams, Boolean(layoutConfig.show_nav)),
       mid: () => renderMid(keyParams, midEnabled),
       media: () => renderMedia(keyParams, mediaEnabled),
@@ -7805,7 +8344,7 @@ var SofabatonRemoteCard = class extends i4 {
     const scope = store.mode() === "device" ? store.currentDeviceId() : store.commandTarget(spec.id)?.activity_id ?? store.currentActivityId();
     return store.longPressAvailableForButton(spec.id, scope);
   }
-  _onKeyPress(spec, ev) {
+  _onKeyPress(spec, ev, onFail) {
     const deviceMode = this._store.mode() === "device";
     const targetDeviceId = deviceMode ? this._store.currentDeviceId() : this._store.commandTarget(spec.id)?.activity_id ?? this._store.currentActivityId();
     if (isLongPressEvent(ev)) {
@@ -7813,7 +8352,7 @@ var SofabatonRemoteCard = class extends i4 {
         this._assist.setStatus(str().assist.notCaptured);
       }
       this._store.triggerCommandPulse();
-      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId));
+      this._control(this._store.sendLongPress(spec.cmd, targetDeviceId), onFail);
       return;
     }
     if (holdRepeatIndexOf(ev) <= 1) {
@@ -7828,7 +8367,7 @@ var SofabatonRemoteCard = class extends i4 {
       });
     }
     this._store.triggerCommandPulse();
-    this._control(this._store.sendCommand(spec.cmd, targetDeviceId));
+    this._control(this._store.sendCommand(spec.cmd, targetDeviceId), onFail);
   }
   _onShortcutPress(slot) {
     if (slot.commandId == null) return;
@@ -8056,6 +8595,7 @@ var mdiFridge = "M7,2H17A2,2 0 0,1 19,4V9H5V4A2,2 0 0,1 7,2M19,19A2,2 0 0,1 17,2
 var mdiFullscreen = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z";
 var mdiFullscreenExit = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z";
 var mdiGamepad = "M16.5,9L13.5,12L16.5,15H22V9M9,16.5V22H15V16.5L12,13.5M7.5,9H2V15H7.5L10.5,12M15,7.5V2H9V7.5L12,10.5L15,7.5Z";
+var mdiGamepadCircleOutline = "M5,8A4,4 0 0,1 9,12A4,4 0 0,1 5,16A4,4 0 0,1 1,12A4,4 0 0,1 5,8M5,10A2,2 0 0,0 3,12A2,2 0 0,0 5,14A2,2 0 0,0 7,12A2,2 0 0,0 5,10M12,1A4,4 0 0,1 16,5A4,4 0 0,1 12,9A4,4 0 0,1 8,5A4,4 0 0,1 12,1M12,3A2,2 0 0,0 10,5A2,2 0 0,0 12,7A2,2 0 0,0 14,5A2,2 0 0,0 12,3M12,15A4,4 0 0,1 16,19A4,4 0 0,1 12,23A4,4 0 0,1 8,19A4,4 0 0,1 12,15M12,17A2,2 0 0,0 10,19A2,2 0 0,0 12,21A2,2 0 0,0 14,19A2,2 0 0,0 12,17M19,8A4,4 0 0,1 23,12A4,4 0 0,1 19,16A4,4 0 0,1 15,12A4,4 0 0,1 19,8M19,10A2,2 0 0,0 17,12A2,2 0 0,0 19,14A2,2 0 0,0 21,12A2,2 0 0,0 19,10Z";
 var mdiGamepadRoundOutline = "M4,8H8V4A2,2 0 0,1 10,2H14A2,2 0 0,1 16,4V8H20A2,2 0 0,1 22,10V14A2,2 0 0,1 20,16H16V20A2,2 0 0,1 14,22H10A2,2 0 0,1 8,20V16H4A2,2 0 0,1 2,14V10A2,2 0 0,1 4,8M4,10V14H10V20H14V14H20V10H14V4H10V10H4Z";
 var mdiGamepadVariant = "M7,6H17A6,6 0 0,1 23,12A6,6 0 0,1 17,18C15.22,18 13.63,17.23 12.53,16H11.47C10.37,17.23 8.78,18 7,18A6,6 0 0,1 1,12A6,6 0 0,1 7,6M6,9V11H4V13H6V15H8V13H10V11H8V9H6M15.5,12A1.5,1.5 0 0,0 14,13.5A1.5,1.5 0 0,0 15.5,15A1.5,1.5 0 0,0 17,13.5A1.5,1.5 0 0,0 15.5,12M18.5,9A1.5,1.5 0 0,0 17,10.5A1.5,1.5 0 0,0 18.5,12A1.5,1.5 0 0,0 20,10.5A1.5,1.5 0 0,0 18.5,9Z";
 var mdiGamepadVariantOutline = "M6,9H8V11H10V13H8V15H6V13H4V11H6V9M18.5,9A1.5,1.5 0 0,1 20,10.5A1.5,1.5 0 0,1 18.5,12A1.5,1.5 0 0,1 17,10.5A1.5,1.5 0 0,1 18.5,9M15.5,12A1.5,1.5 0 0,1 17,13.5A1.5,1.5 0 0,1 15.5,15A1.5,1.5 0 0,1 14,13.5A1.5,1.5 0 0,1 15.5,12M17,5A7,7 0 0,1 24,12A7,7 0 0,1 17,19C15.04,19 13.27,18.2 12,16.9C10.73,18.2 8.96,19 7,19A7,7 0 0,1 0,12A7,7 0 0,1 7,5H17M7,7A5,5 0 0,0 2,12A5,5 0 0,0 7,17C8.64,17 10.09,16.21 11,15H13C13.91,16.21 15.36,17 17,17A5,5 0 0,0 22,12A5,5 0 0,0 17,7H7Z";
@@ -8413,6 +8953,7 @@ var MDI_ICON_PATHS = {
   "fullscreen": mdiFullscreen,
   "fullscreen-exit": mdiFullscreenExit,
   "gamepad": mdiGamepad,
+  "gamepad-circle-outline": mdiGamepadCircleOutline,
   "gamepad-variant": mdiGamepadVariant,
   "gamepad-variant-outline": mdiGamepadVariantOutline,
   "garage": mdiGarage,
@@ -9198,6 +9739,7 @@ var REMOTE_CARD_STRINGS_AR = {
     hubMenu: `\u0627\u062E\u062A\u064A\u0627\u0631 ${isolate("Hub")}`,
     back: "\u0631\u062C\u0648\u0639",
     hubReachable: "\u0645\u062A\u0635\u0644",
+    linkMissing: (name) => `\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 ${isolate("Hub")} \u0627\u0644\u0645\u062D\u062F\u0651\u062F \u0641\u064A \u0627\u0644\u0631\u0627\u0628\u0637. \u064A\u062A\u0645 \u0627\u0644\u0622\u0646 \u0639\u0631\u0636 ${isolate(name)}.`,
     hubUnreachable: "\u063A\u064A\u0631 \u0645\u062A\u0635\u0644",
     noHubs: `\u0644\u0645 \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F \u0623\u064A ${isolate("Hub")} \u0645\u0646 ${SOFABATON} \u0628\u0639\u062F.`,
     hubUnavailable: `${isolate("Hub")} \u063A\u064A\u0631 \u0645\u062A\u0627\u062D`,
@@ -9209,6 +9751,16 @@ var REMOTE_CARD_STRINGS_AR = {
     off: "\u0645\u0637\u0641\u0623",
     modeToggle: "\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0628\u064A\u0646 \u0627\u0644\u0623\u0646\u0634\u0637\u0629 \u0648\u0627\u0644\u0623\u062C\u0647\u0632\u0629",
     numberPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
+    touchpadKeyboard: "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0641\u0627\u062A\u064A\u062D \u0627\u0644\u0623\u0633\u0647\u0645 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0645\u0641\u062A\u0627\u062D \u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
+    touchpadHelp: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633\u060C \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0646\u0642\u0644 \u0648\u0627\u0646\u0642\u0631 \u0644\u0644\u062A\u0623\u0643\u064A\u062F",
+    options: "\u062E\u064A\u0627\u0631\u0627\u062A \u062C\u0647\u0627\u0632 \u0627\u0644\u062A\u062D\u0643\u0645",
+    navigation: "\u0627\u0644\u062A\u0646\u0642\u0644",
+    directionPad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0627\u062A\u062C\u0627\u0647\u0627\u062A",
+    showOnRemote: "\u0625\u0638\u0647\u0627\u0631 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632 \u0627\u0644\u062A\u062D\u0643\u0645",
+    abcButtons: `\u0627\u0644\u0623\u0632\u0631\u0627\u0631 ${isolate("A")} \u0648${isolate("B")} \u0648${isolate("C")}`,
+    dvrExitButtons: `\u0632\u0631\u0651\u0627 ${DVR} \u0648${isolate("EXIT")}`,
+    colorButtons: "\u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u0623\u0644\u0648\u0627\u0646",
     pullHandle: "\u0641\u062A\u062D \u0627\u0644\u0645\u0641\u0636\u0644\u0627\u062A \u0648\u0648\u062D\u062F\u0627\u062A \u0627\u0644\u0645\u0627\u0643\u0631\u0648",
     pullHandleCommands: "\u0641\u062A\u062D \u0627\u0644\u0623\u0648\u0627\u0645\u0631",
     close: "\u0625\u063A\u0644\u0627\u0642",
@@ -9330,6 +9882,7 @@ var REMOTE_CARD_STRINGS_AR = {
     mediaControls: "\u0627\u0644\u062A\u0634\u063A\u064A\u0644",
     dvr: DVR,
     numpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645",
+    touchpad: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0644\u0645\u0633",
     resetDefaultLayout: "\u0625\u0639\u0627\u062F\u0629 \u0636\u0628\u0637 \u0627\u0644\u062A\u062E\u0637\u064A\u0637",
     shortcutSlotLeft: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u064A\u0633\u0631",
     shortcutSlotMiddle: "\u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631 \u0627\u0644\u0623\u0648\u0633\u0637",
@@ -9412,7 +9965,8 @@ registerRemoteCardTranslation("en-gb", {
     noFavorites: "No favourites available"
   },
   sidebar: {
-    pullHandle: "Open favourites and macros"
+    pullHandle: "Open favourites and macros",
+    colorButtons: "Colour buttons"
   },
   editor: {
     fieldLabels: {
@@ -9467,6 +10021,7 @@ var REMOTE_CARD_STRINGS_DE = {
     hubMenu: "Hub w\xE4hlen",
     back: "Zur\xFCck",
     hubReachable: "Erreichbar",
+    linkMissing: (name) => `Der verlinkte Hub wurde nicht gefunden. ${name} wird angezeigt.`,
     hubUnreachable: "Nicht erreichbar",
     noHubs: "Es ist noch kein Sofabaton-Hub eingerichtet.",
     hubUnavailable: "Hub nicht verf\xFCgbar",
@@ -9478,6 +10033,16 @@ var REMOTE_CARD_STRINGS_DE = {
     off: "Aus",
     modeToggle: "Zwischen Aktivit\xE4ten und Ger\xE4ten wechseln",
     numberPad: "Ziffernblock",
+    touchpad: "Touchpad",
+    touchpadKeyboard: "Mit den Pfeiltasten navigieren, mit der Eingabetaste best\xE4tigen",
+    touchpadHelp: "Touchpad: wischen zum Bewegen, tippen f\xFCr OK",
+    options: "Optionen der Fernbedienung",
+    navigation: "Navigation",
+    directionPad: "Steuerkreuz",
+    showOnRemote: "Auf der Fernbedienung zeigen",
+    abcButtons: "Tasten A, B und C",
+    dvrExitButtons: "Tasten DVR und EXIT",
+    colorButtons: "Farbtasten",
     pullHandle: "Favoriten und Makros \xF6ffnen",
     pullHandleCommands: "Befehle \xF6ffnen",
     close: "Schlie\xDFen",
@@ -9599,6 +10164,7 @@ var REMOTE_CARD_STRINGS_DE = {
     mediaControls: "Wiedergabe",
     dvr: "DVR",
     numpad: "Ziffernblock",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Layout zur\xFCcksetzen",
     shortcutSlotLeft: "Linke Verkn\xFCpfung",
     shortcutSlotMiddle: "Mittlere Verkn\xFCpfung",
@@ -9713,6 +10279,7 @@ var REMOTE_CARD_STRINGS_ES = {
     hubMenu: "Elegir un hub",
     back: "Atr\xE1s",
     hubReachable: "Accesible",
+    linkMissing: (name) => `No se ha encontrado el hub del enlace. Se muestra ${name}.`,
     hubUnreachable: "Inaccesible",
     noHubs: "Todav\xEDa no hay ning\xFAn hub Sofabaton configurado.",
     hubUnavailable: "Hub no disponible",
@@ -9724,6 +10291,16 @@ var REMOTE_CARD_STRINGS_ES = {
     off: "Apagado",
     modeToggle: "Cambiar entre actividades y dispositivos",
     numberPad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
+    touchpadKeyboard: "Usa las flechas para moverte y pulsa Intro para aceptar",
+    touchpadHelp: "Panel t\xE1ctil: desliza para moverte, toca para OK",
+    options: "Opciones del mando",
+    navigation: "Navegaci\xF3n",
+    directionPad: "Control direccional",
+    showOnRemote: "Mostrar en el mando",
+    abcButtons: "Botones A, B y C",
+    dvrExitButtons: "Botones DVR y EXIT",
+    colorButtons: "Botones de colores",
     pullHandle: "Abrir favoritos y macros",
     pullHandleCommands: "Abrir comandos",
     close: "Cerrar",
@@ -9845,6 +10422,7 @@ var REMOTE_CARD_STRINGS_ES = {
     mediaControls: "Reproducci\xF3n",
     dvr: "DVR",
     numpad: "Teclado num\xE9rico",
+    touchpad: "Panel t\xE1ctil",
     resetDefaultLayout: "Restablecer dise\xF1o",
     shortcutSlotLeft: "Acceso directo izquierdo",
     shortcutSlotMiddle: "Acceso directo central",
@@ -9959,6 +10537,7 @@ var REMOTE_CARD_STRINGS_FR = {
     hubMenu: "Choisir un hub",
     back: "Retour",
     hubReachable: "Joignable",
+    linkMissing: (name) => `Le hub indiqu\xE9 dans le lien est introuvable. Le hub affich\xE9 est ${name}.`,
     hubUnreachable: "Injoignable",
     noHubs: "Aucun hub Sofabaton n\u2019est encore configur\xE9.",
     hubUnavailable: "Hub indisponible",
@@ -9970,6 +10549,16 @@ var REMOTE_CARD_STRINGS_FR = {
     off: "\xC9teint",
     modeToggle: "Basculer entre activit\xE9s et appareils",
     numberPad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
+    touchpadKeyboard: "Utilisez les fl\xE8ches pour naviguer et la touche Entr\xE9e pour valider",
+    touchpadHelp: "Pav\xE9 tactile\xA0: balayez pour vous d\xE9placer, touchez pour OK",
+    options: "Options de la t\xE9l\xE9commande",
+    navigation: "Navigation",
+    directionPad: "Pav\xE9 directionnel",
+    showOnRemote: "Afficher sur la t\xE9l\xE9commande",
+    abcButtons: "Touches A, B et C",
+    dvrExitButtons: "Touches DVR et EXIT",
+    colorButtons: "Touches de couleur",
     pullHandle: "Ouvrir les favoris et les macros",
     pullHandleCommands: "Ouvrir les commandes",
     close: "Fermer",
@@ -10091,6 +10680,7 @@ var REMOTE_CARD_STRINGS_FR = {
     mediaControls: "Lecture",
     dvr: "DVR",
     numpad: "Pav\xE9 num\xE9rique",
+    touchpad: "Pav\xE9 tactile",
     resetDefaultLayout: "R\xE9initialiser",
     shortcutSlotLeft: "Raccourci gauche",
     shortcutSlotMiddle: "Raccourci central",
@@ -10204,6 +10794,7 @@ var REMOTE_CARD_STRINGS_NL = {
     hubMenu: "Kies een hub",
     back: "Terug",
     hubReachable: "Bereikbaar",
+    linkMissing: (name) => `De hub uit de link is niet gevonden. Je ziet nu ${name}.`,
     hubUnreachable: "Niet bereikbaar",
     noHubs: "Er is nog geen Sofabaton-hub ingesteld.",
     hubUnavailable: "Hub niet beschikbaar",
@@ -10215,6 +10806,16 @@ var REMOTE_CARD_STRINGS_NL = {
     off: "Uit",
     modeToggle: "Wisselen tussen activiteiten en apparaten",
     numberPad: "Cijfertoetsen",
+    touchpad: "Touchpad",
+    touchpadKeyboard: "Gebruik de pijltjestoetsen om te navigeren en Enter om te bevestigen",
+    touchpadHelp: "Touchpad: veeg om te bewegen, tik voor OK",
+    options: "Opties voor de afstandsbediening",
+    navigation: "Navigatie",
+    directionPad: "Richtingsknoppen",
+    showOnRemote: "Tonen op de afstandsbediening",
+    abcButtons: "Knoppen A, B en C",
+    dvrExitButtons: "Knoppen DVR en EXIT",
+    colorButtons: "Kleurknoppen",
     pullHandle: "Favorieten en macro's openen",
     pullHandleCommands: "Commando's openen",
     close: "Sluiten",
@@ -10336,6 +10937,7 @@ var REMOTE_CARD_STRINGS_NL = {
     mediaControls: "Afspelen",
     dvr: "DVR",
     numpad: "Cijfertoetsen",
+    touchpad: "Touchpad",
     resetDefaultLayout: "Indeling resetten",
     shortcutSlotLeft: "Linker snelkoppeling",
     shortcutSlotMiddle: "Middelste snelkoppeling",
@@ -10449,6 +11051,7 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     hubMenu: "\u9009\u62E9 Hub",
     back: "\u8FD4\u56DE",
     hubReachable: "\u53EF\u8FDE\u63A5",
+    linkMissing: (name) => `\u627E\u4E0D\u5230\u94FE\u63A5\u6307\u5B9A\u7684 Hub\u3002\u5F53\u524D\u663E\u793A\u7684\u662F ${name}\u3002`,
     hubUnreachable: "\u65E0\u6CD5\u8FDE\u63A5",
     noHubs: "\u5C1A\u672A\u8BBE\u7F6E\u4EFB\u4F55 Sofabaton Hub\u3002",
     hubUnavailable: "Hub \u4E0D\u53EF\u7528",
@@ -10460,6 +11063,16 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     off: "\u5173\u95ED",
     modeToggle: "\u5728\u6D3B\u52A8\u548C\u8BBE\u5907\u4E4B\u95F4\u5207\u6362",
     numberPad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
+    touchpadKeyboard: "\u4F7F\u7528\u65B9\u5411\u952E\u79FB\u52A8\uFF0C\u6309\u56DE\u8F66\u952E\u786E\u5B9A",
+    touchpadHelp: "\u89E6\u63A7\u677F\uFF1A\u6ED1\u52A8\u79FB\u52A8\uFF0C\u8F7B\u70B9\u786E\u5B9A",
+    options: "\u9065\u63A7\u5668\u9009\u9879",
+    navigation: "\u5BFC\u822A",
+    directionPad: "\u65B9\u5411\u952E",
+    showOnRemote: "\u5728\u9065\u63A7\u5668\u4E0A\u663E\u793A",
+    abcButtons: "A\u3001B\u3001C \u6309\u952E",
+    dvrExitButtons: "DVR \u548C EXIT \u6309\u952E",
+    colorButtons: "\u5F69\u8272\u6309\u952E",
     pullHandle: "\u6253\u5F00\u6536\u85CF\u548C\u5B8F",
     pullHandleCommands: "\u6253\u5F00\u547D\u4EE4",
     close: "\u5173\u95ED",
@@ -10581,6 +11194,7 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     mediaControls: "\u64AD\u653E",
     dvr: "DVR",
     numpad: "\u6570\u5B57\u952E\u76D8",
+    touchpad: "\u89E6\u63A7\u677F",
     resetDefaultLayout: "\u91CD\u7F6E\u5E03\u5C40",
     shortcutSlotLeft: "\u5DE6\u4FA7\u5FEB\u6377\u6309\u952E",
     shortcutSlotMiddle: "\u4E2D\u95F4\u5FEB\u6377\u6309\u952E",
@@ -11508,6 +12122,25 @@ var PanelApi = class {
       if (problem && typeof problem === "object" && SIGNED_OUT_PROBLEMS.has(String(problem.type))) this.onSignedOut(problem);
     }
     return { ok: response.ok, status: response.status, statusText: response.statusText, headers: responseHeaders, text, body };
+  }
+  // -- Harmony import (plan H5) ------------------------------------------------
+  harmonyUpload(file, filename) {
+    return this.request("POST", "harmony/upload", {
+      query: `filename=${encodeURIComponent(filename)}`,
+      rawBody: file,
+      headers: { "Content-Type": "application/octet-stream" }
+    });
+  }
+  harmonyConvert(hubId, sessionId, answers) {
+    return this.request("POST", `hubs/${encodeURIComponent(hubId)}/harmony/convert`, {
+      body: { session_id: sessionId, answers }
+    });
+  }
+  harmonyDiscover(sessionId, targetId) {
+    return this.request("POST", "harmony/discover", { body: { session_id: sessionId, target_id: targetId } });
+  }
+  harmonyForget(sessionId) {
+    return this.request("DELETE", `harmony/sessions/${encodeURIComponent(sessionId)}`);
   }
   // -- server ----------------------------------------------------------------
   serverInfo() {
@@ -12787,10 +13420,17 @@ var TOOLS_CARD_STRINGS_EN = {
     hubClickActionOptionCopy: "Copy the command",
     sidebarPanelTitle: "Sidebar Panel",
     // The name is the panel's sidebar name (renameable while it is shown).
-    sidebarPanelDescription: (name) => `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators.`,
+    sidebarPanelDescription: (name) => `Choose who can open ${name} and whether it appears in the Home Assistant sidebar.`,
+    sidebarPanelModeHelp: {
+      all: "Everyone sees the sidebar entry and can open the remote. Only administrators can open the Control Panel here.",
+      admin: "Only administrators can see the sidebar entry or open this panel through a link.",
+      links: "The sidebar entry is hidden for everyone. All users can open the remote through a link. Only administrators can open the Control Panel here.",
+      off: "The sidebar entry is removed and links to this panel stop working."
+    },
     sidebarPanelOptionOff: "Off",
     sidebarPanelOptionAll: "All users",
     sidebarPanelOptionAdmin: "Admins only",
+    sidebarPanelOptionLinks: "Links only",
     renameSidebarPanel: "Rename sidebar panel",
     sidebarPanelNameLabel: "Name in the sidebar",
     sidebarPanelNameHelper: "The same for everyone who sees the panel, up to 30 characters. Leave it empty to use Sofabaton X.",
@@ -13109,6 +13749,11 @@ var TOOLS_CARD_STRINGS_EN = {
     devicesToInclude: "Devices to include",
     selectedCount: (count) => `${count} selected`,
     backupResultSummary: (activities, devices) => `${activities} ${activities === 1 ? "activity" : "activities"} and ${devices} ${devices === 1 ? "device" : "devices"} backed up`,
+    incompleteTitle: "Backup incomplete",
+    missingCommands: (count) => count === 1 ? "The hub didn\u2019t return the data needed to restore this command. Its name may still appear in the backup." : `The hub didn\u2019t return the data needed to restore these ${count} commands. Their names may still appear in the backup.`,
+    missingCommandsRetry: "Create a new backup before erasing any devices.",
+    listSeparator: ", ",
+    commandLine: (device, names) => (device ? `${device}: ` : "") + names.join(", "),
     linkedDevices: (count) => `${count} linked ${count === 1 ? "device" : "devices"}`,
     deselectAll: "Deselect all",
     selectAll: "Select all",
@@ -13928,6 +14573,95 @@ var TOOLS_CARD_STRINGS_EN = {
     duplicateHint: "Pick only the emitters you need. Two emitters that both reach the device send each command twice.",
     lastOneHint: "At least one emitter stays picked.",
     undo: "Undo"
+  },
+  harmony: {
+    importButton: "Import from Harmony",
+    beta: "Beta",
+    title: "Import a Logitech Harmony Hub backup",
+    intro: "Import supported devices, commands, power sequences and inputs. The importer assigns recognized commands to Sofabaton buttons. Activities aren\u2019t imported. After restoring, recreate them under Hub \u2192 Activities \u2192 Add activity.",
+    accepted: "Choose a harmony-ng stock backup (.tar or .tar.gz), a Melodious owner bundle (.json) or a Harmony DeviceList.json file.",
+    privacy: "Home Assistant receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
+    chooseFile: "Choose Harmony backup",
+    chooseAnother: "Choose another file",
+    cancel: "Cancel",
+    uploading: "Reading the backup\u2026",
+    converting: "Converting for this hub\u2026",
+    uploadUnavailable: "Uploading files is not available here.",
+    uploadFailed: "The backup could not be read.",
+    convertedFor: (model) => `Converted for your ${model} hub.`,
+    readyChip: (count) => `Included in restore (${count})`,
+    needsChip: (count) => `Setup required (${count})`,
+    skippedChip: (count) => `Skipped (${count})`,
+    statusReady: "Included in restore",
+    statusNeeds: "Setup required",
+    statusSkipped: "Skipped",
+    commandsCount: (imported, total) => `Commands (${imported}/${total})`,
+    needIp: "If the device is found on the network, its address is applied automatically. Otherwise, enter its IPv4 address and choose \u201CUse this address\u201D.",
+    manualIp: "Enter the device\u2019s IPv4 address and choose \u201CUse this address\u201D.",
+    pendingIp: "Apply or clear this address before continuing.",
+    clearAddress: "Clear address",
+    applyFailed: (device) => `Couldn\u2019t apply this address. ${device} won\u2019t be restored. Choose \u201CUse this address\u201D to try again.`,
+    modelFailed: (target, previous) => `Couldn\u2019t convert this backup for your ${target} hub. You\u2019re still viewing the ${previous} conversion. Retry before continuing.`,
+    reasonSpeakerId: "The backup lacks the Sonos speaker identifier needed for this input. Entering an IP address alone won\u2019t restore it.",
+    reasonUnknownAction: "Harmony import doesn\u2019t support this network command.",
+    findOnNetwork: "Find on network",
+    finding: "Looking\u2026",
+    foundAt: (ip) => `Found at ${ip}.`,
+    notFound: "Couldn\u2019t find this device on the network. Enter its IP address.",
+    ipLabel: "IP address",
+    useAddress: "Use this address",
+    invalidIp: "Enter an IPv4 address such as 192.168.1.20.",
+    details: "Details",
+    notImported: "Commands omitted:",
+    power: "Power control:",
+    powerImported: "imported",
+    powerNotImported: "a required command couldn\u2019t be imported",
+    inputs: "Inputs:",
+    buttons: "Button assignments:",
+    reasonUnknownProtocol: "Unknown IR format. After restoring, use Learn in the device editor to add these IR commands.",
+    reasonBluetooth: "Harmony import skips Bluetooth commands.",
+    reasonRadio: "Harmony import skips RF commands.",
+    reasonNotIr: "Harmony import doesn\u2019t support this control method.",
+    reasonDamaged: "Damaged code in the backup.",
+    reasonNoCode: "No code in the backup.",
+    reasonOverLimit: "Harmony import supports up to 196 commands per device.",
+    reasonNeedsState: "This command requires the speaker\u2019s current state.",
+    reasonNoOff: "Network control doesn\u2019t support the Off command for this speaker.",
+    reasonCycle: "inputs are selected by cycling through them; set up input selection after restoring",
+    reasonNavigated: "selection requires menu navigation; set it up after restoring",
+    reasonOther: "This item isn\u2019t supported by Harmony import.",
+    copyReport: "Copy diagnostic report",
+    reportCopied: "Report copied.",
+    continueToRestore: "Continue to restore",
+    fromHarmony: "From Harmony. Restoring adds the selected devices and keeps existing devices and activities. Selecting a previously imported device creates a duplicate.",
+    serverPrivacy: "The Sofabaton server receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
+    reviewHelp: "Only included devices appear in the next step. Choose which ones to restore there.",
+    empty: "No devices found in this backup. Choose another file.",
+    noneSupported: "None of these devices can be imported. Choose another file.",
+    setupFirst: "Set up at least one device to continue.",
+    noCommands: "No commands will be restored for this device.",
+    noPower: "no power commands in the backup",
+    inputSkipped: (name, reason) => `Input skipped: ${name} (${reason})`,
+    reasonNoInput: "no command assigned",
+    reasonMissingInput: "command missing from backup",
+    reasonSkippedInput: "command wasn\u2019t imported",
+    reasonSharedInput: "multiple inputs use the same command",
+    reasonNoCommands: "No supported commands found.",
+    reportPrivacy: "The report includes device makes, models, types and protocol names. It omits your device and command names, command codes and network addresses. Review it before sharing.",
+    copyFailed: "Couldn\u2019t copy the report. Select and copy the text below.",
+    tooLarge: "The backup exceeds the upload or extraction limit.",
+    unsupportedFormat: "Choose a stock hub backup from harmony-ng. Its own JSON format isn\u2019t supported.",
+    unrecognized: "This file isn\u2019t a recognized Harmony backup.",
+    damagedBackup: "The archive is damaged.",
+    invalidJson: "The backup\u2019s JSON data is invalid or incomplete.",
+    noDeviceList: "No readable DeviceList.json found in the backup.",
+    expired: "This import has expired. Choose the backup file again.",
+    modelUnknown: "Wait for the hub to report its model, then try again.",
+    convertFailed: "Couldn\u2019t convert the backup for this hub. Try again.",
+    discoveryFailed: "Network search failed. Try again or enter the IP address.",
+    accessDenied: "Access denied. Sign in with permission to perform this action.",
+    assignment: (button, command) => `${button} \u2192 ${command}`,
+    address: (ip) => `IP address: ${ip}`
   }
 };
 var currentLanguage2 = "en";
@@ -14372,6 +15106,10 @@ function noticeForJob(job, at) {
     return { tone: "error", label: jobFailureReason(job.error), detail: problemSummary(job.error) || null, jobId: job.job_id, sticky: false, at };
   }
   if (job.status === "cancelled") return { tone: "neutral", label: "Operation cancelled.", detail: null, jobId: job.job_id, sticky: false, at };
+  const missing = job.result?.missing_commands;
+  if (job.kind === "backup" && Array.isArray(missing) && missing.length) {
+    return { tone: "error", label: TOOLS_CARD_STRINGS.backup.incompleteTitle, detail: null, jobId: job.job_id, sticky: false, at };
+  }
   if (jobDeliveryFailed(job)) {
     const delivery = job.result?.delivery;
     if (delivery?.status === "not_sent") {
@@ -14818,8 +15556,8 @@ var PanelStore = class {
     this._set({ theme: nextTheme(this._snapshot.theme) });
     this._savePrefs();
   }
-  say(text, ok = true) {
-    this._set({ message: { text, ok } });
+  say(text, ok2 = true) {
+    this._set({ message: { text, ok: ok2 } });
     this._clearHandle("_messageTimer");
     this._messageTimer = this._setTimer(() => {
       this._messageTimer = null;
@@ -15612,9 +16350,9 @@ var SofabatonServerPanel = class extends i4 {
       void this._scanPicker();
     }
   }
-  _pickerMessage(text, ok = true) {
-    this._pickerError = ok ? null : text;
-    this.store.say(text, ok);
+  _pickerMessage(text, ok2 = true) {
+    this._pickerError = ok2 ? null : text;
+    this.store.say(text, ok2);
   }
   async _scanPicker() {
     if (this._pickerScanning) return;
@@ -16207,8 +16945,8 @@ var SbPanelAccess = class extends i4 {
     else if (tokens) this._say("tokens", problemText(tokens), false);
     if (sessions?.ok && sessions.body) this._sessions = sessions.body;
   }
-  _say(key, text, ok) {
-    this._msg = { ...this._msg, [key]: { text, ok } };
+  _say(key, text, ok2) {
+    this._msg = { ...this._msg, [key]: { text, ok: ok2 } };
   }
   async _run(key, work) {
     if (this._busy.has(key)) return;
@@ -17613,6 +18351,23 @@ function bundleActivityOptions(bundle) {
     };
   }).filter((option) => option.id > 0).sort(compareByHubOrder).map(({ id, label, meta }) => ({ id, label, meta }));
 }
+function missingCommandLines(missing) {
+  const byDevice = /* @__PURE__ */ new Map();
+  const labels = /* @__PURE__ */ new Map();
+  for (const command of missing ?? []) {
+    const device = command.device_name?.trim() || String(command.device_id ?? "");
+    const key = command.device_id ?? device;
+    if (!byDevice.has(key)) {
+      byDevice.set(key, { device, names: [] });
+      labels.set(device, (labels.get(device) ?? 0) + 1);
+    }
+    byDevice.get(key).names.push(command.name?.trim() || TOOLS_CARD_STRINGS.common.commandFallback(Number(command.command_id ?? 0)));
+  }
+  return [...byDevice].map(([key, { device, names }]) => ({
+    device: typeof key === "number" && (labels.get(device) ?? 0) > 1 ? `${device} (#${key})` : device,
+    names
+  }));
+}
 function bundleDeviceOptions(bundle) {
   return [...bundle?.devices ?? []].map((device) => {
     const block = device?.device;
@@ -18209,8 +18964,7 @@ function filterMacroSteps(steps, shouldRemove) {
   return result;
 }
 function countRemovedMacroSteps(steps, shouldRemove) {
-  const original = (steps ?? []).length;
-  return original - filterMacroSteps(steps, shouldRemove).length;
+  return (steps ?? []).filter((step) => !isMacroDelayStep(step) && shouldRemove(step)).length;
 }
 function clearBindingLongPress(binding) {
   const { long_press_device_id, long_press_command_id, ...rest } = binding;
@@ -18793,17 +19547,17 @@ function synthesizeCommandCode(commandId) {
 function findDevice(bundle, deviceId) {
   return (bundle?.devices ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(deviceId));
 }
-function inputEntryOrdinal(entry) {
+function inputEntryByte(entry) {
   return Number(entry?.input_index ?? entry?.ordinal ?? 0);
 }
 function deviceInputEntries(bundle, deviceId) {
   const device = findDevice(bundle, deviceId);
   const entries = device?.input_record?.entries ?? [];
-  return entries.map((entry) => ({
+  return entries.map((entry, index) => ({
     commandId: Number(entry?.command_id || 0),
-    ordinal: inputEntryOrdinal(entry),
+    ordinal: index + 1,
     name: String(entry?.name || entry?.label || "").trim()
-  })).filter((entry) => entry.commandId > 0).sort((left, right) => left.ordinal - right.ordinal);
+  })).filter((entry) => entry.commandId > 0);
 }
 function deviceInputChoices(bundle, deviceId) {
   const commands = deviceCommandItems(bundle, deviceId);
@@ -18825,15 +19579,15 @@ function ensureDeviceInput(bundle, deviceId, commandId) {
   const cId = Number(commandId);
   const device = findDevice(bundle, dId);
   const existingEntries = device?.input_record?.entries ?? [];
-  const reused = existingEntries.find((entry) => Number(entry?.command_id || 0) === cId);
-  if (reused) {
-    return { bundle, ordinal: inputEntryOrdinal(reused) };
+  const reusedIndex = existingEntries.findIndex((entry) => Number(entry?.command_id || 0) === cId);
+  if (reusedIndex >= 0) {
+    return { bundle, ordinal: reusedIndex + 1 };
   }
-  const nextOrdinal = existingEntries.reduce((max, entry) => Math.max(max, inputEntryOrdinal(entry)), 0) + 1;
+  const nextByte = existingEntries.reduce((max, entry) => Math.max(max, inputEntryByte(entry)), 0) + 1;
   const newEntry = {
     command_id: cId,
     fid: synthesizeCommandCode(cId),
-    input_index: nextOrdinal,
+    input_index: nextByte,
     name: commandLabelFor(bundle, dId, cId) || TOOLS_CARD_STRINGS.common.inputFallback(cId)
   };
   const nextBundle = {
@@ -18845,7 +19599,7 @@ function ensureDeviceInput(bundle, deviceId, commandId) {
       return { ...entry, input_record: record };
     })
   };
-  return { bundle: nextBundle, ordinal: nextOrdinal };
+  return { bundle: nextBundle, ordinal: existingEntries.length + 1 };
 }
 function setActivityPowerInputOrdinal(activity, deviceId, ordinal) {
   const dId = Number(deviceId);
@@ -18922,6 +19676,9 @@ function applyGroupWait(group, waitByte, isActivity) {
     group.trailing = [isActivity ? powerMacroDelayRow(value) : deviceMacroDelayStep(value)];
   }
 }
+function deviceMacroKeepsTrailingWait(buttonId) {
+  return INTERNAL_POWER_MACRO_BUTTON_IDS.has(Number(buttonId));
+}
 function zeroTrailingGroupWait(steps, isActivity) {
   const { prefix, groups } = groupMacroSteps(steps);
   const last = groups[groups.length - 1];
@@ -18956,11 +19713,12 @@ function updateDeviceMacro(bundle, deviceId, buttonId, transform) {
       const macros = [...device.macros ?? []];
       const index = macros.findIndex((macro) => Number(macro?.button_id || 0) === bId);
       const existing = index >= 0 ? macros[index] : null;
+      const steps = transform(existing?.steps ?? []);
       const next = {
         ...existing ?? {},
         button_id: bId,
         name: existing?.name ?? defaultMacroName(bId),
-        steps: zeroTrailingGroupWait(transform(existing?.steps ?? []), false)
+        steps: deviceMacroKeepsTrailingWait(bId) ? steps : zeroTrailingGroupWait(steps, false)
       };
       if (index >= 0) macros[index] = next;
       else macros.push(next);
@@ -19599,6 +20357,496 @@ function assertBackupBundleRestoreCompatible(bundle, destinationHubVersion) {
   }
 }
 
+// custom_components/sofabaton_x1s/www/src/components/harmony-import-state.ts
+function isIpv4(value) {
+  const parts = String(value || "").trim().split(".");
+  return parts.length === 4 && parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+}
+function answersFrom(applied) {
+  return Object.fromEntries(Object.entries(applied).map(([id, ip]) => [id, { ip }]));
+}
+function reasonText(outcome) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  switch (outcome) {
+    case "unrenderable:unknown_protocol":
+      return S8.reasonUnknownProtocol;
+    case "drop:bluetooth":
+    case "bluetooth_only":
+      return S8.reasonBluetooth;
+    case "drop:rf":
+      return S8.reasonRadio;
+    case "drop:unsupported_transport":
+    case "unsupported_transport":
+      return S8.reasonNotIr;
+    case "malformed:keycode":
+    case "malformed:raw":
+      return S8.reasonDamaged;
+    case "skip:no_rincon_id":
+      return S8.reasonSpeakerId;
+    case "skip:unknown_action":
+      return S8.reasonUnknownAction;
+    case "skip:no_code":
+      return S8.reasonNoCode;
+    case "over_limit":
+      return S8.reasonOverLimit;
+    case "skip:needs_state":
+      return S8.reasonNeedsState;
+    case "skip:no_off":
+      return S8.reasonNoOff;
+    case "skip:no_command":
+      return S8.reasonNoInput;
+    case "skip:command_missing":
+      return S8.reasonMissingInput;
+    case "skip:command_not_imported":
+      return S8.reasonSkippedInput;
+    case "skip:shared_command":
+      return S8.reasonSharedInput;
+    case "no_importable_commands":
+      return S8.reasonNoCommands;
+    case "skip:cycle":
+      return S8.reasonCycle;
+    case "skip:navigated":
+      return S8.reasonNavigated;
+    default:
+      return S8.reasonOther;
+  }
+}
+function notImportedGroups(commands) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const command of commands ?? []) {
+    if (command.outcome === "imported") continue;
+    const reason = reasonText(command.outcome);
+    groups.set(reason, [...groups.get(reason) ?? [], command.harmony_name]);
+  }
+  return [...groups].map(([reason, names]) => ({ reason, names }));
+}
+function commandCounts(device) {
+  let imported = 0;
+  let total = 0;
+  let previous = null;
+  for (const command of device.commands ?? []) {
+    const extra = previous !== null && command.outcome === "imported" && previous.outcome === "imported" && previous.harmony_name === command.harmony_name;
+    if (!extra) {
+      total += 1;
+      if (command.outcome === "imported") imported += 1;
+    }
+    previous = command;
+  }
+  return { imported, total };
+}
+function summaryCounts(account) {
+  return {
+    ready: account.summary.devices_imported,
+    needs: account.summary.devices_needing_answers,
+    skipped: account.summary.devices_skipped
+  };
+}
+function errorCode(error) {
+  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
+}
+function joinList(items) {
+  return items.join(TOOLS_CARD_STRINGS.backup.listSeparator);
+}
+var HARMONY_ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+function errorMessage(error, fallback) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  switch (errorCode(error)) {
+    case "upload_unavailable":
+      return S8.uploadUnavailable;
+    case "too_large":
+      return S8.tooLarge;
+    case "unsupported_format":
+      return S8.unsupportedFormat;
+    case "unrecognized_format":
+      return S8.unrecognized;
+    case "invalid_json":
+      return S8.invalidJson;
+    case "corrupt_archive":
+      return S8.damagedBackup;
+    case "no_device_list":
+      return S8.noDeviceList;
+    case "expired":
+      return S8.expired;
+    case "access_denied":
+    case "unauthorized":
+      return S8.accessDenied;
+    case "hub_model_unknown":
+    case "not_found":
+      return S8.modelUnknown;
+    default:
+      return fallback;
+  }
+}
+function deviceDetails(device, result) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const payload = result.bundle.devices.find((item) => item.device?.device_id === device.source_device_id);
+  const keys = (payload?.button_bindings ?? []).map((binding) => S8.assignment(buttonName(Number(binding.button_id)), binding.command_name ?? ""));
+  const inputs = (device.inputs ?? []).filter((i8) => i8.outcome === "imported").map((i8) => i8.name || i8.harmony_name);
+  const skipped = (device.inputs ?? []).filter((i8) => i8.outcome !== "imported").map((i8) => S8.inputSkipped(i8.harmony_name, reasonText(i8.outcome)));
+  const power = device.power;
+  const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled : power.style === "none" ? S8.noPower : power.imported ? S8.powerImported : S8.powerNotImported;
+  const address = device.ip ? S8.address(device.ip) : "";
+  return { keys, inputs, skipped, powerText, address };
+}
+var HarmonyImportController = class {
+  constructor(onChange = () => void 0) {
+    this.onChange = onChange;
+    this.backend = null;
+    this.step = "choose";
+    this.working = "";
+    this.session = null;
+    this.filename = "";
+    this.result = null;
+    /** What the user typed per need id. */
+    this.addresses = {};
+    this.notes = {};
+    /** The need being looked up on the network. */
+    this.finding = null;
+    this.converting = false;
+    this.error = null;
+    this.copied = false;
+    this.copyFailed = false;
+    /** Addresses sent with the conversion, by need id. */
+    this.applied = {};
+    this.generation = 0;
+    this.targetModel = "";
+  }
+  get locked() {
+    return this.converting || this.finding !== null;
+  }
+  // Ordinary restores may upgrade older models. Harmony has to be converted
+  // specifically for the selected model, even if an older bundle would fit.
+  matchesDestination(result) {
+    const model = result.hub_version.toUpperCase();
+    return (!this.targetModel || model === this.targetModel) && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
+  }
+  get canContinue() {
+    return !!this.result?.bundle.devices.length && !this.locked && !this.error && this.matchesDestination(this.result) && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  }
+  async setDestination(model, hubChanged = false) {
+    const target = (model ?? "").trim().toUpperCase();
+    if (target === this.targetModel && !hubChanged) return;
+    this.targetModel = target;
+    if (this.session) {
+      this.finding = null;
+      await this.convert();
+    }
+  }
+  get reportText() {
+    return JSON.stringify(this.result?.report, null, 2);
+  }
+  changed() {
+    this.onChange();
+  }
+  reset() {
+    this.generation++;
+    this.session = null;
+    this.result = null;
+    this.addresses = {};
+    this.notes = {};
+    this.finding = null;
+    this.converting = false;
+    this.error = null;
+    this.copied = false;
+    this.copyFailed = false;
+    this.applied = {};
+  }
+  /** The session is gone (expired, or the host restarted): start again from the file. */
+  expire() {
+    this.reset();
+    this.step = "choose";
+    this.error = TOOLS_CARD_STRINGS.harmony.expired;
+  }
+  async chooseFile(file) {
+    if (!file || !this.backend) return;
+    if (this.session) void this.backend.forget(this.session).catch(() => void 0);
+    this.reset();
+    this.step = "working";
+    this.working = TOOLS_CARD_STRINGS.harmony.uploading;
+    this.changed();
+    const generation = this.generation;
+    const backend = this.backend;
+    try {
+      const uploaded = await backend.upload(file);
+      if (generation !== this.generation) {
+        void backend.forget(uploaded.session_id).catch(() => void 0);
+        return;
+      }
+      this.session = uploaded.session_id;
+      this.filename = uploaded.filename;
+      await this.convert();
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.step = "choose";
+      this.error = errorMessage(error, TOOLS_CARD_STRINGS.harmony.uploadFailed);
+      this.changed();
+    }
+  }
+  /** Convert for the host's hub, with the applied addresses plus ``ip`` for need
+   *  ``id`` when given. A failed conversion keeps the previous result. */
+  async convert(id, ip) {
+    if (!this.backend || !this.session) return;
+    if (!this.result) {
+      this.step = "working";
+      this.working = TOOLS_CARD_STRINGS.harmony.converting;
+    }
+    const generation = ++this.generation;
+    const applied = id && ip ? { ...this.applied, [id]: ip } : this.applied;
+    this.converting = true;
+    this.error = null;
+    this.changed();
+    try {
+      const result = await this.backend.convert(this.session, answersFrom(applied));
+      if (generation !== this.generation) return;
+      if (!this.matchesDestination(result)) throw new Error(TOOLS_CARD_STRINGS.harmony.convertFailed);
+      this.result = result;
+      this.applied = applied;
+      this.step = "review";
+    } catch (error) {
+      if (generation !== this.generation) return;
+      if (errorCode(error) === "expired") {
+        this.expire();
+      } else if (id && this.result && this.matchesDestination(this.result)) {
+        const need = this.result.account.needs.find((item) => item.id === id);
+        const S8 = TOOLS_CARD_STRINGS.harmony;
+        this.note(id, need ? S8.applyFailed(need.device) : S8.convertFailed);
+      } else {
+        const S8 = TOOLS_CARD_STRINGS.harmony;
+        this.error = this.result && this.targetModel && !this.matchesDestination(this.result) ? S8.modelFailed(this.targetModel, this.result.hub_version) : errorMessage(error, S8.convertFailed);
+        if (!this.result) this.step = "choose";
+      }
+    } finally {
+      if (generation === this.generation) {
+        this.converting = false;
+        this.changed();
+      }
+    }
+  }
+  setAddress(id, value) {
+    this.addresses = { ...this.addresses, [id]: value };
+    this.note(id, "");
+    this.changed();
+  }
+  note(id, text) {
+    this.notes = { ...this.notes, [id]: text };
+  }
+  /** Apply the typed address of need ``id``. */
+  async use(id) {
+    const ip = (this.addresses[id] ?? "").trim();
+    if (!isIpv4(ip)) {
+      this.note(id, TOOLS_CARD_STRINGS.harmony.invalidIp);
+      this.changed();
+      return;
+    }
+    this.note(id, "");
+    await this.convert(id, ip);
+  }
+  /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
+  async find(id) {
+    if (!this.backend || !this.session) return;
+    const S8 = TOOLS_CARD_STRINGS.harmony;
+    const session = this.session;
+    const generation = this.generation;
+    this.note(id, "");
+    this.finding = id;
+    this.changed();
+    let match = null;
+    try {
+      match = (await this.backend.discover(session, id)).match;
+      if (generation !== this.generation) return;
+      this.note(id, match ? S8.foundAt(match) : S8.notFound);
+      if (match) this.addresses = { ...this.addresses, [id]: match };
+    } catch (error) {
+      if (generation !== this.generation) return;
+      if (errorCode(error) === "expired") {
+        this.expire();
+        this.changed();
+        return;
+      }
+      this.note(id, S8.discoveryFailed);
+    } finally {
+      if (generation === this.generation) {
+        this.finding = null;
+        this.changed();
+      }
+    }
+    if (match) await this.convert(id, match);
+  }
+  async copyReport() {
+    if (!this.result) return;
+    const session = this.session;
+    this.copied = false;
+    this.copyFailed = false;
+    try {
+      await navigator.clipboard.writeText(this.reportText);
+      if (this.session === session) this.copied = true;
+    } catch {
+      if (this.session === session) this.copyFailed = true;
+    }
+    this.changed();
+  }
+  /** The hand-over to the restore picker, once converted. */
+  bundleDetail() {
+    if (!this.result || !this.canContinue) return null;
+    return { bundle: this.result.bundle, filename: this.filename, account: this.result.account };
+  }
+  /** Close the import: the backend forgets the session. */
+  cancel() {
+    if (this.backend && this.session) void this.backend.forget(this.session).catch(() => void 0);
+    this.reset();
+    this.step = "choose";
+    this.changed();
+  }
+};
+
+// server-panel/src/harmony-backend.ts
+var CODES = {
+  harmony_session_expired: "expired"
+};
+function ok(response) {
+  if (response.ok && response.body !== null) return response.body;
+  const type = String(response.body?.type ?? "");
+  const code = [401, 403].includes(response.status) ? "access_denied" : response.status === 413 ? "too_large" : CODES[type] ?? type.replace(/^harmony_/, "");
+  throw Object.assign(new Error(problemText(response)), { code });
+}
+function harmonyBackend(api, hubId) {
+  return {
+    upload: async (file) => ok(await api.harmonyUpload(file, file.name)),
+    convert: async (sessionId, answers) => ok(await api.harmonyConvert(hubId, sessionId, answers)),
+    discover: async (sessionId, targetId) => ok(await api.harmonyDiscover(sessionId, targetId)),
+    forget: async (sessionId) => {
+      await api.harmonyForget(sessionId);
+    }
+  };
+}
+
+// server-panel/src/views/harmony-import-view.ts
+var HARMONY_IMPORT_CSS = i`
+  .harmony { display: grid; gap: 12px; align-content: start; }
+  .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .harmony-title { font-size: 14px; font-weight: 700; color: var(--sbp-text); }
+  .harmony-text { color: var(--sbp-muted); font-size: 13px; line-height: 1.45; margin: 0; }
+  .harmony-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .harmony-chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; color: var(--sbp-text);
+    background: color-mix(in srgb, var(--sbp-accent) 10%, var(--sbp-panel)); }
+  .harmony-card { border: 1px solid var(--sbp-line); border-radius: var(--sbp-radius); padding: 10px 12px; display: grid; gap: 8px; }
+  .harmony-card-title { font-weight: 600; color: var(--sbp-text); }
+  .harmony-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .harmony-row input[type="text"] { width: auto; min-width: 150px; }
+  .harmony-device { border-top: 1px solid var(--sbp-line); padding-top: 8px; display: grid; gap: 4px; }
+  .harmony-device-head { display: flex; justify-content: space-between; gap: 8px; color: var(--sbp-text); }
+  .harmony-status { font-size: 12px; color: var(--sbp-muted); }
+  .harmony details summary { cursor: pointer; color: var(--sbp-muted); font-size: 12px; }
+  .harmony details ul { margin: 4px 0; padding-inline-start: 18px; color: var(--sbp-muted); font-size: 12px; }
+  .harmony-note { font-size: 12px; color: var(--sbp-muted); }
+  .harmony-note.error { color: var(--sbp-err); }
+  #harmony-file { display: none; }
+`;
+function renderNeed(c7, need) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const pending = !!c7.addresses[need.id]?.trim();
+  const note = c7.notes[need.id] || (pending && !c7.locked ? S8.pendingIp : "");
+  return b2`
+    <div class="harmony-card">
+      <div class="harmony-card-title">${need.device}</div>
+      <p class="harmony-text">${need.ssdp_target ? S8.needIp : S8.manualIp}</p>
+      ${need.ssdp_target ? b2`
+        <div class="harmony-row">
+          <button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => void c7.find(need.id)}>
+            ${c7.finding === need.id ? S8.finding : S8.findOnNetwork}
+          </button>
+        </div>` : A}
+      <div class="harmony-row">
+        <input ?disabled=${c7.locked} type="text" aria-label=${S8.ipLabel} placeholder=${S8.ipLabel} .value=${c7.addresses[need.id] ?? ""}
+          @input=${(event) => c7.setAddress(need.id, event.target.value)} />
+        <button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => void c7.use(need.id)}>${S8.useAddress}</button>
+        ${pending ? b2`<button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => c7.setAddress(need.id, "")}>${S8.clearAddress}</button>` : A}
+      </div>
+      ${note ? b2`<div class="harmony-note" role="status">${note}</div>` : A}
+    </div>`;
+}
+function renderDevice(device, result) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const status = device.outcome === "imported" ? S8.statusReady : device.outcome === "needs" ? S8.statusNeeds : S8.statusSkipped;
+  const counts = commandCounts(device);
+  const groups = notImportedGroups(device.commands);
+  const { keys, inputs, skipped, powerText, address } = deviceDetails(device, result);
+  const included = device.outcome === "imported";
+  const detail = included && (groups.length || powerText || inputs.length || skipped.length || keys.length);
+  return b2`
+    <div class="harmony-device">
+      <div class="harmony-device-head">
+        <span>${device.name || device.harmony_name}</span>
+        <span class="harmony-status">${status}</span>
+      </div>
+      ${included ? b2`<span class="harmony-note">${S8.commandsCount(counts.imported, counts.total)}</span>
+        ${!counts.imported ? b2`<strong class="harmony-note error">${S8.noCommands}</strong>` : A}
+        ${address ? b2`<span class="harmony-note">${address}</span>` : A}` : A}
+      ${device.outcome === "skipped" ? b2`<div class="harmony-note">${reasonText(device.reason)}</div>` : A}
+      ${detail ? b2`
+        <details>
+          <summary>${S8.details}</summary>
+          <ul>
+            ${groups.map((group) => b2`<li>${S8.notImported} ${joinList(group.names)}<br />${group.reason}</li>`)}
+            ${powerText ? b2`<li>${S8.power} ${powerText}</li>` : A}
+            ${inputs.length ? b2`<li>${S8.inputs} ${joinList(inputs)}</li>` : A}
+            ${skipped.map((line) => b2`<li>${line}</li>`)}
+            ${keys.length ? b2`<li>${S8.buttons} ${joinList(keys)}</li>` : A}
+          </ul>
+        </details>` : A}
+    </div>`;
+}
+function renderReview(c7, result, on) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const counts = summaryCounts(result.account);
+  const devices = result.account.devices;
+  return b2`
+    ${c7.error ? A : b2`<p class="harmony-text">${c7.converting ? S8.converting : S8.convertedFor(result.hub_version)}</p>`}
+    <div class="harmony-chips">
+      <span class="harmony-chip">${S8.readyChip(counts.ready)}</span>
+      ${counts.needs ? b2`<span class="harmony-chip">${S8.needsChip(counts.needs)}</span>` : A}
+      ${counts.skipped ? b2`<span class="harmony-chip">${S8.skippedChip(counts.skipped)}</span>` : A}
+    </div>
+    ${!devices.length ? b2`<p class="harmony-text">${S8.empty}</p>` : b2`<p class="harmony-text">${counts.ready ? S8.reviewHelp : counts.needs ? S8.setupFirst : S8.noneSupported}</p>`}
+    ${c7.error ? A : result.account.needs.map((need) => renderNeed(c7, need))}
+    <div class="harmony-card">${result.account.devices.map((device) => renderDevice(device, result))}</div>
+    <p class="harmony-note">${S8.reportPrivacy}</p>
+    <div class="restore-action-row harmony-row">
+      <button class="primary-btn" id="harmony-continue" type="button" ?disabled=${!c7.canContinue} @click=${on.continue}>${S8.continueToRestore}</button>
+      <button class="secondary-btn" type="button" @click=${() => void c7.copyReport()}>${S8.copyReport}</button>
+      <button class="secondary-btn" type="button" @click=${on.pick}>${S8.chooseAnother}</button>
+      <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
+    </div>
+    ${c7.copyFailed ? b2`<div role="alert" class="harmony-note">${S8.copyFailed}</div>
+      <textarea readonly aria-label=${S8.copyReport} .value=${c7.reportText} @focus=${(e6) => e6.target.select()}></textarea>` : A}
+    ${c7.copied ? b2`<div class="harmony-note">${S8.reportCopied}</div>` : A}
+  `;
+}
+function renderHarmonyImport(c7, on) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  return b2`
+    <div class="harmony" id="harmony-import">
+      <div class="harmony-head">
+        <span class="harmony-title">${S8.title}</span>
+        <span class="beta-badge">${S8.beta}</span>
+      </div>
+      ${c7.error ? b2`<div class="harmony-note error" role="alert">${c7.error}</div>
+        ${c7.session ? b2`<button class="secondary-btn" type="button" @click=${() => void c7.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A}` : A}
+      <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${on.onFile} />
+      ${c7.step === "choose" ? b2`
+        <p class="harmony-text">${S8.intro}</p>
+        <p class="harmony-text">${S8.accepted}</p>
+        <p class="harmony-text">${S8.serverPrivacy}</p>
+        <div class="restore-action-row">
+          <button class="primary-btn" type="button" ?disabled=${!c7.backend} @click=${on.pick}>${S8.chooseFile}</button>
+          <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
+        </div>` : A}
+      ${c7.step === "working" ? b2`<p class="harmony-text">${c7.working}</p>` : A}
+      ${c7.step === "review" && c7.result ? renderReview(c7, c7.result, on) : A}
+    </div>
+  `;
+}
+
 // server-panel/src/components/firmware-block.ts
 var FIRMWARE_BLOCK_STRINGS = {
   body: (installed, required) => `This hub is running firmware version ${installed}. Version ${required} or newer is required for features that change the hub configuration, because older firmware accepts the writes and silently discards them. Update the hub using the Sofabaton app. This tab becomes available automatically after the hub reports the updated firmware version.`
@@ -19771,7 +21019,8 @@ function backupResultFacts(job) {
     devices: count(result.devices),
     available: result.bundle_available === true,
     downloaded: result.bundle_downloaded === true,
-    expired: result.bundle_expired === true
+    expired: result.bundle_expired === true,
+    missingCommands: Array.isArray(result.missing_commands) ? result.missing_commands : []
   };
 }
 function sectionJob(jobs, kind, options) {
@@ -20112,6 +21361,11 @@ var SbPanelBackup = class extends i4 {
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
     this._restoreError = null;
+    /** The Harmony import panel is open in the restore section (plan H5c). */
+    this._harmonyOpen = false;
+    /** The restore bundle came from a Harmony import: merge only. */
+    this._restoreFromHarmony = false;
+    this._harmony = new HarmonyImportController(() => this.requestUpdate());
     // Edit
     this._editBundle = null;
     this._editFilename = "";
@@ -20139,6 +21393,8 @@ var SbPanelBackup = class extends i4 {
         assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
         this._restoreBundle = bundle;
         this._restoreFilename = file.name;
+        this._restoreFromHarmony = false;
+        this._harmonyOpen = false;
         this._restoreMode = "merge";
         this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
         this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
@@ -20147,6 +21403,32 @@ var SbPanelBackup = class extends i4 {
         this._restoreError = err instanceof Error ? err.message : String(err);
       } finally {
         if (input) input.value = "";
+      }
+    };
+    this._onHarmonyFile = (event) => {
+      const input = event.currentTarget;
+      const file = input?.files?.[0];
+      if (input) input.value = "";
+      void this._harmony.chooseFile(file);
+    };
+    this._onHarmonyContinue = () => {
+      const detail = this._harmony.bundleDetail();
+      if (detail) this._onHarmonyBundle(detail);
+    };
+    this._onHarmonyBundle = (detail) => {
+      try {
+        const bundle = validateBackupBundle(detail.bundle);
+        assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
+        this._restoreBundle = bundle;
+        this._restoreFilename = detail.filename;
+        this._restoreFromHarmony = true;
+        this._harmonyOpen = false;
+        this._restoreMode = "merge";
+        this._restoreActivityIds = [];
+        this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
+        this._restoreError = null;
+      } catch (err) {
+        this._restoreError = err instanceof Error ? err.message : String(err);
       }
     };
     this._onEditFilePicked = async (event) => {
@@ -20246,10 +21528,15 @@ var SbPanelBackup = class extends i4 {
   }
   willUpdate(changed) {
     const hubId = this._hub?.hub_id ?? null;
-    if (hubId !== this._hubId) {
+    const hubChanged = hubId !== this._hubId;
+    if (hubChanged) {
       const previous = this._hubId;
       this._hubId = hubId;
       this._onHubChanged(previous);
+    }
+    if (this._harmonyOpen && this._api && hubId) {
+      if (hubChanged) this._harmony.backend = harmonyBackend(this._api, hubId);
+      void this._harmony.setDestination(this._hubVersion(), hubChanged);
     }
     if (changed.has("ctx") || changed.has("section")) {
       const hub = this._hub;
@@ -20440,6 +21727,7 @@ var SbPanelBackup = class extends i4 {
   _resetRestoreFile() {
     this._restoreBundle = null;
     this._restoreFilename = "";
+    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
@@ -20463,6 +21751,18 @@ var SbPanelBackup = class extends i4 {
     if (checked) next.add(deviceId);
     else next.delete(deviceId);
     this._restoreManualDeviceIds = [...next].sort((left, right) => left - right);
+  }
+  /** A converted Harmony backup goes to the restore picker, merge only. */
+  _openHarmony() {
+    if (!this._api || !this._hubId) return;
+    this._harmony.backend = harmonyBackend(this._api, this._hubId);
+    void this._harmony.setDestination(this._hubVersion());
+    this._harmonyOpen = true;
+    this._restoreError = null;
+  }
+  _closeHarmony() {
+    this._harmony.cancel();
+    this._harmonyOpen = false;
   }
   async _runRestore() {
     const hubId = this._hubId;
@@ -20578,7 +21878,7 @@ var SbPanelBackup = class extends i4 {
     const allSelected = devices.length > 0 && this._deviceIds.length === devices.length;
     return b2`
       <div class="backup-body">
-        <div class="backup-drawer-sub">${running ? S3.creatingSubtitle : success ? S3.readySubtitle : S3.chooseSubtitle}</div>
+        <div class="backup-drawer-sub">${running ? S3.creatingSubtitle : success ? job && backupResultFacts(job).missingCommands.length ? A : S3.readySubtitle : S3.chooseSubtitle}</div>
         ${!running && !success && !devices.length ? this._renderStatus("warning", mdiAlertCircleOutline, P2.devicesUnavailable, "backup-no-devices") : A}
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "backup-error") : A}
         ${running && job ? this._renderProgress(job, "backup") : success && job ? this._renderBackupComplete(job) : b2`
@@ -20630,9 +21930,18 @@ var SbPanelBackup = class extends i4 {
     const facts = backupResultFacts(job);
     return b2`
       <div class="backup-complete-card" id="backup-complete">
-        <div class="backup-complete-icon">${icon2(mdiCheckDecagramOutline)}</div>
-        <div class="backup-complete-title">${S3.completedTitle}</div>
+        <div class="backup-complete-icon">${icon2(facts.missingCommands.length ? mdiAlertOutline : mdiCheckDecagramOutline)}</div>
+        <div class="backup-complete-title">${facts.missingCommands.length ? S3.incompleteTitle : S3.completedTitle}</div>
         <div class="backup-complete-sub">${S3.backupResultSummary(facts.activities, facts.devices)}</div>
+        ${facts.missingCommands.length ? b2`<div class="backup-missing-note" id="backup-missing" role="status">
+              <div class="backup-missing-head">${icon2(mdiAlertOutline)}<span>${S3.missingCommands(facts.missingCommands.length)}</span></div>
+              <ul class="backup-missing-list">
+                ${missingCommandLines(facts.missingCommands).map(
+      ({ device, names }) => b2`<li>${S3.commandLine(device, names)}</li>`
+    )}
+              </ul>
+              <div class="backup-missing-retry">${S3.missingCommandsRetry}</div>
+            </div>` : A}
         ${!facts.available ? b2`<div class="backup-expired-note" id="backup-expired">${icon2(mdiClockAlertOutline)}${S3.expired}</div>` : facts.downloaded ? b2`<div class="backup-downloaded-note" id="backup-downloaded">${icon2(mdiCheckCircleOutline)}${S3.downloaded}</div>` : A}
         <div class="action-row">
           <button class="primary-btn" id="backup-download" type="button" ?disabled=${!facts.available} @click=${() => this._downloadBackup(job)}>${facts.downloaded ? S3.downloadAgain : S3.downloadBackup}</button>
@@ -20692,7 +22001,7 @@ var SbPanelBackup = class extends i4 {
                     ${devices.length ? b2`<div class="selection-group-header">${S3.devices}</div>
                           ${devices.map((device) => row(device, selection.forcedDeviceIds.includes(device.id), selection.selectedDeviceIds.includes(device.id), "device", (next) => this._setRestoreDevice(device.id, next)))}` : b2`<div class="selection-empty">${S3.noDevicesInFile}</div>`}
                   </div></div>
-                  <div class="backup-scope-group">
+                  ${this._restoreFromHarmony ? b2`<div class="backup-scope-group" id="restore-from-harmony"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>` : b2`<div class="backup-scope-group">
                     <div class="selection-row" id="restore-erase-row" @click=${() => {
       if (!locked) this._restoreMode = this._restoreMode === "replace" ? "merge" : "replace";
     }}>
@@ -20701,12 +22010,21 @@ var SbPanelBackup = class extends i4 {
     })}
                       <span class="selection-main"><span class="selection-label">${S3.eraseExisting}</span></span>
                     </div>
-                  </div>
+                  </div>`}
                   <div class="restore-action-row">
                     <button class="primary-btn" id="restore-start" type="button" ?disabled=${locked || selected === 0} @click=${() => void this._runRestore()}>${this._starting === "restore" ? S3.working : S3.startRestore}</button>
                     ${picker}
                   </div>
-                </div>` : b2`<div class="restore-action-row">${picker}</div>`}
+                </div>` : this._harmonyOpen ? renderHarmonyImport(this._harmony, {
+      pick: () => this._openFilePicker("harmony-file"),
+      onFile: this._onHarmonyFile,
+      continue: this._onHarmonyContinue,
+      cancel: () => this._closeHarmony()
+    }) : b2`<div class="restore-action-row restore-choices">${picker}
+                  <button class="secondary-btn" id="harmony-import-btn" type="button" ?disabled=${locked} @click=${() => this._openHarmony()}>
+                    ${TOOLS_CARD_STRINGS.harmony.importButton}<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
+                  </button>
+                </div>`}
       </div>
     `;
   }
@@ -20830,6 +22148,8 @@ SbPanelBackup.properties = {
   _restoreManualDeviceIds: { state: true },
   _restoreMode: { state: true },
   _restoreError: { state: true },
+  _harmonyOpen: { state: true },
+  _restoreFromHarmony: { state: true },
   _editBundle: { state: true },
   _editFilename: { state: true },
   _editError: { state: true },
@@ -20841,6 +22161,7 @@ SbPanelBackup.styles = [
   PANEL_BASE_CSS,
   OPERATION_PROGRESS_CSS,
   FIRMWARE_BLOCK_CSS,
+  HARMONY_IMPORT_CSS,
   i`
       :host { display: block; container-type: inline-size; --bk-radius-sm: 10px; --bk-radius-md: 12px; --bk-radius-xl: 22px; }
       .mdi { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -20853,6 +22174,8 @@ SbPanelBackup.styles = [
       .backup-body > *, .restore-body > *, .edit-body > *, .backup-config-view > *, .restore-config-view > *, .edit-config-view > * { flex: 0 0 auto; }
       .backup-body > .backup-config-view, .restore-body > .restore-config-view, .edit-body > .edit-config-view,
       .backup-config-view > .selection-card, .restore-config-view > .selection-card, .edit-config-view > .selection-card { flex: 0 1 auto; min-height: 0; }
+      /* The Harmony import scrolls as one block, as the card's restore body does, so a long device list stays inside the frame. */
+      .restore-body > .harmony { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
       .backup-drawer-sub { color: var(--sbp-muted); font-size: 13px; line-height: 1.5; }
       .backup-section-title { color: var(--sbp-text); font-size: 13px; font-weight: 700; }
 
@@ -20904,6 +22227,17 @@ SbPanelBackup.styles = [
       .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
       .restore-action-row { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
       .restore-action-row .primary-btn { flex: 0 0 auto; }
+    .restore-action-row.restore-choices { flex-wrap: wrap; }
+    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
+    .restore-choices button { max-width: 100%; }
+    .harmony .restore-action-row { flex-wrap: wrap; }
+    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
+    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
+    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
+    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
+      .beta-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; margin-inline-start: 6px; border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--sbp-accent) 60%, var(--sbp-line)); color: var(--sbp-accent); }
+
       button.primary-btn, button.secondary-btn { border-radius: var(--bk-radius-md); padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease, background 120ms ease; }
       button.primary-btn { border: 1px solid color-mix(in srgb, var(--sbp-accent) 65%, var(--sbp-line)); color: var(--sbp-text); background: color-mix(in srgb, var(--sbp-accent) 16%, var(--sbp-panel)); }
       button.secondary-btn { border: 1px solid var(--sbp-line); color: var(--sbp-text); background: transparent; }
@@ -20927,6 +22261,12 @@ SbPanelBackup.styles = [
       .backup-downloaded-note { color: var(--sbp-ok); }
       .backup-expired-note { color: var(--sbp-warn); }
       .backup-downloaded-note .mdi, .backup-expired-note .mdi { width: 16px; height: 16px; }
+      .backup-missing-note { align-self: stretch; padding: 10px 12px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-warn) 35%, var(--sbp-line)); background: color-mix(in srgb, var(--sbp-warn) 8%, var(--sbp-panel)); text-align: start; font-size: 13px; line-height: 1.45; color: var(--sbp-text); }
+      .backup-missing-head { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+      .backup-missing-head .mdi { width: 18px; height: 18px; flex: 0 0 auto; color: var(--sbp-warn); }
+      .backup-missing-list { margin: 6px 0 0; padding-inline-start: 24px; }
+      .backup-missing-list li { overflow-wrap: anywhere; }
+      .backup-missing-retry { margin-top: 6px; color: var(--sbp-muted); }
 
       /* -- the Edit overview's hub name row and its dialog ------------------------------------------ */
       .edit-hub-name-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-line) 72%, transparent); background: color-mix(in srgb, var(--sbp-panel) 96%, black); font-size: 13px; min-width: 0; }
@@ -23611,8 +24951,8 @@ var SbPanelEntityEditor = class extends i4 {
     this._syncAndLeave = () => {
       const then = this._exitConfirm?.then;
       this._exitConfirm = null;
-      void this._sync().then((ok) => {
-        if (ok) then?.();
+      void this._sync().then((ok2) => {
+        if (ok2) then?.();
       });
     };
     this._retrySync = () => {
@@ -26520,7 +27860,8 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   }
   _renderStepRow(item, position, count) {
     const meta = item.kind === "command" && item.hold > 0 ? S5.holdLabel(byteToSeconds(item.hold)) : "";
-    const isLast = position === count - 1;
+    const editor = this._stepEditor;
+    const showWait = position < count - 1 || editor != null && deviceMacroKeepsTrailingWait(editor.buttonId);
     const drag = this._drag;
     const dragging = drag?.from === position;
     const transform = this._dragTransform(position);
@@ -26552,7 +27893,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             <button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${S5.deleteStepAria} title=${S5.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon4(mdiTrashCanOutline)}</button>
           </div>
         </div>
-        ${isLast ? A : b2`<label class="step-wait" title=${S5.stepWaitAria}>
+        ${!showWait ? A : b2`<label class="step-wait" title=${S5.stepWaitAria}>
               <span class="step-wait-caption">${S5.stepWaitLabel}</span>
               <span class="step-wait-field">
                 <input class="step-wait-input" type="number" min="0" max="120" step="0.5" aria-label=${S5.stepWaitAria} .value=${byteToSeconds(item.wait)} @change=${(event) => this._setStepWait(item, event)} />
@@ -29684,8 +31025,8 @@ var SbPanelHomeKit = class extends i4 {
     }
   }
   // -- actions ---------------------------------------------------------------
-  _message(text, ok = true) {
-    this.dispatchEvent(new CustomEvent("sb-message", { detail: { text, ok }, bubbles: true, composed: true }));
+  _message(text, ok2 = true) {
+    this.dispatchEvent(new CustomEvent("sb-message", { detail: { text, ok: ok2 }, bubbles: true, composed: true }));
   }
   async _setEnabled(enabled) {
     const hubId = this._hubId;
@@ -29871,8 +31212,8 @@ var SbPanelHubs = class extends i4 {
   _emit(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-  _message(text, ok = true) {
-    this._emit("sb-message", { text, ok });
+  _message(text, ok2 = true) {
+    this._emit("sb-message", { text, ok: ok2 });
   }
   // -- lifecycle actions ------------------------------------------------------
   async _act(hubId, action) {
@@ -30148,6 +31489,7 @@ var ACTIVITY_LAYOUT_DEFAULTS = Object.freeze({
   show_colors: true,
   show_abc: true,
   show_numpad: true,
+  show_touchpad: true,
   show_macros_button: true,
   show_favorites_button: true,
   show_device_toggle: true,
@@ -30361,6 +31703,12 @@ function numpadEnabledForEditor(config, selection) {
 function numpadTogglePatch(enabled) {
   return { show_numpad: !!enabled };
 }
+function touchpadEnabledForEditor(config, selection) {
+  return touchpadEnabled(layoutConfigForSelection(config, selection));
+}
+function touchpadTogglePatch(enabled) {
+  return { show_touchpad: !!enabled };
+}
 function dvrTogglePatch(enabled) {
   return {
     show_dvr: !!enabled
@@ -30503,7 +31851,7 @@ var SbPanelRemoteEditor = class extends i4 {
       if (key === "favorites_row") return toggle(e6.favorites, favoritesButtonEnabled(layout), favoritesTogglePatch);
       if (key === "mid") return b2`${toggle(e6.volume, volumeGroupEnabled(layout), volumeTogglePatch)}${toggle(e6.channel, channelGroupEnabled(layout), channelTogglePatch)}`;
       if (key === "media") return b2`${toggle(e6.mediaControls, mediaGroupEnabled(layout), (v3) => groupEnabledPatch("media", v3))}${this._isX2() ? toggle(e6.dvr, dvrGroupEnabled(layout), dvrTogglePatch) : A}`;
-      if (key === "dpad" && this._isX2()) return b2`${toggle(groupLabel(key, str2()), isGroupEnabled(c7, s7, key), (v3) => groupEnabledPatch(key, v3))}${toggle(e6.numpad, numpadEnabledForEditor(c7, s7), numpadTogglePatch)}`;
+      if (key === "dpad") return b2`${toggle(groupLabel(key, str2()), isGroupEnabled(c7, s7, key), (v3) => groupEnabledPatch(key, v3))}${this._isX2() ? toggle(e6.numpad, numpadEnabledForEditor(c7, s7), numpadTogglePatch) : A}${toggle(e6.touchpad, touchpadEnabledForEditor(c7, s7), touchpadTogglePatch)}`;
       return b2`${toggle(groupLabel(key, str2()), isGroupEnabled(c7, s7, key), (v3) => groupEnabledPatch(key, v3))}
         ${key === "activity" && deviceModeEnabledInConfig(c7) ? this._toggle(e6.modeToggle, isGroupEnabled(c7, s7, key) && deviceToggleEnabledForEditor(c7, s7), (v3) => this._patch(deviceTogglePatch(v3)), "", !isGroupEnabled(c7, s7, key)) : A}`;
     };
@@ -30993,10 +32341,10 @@ var SbPanelRemote = class extends i4 {
       const text = embedHtmlSnippet({ serverBase: this.api.baseUrl, hubId, document: document2 });
       const field = this.renderRoot.querySelector("#remote-embed-field");
       if (field) field.value = text;
-      const ok = await copyText(text, field);
+      const ok2 = await copyText(text, field);
       this._setStatus(
-        ok ? "Copied the embed HTML with this layout. The dashboard's origin must be listed under Server \u2192 Access \u2192 Browser origins." : "Copy failed: the browser blocked clipboard access.",
-        ok
+        ok2 ? "Copied the embed HTML with this layout. The dashboard's origin must be listed under Server \u2192 Access \u2192 Browser origins." : "Copy failed: the browser blocked clipboard access.",
+        ok2
       );
     };
     this._reset = async () => {
@@ -31142,9 +32490,9 @@ var SbPanelRemote = class extends i4 {
     const unavailable = !snapshot || snapshot.state === "unavailable";
     this._banner = unavailableBannerText(snapshot, backend.lastError, backend.controlRefused) ?? (unavailable ? "The hub is not controllable right now (offline, disabled, or the Sofabaton app is connected)." : null);
   }
-  _setStatus(text, ok = true) {
+  _setStatus(text, ok2 = true) {
     this._status = text;
-    this._statusOk = ok;
+    this._statusOk = ok2;
   }
   _readDocument() {
     const text = this._documentText.trim();
@@ -32744,8 +34092,8 @@ var SbPanelWifiDevices = class extends i4 {
   syncFromDock() {
     if (!this._working && this._canSync(this._device)) void this._sync();
   }
-  _say(text, ok) {
-    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok } }));
+  _say(text, ok2) {
+    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok: ok2 } }));
   }
   // -- the Apple Home bridge -------------------------------------------------------------------
   /** Read the shared bridge, and its setup code while nothing is paired; re-reads while it waits. */

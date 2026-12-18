@@ -190,6 +190,7 @@ function groupOrderParams(overrides: Record<string, unknown> = {}) {
     dvrEnabled: true,
     showNumpadSwitch: true,
     numpadEnabled: true,
+    touchpadEnabled: true,
     isDeviceSelection: false,
     shortcutsStrip: nothing as typeof nothing,
     shortcutsPanel: nothing as typeof nothing,
@@ -211,6 +212,7 @@ function groupOrderParams(overrides: Record<string, unknown> = {}) {
     onSetMedia: () => undefined,
     onSetDvr: () => undefined,
     onSetNumpad: () => undefined,
+    onSetTouchpad: () => undefined,
     onSetGroupEnabled: () => undefined,
     rowMenuKey: null,
     onToggleRowMenu: () => undefined,
@@ -229,15 +231,20 @@ function groupOrderParams(overrides: Record<string, unknown> = {}) {
 test("the D-pad row carries the Number pad switch only when the shell allows it", () => {
   const shown = templateText(renderGroupOrderSection(groupOrderParams()));
   assert.equal(shown.includes("Number pad"), true);
+  // X2: Direction pad, Number pad and Touchpad share the row in three cells.
+  assert.equal(shown.includes("Touchpad"), true);
+  assert.equal(shown.includes("sb-layout-row-order--three"), true);
   // Independent of the D-pad switch: the keypad can stand on its own.
   const dpadOff = renderGroupOrderSection(groupOrderParams({ isGroupEnabled: () => false }));
   assert.equal(templateText(dpadOff).includes("Number pad"), true);
 
+  // Without the Number pad switch the Touchpad takes the row's second cell.
   const hidden = templateText(
     renderGroupOrderSection(groupOrderParams({ showNumpadSwitch: false })),
   );
   assert.equal(hidden.includes("Number pad"), false);
-  assert.equal(hidden.includes("sb-layout-switch-item-empty"), true);
+  assert.equal(hidden.includes("Touchpad"), true);
+  assert.equal(hidden.includes("sb-layout-row-order--three"), false);
 });
 
 // ---------- store gate ----------

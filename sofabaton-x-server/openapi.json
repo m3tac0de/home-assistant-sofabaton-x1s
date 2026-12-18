@@ -1855,6 +1855,136 @@
         "title": "FavoritesOrderRequest",
         "type": "object"
       },
+      "HarmonyConvertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Use each Roku or Sonos device\u2019s account.needs[].id as the key and supply its IPv4 address. For example, {\"ip:device:70000011\":{\"ip\":\"192.0.2.5\"}}.",
+            "title": "Answers",
+            "type": "object"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "HarmonyConvertRequest",
+        "type": "object"
+      },
+      "HarmonyConvertView": {
+        "properties": {
+          "account": {
+            "additionalProperties": true,
+            "description": "Conversion summary for each device, with the addresses still needed",
+            "title": "Account",
+            "type": "object"
+          },
+          "bundle": {
+            "additionalProperties": true,
+            "description": "Devices-only hub_bundle for POST /hubs/{hub_id}/restore",
+            "title": "Bundle",
+            "type": "object"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "hub_version": {
+            "title": "Hub Version",
+            "type": "string"
+          },
+          "report": {
+            "additionalProperties": true,
+            "description": "Diagnostic report with device makes, models, types and protocols. Omits user-assigned names, command codes and network addresses.",
+            "title": "Report",
+            "type": "object"
+          }
+        },
+        "required": [
+          "filename",
+          "hub_version",
+          "bundle",
+          "account",
+          "report"
+        ],
+        "title": "HarmonyConvertView",
+        "type": "object"
+      },
+      "HarmonyDiscoverView": {
+        "properties": {
+          "match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device\u2019s IPv4 address, or null if the identified device did not reply.",
+            "title": "Match"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id"
+        ],
+        "title": "HarmonyDiscoverView",
+        "type": "object"
+      },
+      "HarmonyTargetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Use account.needs[].id for a device with ssdp_target set.",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "target_id"
+        ],
+        "title": "HarmonyTargetRequest",
+        "type": "object"
+      },
+      "HarmonyUploadView": {
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "filename",
+          "devices"
+        ],
+        "title": "HarmonyUploadView",
+        "type": "object"
+      },
       "HomeKitBridgeSetup": {
         "description": "``GET /server/homekit/setup``: the bridge's setup code and QR payload.",
         "properties": {
@@ -5639,7 +5769,7 @@
   "info": {
     "description": "REST + WebSocket over the sofabaton-x library for Sofabaton X1 / X1S / X2 hubs. LAN service. Reads and control calls are free; once the admin account exists, every other write needs a token (Authorization: Bearer, or X-Sofabaton-Token) made in the control panel.\n\nWebSocket: `/api/v1/events` (optional `?hub_id=` filter, repeatable) streams WsHello once, then WsHubEvent / WsServerEvent / WsJobEvent / WsPress / WsDropped messages (see components).",
     "title": "sofabaton-x-server",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6402,6 +6532,149 @@
         "summary": "Listen for hub advertisements for a while, then return the table",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/v1/harmony/discover": {
+      "post": {
+        "operationId": "discoverHarmonyDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarmonyTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyDiscoverView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Look for a Roku or Sonos on the local network by the USN in the backup (SSDP)",
+        "tags": [
+          "harmony"
+        ]
+      }
+    },
+    "/api/v1/harmony/sessions/{session_id}": {
+      "delete": {
+        "operationId": "forgetHarmonySession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Drop a Harmony import session",
+        "tags": [
+          "harmony"
+        ]
+      }
+    },
+    "/api/v1/harmony/upload": {
+      "post": {
+        "description": "The server discards the uploaded file and keeps extracted device data for up to 15 minutes. It ignores Wifi passwords and account keys in the backup.",
+        "operationId": "uploadHarmonyBackup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "default": "backup",
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyUploadView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Upload a Logitech Harmony backup for conversion",
+        "tags": [
+          "harmony"
         ]
       }
     },
@@ -12136,6 +12409,79 @@
         "summary": "Make the remote beep",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/api/v1/hubs/{hub_id}/harmony/convert": {
+      "post": {
+        "operationId": "convertHarmonyBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "title": "Hub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarmonyConvertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarmonyConvertView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [],
+        "summary": "Convert a loaded Harmony backup for this hub's model (nothing is written)",
+        "tags": [
+          "harmony"
         ]
       }
     },

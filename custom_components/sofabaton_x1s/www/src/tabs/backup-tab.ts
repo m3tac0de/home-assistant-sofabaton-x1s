@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { renderSecondaryTabContent, renderSecondaryTabShell, secondaryTabStyles, type SecondaryTabItem } from "../components/secondary-tab";
 import type {
   BackupBundlePayload,
+  BackupMissingCommand,
   BackupProgressEvent,
   BackupSectionId,
   CacheHubState,
@@ -15,6 +16,8 @@ import { localizeBackendProgress } from "../shared/utils/backend-state-localizat
 import { operationProgressStyles, renderOperationProgress } from "../components/operation-progress";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { backupTabStyles } from "./backup-tab-styles";
+import "../components/harmony-import";
+import type { HarmonyBundleDetail } from "../components/harmony-import";
 import {
   type BackupEditTargetKind,
   sanitizeBundleName,
@@ -26,6 +29,7 @@ import {
   backupDeviceOptions,
   bundleActivityOptions,
   bundleDeviceOptions,
+  missingCommandLines,
   pruneBackupBundle,
   reconcileRestoreSelection,
   renameBundleHub,
@@ -69,6 +73,8 @@ class SofabatonBackupTab extends LitElement {
     _restoreMode: { state: true },
     _restoreBundle: { state: true },
     _restoreFilename: { state: true },
+    _harmonyOpen: { state: true },
+    _restoreFromHarmony: { state: true },
     _restoreActivityIds: { state: true },
     _restoreManualDeviceIds: { state: true },
     _loadedBackupEntryId: { state: true },
@@ -113,6 +119,10 @@ class SofabatonBackupTab extends LitElement {
   private _restoreMode: "replace" | "merge" = "merge";
   private _restoreBundle: BackupBundlePayload | null = null;
   private _restoreFilename = "";
+  /** The Harmony import panel is open in the restore section (plan H5). */
+  private _harmonyOpen = false;
+  /** The restore bundle came from a Harmony import: merge only. */
+  private _restoreFromHarmony = false;
   private _restoreActivityIds: number[] = [];
   private _restoreManualDeviceIds: number[] = [];
   private _progressUnsub: (() => void) | null = null;
@@ -425,6 +435,8 @@ class SofabatonBackupTab extends LitElement {
     const isSuccess = String(this._backupProgress?.status || "") === "success";
     const allDevicesSelected = devices.length > 0 && this._backupDeviceIds.length === devices.length;
     const summary = this._backupResultSummary(this._backupProgress);
+    const incomplete = !!(this._backupProgress?.backup?.missing_commands
+      ?? this._backupProgress?.backup_summary?.missing_commands)?.length;
 
     return html`
       ${renderSecondaryTabContent({
@@ -435,7 +447,7 @@ class SofabatonBackupTab extends LitElement {
               ${isRunning
                 ? TOOLS_CARD_STRINGS.backup.creatingSubtitle
                 : isSuccess
-                  ? TOOLS_CARD_STRINGS.backup.readySubtitle
+                  ? incomplete ? nothing : TOOLS_CARD_STRINGS.backup.readySubtitle
                   : TOOLS_CARD_STRINGS.backup.chooseSubtitle}
             </div>
             ${!this.persistentCacheEnabled || !this.cacheHub
@@ -453,9 +465,10 @@ class SofabatonBackupTab extends LitElement {
                     const expired = !!this._backupProgress?.backup_expired;
                     return html`
                   <div class="backup-complete-card">
-                    <div class="backup-complete-icon"><ha-icon icon="mdi:check-decagram-outline"></ha-icon></div>
-                    <div class="backup-complete-title">${TOOLS_CARD_STRINGS.backup.completedTitle}</div>
+                    <div class="backup-complete-icon"><ha-icon icon=${incomplete ? "mdi:alert-outline" : "mdi:check-decagram-outline"}></ha-icon></div>
+                    <div class="backup-complete-title">${incomplete ? TOOLS_CARD_STRINGS.backup.incompleteTitle : TOOLS_CARD_STRINGS.backup.completedTitle}</div>
                     <div class="backup-complete-sub">${summary}</div>
+                    ${this._renderMissingCommands(this._backupProgress)}
                     ${expired
                       ? html`<div class="backup-expired-note">
                           <ha-icon icon="mdi:clock-alert-outline"></ha-icon>
@@ -1048,6 +1061,9 @@ class SofabatonBackupTab extends LitElement {
                       : html`<div class="selection-empty">${TOOLS_CARD_STRINGS.backup.noDevicesInFile}</div>`}
                   </div>
                 </div>
+                ${this._restoreFromHarmony ? html`
+                  <div class="backup-scope-group"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>
+                ` : html`
                 <div class="backup-scope-group">
                   <div
                     class="selection-row"
@@ -1068,14 +1084,26 @@ class SofabatonBackupTab extends LitElement {
                     </span>
                   </div>
                 </div>
+                `}
                 <div class="restore-action-row">
                   <button class="primary-btn" ?disabled=${this._restoreActionDisabled(restoreSelection.selectedDeviceIds)} @click=${this._runRestore}>${TOOLS_CARD_STRINGS.backup.startRestore}</button>
                   <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
                 </div>
               </div>
+            ` : !isRunning && !isSuccess && this._harmonyOpen && this.hub ? html`
+              <sofabaton-harmony-import
+                .backend=${this.hass ? this.api().harmonyBackend(this.hub.entry_id) : null}
+                .hubVersion=${String(this.hub.version || "")}
+                @harmony-bundle=${this._onHarmonyBundle}
+                @harmony-cancel=${() => { this._harmonyOpen = false; }}
+              ></sofabaton-harmony-import>
             ` : !isRunning && !isSuccess ? html`
-              <div class="restore-action-row">
+              <div class="restore-action-row restore-choices">
                 <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
+                <button class="secondary-btn" ?disabled=${this._restoreLocked()} @click=${() => { this._harmonyOpen = true; this._restoreError = null; }}>
+                  ${TOOLS_CARD_STRINGS.harmony.importButton}
+                  <span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
+                </button>
               </div>
             ` : nothing}
         `,
@@ -1388,6 +1416,8 @@ class SofabatonBackupTab extends LitElement {
       assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
       this._restoreBundle = bundle;
       this._restoreFilename = file.name;
+      this._restoreFromHarmony = false;
+      this._harmonyOpen = false;
       this._restoreMode = "merge";
       this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
       this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
@@ -1401,6 +1431,24 @@ class SofabatonBackupTab extends LitElement {
       if (input) input.value = "";
     }
   }
+
+  /** A converted Harmony backup goes to the restore picker, merge only. */
+  private _onHarmonyBundle = (event: CustomEvent<HarmonyBundleDetail>) => {
+    try {
+      const bundle = validateBackupBundle(event.detail.bundle);
+      assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
+      this._restoreBundle = bundle;
+      this._restoreFilename = event.detail.filename;
+      this._restoreFromHarmony = true;
+      this._harmonyOpen = false;
+      this._restoreMode = "merge";
+      this._restoreActivityIds = [];
+      this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
+      this._restoreError = null;
+    } catch (error) {
+      this._restoreError = formatError(error);
+    }
+  };
 
   private async _downloadLatestBackup() {
     const operationId = this._backupProgress?.operation_id;
@@ -1451,6 +1499,28 @@ class SofabatonBackupTab extends LitElement {
     return TOOLS_CARD_STRINGS.backup.backupResultSummary(activityCount, deviceCount);
   }
 
+  private _renderMissingCommands(progress: BackupProgressEvent | null | undefined) {
+    // The progress event carries the bundle; backup/state sends the list
+    // in its summary.
+    const missing: BackupMissingCommand[] =
+      progress?.backup?.missing_commands ?? progress?.backup_summary?.missing_commands ?? [];
+    if (!missing.length) return nothing;
+    return html`
+      <div class="backup-missing-note" role="status">
+        <div class="backup-missing-head">
+          <ha-icon icon="mdi:alert-outline"></ha-icon>
+          <span>${TOOLS_CARD_STRINGS.backup.missingCommands(missing.length)}</span>
+        </div>
+        <ul class="backup-missing-list">
+          ${missingCommandLines(missing).map(
+            ({ device, names }) => html`<li>${TOOLS_CARD_STRINGS.backup.commandLine(device, names)}</li>`,
+          )}
+        </ul>
+        <div class="backup-missing-retry">${TOOLS_CARD_STRINGS.backup.missingCommandsRetry}</div>
+      </div>
+    `;
+  }
+
   private _resetBackupComposer = () => {
     this._backupError = null;
     this._backupProgress = null;
@@ -1491,6 +1561,7 @@ class SofabatonBackupTab extends LitElement {
   private _resetRestoreBundleForHubSwitch() {
     this._restoreBundle = null;
     this._restoreFilename = "";
+    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";

@@ -788,13 +788,20 @@ def test_restore_bundle_partial_device_failure_returns_failed_at(monkeypatch) ->
     assert result["device_id_map"] == {"7": 0x17}
 
 
-def test_restore_bundle_resolves_input_ordinals(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "input_bytes",
+    [(1, 2, 3), (5, 1, 2)],
+    ids=["positional", "trimmed_list_issue_340"],
+)
+def test_restore_bundle_resolves_input_ordinals(monkeypatch, input_bytes) -> None:
     """A 0xC5 macro row is re-resolved through bundle input tables.
 
     Source layout:
-      - device 7 has inputs [{ord=1,cmd=5}, {ord=2,cmd=6}, {ord=3,cmd=7}]
-      - macro step references device 7 with duration=2 (source ordinal 2,
-        source command_id 6).
+      - device 7 has inputs [cmd=5, cmd=6, cmd=7] in that order, with the
+        entries' own ordinal bytes ``input_bytes``
+      - macro step references device 7 with duration=2 (source position 2,
+        source command_id 6). The bytes never decide it (issue #340: the
+        vendor app keeps them when other inputs are removed).
 
     Destination layout:
       - device 7's restore returns command_id_map {6 -> 0x46}.
@@ -871,9 +878,9 @@ def test_restore_bundle_resolves_input_ordinals(monkeypatch) -> None:
             _device_payload(
                 source_device_id=7,
                 inputs=[
-                    {"command_id": 5, "input_index": 1, "name": "HDMI1"},
-                    {"command_id": 6, "input_index": 2, "name": "HDMI2"},
-                    {"command_id": 7, "input_index": 3, "name": "HDMI3"},
+                    {"command_id": 5, "input_index": input_bytes[0], "name": "HDMI1"},
+                    {"command_id": 6, "input_index": input_bytes[1], "name": "HDMI2"},
+                    {"command_id": 7, "input_index": input_bytes[2], "name": "HDMI3"},
                 ],
             )
         ],
@@ -915,6 +922,51 @@ def test_restore_bundle_resolves_input_ordinals(monkeypatch) -> None:
     assert durations_by_cmd == {0xC6: 1, 0xC5: 9}
     # Resolver actually called the live query with the mapped command id.
     assert query_calls == [(0x17, 0x46)]
+
+
+def test_restore_input_page_keeps_the_captured_order_and_bytes(monkeypatch) -> None:
+    """Issue #340: the restored inputs page lists the entries in the order
+    the backup captured (the positions activities select), each with its
+    own ordinal byte. Sorting by the byte would re-point every activity's
+    input step on a list the vendor app trimmed."""
+
+    proxy = _proxy(monkeypatch)
+    import custom_components.sofabaton_x1s.lib.proxy_restore as proxy_restore_module
+
+    captured: dict[str, Any] = {}
+
+    def _build_inputs_write(**kwargs):
+        captured.update(kwargs)
+        return b"page"
+
+    monkeypatch.setattr(proxy_restore_module, "build_inputs_write", _build_inputs_write)
+    record = {
+        "device_id": 1,
+        "source_id_byte": 1,
+        "entries": [
+            {"command_id": 34, "input_index": 5, "name": "WiiM Pro Plus"},
+            {"command_id": 36, "input_index": 7, "name": "Blu-ray"},
+            {"command_id": 38, "input_index": 9, "name": "KPN TV+ Box"},
+            {"command_id": 41, "input_index": 1, "name": "XBOX Series X"},
+            {"command_id": 42, "input_index": 13, "name": "HEOS"},
+        ],
+    }
+
+    page, count = proxy._restore_input_payload(
+        device_id=0x21,
+        input_record=record,
+        inputs=[],
+        map_command_id=lambda value: int(value) + 100,
+    )
+
+    assert (page, count) == (b"page", 5)
+    assert [(e.key_id, e.ordinal, e.label) for e in captured["entries"]] == [
+        (134, 5, "WiiM Pro Plus"),
+        (136, 7, "Blu-ray"),
+        (138, 9, "KPN TV+ Box"),
+        (141, 1, "XBOX Series X"),
+        (142, 13, "HEOS"),
+    ]
 
 
 def test_restore_bundle_logs_skipped_input_ordinal(monkeypatch, caplog) -> None:
@@ -992,7 +1044,7 @@ def test_restore_bundle_logs_skipped_input_ordinal(monkeypatch, caplog) -> None:
     assert build_records[0]["duration"] == 2
     assert any(
         "has no destination command_id" in record.getMessage()
-        or "no input row with that ordinal" in record.getMessage()
+        or "no input at that position" in record.getMessage()
         or "preserving raw duration" in record.getMessage()
         for record in caplog.records
     )

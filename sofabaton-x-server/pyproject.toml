@@ -29,7 +29,7 @@ classifiers = [
     "Topic :: Home Automation",
 ]
 dependencies = [
-    "sofabaton-x>=0.2.8,<0.3",
+    "sofabaton-x>=0.2.9,<0.3",
     "fastapi>=0.115",
     # 0.47 added ssl_context_factory, which the certificate reload (tls.py) needs.
     "uvicorn[standard]>=0.47",
@@ -41,7 +41,12 @@ dependencies = [
 # otherwise runs on (Intel Macs, 32-bit x86, older ARM Linux). The server
 # runs without it and says so. The container image installs it. 5.2 takes
 # the `advertise` flag and a shared AsyncZeroconf.
-homekit = ["HAP-python>=5.2,<6"]
+# meteorjson[orjson]: HAP-python imports orjson, which has unpatched
+# critical vulnerabilities (Trail of Bits, 2026-12-10). meteorjson is their
+# fixed fork; its `orjson` extra makes `import orjson` load it, so
+# HAP-python runs on the fork while orjson stays installed (as Home
+# Assistant 2026.12.2 does).
+homekit = ["HAP-python>=5.2,<6", "meteorjson[orjson]>=3.13,<4"]
 dev = ["pytest", "httpx", "websockets>=12"]
 
 [project.urls]

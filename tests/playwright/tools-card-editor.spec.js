@@ -158,6 +158,40 @@ test.describe("tools-card activity editor harness", () => {
     assertActivityMembershipInvariant(bundle, 101);
   });
 
+  test("a device power-on sequence shows and keeps the delay after its last step", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(async () => {
+      await window.__toolsCardHarness.loadScenario("device-editor");
+      window.__toolsCardHarness.clearCalls();
+    });
+
+    // Television: Power (wait 1.5 s), then Volume Up. Unlike an activity
+    // macro, the last step of a power sequence shows its delay: it is the
+    // device's boot delay before the activity carries on (#341).
+    await page.getByRole("button", { name: /Power-on sequence/ }).click();
+    const waitInputs = page.locator(".step-wait-input");
+    await expect(waitInputs).toHaveCount(2);
+    await expect(waitInputs.nth(0)).toHaveValue("1.5");
+    await expect(waitInputs.nth(1)).toHaveValue("0");
+    await waitInputs.nth(1).fill("5");
+    await waitInputs.nth(1).press("Tab");
+
+    const powerOnSteps = async () => {
+      const bundle = await page.evaluate(() => window.__toolsCardHarness.getWorkingBundle());
+      const tv = bundle.devices.find((candidate) => candidate.device?.device_id === 1);
+      return tv.macros.find((candidate) => candidate.button_id === 198).steps
+        .map((step) => [step.command_id, step.delay]);
+    };
+    expect(await powerOnSteps()).toEqual([[10, DELAY], [DELAY, 3], [11, DELAY], [DELAY, 10]]);
+
+    // Deleting the last step takes its delay with it; the first step is now
+    // last and still shows (and keeps) its own.
+    await page.getByRole("button", { name: "Delete step" }).nth(1).click();
+    await expect(waitInputs).toHaveCount(1);
+    await expect(waitInputs.nth(0)).toHaveValue("1.5");
+    expect(await powerOnSteps()).toEqual([[10, DELAY], [DELAY, 3]]);
+  });
+
   test("adding an individual button binding links the selected device", async ({ page }) => {
     await mountActivityEditor(page);
 

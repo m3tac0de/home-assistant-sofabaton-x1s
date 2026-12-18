@@ -49,7 +49,7 @@ export function persistentCacheEnabled(snapshot: ControlPanelSnapshot): boolean 
 
 export function sidebarPanelMode(snapshot: ControlPanelSnapshot): SidebarPanelMode {
   const mode = snapshot.state?.sidebar_panel;
-  return mode === "all" || mode === "admin" ? mode : "off";
+  return mode === "all" || mode === "admin" || mode === "links" ? mode : "off";
 }
 
 export function sidebarPanelTitle(snapshot: ControlPanelSnapshot): string {

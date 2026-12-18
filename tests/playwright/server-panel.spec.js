@@ -1182,7 +1182,9 @@ test.describe("control panel, views", () => {
     expect(popup.url()).toMatch(/\/ui\/remote\/\?hub=e26a44861b45$/);
     await popup.close();
     await expect(card.locator("ha-select.sb-activity-select >> visible=true").first().locator(".value")).toHaveText("Watch TV");
-    await expect(card.locator(".dpad >> visible=true")).toHaveCount(0);
+    // The layout hides the D-pad's keys; the touchpad (on by default, independent
+    // of the D-pad switch) may stand alone there on a touch device.
+    await expect(card.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     await page.screenshot({ path: shot(testInfo, "remote"), fullPage: true });
 
     await page.click('#subtabs button[data-sub="layout"]');
@@ -1280,7 +1282,9 @@ test.describe("control panel, views", () => {
     await editor.locator("summary").filter({ hasText: "Layout options" }).click();
     const layout = editor.locator("#layout-select");
     await expect(layout.locator('mwc-list-item[value="101"]')).toHaveCount(1);
-    const dpad = editor.locator('[data-group="dpad"] input');
+    const dpad = editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true });
+    // The Touchpad switch shares the D-pad row, on every model.
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Touchpad", exact: true })).toBeChecked();
     const preview = page.locator("#stage sofabaton-virtual-remote");
     await expect(dpad).not.toBeChecked();
     await dpad.check();
@@ -1293,7 +1297,8 @@ test.describe("control panel, views", () => {
     // A per-activity override does not alter the shared default.
     await selectRemoteLayout(layout, "101");
     await dpad.uncheck();
-    await expect(preview.locator(".dpad >> visible=true")).toHaveCount(0);
+    // The preview shows the touchpad regardless, so the D-pad's keys are what goes.
+    await expect(preview.locator(".dpad .area-up >> visible=true")).toHaveCount(0);
     await selectRemoteLayout(layout, "default");
     await expect(dpad).toBeChecked();
     const groups = editor.locator("[data-group]");
@@ -1354,10 +1359,10 @@ test.describe("control panel, views", () => {
     const layout = editor.locator("#layout-select");
     await expect(layout.locator('mwc-list-item[value="device:1"]')).toHaveCount(1);
     await selectRemoteLayout(layout, "device:default");
-    await editor.locator('[data-group="dpad"] input').uncheck();
+    await editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).uncheck();
     await selectRemoteLayout(layout, "device:1");
-    await expect(editor.locator('[data-group="dpad"] input')).not.toBeChecked();
-    await editor.locator('[data-group="dpad"] input').check();
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
+    await editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).check();
     // Shortcuts mirror the HA editor: the three slot buttons sit on the row, the open slot drops its panel out of the row.
     const shortcutsRow = editor.locator('[data-group="shortcuts"]');
     await expect(shortcutsRow.locator(".shortcut-slot")).toHaveCount(3);
@@ -1380,7 +1385,7 @@ test.describe("control panel, views", () => {
       device_mode: { layouts: { default: { show_dpad: false }, "1": { show_dpad: true } }, shortcuts: { "1": { left: { icon: "mdi:home", command_id: 9 } } } },
     });
     await editor.getByRole("button", { name: "Reset layout", exact: true }).click();
-    await expect(editor.locator('[data-group="dpad"] input')).not.toBeChecked();
+    await expect(editor.locator('[data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
     await page.click("#remote-save");
     await expect(page.locator("#remote-status")).toContainText("saved");
     expect(state.document.device_mode.layouts["1"]).toBeUndefined();
@@ -1410,6 +1415,7 @@ test.describe("control panel, views", () => {
     await expect(numpad).toBeChecked();
     await numpad.uncheck();
     await expect(dpadRow.getByRole("switch", { name: "Direction pad", exact: true })).toBeChecked();
+    await expect(dpadRow.getByRole("switch", { name: "Touchpad", exact: true })).toBeChecked();
     // The DVR keys are an X2 feature too: their switch sits on the Playback row for an X2 only.
     await expect(editor.locator('[data-group="media"]').getByRole("switch", { name: "DVR", exact: true })).toHaveCount(1);
     await page.click("#remote-save");
@@ -1609,7 +1615,7 @@ test.describe("control panel, views", () => {
     await mockServer(page, state);
     await page.goto(`${PAGE}#/e26a44861b45/remote/layout`);
     await page.locator("sb-panel-remote-editor summary").filter({ hasText: "Layout options" }).click();
-    await page.locator('sb-panel-remote-editor [data-group="dpad"] input').check();
+    await page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true }).check();
     const url = `**${API}/hubs/${LIVING.hub_id}/ui/remote-card`;
     await page.route(url, async (route) => {
       if (route.request().method() !== "PUT") return route.fallback();
@@ -1617,7 +1623,7 @@ test.describe("control panel, views", () => {
     });
     await page.click("#remote-save");
     await expect(page.locator("#remote-status")).toContainText("Storage unavailable");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).toBeChecked();
     let finish;
     const gate = new Promise((resolve) => { finish = resolve; });
     await page.route(url, async (route) => {
@@ -1631,10 +1637,10 @@ test.describe("control panel, views", () => {
     await pickHub(page, BEDROOM.hub_id);
     // The save has not landed, so the layout is still unsaved: leaving asks (CR-F5a-4).
     await page.click("#leave-go");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).not.toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
     finish();
     await expect(page.locator("#remote-status")).toHaveText("");
-    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"] input')).not.toBeChecked();
+    await expect(page.locator('sb-panel-remote-editor [data-group="dpad"]').getByRole("switch", { name: "Direction pad", exact: true })).not.toBeChecked();
   });
 
   test("the hub tab navigates the cache as the card does: one drawer at a time, badges, a refresh per row and Refresh all", async ({ page }, testInfo) => {
@@ -1847,7 +1853,8 @@ test.describe("control panel, views", () => {
     const steps = editor.locator("[data-step-index]");
     await expect(steps).toHaveCount(1);
     await expect(steps.nth(0).locator(".quick-access-label")).toHaveText("Power");
-    await expect(steps.nth(0).locator(".step-wait")).toHaveCount(0);
+    // A power sequence shows the delay after its last (here: only) step: the device's boot delay (#341).
+    await expect(steps.nth(0).locator(".step-wait")).toHaveCount(1);
     await editor.locator("#step-add").click();
     await expect(editor.locator("#step-dialog .dialog-title")).toHaveText("Add step");
     await editor.locator("#sb-step-command").selectOption("17");
@@ -1857,11 +1864,15 @@ test.describe("control panel, views", () => {
     await expect(steps.nth(1).locator(".quick-access-label")).toHaveText("Up");
     await expect(steps.nth(1).locator(".quick-access-meta")).toHaveText("Hold 2s");
     await expect(steps.nth(0).locator(".step-wait")).toHaveCount(1);
-    await expect(steps.nth(1).locator(".step-wait")).toHaveCount(0);
+    await expect(steps.nth(1).locator(".step-wait")).toHaveCount(1);
     // The wait after the first step snaps to the hub's half-second grid.
     await steps.nth(0).locator(".step-wait-input").fill("1.3");
     await steps.nth(0).locator(".step-wait-input").dispatchEvent("change");
     await expect(steps.nth(0).locator(".step-wait-input")).toHaveValue("1.5");
+    // The delay after the last step is kept, not reset to 0.
+    await steps.nth(1).locator(".step-wait-input").fill("5");
+    await steps.nth(1).locator(".step-wait-input").dispatchEvent("change");
+    await expect(steps.nth(1).locator(".step-wait-input")).toHaveValue("5");
     // Drag the new step above the first one by its handle (pointer events, as a finger or a mouse would).
     const fromHandle = await steps.nth(1).locator(".step-handle").boundingBox();
     const toRow = await steps.nth(0).boundingBox();
@@ -1886,6 +1897,9 @@ test.describe("control panel, views", () => {
     await expect(steps.nth(1).locator(".quick-access-meta")).toHaveText("Hold 0.5s");
     await steps.nth(1).locator(".step-delete").click();
     await expect(steps).toHaveCount(1);
+    // "Up" moved with its 5 s delay and is now the only step: the delay stays.
+    await expect(steps.nth(0).locator(".quick-access-label")).toHaveText("Up");
+    await expect(steps.nth(0).locator(".step-wait-input")).toHaveValue("5");
     await editor.locator("#step-back").click();
     await expect(editor.locator("#editor-title")).toHaveText("Living TV!");
     await expect(editor.locator('[data-sequence="198"] .selection-sub')).toHaveText("1 step");
@@ -1941,6 +1955,7 @@ test.describe("control panel, views", () => {
     await expect(editor.locator(".power-sequences")).toHaveAttribute("data-disabled", "true");
 
     // Delete the Up command: the impact list names the activity assignment it clears; the row goes on Delete.
+    // The power-on sequence is "Up" plus its kept 5 s delay: one step, as the step editor shows it.
     await commands.filter({ hasText: "Command ID 17" }).locator(".command-delete").click();
     await expect(editor.locator("#delete-dialog .dialog-title")).toHaveText('Delete command "Up"?');
     await expect(editor.locator("#delete-impact li")).toHaveText(["1 power sequence step will be cleared", "1 button assignment will be cleared"]);
@@ -3094,6 +3109,116 @@ test.describe("control panel, backup", () => {
     });
   }
 
+  test("Restore: Import from Harmony converts on the server and hands a merge-only bundle to the picker", async ({ page }) => {
+    const state = { hubs: [LIVING], seen: [] };
+    await mockServer(page, state);
+    await snapshotRoute(page);
+    const converts = [];
+    const converted = {
+      filename: "stock.tar.gz", hub_version: "X1S",
+      bundle: { kind: "hub_bundle", schema_version: 5, complete: true, payload_profile: "full_backup", hub: { version: "X1S" },
+        devices: [{ kind: "device_backup", schema_version: 4, complete: true, payload_profile: "full_backup",
+          device: { device_id: 1, name: "Living Room TV", brand: "Samsung", device_class: "ir", idle_behavior: 1 },
+          commands: [{ command_id: 1, name: "PowerOn", restore_data: { transport: "hub_code_record", library_type: 13, button_code: 0, data_hex: RAW_HEX } }],
+          button_bindings: [], macros: [], key_sort: null, input_record: null }],
+        activities: [] },
+      account: { hub_version: "X1S",
+        summary: { devices_imported: 1, devices_needing_answers: 1, devices_skipped: 0, commands_imported: 1, commands_not_imported: 0 },
+        devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }] },
+          { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" }],
+        needs: [{ id: "ip:uuid:roku:ecp:mock", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" }] },
+      report: { devices: 2 },
+    };
+    await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: 2 }));
+    await page.route(`${HUB}/harmony/convert`, (route) => {
+      const request = route.request().postDataJSON();
+      converts.push(request);
+      const ip = request.answers[converted.account.needs[0].id]?.ip;
+      if (!ip) return json(route, 200, converted);
+      // The setup card disappears as soon as the server resolves the address.
+      const resolved = structuredClone(converted);
+      const account = resolved.account;
+      account.needs = [];
+      account.devices[1] = { ...account.devices[1], outcome: "imported", ip, source_device_id: 2,
+        commands: [{ harmony_name: "Home", outcome: "imported", command_id: 1 }] };
+      account.summary = { ...account.summary, devices_imported: 2, devices_needing_answers: 0, commands_imported: 2 };
+      resolved.bundle.devices.push({ ...resolved.bundle.devices[0],
+        device: { device_id: 2, name: "Roku Express", device_class: "wifi_roku", ip_address: ip },
+        commands: [{ command_id: 1, name: "Home" }] });
+      return json(route, 200, resolved);
+    });
+    await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61" }));
+    await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
+    const view = page.locator("sb-panel-backup");
+    await view.locator("#harmony-import-btn").click();
+    const panel = view.locator("#harmony-import");
+    await expect(panel).toContainText("Import a Logitech Harmony Hub backup");
+    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
+    await expect(panel).toContainText("Converted for your X1S hub.");
+    await expect(panel).toContainText("Roku Express");
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (1)", "Setup required (1)"]);
+    expect(converts.at(-1)).toEqual({ session_id: "s1", answers: {} });
+    await panel.locator("button", { hasText: "Find on network" }).click();
+    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (2)"]);
+    await expect(panel.locator(".harmony-device").filter({ hasText: "Roku Express" })).toContainText("IP address: 192.168.1.61");
+    await expect(panel.getByText("Find on network")).toHaveCount(0);
+    expect(converts.at(-1)).toEqual({ session_id: "s1", answers: { "ip:uuid:roku:ecp:mock": { ip: "192.168.1.61" } } });
+    await panel.locator("button", { hasText: "Continue to restore" }).click();
+    await expect(view.locator("#restore-from-harmony")).toContainText("creates a duplicate");
+    await expect(view.locator("#restore-list")).toContainText("Roku Express");
+    await expect(view.locator("#restore-erase-row")).toHaveCount(0);
+    await expect(view.locator("#restore-list")).toContainText("Living Room TV");
+  });
+
+  test("Restore: a long Harmony review scrolls down to its last device and actions", async ({ page }) => {
+    const state = { hubs: [LIVING], seen: [] };
+    await mockServer(page, state);
+    await snapshotRoute(page);
+    const names = Array.from({ length: 14 }, (_, i) => `Device ${i + 1}`);
+    const converted = {
+      filename: "stock.tar.gz", hub_version: "X1S",
+      bundle: { kind: "hub_bundle", schema_version: 5, complete: true, payload_profile: "full_backup", hub: { version: "X1S" },
+        devices: names.map((name, i) => ({ kind: "device_backup", schema_version: 4, complete: true, payload_profile: "full_backup",
+          device: { device_id: i + 1, name, device_class: "ir", idle_behavior: 1 },
+          commands: [{ command_id: 1, name: "PowerOn", restore_data: { transport: "hub_code_record", library_type: 13, button_code: 0, data_hex: RAW_HEX } }],
+          button_bindings: [], macros: [], key_sort: null, input_record: null })),
+        activities: [] },
+      account: { hub_version: "X1S",
+        summary: { devices_imported: names.length, devices_needing_answers: 0, devices_skipped: 0, commands_imported: names.length, commands_not_imported: 0 },
+        devices: names.map((name, i) => ({ harmony_name: name, outcome: "imported", reason: "ir", name, source_device_id: i + 1,
+          commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }], power: { style: "discrete", imported: true } })),
+        needs: [] },
+      report: { devices: names.length },
+    };
+    await page.route(`**${API}/harmony/upload*`, (route) => json(route, 200, { session_id: "s1", filename: "stock.tar.gz", devices: names.length }));
+    await page.route(`${HUB}/harmony/convert`, (route) => json(route, 200, converted));
+    await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
+    const view = page.locator("sb-panel-backup");
+    await view.locator("#harmony-import-btn").click();
+    const panel = view.locator("#harmony-import");
+    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
+    await expect(panel).toContainText("Device 14");
+    // The list scrolls inside the panel's frame instead of running out of it.
+    const inFrame = (selector) => view.evaluate((el, sel) => {
+      const frame = el.shadowRoot.querySelector(".backup-panel").getBoundingClientRect();
+      const node = el.shadowRoot.querySelector(sel).getBoundingClientRect();
+      return node.top >= frame.top - 1 && node.bottom <= frame.bottom + 1;
+    }, selector);
+    expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+    expect(await inFrame("#harmony-import")).toBe(true);
+    const last = panel.locator(".harmony-device").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await inFrame("#harmony-import .harmony-device:last-of-type")).toBe(true);
+    const proceed = panel.locator("#harmony-continue");
+    await proceed.scrollIntoViewIfNeeded();
+    await expect(proceed).toBeInViewport();
+    expect(await inFrame("#harmony-continue")).toBe(true);
+    await proceed.click();
+    await expect(view.locator("#restore-from-harmony")).toBeVisible();
+  });
+
   test("a hub below the firmware floor shows the card's block on every backup section", async ({ page }) => {
     const state = { hubs: [{ ...LIVING, status: { ...CONTROL, firmware_version: 2, firmware_min_supported: 5, firmware_unsupported: true, firmware_outdated: true } }], seen: [] };
     await mockServer(page, state);
@@ -3162,6 +3287,16 @@ test.describe("control panel, backup", () => {
     push({ status: "done", finished_at: new Date().toISOString(), result: result() });
     await expect(view.locator("#backup-complete")).toContainText("Backup completed");
     await expect(view.locator("#backup-complete")).toContainText("0 activities and 1 device");
+    await expect(view.locator("#backup-missing")).toHaveCount(0);
+    // A backup the hub left commands out of names them, by device.
+    push({ result: result({ missing_commands: [{ device_id: 1, device_name: "TV", command_id: 2, name: "Mute" }, { device_id: 1, device_name: "TV", command_id: 5, name: null }] }) });
+    await expect(view.locator(".backup-complete-title")).toHaveText("Backup incomplete");
+    await expect(view.locator("#backup-missing")).toContainText("The hub didn’t return the data needed to restore these 2 commands.");
+    await expect(view.locator("#backup-missing li")).toHaveText(["TV: Mute, Command 5"]);
+    await expect(view.locator("#backup-missing")).toContainText("Create a new backup before erasing any devices.");
+    await page.screenshot({ path: shot(testInfo, "backup-make-missing") });
+    push({ result: result() });
+    await expect(view.locator("#backup-missing")).toHaveCount(0);
     await expect(view.locator("#backup-download")).toHaveText("Download backup");
     await view.locator("#backup-download").click();
     const downloads = await page.evaluate(() => window.__downloads);

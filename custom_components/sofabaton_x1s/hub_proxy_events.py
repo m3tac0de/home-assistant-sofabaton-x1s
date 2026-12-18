@@ -322,19 +322,54 @@ class HubProxyEventsMixin:
                 self.entry_id,
                 connected,
             )
+            # Registration also reports the current state. By the time this
+            # callback runs a cached activity may already need buttons, but
+            # only a connected-to-disconnected transition returns control.
+            was_connected = self.client_connected
             self.client_connected = connected
             async_dispatcher_send(self.hass, signal_client(self.entry_id))
 
-            if not connected and self.current_activity is not None:
-                self._log.debug(
-                    "[%s] Client disconnected, re-priming buttons for activity %s",
-                    self.entry_id,
-                    self.current_activity,
-                )
-                self.hass.async_create_task(
-                    self._async_prime_buttons_for(self.current_activity)
-                )
+            if was_connected and not connected and self._after_app_left_has_work():
+                self.hass.async_create_task(self._async_after_app_left())
         self.hass.loop.call_soon_threadsafe(_inner)
+
+    def _after_app_left_has_work(self) -> bool:
+        """Whether control coming back is worth a task: an activity to re-prime,
+        or a controllable hub that this connection never identified."""
+
+        if self.current_activity is not None:
+            return True
+        proxy = self._proxy
+        return (
+            proxy is not None
+            and not getattr(proxy, "hub_identified", True)
+            and proxy.can_issue_commands()
+        )
+
+    async def _async_after_app_left(self) -> None:
+        """The Sofabaton app let go of the hub: control comes back to us.
+
+        If this connection never identified the hub (the app may not have
+        asked for its banner), identify it now, as a connect does, asking
+        again while the hub stays connected; the engine sends nothing else
+        until then. Then re-prime the buttons of the running activity.
+        """
+
+        proxy = self._proxy
+        if (
+            proxy is not None
+            and not getattr(proxy, "hub_identified", True)
+            and proxy.can_issue_commands()
+        ):
+            if not await self._async_identify_while_connected():
+                return
+        if self.current_activity is not None:
+            self._log.debug(
+                "[%s] Client disconnected, re-priming buttons for activity %s",
+                self.entry_id,
+                self.current_activity,
+            )
+            await self._async_prime_buttons_for(self.current_activity)
 
     def _on_hub_state_change(self, connected: bool) -> None:
         def _inner() -> None:
@@ -343,6 +378,10 @@ class HubProxyEventsMixin:
                 self.entry_id,
                 connected,
             )
+            if connected != self.hub_connected:
+                # A connection began or ended: what was started for the
+                # previous one stops (_async_identify_while_connected).
+                self._hub_session = getattr(self, "_hub_session", 0) + 1
             self.hub_connected = connected
             if not connected:
                 self.activities_ready = False

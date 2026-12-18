@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.1.5 (2026-12-18)
+
+Changes since `sofabaton-x-remote-v0.1.4`.
+
+- Update the shared Virtual Remote to 0.3.0. The direction pad can show a
+  touchpad face: a swipe moves one step in its direction and a tap is OK.
+  A layout's Direction pad row has a Touchpad switch, on by default. With
+  both switched on, a device with a touchscreen gets a toggle in the
+  direction pad's corner. With the Direction pad switched off, the
+  touchpad stands alone on any device: a mouse drags and clicks it, and
+  when it has focus the arrow keys move and Enter is OK. While nothing can
+  be sent, the touchpad is disabled like the direction pad's keys.
+- The element's attributes, methods and events are unchanged. The minimum
+  server version remains 0.2.2; server 0.4.0 ships the corresponding
+  server-hosted bundle, and its control panel's layout editor has the
+  Touchpad switch.
+
 ## 0.1.4 (2026-10-28)
 
 Changes since `sofabaton-x-remote-v0.1.3`.

@@ -25,6 +25,8 @@ export interface RemoteCardLayoutConfig {
   show_colors?: boolean;
   show_abc?: boolean;
   show_numpad?: boolean;
+  /** The D-pad's touchpad face; absent = follows show_dpad (remote-card-layout.ts touchpadEnabled). */
+  show_touchpad?: boolean;
   /** null = default (shown); explicit boolean toggles the macros drawer tab. */
   show_macros_button?: boolean | null;
   /** null = default (shown); explicit boolean toggles the favorites drawer tab. */
@@ -58,6 +60,8 @@ export interface DeviceLayoutConfig {
   show_colors?: boolean;
   show_abc?: boolean;
   show_numpad?: boolean;
+  /** The D-pad's touchpad face; absent = follows show_dpad (remote-card-layout.ts touchpadEnabled). */
+  show_touchpad?: boolean;
   /** Toggles the Commands drawer (default shown). */
   show_commands_button?: boolean;
   /** Toggles the device Power button when power control is configured (default shown). */

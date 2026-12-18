@@ -51,8 +51,8 @@ def _validate_backup_device_ids(raw_device_ids: Any) -> list[int] | None:
 
 
 def _without_bundle(state: dict[str, Any] | None) -> dict[str, Any] | None:
-    """An operation state without its backup bundle: ``has_backup`` and
-    the entity counts the card shows stand in for it."""
+    """An operation state without its backup bundle: ``has_backup``, the
+    entity counts and the commands the backup lacks stand in for it."""
 
     if not state or not isinstance(state.get("backup"), dict):
         return state
@@ -62,6 +62,7 @@ def _without_bundle(state: dict[str, Any] | None) -> dict[str, Any] | None:
     trimmed["backup_summary"] = {
         "devices": len(bundle.get("devices") or []),
         "activities": len(bundle.get("activities") or []),
+        "missing_commands": list(bundle.get("missing_commands") or []),
     }
     return trimmed
 
@@ -139,7 +140,7 @@ async def _run_backup_export_operation(
             operation_id,
             status="success",
             phase="completed",
-            message="Backup completed.",
+            message="Backup incomplete." if result.get("missing_commands") else "Backup completed.",
             completed_steps=int(result.get("_progress_total_steps") or 0),
             total_steps=int(result.get("_progress_total_steps") or 0),
             filename=_backup_result_filename(result, hub),

@@ -14,7 +14,17 @@ dashboard setup needed. If you have several hubs, select one in the header.
 - Use the remote buttons for the selected Activity or Device. Unassigned
   buttons are dimmed; the available controls depend on your hub model.
 - Hold a direction, volume, or channel button to repeat it. If the button has
-  a long-press binding, holding it runs that binding instead.
+  a long-press assignment, holding it runs that assignment instead.
+- Open **Remote options** (⋮) in the header. On a touchscreen, choose
+  **Touchpad** to replace the direction pad. Swipe to move one step, keep
+  your finger down at the end of a swipe to repeat, and tap anywhere for
+  **OK**. Choose **Direction pad** to switch back. This browser remembers
+  your choice.
+- On desktop and touch devices, use **Show on the remote** in the same menu
+  to hide the color buttons. On X2 you can also hide the A, B and C buttons,
+  the DVR and EXIT buttons and the number pad. Hiding the color buttons
+  leaves more room for the direction pad on small screens. This browser
+  saves these choices separately for each hub.
 - Tap the handle at the bottom for **Favorites** and **Macros** in Activity
   mode, or a searchable **Commands** list in Device mode.
 - Tap the pin next to an item in those lists to put it on the dock beside
@@ -37,21 +47,24 @@ These are the same tools available in the dashboard Control Panel card.
 
 ## ◇ Choose who sees it
 
-Under **Control Panel → Settings → Sidebar Panel**, choose:
+**Control Panel → Settings → Sidebar Panel** controls both visibility and
+access for all hubs. Changes take effect immediately.
 
-- **All users** (default): everyone gets the remote; administrators also get
-  the Control Panel.
-- **Admins only**: only administrators can access the sidebar panel.
-- **Off**: remove the sidebar panel.
+- **All users** (default) gives everyone a sidebar entry and access to the remote.
+- **Admins only** restricts the sidebar entry and access through links to administrators.
+- **Links only** hides the entry for everyone. All users can open the remote
+  through a [link](#-link-from-a-dashboard), even if the previous setting was **Admins only**.
+- **Off** removes the entry and disables links to both views.
 
-This setting applies to all hubs and takes effect immediately. If the panel
-is off, use the [dashboard Control Panel card](../README.md#sofabaton-control-panel)
-to enable it again.
+Only administrators can open the Control Panel here. When the remote is
+available to everyone, a regular user following a Control Panel link sees
+the remote. The [dashboard Control Panel card](../README.md#sofabaton-control-panel)
+has its own access setting. Use that card to re-enable a panel set to **Off**.
 
 ## ◇ Rename the sidebar entry
 
-While the panel is on, the **Sidebar Panel** setting shows the entry's name
-with a pencil next to it. Select the pencil, enter a new name of up to 30
+With **All users** or **Admins only** selected, the **Sidebar Panel** setting shows the
+entry's name with a pencil next to it. Select the pencil, enter a new name of up to 30
 characters, and select **Save**. The sidebar updates right away.
 
 The name is the same for everyone who sees the panel. Leave it empty to go
@@ -72,11 +85,14 @@ to arrange your own sidebar:
 
 You can also press and hold the sidebar header to enter edit mode.
 
+This hides the entry for you only. To hide it for everyone, choose
+**Links only** under [Choose who sees it](#-choose-who-sees-it).
+
 Hiding the entry keeps the remote and Control Panel views available through
 [dashboard navigation links](#-link-from-a-dashboard). Keep the integration's
-**Sidebar Panel** setting on **All users** or **Admins only**: setting it to
-**Off** removes the panel and its navigation destinations. Administrator-only
-access still applies when opening a view through a link.
+**Sidebar Panel** setting on **All users**, **Admins only** or **Links only**:
+setting it to **Off** removes the panel and its navigation destinations.
+Administrator-only access still applies when opening a view through a link.
 
 ## ◇ Link from a dashboard
 
@@ -89,3 +105,30 @@ Use these paths as dashboard navigation targets:
 | Control Panel (administrators) | `/sofabaton-x/control-panel`  |
 
 The tab-specific paths include a back arrow to return to the previous view.
+
+### Link to one hub
+
+With several hubs, add a hub's remote entity ID to a tab-specific path to
+open that hub directly:
+
+| Destination                                 | Path                                          |
+| ------------------------------------------- | --------------------------------------------- |
+| Virtual Remote for one hub                  | `/sofabaton-x/virtual-remote/<remote entity>` |
+| Control Panel for one hub (administrators)  | `/sofabaton-x/control-panel/<remote entity>`  |
+
+For example, a dashboard button for the living room hub:
+
+```yaml
+tap_action:
+  action: navigate
+  navigation_path: /sofabaton-x/virtual-remote/remote.living_room_remote
+```
+
+Replace `remote.living_room_remote` with your hub's remote entity ID; see
+[names and entity IDs](entities.md#-names-and-entity-ids).
+
+A hub link selects a hub for this visit only. Choosing a hub in the header
+saves it in this browser and, on a hub link, updates the address too.
+A path without a hub opens the saved hub, or the first available hub if
+the saved one is unavailable. An unknown remote entity opens the same
+fallback and a message names the hub you're viewing.

@@ -19,6 +19,7 @@
 import { LitElement, html, css, nothing, type PropertyValues, type TemplateResult } from "lit";
 import {
   mdiAlertCircleOutline,
+  mdiAlertOutline,
   mdiCheckCircleOutline,
   mdiCheckDecagramOutline,
   mdiChevronRight,
@@ -29,11 +30,18 @@ import {
 } from "@mdi/js";
 
 import type { BackupBundlePayload } from "../../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
+import {
+  HarmonyImportController,
+  type HarmonyBundleDetail,
+} from "../../../custom_components/sofabaton_x1s/www/src/components/harmony-import-state";
+import { harmonyBackend } from "../harmony-backend";
+import { HARMONY_IMPORT_CSS, renderHarmonyImport } from "./harmony-import-view";
 import { TOOLS_CARD_STRINGS } from "../../../custom_components/sofabaton_x1s/www/src/strings";
 import {
   assertBackupBundleRestoreCompatible,
   bundleActivityOptions,
   bundleDeviceOptions,
+  missingCommandLines,
   pruneBackupBundle,
   reconcileRestoreSelection,
   renameBundleHub,
@@ -110,6 +118,8 @@ export class SbPanelBackup extends LitElement {
     _restoreManualDeviceIds: { state: true },
     _restoreMode: { state: true },
     _restoreError: { state: true },
+    _harmonyOpen: { state: true },
+    _restoreFromHarmony: { state: true },
     _editBundle: { state: true },
     _editFilename: { state: true },
     _editError: { state: true },
@@ -122,6 +132,7 @@ export class SbPanelBackup extends LitElement {
     PANEL_BASE_CSS,
     OPERATION_PROGRESS_CSS,
     FIRMWARE_BLOCK_CSS,
+    HARMONY_IMPORT_CSS,
     css`
       :host { display: block; container-type: inline-size; --bk-radius-sm: 10px; --bk-radius-md: 12px; --bk-radius-xl: 22px; }
       .mdi { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -134,6 +145,8 @@ export class SbPanelBackup extends LitElement {
       .backup-body > *, .restore-body > *, .edit-body > *, .backup-config-view > *, .restore-config-view > *, .edit-config-view > * { flex: 0 0 auto; }
       .backup-body > .backup-config-view, .restore-body > .restore-config-view, .edit-body > .edit-config-view,
       .backup-config-view > .selection-card, .restore-config-view > .selection-card, .edit-config-view > .selection-card { flex: 0 1 auto; min-height: 0; }
+      /* The Harmony import scrolls as one block, as the card's restore body does, so a long device list stays inside the frame. */
+      .restore-body > .harmony { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
       .backup-drawer-sub { color: var(--sbp-muted); font-size: 13px; line-height: 1.5; }
       .backup-section-title { color: var(--sbp-text); font-size: 13px; font-weight: 700; }
 
@@ -185,6 +198,17 @@ export class SbPanelBackup extends LitElement {
       .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
       .restore-action-row { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
       .restore-action-row .primary-btn { flex: 0 0 auto; }
+    .restore-action-row.restore-choices { flex-wrap: wrap; }
+    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
+    .restore-choices button { max-width: 100%; }
+    .harmony .restore-action-row { flex-wrap: wrap; }
+    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
+    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
+    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
+    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
+      .beta-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; margin-inline-start: 6px; border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--sbp-accent) 60%, var(--sbp-line)); color: var(--sbp-accent); }
+
       button.primary-btn, button.secondary-btn { border-radius: var(--bk-radius-md); padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease, background 120ms ease; }
       button.primary-btn { border: 1px solid color-mix(in srgb, var(--sbp-accent) 65%, var(--sbp-line)); color: var(--sbp-text); background: color-mix(in srgb, var(--sbp-accent) 16%, var(--sbp-panel)); }
       button.secondary-btn { border: 1px solid var(--sbp-line); color: var(--sbp-text); background: transparent; }
@@ -208,6 +232,12 @@ export class SbPanelBackup extends LitElement {
       .backup-downloaded-note { color: var(--sbp-ok); }
       .backup-expired-note { color: var(--sbp-warn); }
       .backup-downloaded-note .mdi, .backup-expired-note .mdi { width: 16px; height: 16px; }
+      .backup-missing-note { align-self: stretch; padding: 10px 12px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-warn) 35%, var(--sbp-line)); background: color-mix(in srgb, var(--sbp-warn) 8%, var(--sbp-panel)); text-align: start; font-size: 13px; line-height: 1.45; color: var(--sbp-text); }
+      .backup-missing-head { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+      .backup-missing-head .mdi { width: 18px; height: 18px; flex: 0 0 auto; color: var(--sbp-warn); }
+      .backup-missing-list { margin: 6px 0 0; padding-inline-start: 24px; }
+      .backup-missing-list li { overflow-wrap: anywhere; }
+      .backup-missing-retry { margin-top: 6px; color: var(--sbp-muted); }
 
       /* -- the Edit overview's hub name row and its dialog ------------------------------------------ */
       .edit-hub-name-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--bk-radius-sm); border: 1px solid color-mix(in srgb, var(--sbp-line) 72%, transparent); background: color-mix(in srgb, var(--sbp-panel) 96%, black); font-size: 13px; min-width: 0; }
@@ -272,6 +302,11 @@ export class SbPanelBackup extends LitElement {
   private _restoreManualDeviceIds: number[] = [];
   private _restoreMode: "replace" | "merge" = "merge";
   private _restoreError: string | null = null;
+  /** The Harmony import panel is open in the restore section (plan H5c). */
+  private _harmonyOpen = false;
+  /** The restore bundle came from a Harmony import: merge only. */
+  private _restoreFromHarmony = false;
+  private readonly _harmony = new HarmonyImportController(() => this.requestUpdate());
 
   // Edit
   private _editBundle: BackupBundlePayload | null = null;
@@ -327,10 +362,15 @@ export class SbPanelBackup extends LitElement {
 
   protected willUpdate(changed: PropertyValues): void {
     const hubId = this._hub?.hub_id ?? null;
-    if (hubId !== this._hubId) {
+    const hubChanged = hubId !== this._hubId;
+    if (hubChanged) {
       const previous = this._hubId;
       this._hubId = hubId;
       this._onHubChanged(previous);
+    }
+    if (this._harmonyOpen && this._api && hubId) {
+      if (hubChanged) this._harmony.backend = harmonyBackend(this._api, hubId);
+      void this._harmony.setDestination(this._hubVersion(), hubChanged);
     }
     if (changed.has("ctx") || changed.has("section")) {
       // A job that started or finished, or a bundle that was downloaded or expired, moves this key.
@@ -559,6 +599,7 @@ export class SbPanelBackup extends LitElement {
   private _resetRestoreFile(): void {
     this._restoreBundle = null;
     this._restoreFilename = "";
+    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
@@ -584,6 +625,8 @@ export class SbPanelBackup extends LitElement {
       assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
       this._restoreBundle = bundle;
       this._restoreFilename = file.name;
+      this._restoreFromHarmony = false;
+      this._harmonyOpen = false;
       this._restoreMode = "merge";
       this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
       this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
@@ -608,6 +651,49 @@ export class SbPanelBackup extends LitElement {
     else next.delete(deviceId);
     this._restoreManualDeviceIds = [...next].sort((left, right) => left - right);
   }
+
+  /** A converted Harmony backup goes to the restore picker, merge only. */
+  private _openHarmony(): void {
+    if (!this._api || !this._hubId) return;
+    this._harmony.backend = harmonyBackend(this._api, this._hubId);
+    void this._harmony.setDestination(this._hubVersion());
+    this._harmonyOpen = true;
+    this._restoreError = null;
+  }
+
+  private _closeHarmony(): void {
+    this._harmony.cancel();
+    this._harmonyOpen = false;
+  }
+
+  private _onHarmonyFile = (event: Event): void => {
+    const input = event.currentTarget as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (input) input.value = "";
+    void this._harmony.chooseFile(file);
+  };
+
+  private _onHarmonyContinue = (): void => {
+    const detail = this._harmony.bundleDetail();
+    if (detail) this._onHarmonyBundle(detail);
+  };
+
+  private _onHarmonyBundle = (detail: HarmonyBundleDetail): void => {
+    try {
+      const bundle = validateBackupBundle(detail.bundle);
+      assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
+      this._restoreBundle = bundle;
+      this._restoreFilename = detail.filename;
+      this._restoreFromHarmony = true;
+      this._harmonyOpen = false;
+      this._restoreMode = "merge";
+      this._restoreActivityIds = [];
+      this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
+      this._restoreError = null;
+    } catch (err) {
+      this._restoreError = err instanceof Error ? err.message : String(err);
+    }
+  };
 
   private async _runRestore(): Promise<void> {
     const hubId = this._hubId;
@@ -818,7 +904,7 @@ export class SbPanelBackup extends LitElement {
     const allSelected = devices.length > 0 && this._deviceIds.length === devices.length;
     return html`
       <div class="backup-body">
-        <div class="backup-drawer-sub">${running ? S.creatingSubtitle : success ? S.readySubtitle : S.chooseSubtitle}</div>
+        <div class="backup-drawer-sub">${running ? S.creatingSubtitle : success ? (job && backupResultFacts(job).missingCommands.length ? nothing : S.readySubtitle) : S.chooseSubtitle}</div>
         ${!running && !success && !devices.length ? this._renderStatus("warning", mdiAlertCircleOutline, P.devicesUnavailable, "backup-no-devices") : nothing}
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "backup-error") : nothing}
         ${running && job
@@ -875,9 +961,20 @@ export class SbPanelBackup extends LitElement {
     const facts = backupResultFacts(job);
     return html`
       <div class="backup-complete-card" id="backup-complete">
-        <div class="backup-complete-icon">${icon(mdiCheckDecagramOutline)}</div>
-        <div class="backup-complete-title">${S.completedTitle}</div>
+        <div class="backup-complete-icon">${icon(facts.missingCommands.length ? mdiAlertOutline : mdiCheckDecagramOutline)}</div>
+        <div class="backup-complete-title">${facts.missingCommands.length ? S.incompleteTitle : S.completedTitle}</div>
         <div class="backup-complete-sub">${S.backupResultSummary(facts.activities, facts.devices)}</div>
+        ${facts.missingCommands.length
+          ? html`<div class="backup-missing-note" id="backup-missing" role="status">
+              <div class="backup-missing-head">${icon(mdiAlertOutline)}<span>${S.missingCommands(facts.missingCommands.length)}</span></div>
+              <ul class="backup-missing-list">
+                ${missingCommandLines(facts.missingCommands).map(
+                  ({ device, names }) => html`<li>${S.commandLine(device, names)}</li>`,
+                )}
+              </ul>
+              <div class="backup-missing-retry">${S.missingCommandsRetry}</div>
+            </div>`
+          : nothing}
         ${!facts.available
           ? html`<div class="backup-expired-note" id="backup-expired">${icon(mdiClockAlertOutline)}${S.expired}</div>`
           : facts.downloaded
@@ -951,18 +1048,31 @@ export class SbPanelBackup extends LitElement {
                           ${devices.map((device) => row(device, selection.forcedDeviceIds.includes(device.id), selection.selectedDeviceIds.includes(device.id), "device", (next) => this._setRestoreDevice(device.id, next)))}`
                       : html`<div class="selection-empty">${S.noDevicesInFile}</div>`}
                   </div></div>
-                  <div class="backup-scope-group">
+                  ${this._restoreFromHarmony
+                    ? html`<div class="backup-scope-group" id="restore-from-harmony"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>`
+                    : html`<div class="backup-scope-group">
                     <div class="selection-row" id="restore-erase-row" @click=${() => { if (!locked) this._restoreMode = this._restoreMode === "replace" ? "merge" : "replace"; }}>
                       ${this._renderCheckbox(this._restoreMode === "replace", locked, (checked) => { this._restoreMode = checked ? "replace" : "merge"; })}
                       <span class="selection-main"><span class="selection-label">${S.eraseExisting}</span></span>
                     </div>
-                  </div>
+                  </div>`}
                   <div class="restore-action-row">
                     <button class="primary-btn" id="restore-start" type="button" ?disabled=${locked || selected === 0} @click=${() => void this._runRestore()}>${this._starting === "restore" ? S.working : S.startRestore}</button>
                     ${picker}
                   </div>
                 </div>`
-            : html`<div class="restore-action-row">${picker}</div>`}
+            : this._harmonyOpen
+              ? renderHarmonyImport(this._harmony, {
+                  pick: () => this._openFilePicker("harmony-file"),
+                  onFile: this._onHarmonyFile,
+                  continue: this._onHarmonyContinue,
+                  cancel: () => this._closeHarmony(),
+                })
+              : html`<div class="restore-action-row restore-choices">${picker}
+                  <button class="secondary-btn" id="harmony-import-btn" type="button" ?disabled=${locked} @click=${() => this._openHarmony()}>
+                    ${TOOLS_CARD_STRINGS.harmony.importButton}<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
+                  </button>
+                </div>`}
       </div>
     `;
   }

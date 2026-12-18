@@ -121,7 +121,7 @@ class SofabatonFindRemoteButton(ButtonEntity):
 
     @property
     def available(self) -> bool:
-        return self._hub.hub_connected and not self._hub.client_connected
+        return self._hub.controls_available
 
     async def async_press(self) -> None:
         if not self.available:
@@ -163,7 +163,7 @@ class SofabatonResyncRemoteButton(ButtonEntity):
 
     @property
     def available(self) -> bool:
-        return self._hub.hub_connected and not self._hub.client_connected
+        return self._hub.controls_available
 
     async def async_press(self) -> None:
         if not self.available:
@@ -230,8 +230,9 @@ class SofabatonDynamicButton(ButtonEntity):
 
     @property
     def available(self) -> bool:
-        # 1) hub offline or app connected → we go unavailable (CR-H3-7)
-        if not self._hub.hub_connected or self._hub.client_connected:
+        # 1) hub offline, held by the app or not yet identified → we go
+        #    unavailable (CR-H3-7)
+        if not self._hub.controls_available:
             return False
 
         # 2) no current activity → unavailable

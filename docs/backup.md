@@ -41,6 +41,13 @@ When the backup is ready, download it within **5 minutes**. That limit applies
 only to the integration's temporary copy; the JSON file you downloaded does not
 expire. If the temporary copy expires, create another backup.
 
+If you see **Backup incomplete**, check the list of commands by device.
+The backup can contain their names and IDs even though the hub did not
+return the data needed to restore them. Restore skips affected IR commands.
+Missing data for RF or Wifi devices can prevent the whole selection from
+being restored. Choose **Complete**, then **Start backup** to try again.
+Get a complete backup before erasing any devices.
+
 ## ◇ Edit a backup
 
 Open **Backup → Edit** and choose a backup file. Editing works on an in-memory
@@ -49,7 +56,7 @@ copy and does not change the hub.
 | Area | What you can edit |
 | --- | --- |
 | Hub | Hub name and the order of Devices and Activities |
-| Activities | Name, participating Devices, inputs, power sequences, button groups and bindings, shortcuts, and macros |
+| Activities | Name, participating Devices, inputs, power sequences, button groups and assignments, shortcuts, and macros |
 | Devices | Name, automatic power behavior, power sequences, commands and payloads, button assignments, and supported Wifi IP settings |
 
 You can also remove Activities, Devices, commands, shortcuts, and macros. The
@@ -104,6 +111,91 @@ applied only in this mode.
 Devices are restored before Activities. Activity references are remapped to the
 new Device ids assigned by the destination hub.
 
+## ◇ Import from Harmony (Beta)
+
+Use **Backup → Restore → Import from Harmony** to bring supported devices,
+commands, power sequences and inputs from a Logitech Harmony Hub backup to
+your Sofabaton hub. The importer assigns recognized commands to Sofabaton
+buttons for your hub model. It skips custom Harmony button layouts and
+activities.
+
+### Get a Harmony backup
+
+Choose one of these files.
+
+- A stock hub backup from [harmony-ng](https://github.com/iranl/harmony-ng)
+  (`.tar` or `.tar.gz`)
+- An owner bundle from [Melodious](https://github.com/schlambos/harmony-hub-control)
+  (`.json`)
+- A Harmony `DeviceList.json`
+
+Home Assistant discards the uploaded copy after extracting the device data
+and ignores Wifi passwords and account keys in the backup. Your original
+file stays on your device. The import session expires after 15 minutes.
+If it expires, choose the file again.
+
+### Import the devices
+
+1. Select the destination hub, open **Backup → Restore → Import from Harmony**
+   and choose the file. Changing to a different hub model during review
+   converts the file again. If conversion fails, the previous result is
+   for reference only. Choose **Retry** before continuing. Changing hubs
+   in the restore list clears the file.
+2. Check each device's command count. Open **Details** to review button
+   assignments, power control, inputs and reasons for omissions. A device
+   with zero imported commands can still be restored, but you will need to
+   add commands before you can use it.
+3. Set up the [Roku and Sonos](#roku-and-sonos) devices you want to include.
+4. Choose **Continue to restore**. Only devices marked **Included in restore**
+   appear in the list. Devices marked **Setup required** or **Skipped** stay
+   out of this restore.
+5. Select the devices to restore. A Harmony import always merges with your
+   existing devices and activities. **Deselect any devices you already
+   imported.** Selecting them again creates duplicates.
+6. Choose **Start restore**. Test a few commands, both power sequences and
+   input selection. Recreate your activities under **Hub → Activities → Add activity**.
+
+### Roku and Sonos
+
+Set up each Roku or Sonos device you want to restore. If **Find on network**
+is available, choose it to look up the device using the network identifier
+in your backup. A match applies the address automatically. If the button is
+missing or the lookup finds no match, enter the device's IPv4 address and
+choose **Use this address**. Check for **Included in restore**.
+
+Apply any address you entered or choose **Clear address** to continue
+without that device. If the backup lacks the Sonos speaker identifier,
+an IPv4 address can enable playback commands but can't restore the TV input.
+
+### What comes over
+
+- **IR commands** using supported built-in protocols, protocols defined
+  in the backup or learned codes. Harmony import supports up to 196 commands
+  per device. It skips RF and Bluetooth commands. For unsupported IR formats,
+  use **Learn** in the device editor after restoring.
+- **Command names** shortened to 30 characters. On X1, accented letters are
+  simplified and other symbols become spaces.
+- **Power-on and power-off sequences** including waits and the power-on
+  delay. A single power toggle can serve both sequences.
+- **Inputs** with individual commands, in Harmony's order. Set up inputs
+  that require cycling or menu navigation after restoring.
+- **Button assignments** for recognized commands such as volume, channel,
+  direction, OK, menu, playback and color keys, including extra keys and
+  the number pad on X2.
+- **Network commands** for Roku and Sonos. Sonos repeat, shuffle, crossfade
+  and Off are skipped.
+
+Harmony's Philips Hue lights aren't imported. Add your Hue bridge in the
+Sofabaton app, which pairs with the bridge itself.
+
+### Report a problem
+
+During review, choose **Copy diagnostic report**. The report includes counts,
+makes, models, device types and protocol names. It omits your device and
+command names, command codes and network addresses. Review the report before
+pasting it into a [GitHub issue](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues)
+with a description of the problem. Keep the original and converted backups private.
+
 ## ◇ Compatibility
 
 The source hub model is stored in the backup. Restoring to the same model or a
@@ -147,4 +239,5 @@ those fields by hand.
 ## ◇ Related documentation
 
 - [Command payloads](command_payloads.md)
+- [Managing your hubs](../sofabaton-x-server/docs/managing-hubs.md#import-from-harmony-beta) on sofabaton-x-server
 - [Home Assistant Action reference](actions.md)

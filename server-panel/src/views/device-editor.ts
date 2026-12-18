@@ -65,6 +65,7 @@ import {
   deviceCommandItems,
   deviceIdleBehavior,
   deviceIpAddress,
+  deviceMacroKeepsTrailingWait,
   deviceMacroStepItems,
   addDeviceMacroCommandStep,
   removeDeviceMacroStep,
@@ -1129,7 +1130,10 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
 
   private _renderStepRow(item: BackupMacroStepItem, position: number, count: number): TemplateResult {
     const meta = item.kind === "command" && item.hold > 0 ? S.holdLabel(byteToSeconds(item.hold)) : "";
-    const isLast = position === count - 1;
+    // The last step's wait is dead time and stays hidden, except in a power-on/off sequence:
+    // there it is the device's boot (or shutdown) delay before the activity carries on.
+    const editor = this._stepEditor;
+    const showWait = position < count - 1 || (editor != null && deviceMacroKeepsTrailingWait(editor.buttonId));
     const drag = this._drag;
     const dragging = drag?.from === position;
     const transform = this._dragTransform(position);
@@ -1153,7 +1157,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
             <button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${S.deleteStepAria} title=${S.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon(mdiTrashCanOutline)}</button>
           </div>
         </div>
-        ${isLast
+        ${!showWait
           ? nothing
           : html`<label class="step-wait" title=${S.stepWaitAria}>
               <span class="step-wait-caption">${S.stepWaitLabel}</span>

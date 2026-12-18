@@ -122,6 +122,23 @@ def test_append_keeps_the_hubs_entries_and_trailing_rows(monkeypatch):
     assert page.control_keys.input_list == bytes.fromhex("010203").ljust(9, bytes(1))
 
 
+def test_append_to_a_trimmed_list_keeps_the_hubs_order(monkeypatch):
+    """Issue #340: on a list the vendor app trimmed, the entries' ordinal
+    bytes are not their positions. The edit's order is the list; sorting it
+    by the byte made every append look like a reorder (a silent no-op)."""
+    live = _record([_entry(34, 5, "WiiM Pro Plus"), _entry(41, 1, "XBOX Series X"), _entry(42, 13, "HEOS")])
+    proxy = InputsProxy(hub_version="X2", input_mode=1, live=live)
+    _install(monkeypatch, proxy)
+
+    desired = [*live["entries"], _entry(60, 14, "Input phono")]
+    ok = proxy._sync_step_inputs_write({"device_id": DEVICE_ID, "entries": desired})
+
+    assert ok is True
+    assert [step.family for step in proxy.written] == [FAMILY_INPUTS]
+    page = parse_inputs_burst([proxy.written[0].payload], hub_version="X2")
+    assert [(e.key_id, e.ordinal) for e in page.entries] == [(34, 5), (41, 1), (42, 13), (60, 14)]
+
+
 def test_configured_device_without_a_page_gets_its_first_entry(monkeypatch):
     """A source-list device (``input_mode`` 2) nobody gave a source holds no page: the hub answers 0x07."""
 

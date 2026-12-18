@@ -660,3 +660,211 @@ def test_a_whole_cache_read_disturbed_by_ingest_is_retried() -> None:
 
     with pytest.raises(RuntimeError, match="something else"):
         broken()
+
+
+def _silence_recorder(scheduler: BurstScheduler) -> list[tuple[str, float, float, bool]]:
+    reports: list[tuple[str, float, float, bool]] = []
+    scheduler.on_silence_end(lambda *report: reports.append(report))
+    return reports
+
+
+def test_a_read_that_goes_quiet_mid_reply_reports_its_silence() -> None:
+    sent: list[str] = []
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    reports = _silence_recorder(scheduler)
+    send = lambda op, payload: sent.append(payload.decode())  # noqa: E731
+
+    scheduler.start("ir_dump:5:255", now=100.0)
+    scheduler.last_ts = 102.0 + scheduler.response_grace  # a frame lands at t=102
+    scheduler.tick(107.0, can_issue=lambda: True, sender=send)  # 5 s quiet: not over yet
+    assert reports == [] and scheduler.active
+
+    scheduler.tick(107.2, can_issue=lambda: True, sender=send)
+
+    assert not scheduler.active
+    assert len(reports) == 1
+    kind, elapsed_s, silent_s, replied = reports[0]
+    assert kind == "ir_dump:5:255"
+    assert replied is True
+    assert abs(elapsed_s - 7.2) < 1e-6
+    assert abs(silent_s - 5.2) < 1e-6
+
+
+def test_a_read_with_no_reply_at_all_says_so() -> None:
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    reports = _silence_recorder(scheduler)
+
+    scheduler.start("commands:3", now=10.0)
+    scheduler.tick(15.2, can_issue=lambda: True, sender=lambda op, payload: None)
+
+    assert len(reports) == 1
+    kind, elapsed_s, silent_s, replied = reports[0]
+    assert (kind, replied) == ("commands:3", False)
+    assert abs(elapsed_s - 5.2) < 1e-6 and abs(silent_s - 5.2) < 1e-6
+
+
+def test_a_read_its_own_end_detection_finished_reports_no_silence() -> None:
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    reports = _silence_recorder(scheduler)
+    send = lambda op, payload: None  # noqa: E731
+
+    scheduler.start("devices", now=0.0)
+    assert scheduler.finish("devices", can_issue=lambda: True, sender=send, now=1.0)
+    scheduler.tick(1e9, can_issue=lambda: True, sender=send)
+
+    assert reports == []
+
+
+def test_an_exchange_is_never_reported_as_a_silent_read() -> None:
+    scheduler = BurstScheduler(idle_s=0, response_grace=0)
+    reports = _silence_recorder(scheduler)
+
+    scheduler.start("exchange:test", now=0.0)
+    scheduler.tick(1e9, can_issue=lambda: True, sender=lambda op, payload: None)
+
+    assert reports == []
+    assert scheduler.kind == "exchange:test"
+
+
+def test_a_nested_read_ending_on_silence_reports_its_own_kind() -> None:
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    reports = _silence_recorder(scheduler)
+
+    scheduler.start("exchange:membership_remove", now=0.0)
+    scheduler.start("macros:101", now=1.0)
+    scheduler.tick(6.2, can_issue=lambda: True, sender=lambda op, payload: None)
+
+    assert [r[0] for r in reports] == ["macros:101"]
+    assert reports[0][3] is False
+    assert scheduler.kind == "exchange:membership_remove"
+
+
+def test_the_engine_logs_a_read_that_ends_on_the_silence_window(caplog) -> None:
+    proxy = X1Proxy(
+        "127.0.0.1", proxy_udp_port=0, proxy_enabled=False, diag_dump=False, diag_parse=False
+    )
+    send = lambda *_a, **_k: None  # noqa: E731
+
+    caplog.set_level("INFO")
+    proxy._burst.start("ir_dump:5:255", now=100.0)
+    proxy._burst.last_ts = 102.0 + proxy._burst.response_grace
+    proxy._burst.tick(107.2, can_issue=lambda: True, sender=send)
+    proxy._burst.start("commands:3", now=200.0)
+    proxy._burst.tick(205.2, can_issue=lambda: True, sender=send)
+
+    lines = [r.getMessage() for r in caplog.records if "[BURST]" in r.getMessage()]
+    assert len(lines) == 2
+    assert "ir_dump:5:255 ended on the 5s silence window: no frame for 5.2s, 7.2s after" in lines[0]
+    assert "may be partial" in lines[0]
+    assert lines[1].endswith(
+        "[BURST] commands:3 ended on the 5s silence window with no reply, 5.2s after the request."
+    )
+    assert all(r.levelname == "INFO" for r in caplog.records if "[BURST]" in r.getMessage())
+
+
+# -- a hub connection change ends what the old link had in flight ------------
+
+
+def _abandon_recorder(scheduler: BurstScheduler) -> list[tuple[str, float]]:
+    reports: list[tuple[str, float]] = []
+    scheduler.on_abandoned(lambda *report: reports.append(report))
+    return reports
+
+
+def test_a_connection_change_ends_the_read_in_flight_at_the_next_tick() -> None:
+    ended: list[str] = []
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    silences = _silence_recorder(scheduler)
+    abandoned = _abandon_recorder(scheduler)
+    scheduler.on_burst_end("devices", ended.append)
+
+    scheduler.start("devices", now=100.0)
+    scheduler.abandon()
+    scheduler.tick(100.3, can_issue=lambda: True, sender=lambda op, payload: None)  # long before 5 s
+
+    assert not scheduler.active
+    assert ended == ["devices"]
+    assert silences == []
+    assert len(abandoned) == 1 and abandoned[0][0] == "devices"
+    assert abs(abandoned[0][1] - 0.3) < 1e-6
+
+
+def test_a_connection_change_drops_the_old_queue_and_keeps_a_new_request() -> None:
+    sent: list[str] = []
+    dropped: list[str] = []
+    scheduler = BurstScheduler(idle_s=0, response_grace=5.0)
+    scheduler.on_dropped(dropped.append)
+    send = lambda op, payload: sent.append(payload.decode())  # noqa: E731
+
+    _read(scheduler, sent, "devices")  # in flight on the old link
+    _read(scheduler, sent, "buttons:101")  # queued behind it
+    scheduler.abandon()
+    assert dropped == ["buttons:101"]
+
+    # The new connection's first request lands behind the dead read...
+    scheduler.queue_or_send(
+        opcode=0x01, payload=b"banner", expects_burst=False, burst_kind=None,
+        can_issue=lambda: True, sender=send,
+    )
+    assert sent == ["devices"]
+    # ...and goes out on the next tick.
+    scheduler.tick(1e12, can_issue=lambda: True, sender=send)
+    assert sent == ["devices", "banner"]
+
+
+def test_a_connection_change_leaves_an_exchange_to_its_owner() -> None:
+    scheduler = BurstScheduler(idle_s=0, response_grace=0)
+    abandoned = _abandon_recorder(scheduler)
+
+    scheduler.start("exchange:x", now=0.0)
+    scheduler.abandon()
+    scheduler.tick(1e9, can_issue=lambda: True, sender=lambda op, payload: None)
+
+    assert scheduler.active and scheduler.kind == "exchange:x"
+    assert abandoned == []
+
+
+def test_a_connection_change_gives_a_nested_read_back_to_its_exchange() -> None:
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    abandoned = _abandon_recorder(scheduler)
+
+    scheduler.start("exchange:membership_remove", now=0.0)
+    scheduler.start("macros:101", now=1.0)
+    scheduler.abandon()
+    scheduler.tick(1.2, can_issue=lambda: True, sender=lambda op, payload: None)
+
+    assert [r[0] for r in abandoned] == ["macros:101"]
+    assert scheduler.kind == "exchange:membership_remove"
+
+
+def test_a_read_that_finishes_on_its_own_after_a_change_is_not_reported() -> None:
+    scheduler = BurstScheduler(idle_s=0.15, response_grace=5.0)
+    abandoned = _abandon_recorder(scheduler)
+    send = lambda op, payload: None  # noqa: E731
+
+    scheduler.start("devices", now=0.0)
+    scheduler.abandon()
+    assert scheduler.finish("devices", can_issue=lambda: True, sender=send, now=0.1)  # its last frame lands
+    scheduler.start("activities", now=0.2)  # the next read is not the abandoned one
+    scheduler.tick(0.3, can_issue=lambda: True, sender=send)
+
+    assert abandoned == []
+    assert scheduler.active and scheduler.kind == "activities"
+
+
+def test_the_engine_abandons_a_read_when_the_hub_connection_changes(caplog) -> None:
+    proxy = X1Proxy(
+        "127.0.0.1", proxy_udp_port=0, proxy_enabled=False, diag_dump=False, diag_parse=False
+    )
+    proxy._send_cmd_frame = lambda *_a, **_k: None
+    proxy.can_issue_commands = lambda: True
+    caplog.set_level("INFO")
+
+    proxy._burst.start("devices", now=100.0)
+    proxy._notify_hub_state(True)  # the hub dialled back on a new socket
+    proxy._handle_idle(100.4)
+
+    assert not proxy._burst.active
+    lines = [r.getMessage() for r in caplog.records if "[BURST]" in r.getMessage()]
+    assert len(lines) == 1
+    assert "devices abandoned 0.4s after the request: the hub connection changed" in lines[0]

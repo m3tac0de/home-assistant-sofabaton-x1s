@@ -548,11 +548,15 @@ Observed X1 entries are fixed-size rows carrying:
 Observed X1S/X2 responses use subtype-specific page layouts. The important
 client-visible fields are:
 - slot id
-- ordinal within the activity-input list
+- a per-entry ordinal byte
 - label
 
-For X1S/X2, the ordinal is transmitted directly and should be used instead of
-deriving order by record position alone.
+The ordinal byte is not the entry's position. Activities select an input by
+its 1-based record position (the `duration` of a POWER_ON `(device, 0xC5)`
+step), on every hub version. The vendor app keeps an entry's ordinal when
+other inputs are removed, so on a trimmed list the byte and the position
+differ (issue #340). Keep the records in the order the hub sends them and
+treat the byte as opaque. See [inputs.md](inputs.md).
 
 ---
 
@@ -680,6 +684,20 @@ Observed assembly rules:
 - a full-device snapshot is complete only when all observed response indexes
   have been matched to page-1 metadata and each record has received its full
   page count
+- a continuation page whose response index never had a page 1 carries no
+  command id; the response index is not one. The reference implementation
+  drops such a page rather than file it under that number, where it would
+  add a phantom command or replace a page of the real command with that id
+- the stored record ends in a 1-byte replay tail, so a record shorter than 2
+  bytes holds no body (seen in a reported X1 backup, issue #339); treat it as
+  incomplete
+- a full-device snapshot can omit or truncate records (issue #331).
+  The library uses the cached command list to retry missing or incomplete
+  records individually (`[dev_lo, cmd_lo]`). Without that list it can retry
+  only incomplete records present in the snapshot. Two consecutive empty
+  responses or loss of hub control stop the retries. `refetched_command_ids`
+  lists successful recoveries. `missing_command_ids` includes all known
+  unresolved IDs, even if an individual retry never ran.
 
 ---
 

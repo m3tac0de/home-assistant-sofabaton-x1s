@@ -107,6 +107,13 @@ another backup starts on the same hub, it is discarded, or the server
 restarts. **The server does not keep a backup archive.** Its persistent
 cache and saved server settings are not a restorable hub backup.
 
+If you see **Backup incomplete**, check the list of commands by device.
+The backup can contain their names and IDs even though the hub did not
+return the data needed to restore them. Restore skips affected IR commands.
+Missing data for RF or Wifi devices can prevent the whole selection from
+being restored. Choose **Complete**, then **Start backup** to try again.
+Get a complete backup before erasing any devices.
+
 ### Edit a backup file
 
 Open **Backup → Edit** and choose a backup file. Edit its devices,
@@ -126,6 +133,50 @@ configuration before rebuilding it. Choose it only when you intend to
 replace that configuration, and save a current backup first. A failed
 restore can leave partial results, including an erased hub if erasure
 succeeded before rebuilding failed. Inspect the outcome before retrying.
+
+### Import from Harmony (Beta)
+
+Open **Backup → Restore → Import from Harmony** and choose a Logitech
+Harmony Hub backup. The Sofabaton server discards the uploaded copy, ignores
+Wifi passwords and account keys and keeps the extracted device data in a
+temporary session for up to 15 minutes.
+
+Review the command counts and button assignments for the selected hub model.
+The importer assigns recognized commands to Sofabaton buttons and skips
+custom Harmony layouts and activities.
+
+If conversion for a new hub fails, the previous result is for reference
+only. Choose **Retry** before continuing.
+
+Set up each Roku or Sonos device you want to restore. If **Find on network**
+is available, choose it to look up the device using the network identifier
+in your backup. A match applies the address automatically. If the button is
+missing or the lookup finds no match, enter the device's IPv4 address and
+choose **Use this address**. Check for **Included in restore**.
+
+Apply any address you entered or choose **Clear address** to continue
+without that device. If the backup lacks the Sonos speaker identifier,
+an IPv4 address can enable playback commands but can't restore the TV input.
+
+Harmony's Philips Hue lights aren't imported. Add the Hue bridge in the
+Sofabaton app.
+
+Choose **Continue to restore** to select from the included devices. A Harmony
+restore keeps existing devices and activities. Deselect previously imported
+devices to avoid duplicates before choosing **Start restore**. Recreate
+activities under **Hub → Activities → Add activity**.
+
+For REST clients, use `account.needs[].id` from the conversion response as
+the key in `answers`, for example `{"ip:device:70000011":{"ip":"192.0.2.5"}}`.
+If `ssdp_target` is set, you can also send the same ID as `target_id` to
+`POST /harmony/discover`. A null `match` means the device didn't reply.
+Pass a matching IPv4 address in `answers` on the next conversion.
+
+See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
+for file formats, what comes over and troubleshooting. If you need help,
+review **Copy diagnostic report** output before sharing. It includes makes,
+models, types and protocol names and omits user-assigned names, command
+codes and network addresses.
 
 ## Wifi Commands
 

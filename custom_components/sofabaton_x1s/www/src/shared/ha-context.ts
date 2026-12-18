@@ -23,7 +23,7 @@ export type SettingKey =
 export type HubClickAction = "none" | "send" | "copy";
 /** Global setting: the "Sofabaton X" sidebar panel is absent, shown to
  *  every user, or to Home Assistant administrators only. */
-export type SidebarPanelMode = "off" | "all" | "admin";
+export type SidebarPanelMode = "off" | "all" | "admin" | "links";
 /** Keys the settings tab can hold pending while the backend persists them. */
 export type PendingSettingKey = SettingKey | "hub_click_action" | "sidebar_panel" | "listener_ports";
 export type HubAction = "find_remote" | "sync_remote";
@@ -47,6 +47,8 @@ export interface HassLike {
   language?: string;
   user?: { is_admin?: boolean } | null;
   callWS<T>(message: Record<string, unknown>): Promise<T>;
+  /** Home Assistant's authenticated fetch (uploads such as a Harmony backup). */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   callService?(
     domain: string,
     service: string,
@@ -166,7 +168,7 @@ export interface ControlPanelRuntimeState {
   /** Registry id of a running backup/restore/sync operation. */
   operation_id?: string;
   /** When nothing runs: how the most recent registry operation ended. */
-  last_operation?: { operation_id?: string | null; status: "success" | "failed" } | null;
+  last_operation?: { operation_id?: string | null; status: "success" | "failed"; missing_commands?: boolean } | null;
   /** When nothing runs: last Wifi deploy outcome per device key. */
   last_wifi_deploys?: Record<string, "success" | "failed"> | null;
   /** The failure code of each failed deploy (see localizeWifiSyncFailure). */
@@ -581,8 +583,9 @@ export interface BackupBundleDevicePayload {
   // The device's own macros (incl. its power-on/off at button 198/199).
   // Steps carry no device_id — they play this device's own commands.
   macros?: BackupBundleMacroRow[] | null;
-  // The device's input list (TV inputs etc.). Activity power-on macros
-  // reference these by 1-based ordinal (input_index) via a 0xC5 step.
+  // The device's input list (TV inputs etc.), in the hub's order. Activity
+  // power-on macros select an input by its 1-based position in `entries`
+  // via a 0xC5 step (never by input_index).
   input_record?: BackupBundleInputRecord | null;
 }
 
@@ -590,7 +593,8 @@ export interface BackupBundleInputEntry {
   command_id?: number | null;
   // Synthetic command code; restore falls back to 0x4E20 + command_id.
   fid?: number | null;
-  // 1-based ordinal an activity power-on 0xC5 step points at.
+  // The entry's own ordinal byte (X1S/X2). Opaque: NOT its position (the
+  // vendor app keeps it when other inputs are removed); round-trips only.
   input_index?: number | null;
   ordinal?: number | null;
   name?: string | null;
@@ -674,6 +678,15 @@ export interface BackupBundlePayload {
   } | null;
   devices: BackupBundleDevicePayload[];
   activities: BackupBundleActivityPayload[];
+  /** Commands missing restorable data. IDs and names may still be present. Absent when nothing is missing. */
+  missing_commands?: BackupMissingCommand[] | null;
+}
+
+export interface BackupMissingCommand {
+  device_id?: number | null;
+  device_name?: string | null;
+  command_id?: number | null;
+  name?: string | null;
 }
 
 export const BACKUP_BUNDLE_SCHEMA_VERSION = 5;
@@ -715,7 +728,11 @@ export interface BackupProgressEvent {
   backup?: BackupBundlePayload | null;
   /** backup/state sends these instead of the bundle itself. */
   has_backup?: boolean | null;
-  backup_summary?: { devices: number; activities: number } | null;
+  backup_summary?: {
+    devices: number;
+    activities: number;
+    missing_commands?: BackupMissingCommand[] | null;
+  } | null;
   backup_downloaded?: boolean | null;
   backup_expired?: boolean | null;
   result?: BackupRestoreResult | null;
@@ -825,4 +842,94 @@ export interface ControlPanelSnapshot {
   lastCommandSend: CommandSendFlash | null;
   lastHubEvent: HubEventFireEvent | null;
   hubEventsSubscribedEntryId: string | null;
+}
+
+// ── Harmony import (plan H5) ───────────────────────────────────────────
+
+export interface HarmonyUploadResponse {
+  session_id: string;
+  filename: string;
+  devices: number;
+}
+
+export interface HarmonyCommandReport {
+  harmony_name: string;
+  outcome: string;
+  command_id?: number;
+  name?: string;
+}
+
+export interface HarmonyInputReport {
+  harmony_name: string;
+  outcome: string;
+  name?: string;
+  command?: string;
+  dropped?: string[];
+}
+
+export interface HarmonyDeviceReport {
+  harmony_name: string;
+  /** imported | needs | skipped */
+  outcome: string;
+  reason: string;
+  name?: string;
+  source_device_id?: number;
+  commands?: HarmonyCommandReport[];
+  power?: { style?: string; imported?: boolean; reason?: string; from?: string };
+  inputs?: HarmonyInputReport[];
+  /** A Roku's or Sonos's address. */
+  ip?: string;
+  keys?: Record<string, string>;
+  notes?: string[];
+}
+
+/** A Roku's or Sonos's address the user supplies. */
+export interface HarmonyNeed {
+  id: string;
+  /** device_ip */
+  kind: string;
+  device: string;
+  device_class: string;
+  usn?: string;
+  /** Set when the backup names the unit, so "Find on network" can look it up. */
+  ssdp_target?: string;
+}
+
+export interface HarmonyAccount {
+  hub_version: string;
+  summary: {
+    devices_imported: number;
+    devices_needing_answers: number;
+    devices_skipped: number;
+    commands_imported: number;
+    commands_not_imported: number;
+  };
+  devices: HarmonyDeviceReport[];
+  needs: HarmonyNeed[];
+}
+
+export interface HarmonyConvertResponse {
+  filename: string;
+  hub_version: string;
+  bundle: BackupBundlePayload;
+  account: HarmonyAccount;
+  /** Diagnostic counts and model information, without user labels, codes or addresses. */
+  report: Record<string, unknown>;
+}
+
+export interface HarmonyDiscoverResponse {
+  target_id: string;
+  match: string | null;
+}
+
+export interface HarmonyAnswer {
+  ip: string;
+}
+
+/** What the Harmony import panel needs from its host (the HA card or the server panel). */
+export interface HarmonyImportBackend {
+  upload(file: File): Promise<HarmonyUploadResponse>;
+  convert(sessionId: string, answers: Record<string, HarmonyAnswer>): Promise<HarmonyConvertResponse>;
+  discover(sessionId: string, targetId: string): Promise<HarmonyDiscoverResponse>;
+  forget(sessionId: string): Promise<void>;
 }

@@ -17,14 +17,12 @@ export const MIN_LANDSCAPE_WIDTH = 640;
 const PORTRAIT_WHEEL_SHARE = 0.76;
 /** The portrait column's width cap (see .remote). */
 const PORTRAIT_MAX_WIDTH = 560;
-/** Gaps between the activity line, the wheel and the four key rows in portrait. */
-const PORTRAIT_GAPS = 5;
-
 export interface LayoutMeasure {
   /** The remote's own box (the host element). */
   width: number;
   height: number;
-  /** Heights of the rows that do not change with the layout, in px. */
+  /** Heights of the rows that do not change with the layout, in px: the
+   *  activity line and the key rows on screen (the color row can be hidden). */
   fixedRows: number[];
   /** The pull handle's height, in px. */
   pull: number;
@@ -34,7 +32,8 @@ export interface LayoutMeasure {
 
 /** The wheel diameter the portrait column would give. */
 export function portraitWheelSize(m: LayoutMeasure): number {
-  const fixed = m.fixedRows.reduce((sum, h) => sum + h, 0) + PORTRAIT_GAPS * m.gap + m.pad + m.pull;
+  // One gap per fixed row: the gaps between the activity line, the wheel and the key rows.
+  const fixed = m.fixedRows.reduce((sum, h) => sum + h, 0) + m.fixedRows.length * m.gap + m.pad + m.pull;
   const byHeight = m.height - fixed;
   const byWidth = PORTRAIT_WHEEL_SHARE * (Math.min(m.width, PORTRAIT_MAX_WIDTH) - 2 * m.pad);
   return Math.min(byHeight, byWidth);

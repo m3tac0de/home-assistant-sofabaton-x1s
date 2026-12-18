@@ -54,6 +54,12 @@ CONTROL_OPERATIONS = frozenset({
     "resyncRemote",
     "playPayload",
     "scanForHubs",
+    # The Harmony import reads a file, converts it and looks up Roku and
+    # Sonos addresses; it touches no hub (routes_harmony.py).
+    "uploadHarmonyBackup",
+    "convertHarmonyBackup",
+    "discoverHarmonyDevice",
+    "forgetHarmonySession",
 })
 PUBLIC_OPERATIONS = frozenset({"setupAdmin", "signIn", "signOut"})
 ADMIN_OPERATIONS = frozenset({

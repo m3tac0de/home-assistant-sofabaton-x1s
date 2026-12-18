@@ -1007,6 +1007,188 @@ export const REMOTE_CARD_CSS = `
         opacity: 0;
         pointer-events: none;
       }
+      /* Touchpad face (sidebar/sidebar-touchpad.ts): the whole D-pad group is
+         the pad, edge to edge, on the group's own surface and border; the
+         toggles sit on top of it in the corners. The keys face stays in flow,
+         invisible, to keep the height, so the rows below never move. Swapped
+         in place by the bottom-left toggle; the keypad still flips over it. */
+      .dpad-face--touch {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .dpad--touch .dpad-face--keys {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .dpad--touch .dpad-face--touch {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .dpad--touch.dpad--numpad-open .dpad-face--touch {
+        transform: rotateX(180deg);
+        opacity: 0;
+      }
+      .dpad-touchpad {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: inherit;
+        color: var(--sb-key-label-color, var(--primary-color));
+        cursor: pointer;
+        outline: none;
+        /* Every gesture on the pad is the card's: no scroll, zoom, selection,
+           callout or tap highlight (a phone's WebView paints that over the
+           whole box). */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .dpad-touchpad::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--sb-overlay-press, color-mix(in srgb, var(--primary-text-color, #000) 18%, transparent));
+        opacity: 0;
+        transition: opacity 120ms ease;
+        pointer-events: none;
+      }
+      .dpad-touchpad.pressed::before {
+        opacity: 0.5;
+      }
+      .dpad-touchpad:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary-color, #03a9f4) 55%, transparent);
+        outline-offset: -2px;
+      }
+      /* Nothing to send (powered off, nothing bound, the card busy): dimmed and
+         as dead as the D-pad's disabled keys, no press and no pointer cursor. */
+      .dpad-touchpad.off {
+        opacity: 0.45;
+        pointer-events: none;
+        cursor: default;
+      }
+      /* A bound direction's caret stays quieter than a D-pad arrow (the pad is
+         one surface, not four keys) but well clear of an unbound one: at 0.35
+         a bound caret read as a disabled key. */
+      .tp-hint {
+        position: absolute;
+        display: grid;
+        opacity: 0.55;
+        pointer-events: none;
+        --mdc-icon-size: clamp(20px, 6cqw, 30px);
+        transition: opacity 160ms ease, translate 160ms ease;
+      }
+      .tp-hint--up { left: 50%; top: 14px; translate: -50% 0; }
+      .tp-hint--down { left: 50%; bottom: 14px; translate: -50% 0; }
+      .tp-hint--left { top: 50%; left: 16px; translate: 0 -50%; }
+      .tp-hint--right { top: 50%; right: 16px; translate: 0 -50%; }
+      .tp-hint.off { opacity: 0.22; }
+      .dpad-touchpad[data-dir="up"] .tp-hint--up { opacity: 0.95; translate: -50% -3px; }
+      .dpad-touchpad[data-dir="down"] .tp-hint--down { opacity: 0.95; translate: -50% 3px; }
+      .dpad-touchpad[data-dir="left"] .tp-hint--left { opacity: 0.95; translate: -3px -50%; }
+      .dpad-touchpad[data-dir="right"] .tp-hint--right { opacity: 0.95; translate: 3px -50%; }
+      /* OK: the D-pad's language-neutral circle, as a ring "tap here". */
+      .tp-ok {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: clamp(18px, 6cqw, 28px);
+        height: clamp(18px, 6cqw, 28px);
+        translate: -50% -50%;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .tp-ok.off { opacity: 0.15; }
+      /* A step's mark: an arc that travels from the centre towards the swipe's
+         edge; a tap's mark: a ring from the fingertip. */
+      .tp-wave {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        border-top-color: var(--primary-color);
+        pointer-events: none;
+        opacity: 0;
+        --sb-wave-rot: 0deg;
+        animation: tp-wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      .tp-wave[data-dir="right"] { --sb-wave-rot: 90deg; }
+      .tp-wave[data-dir="down"] { --sb-wave-rot: 180deg; }
+      .tp-wave[data-dir="left"] { --sb-wave-rot: 270deg; }
+      .tp-wave.err { border-top-color: var(--error-color, #db4437); }
+      @keyframes tp-wave {
+        from { transform: rotate(var(--sb-wave-rot)) translateY(0) scale(0.5); opacity: 0.75; }
+        to { transform: rotate(var(--sb-wave-rot)) translateY(calc(-1 * var(--sb-wave-travel, 40px))) scale(1); opacity: 0; }
+      }
+      .tp-ring {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px solid var(--primary-color);
+        pointer-events: none;
+        animation: tp-ring 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes tp-ring {
+        from { transform: scale(0.55); opacity: 0.55; }
+        to { transform: scale(1.9); opacity: 0; }
+      }
+      /* The touchpad toggle: the number pad toggle's twin, in the bottom-left
+         dead corner. Its icon shows the face it switches to. */
+      .dpad-touch-toggle {
+        position: absolute;
+        left: 2px;
+        bottom: 2px;
+        z-index: 2;
+        box-sizing: content-box;
+        width: clamp(26px, 7cqw, 34px);
+        height: clamp(26px, 7cqw, 34px);
+        margin: 0;
+        padding: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 0;
+        background: transparent;
+        color: var(--sb-key-label-color, var(--primary-color));
+        opacity: 0.45;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+        font-size: 16px;
+        line-height: 1;
+        -webkit-tap-highlight-color: transparent;
+        transition: opacity 200ms ease;
+      }
+      .dpad-touch-toggle::before {
+        content: "";
+        position: absolute;
+        inset: 8px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+        pointer-events: none;
+      }
+      .dpad-touch-toggle:hover,
+      .dpad-touch-toggle:focus-visible {
+        opacity: 0.85;
+        outline: none;
+      }
+      .dpad--numpad-open .dpad-touch-toggle {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* Over the touchpad both toggles sit on the pad's corners: keep them above it. */
+      .dpad--touch .dpad-numpad-toggle {
+        z-index: 2;
+      }
+
       /* D-pad off, number pad on: the keypad is the group. */
       .dpad--numpad-only {
         perspective: none;
@@ -1027,8 +1209,14 @@ export const REMOTE_CARD_CSS = `
       }
       @media (prefers-reduced-motion: reduce) {
         .dpad-face,
-        .dpad-numpad-toggle {
+        .dpad-numpad-toggle,
+        .dpad-touch-toggle,
+        .tp-hint {
           transition: none;
+        }
+        .tp-wave,
+        .tp-ring {
+          animation-duration: 1ms;
         }
       }
 
@@ -1317,6 +1505,11 @@ export const REMOTE_CARD_EDITOR_CSS = `
           .sb-layout-card { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px; }
           .sb-layout-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
           .sb-layout-row-order { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+          /* The X2's D-pad row: Direction pad and Number pad, Touchpad on a
+             second line under the Direction pad (the move controls stay on
+             the first). */
+          .sb-layout-row-order--three { row-gap: 8px; }
+          .sb-layout-row-order--three > .sb-layout-cell-below { grid-column: 1; grid-row: 2; min-width: 0; }
           /* The two "Default ... layout" entries act as section heads in the
              layout selector: a tinted background plus a colored bottom
              border split the list into its activity and device sections.

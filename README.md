@@ -38,11 +38,15 @@ Local, bidirectional control of Sofabaton **X1**, **X1S**, and **X2** hubs from 
 
 Requirements:
 
-- Home Assistant **2026.1 or newer**
+- Home Assistant **2026.3 or newer**
 - A Sofabaton X1, X1S, or X2 hub
 - Network access between Home Assistant and the hub
 - Permission for Home Assistant to accept inbound TCP connections from the hub
 - Inbound UDP access if you want to use the official app through the proxy
+
+**Upgrading to 0.7.4?** The minimum Home Assistant version has moved from
+2026.1 to 2026.3. If you run 2026.1 or 2026.2, update Home Assistant before
+upgrading this integration.
 
 For ports, firewall rules, containers, VLANs, and iOS discovery behavior, see the [networking guide](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/docs/networking.md).
 
@@ -126,6 +130,8 @@ For control and management within your own dashboards, the integration also incl
 
 The **Sofabaton Virtual Remote** is a customizable dashboard remote. It can start Activities, send commands, expose favorites and macros, and generate ready-to-use automation YAML through **General Options → Key capture**. Enable **hold-to-repeat** to repeat commands while holding the Volume, Channel, or Direction Pad buttons, as on the physical remote.
 
+If you configure the Virtual Remote card to show only the touchpad in place of the direction pad, you can focus it on a desktop and use the arrow keys to move and Enter for **OK**.
+
 In the card's **Device mode** the remote controls any device configured on the hub, using that device's button bindings and complete, searchable command list, independent of Activities ([documentation](https://github.com/m3tac0de/sofabaton-virtual-remote/blob/main/docs/device_mode.md)). Device mode requires the integration's **Persistent Cache** (switch it on in the Control Panel).
 
 Add the card from the dashboard card picker or use YAML, replacing the entity with the `remote` entity created for your hub:
@@ -157,7 +163,7 @@ Its main areas are:
 
 - **Hub**: browse, add, and edit Activities, Devices, commands, inputs, power behavior, button assignments, shortcuts, and macros.
 - **Automation**: configure Home Assistant Actions triggered by Wifi Commands, Wifi Events, Hub Events, and Activity Events.
-- **Backup**: create and restore whole-hub or selected device backups.
+- **Backup**: create and restore whole-hub or selected device backups, or import devices from a Logitech Harmony Hub (Beta).
 - **Settings and Logs**: manage caching, network listeners, diagnostic logging, Find Remote, physical remote synchronization, and live hub logs.
 
 In an Activity’s **Shortcuts** editor, use **Copy** to add missing favorites and macros from another Activity, then review and sync the draft.
@@ -296,6 +302,8 @@ Yes. They use different Home Assistant integration domains and can coexist on th
 The official Sofabaton app is probably connected through this integration's proxy. Command entities are disabled while the app owns the hub connection to prevent competing writes.
 
 Check `binary_sensor.<hub>_app_connected` and `binary_sensor.<hub>_hub_connected`, then close the app to return control to Home Assistant.
+
+After each connection, command entities also wait for the hub to report its model. If they stay unavailable while the hub is connected and the app is closed, the hub is not answering; the Home Assistant log then shows an error saying the hub did not identify its model.
 
 </details>
 

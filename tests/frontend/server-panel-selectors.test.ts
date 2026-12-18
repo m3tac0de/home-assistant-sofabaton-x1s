@@ -283,3 +283,9 @@ test("the Backup tab's unsaved file takes the dock after a draft and before a ga
   assert.equal(dockModel(snapshot([offline]), offline).kind, "gate");
   assert.equal(dockModel(snapshot([offline]), offline, { unsavedBackup: true }).kind, "unsaved_backup");
 });
+
+test("incomplete backups override the generic server success notice", () => {
+  const notice = noticeForJob(job({ status: "done", kind: "backup", result: { missing_commands: [{ command_id: 1 }] } }), 5);
+  assert.equal(notice?.tone, "error");
+  assert.equal(notice?.label, "Backup incomplete");
+});

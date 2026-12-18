@@ -33,6 +33,8 @@ import {
   dvrTogglePatch,
   numpadEnabledForEditor,
   numpadTogglePatch,
+  touchpadEnabledForEditor,
+  touchpadTogglePatch,
   editorActivitiesFromState,
   editorDevicesFromState,
   favoritesTogglePatch,
@@ -862,6 +864,7 @@ export class SofabatonRemoteCardEditor extends LitElement {
             isEditorX2 &&
             (this._isX1sIntegrationForEditor() || this._isHubIntegrationForEditor()),
           numpadEnabled: numpadEnabledForEditor(this._config, this._layoutSelectionKey()),
+          touchpadEnabled: touchpadEnabledForEditor(this._config, this._layoutSelectionKey()),
           isDeviceSelection: isDeviceLayoutKey(this._layoutSelectionKey()),
           shortcutsStrip,
           shortcutsPanel,
@@ -893,6 +896,7 @@ export class SofabatonRemoteCardEditor extends LitElement {
           },
           onSetDvr: (v) => this._updateLayoutConfig(dvrTogglePatch(v)),
           onSetNumpad: (v) => this._updateLayoutConfig(numpadTogglePatch(v)),
+          onSetTouchpad: (v) => this._updateLayoutConfig(touchpadTogglePatch(v)),
           onSetGroupEnabled: (key, v) => {
             const patch = groupEnabledPatch(key, v);
             if (patch) this._updateLayoutConfig(patch);

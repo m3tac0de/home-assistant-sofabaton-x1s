@@ -307,10 +307,20 @@ def test_prime_buttons_requests_activity_map_before_favorite_command_resolution(
     loop.close()
 
 
-def test_refresh_devices_snapshot_default_timeout_is_15_seconds():
-    assert (
-        SofabatonHub._async_refresh_devices_snapshot.__defaults__ == (15.0,)
-    )
+def test_list_waits_default_to_the_shared_ceiling():
+    # A ceiling, not the usual end of the wait: the wait ends with the
+    # engine's read (see test_list_read_gaps.py). It must sit past one
+    # mid-list row gap, or the HA side gives up on a list still arriving.
+    from custom_components.sofabaton_x1s.hub_fetch import _LIST_READ_CEILING_S
+    from custom_components.sofabaton_x1s.lib.proxy_catalog import LIST_ROW_GAP_S
+
+    assert _LIST_READ_CEILING_S > LIST_ROW_GAP_S
+    for wait in (
+        SofabatonHub._async_refresh_devices_snapshot,
+        SofabatonHub._async_refresh_activities_snapshot,
+    ):
+        assert wait.__defaults__ == (_LIST_READ_CEILING_S,)
+    assert SofabatonHub.async_request_catalog.__defaults__ == (_LIST_READ_CEILING_S,)
 
 
 def test_prime_buttons_skips_activity_map_when_cached(monkeypatch):
@@ -487,7 +497,8 @@ def test_async_request_catalog_prunes_auxiliary_only_removed_activity_ids(monkey
         raise AssertionError("catalog refresh must not clear the cached catalog before the read")
 
     hub._proxy.clear_activities_catalog = _clear_must_not_run  # type: ignore[method-assign]
-    hub._proxy.request_activities = lambda: None  # type: ignore[method-assign]
+    # Like the real send: the request is in flight until its list commits.
+    hub._proxy.request_activities = lambda: hub._proxy._begin_activity_request()  # type: ignore[method-assign]
 
     cleared: list[tuple[int, str]] = []
 
@@ -593,7 +604,8 @@ def test_async_request_catalog_never_prunes_a_catalog_device_as_an_activity(monk
     hub._proxy.get_known_activity_ids = lambda: {101, 102}  # type: ignore[method-assign]
     hub._proxy.get_known_device_ids = lambda: {1, 2, 5}  # type: ignore[method-assign]
     hub._proxy.get_cached_activity_detail_ids = lambda: {1, 2, 5, 101, 102, 103}  # type: ignore[method-assign]
-    hub._proxy.request_activities = lambda: None  # type: ignore[method-assign]
+    # Like the real send: the request is in flight until its list commits.
+    hub._proxy.request_activities = lambda: hub._proxy._begin_activity_request()  # type: ignore[method-assign]
 
     cleared: list[tuple[int, str]] = []
 

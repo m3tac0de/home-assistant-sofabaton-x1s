@@ -39,6 +39,11 @@ if TYPE_CHECKING:
     from .proxy_host import _ProxyHost
 
 
+# Past a list read's own silence deadline, how long a wire claim still
+# waits for the scheduler's idle tick to end it before cutting in.
+_LIST_TICK_SLACK_S = 1.0
+
+
 class ExchangeMixin(_ProxyHost if TYPE_CHECKING else object):
     """Mixin providing the exchange guard and the one-step executor."""
 
@@ -57,12 +62,22 @@ class ExchangeMixin(_ProxyHost if TYPE_CHECKING else object):
         While it waits, reads queued behind the in-flight burst stay
         queued: the exchange takes the wire next (CR-BP3-1), so a stream
         of catalog reads can delay it by one burst, never starve it.
+
+        A device or activity list is never cut into: it may wait up to
+        ``LIST_ROW_GAP_S`` for its next row, past ``timeout``, and the
+        exchange waits until the scheduler ends it (the hub is mid-reply,
+        so a send then is a send while it works).
         """
 
         deadline = time.monotonic() + timeout
         with self._burst.claimant():
             while not self._burst.try_claim(kind):
                 if time.monotonic() >= deadline:
+                    list_end = self._burst.read_deadline(("devices", "activities"))
+                    # The tick that ends the list runs every 0.5 s at most.
+                    if list_end is not None and time.monotonic() < list_end + _LIST_TICK_SLACK_S:
+                        time.sleep(0.05)
+                        continue
                     self._log.warning(
                         "%s read burst (%s) still active after %.1fs quiesce wait",
                         LogTag.CMD,

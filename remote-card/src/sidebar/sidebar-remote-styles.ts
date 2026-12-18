@@ -218,6 +218,54 @@ export const sidebarRemoteStyles = css`
   .wheel.flipped .face-pad button { opacity: 1; transform: none; transition-delay: calc(var(--i) * 16ms + 60ms); }
   .wheel.flipped .face-pad button.off { opacity: 0.28; }
   .wheel.flipped .face-pad button.pressed { transform: scale(0.94); transition-delay: 0s; }
+  /* The touchpad face (sidebar-touchpad.ts): the wheel's other face, swapped in place;
+     the number pad still flips over either one. It keeps the disc's footprint: the
+     satellites orbit a circle and would cut into a square pad's corners. The whole
+     disc is one target for every direction and for OK. */
+  .face-touch { opacity: 0; transform: scale(0.94); pointer-events: none; visibility: hidden; }
+  .wheel.touch .face-wheel { opacity: 0; transform: scale(0.94); pointer-events: none; visibility: hidden; transition-delay: 0s, 0s, 240ms; }
+  .wheel.touch:not(.flipped) .face-touch { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+  .touchpad {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, var(--sb-disc-a) 0%, var(--sb-disc-b) 100%);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: box-shadow 110ms ease, opacity 160ms ease;
+    /* Every gesture on the pad is the remote's: no scroll, zoom, selection or callout,
+       and no tap highlight: the base rule clears it on buttons only, and a phone's
+       WebView paints it over the pad's whole square box (desktop Chrome never does). */
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none; cursor: pointer;
+  }
+  .touchpad:focus-visible { box-shadow: 0 0 0 2px var(--primary-color), 0 10px 30px rgba(0, 0, 0, 0.1); }
+  .touchpad.pressed { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  .touchpad.off { opacity: 0.4; }
+  /* Nothing to send (veiled, powered off, nothing bound): no press, no pointer cursor.
+     The veil sets pointer-events: none on the remote, but the face turns it back on. */
+  .touchpad.dead { pointer-events: none; cursor: default; }
+  /* A bound direction's caret stays quieter than a D-pad arrow (the pad is one surface,
+     not four keys) but well clear of an unbound one, which matches a disabled arrow's
+     0.8 x 0.28: at 0.3 a bound caret read as a disabled arrow. */
+  .tp-hint { position: absolute; display: grid; color: var(--primary-text-color); opacity: 0.55; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
+  .tp-hint ha-icon { --mdc-icon-size: clamp(22px, 11cqmin, 40px); }
+  .tp-hint.up { left: 50%; top: 6%; translate: -50% 0; }
+  .tp-hint.down { left: 50%; bottom: 6%; translate: -50% 0; }
+  .tp-hint.left { top: 50%; left: 6%; translate: 0 -50%; }
+  .tp-hint.right { top: 50%; right: 6%; translate: 0 -50%; }
+  .tp-hint.off { opacity: 0.22; }
+  /* The swipe in progress lights its chevron and nudges it outward. */
+  .touchpad[data-dir="up"] .tp-hint.up { opacity: 0.9; translate: -50% -4px; }
+  .touchpad[data-dir="down"] .tp-hint.down { opacity: 0.9; translate: -50% 4px; }
+  .touchpad[data-dir="left"] .tp-hint.left { opacity: 0.9; translate: -4px -50%; }
+  .touchpad[data-dir="right"] .tp-hint.right { opacity: 0.9; translate: 4px -50%; }
+  /* OK: a plain ring "tap here", as on the card, not a labelled pill: a tap anywhere is
+     OK, so nothing should look like a button to aim for. The carets' size and levels. */
+  .tp-ok {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none;
+    width: clamp(22px, 11cqmin, 40px); height: clamp(22px, 11cqmin, 40px); box-sizing: border-box;
+    border-radius: 50%; border: 2px solid var(--primary-color); opacity: 0.55;
+  }
+  .tp-ok.off { opacity: 0.22; }
   .numtoggle {
     position: absolute; width: 36px; height: 36px; border-radius: 50%;
     left: calc(50% + var(--sb-orbit-r) * 0.819 - 18px); top: calc(50% + var(--sb-orbit-r) * 0.574 - 18px);
@@ -227,14 +275,15 @@ export const sidebarRemoteStyles = css`
   }
   .numtoggle ha-icon { --mdc-icon-size: 20px; }
   .numtoggle.pressed { transform: scale(0.9); box-shadow: none; }
-  /* The six satellites (toggle, DVR, EXIT, A, B, C) fade with the wheel face as the
-     number pad opens and fade back in once it closes. Hidden, not displayed away,
-     so the fade can run both ways; visibility keeps them out of the tab order. */
+  /* The satellites (the number pad toggle, DVR, EXIT, A, B, C) fade with the wheel face
+     as the number pad opens and fade back in once it closes. Hidden, not displayed away,
+     so the fade can run both ways; visibility keeps them out of the tab order. (The
+     D-pad / touchpad choice lives in the panel's options menu, not on the orbit.) */
   .wheel-wrap.flipped .numtoggle, .wheel-wrap.flipped .orbit {
     opacity: 0; pointer-events: none; visibility: hidden;
     transition: transform 90ms ease, opacity 160ms ease, visibility 0s linear 160ms;
   }
-  /* The pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
+  /* The number pad toggle, DVR, EXIT and A/B/C (X2): small round keys on one circle around the wheel,
      radius (50% - 16px) * sqrt2 (the toggle's old corner seat, kept so the outermost keys still
      clear the wrap by the same margin). EXIT sits 5 deg above the horizontal on the right, DVR
      and the toggle step 20 deg down from it (-5, 15, 35 deg); A, B, C mirror EXIT, DVR and the
@@ -348,6 +397,34 @@ export const sidebarRemoteStyles = css`
   .ring.err { border-color: var(--sb-err); animation-name: ring-err; }
   @keyframes ring { from { transform: scale(0.55); opacity: 0.55; } to { transform: scale(1.9); opacity: 0; } }
   @keyframes ring-err { 0% { transform: scale(0.55); opacity: 0.7; } 30% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(1.3); opacity: 0; } }
+  /* The touchpad's step mark (sidebar-touchpad.ts): the ring's stroke, colour and timing,
+     as the top quarter of a circle (only its top border is drawn), turned to the step's
+     direction and travelling from the pad's centre a little past that edge, so the step
+     reads as leaving the pad. The layer is the wheel's box, after the wheel and before
+     the satellites: above the pad, under the X2's round keys.
+     The arc's circle is half the pad (radius R/2). It starts at half scale and ends at
+     full scale moved 65% of its own size out: its crest ends at R/2 + 0.65R = 1.15R,
+     past the rim, where the satellites (from about 1.09R on a phone) cover it. Its fade
+     runs on time, not on the travel's ease-out: on the shared curve it was nearly gone
+     before the rim; now the crest crosses the rim at about 40% of its time, still at
+     about 0.6, and fades out past it. */
+  .waves { position: absolute; inset: 0; pointer-events: none; }
+  .wave {
+    position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; box-sizing: border-box;
+    border-radius: 50%; border: 2px solid transparent; border-top-color: var(--primary-color);
+    pointer-events: none; opacity: 0; --wave-rot: 0deg;
+    animation: wave 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards, wave-fade 520ms linear forwards;
+    will-change: transform, opacity;
+  }
+  .wave[data-dir="right"] { --wave-rot: 90deg; }
+  .wave[data-dir="down"] { --wave-rot: 180deg; }
+  .wave[data-dir="left"] { --wave-rot: 270deg; }
+  .wave.err { border-top-color: var(--sb-err); }
+  @keyframes wave {
+    from { transform: rotate(var(--wave-rot)) translateY(0) scale(0.5); }
+    to { transform: rotate(var(--wave-rot)) translateY(-65%) scale(1); }
+  }
+  @keyframes wave-fade { 0% { opacity: 0.75; } 35% { opacity: 0.65; } 100% { opacity: 0; } }
 
   /* ---------- pull handle ---------- */
   .pull {
@@ -537,7 +614,7 @@ export const sidebarRemoteStyles = css`
      wrap on either side); the height is the four tracks under the activity line */
   .app.landscape .remote > .wheel-area {
     grid-column: 1; grid-row: 2 / -1; align-self: stretch; justify-self: center; max-height: none;
-    /* the wheel's box: the wrap, plus the satellites when the hub has them (X2):
+    /* the wheel's box: the wrap, plus its satellites (X2 below, X1 / X1S after it):
        A and EXIT sit at 5 deg off the horizontal on the orbit radius
        (D/2 - 16px) * sqrt2, in 36px discs, so the box is 1.408 D - 9px */
     --sb-wheel-box: 1;
@@ -549,7 +626,11 @@ export const sidebarRemoteStyles = css`
       calc(100cqw - min(max(260px, 40cqw), 460px) - var(--sb-pad))
     );
   }
+  /* has-orbit: some satellite is switched on (X2 only, sidebar-prefs.ts orbitShown); without
+     one (X1 / X1S, or every X2 group switched off) the wheel's box is the wrap itself */
   .app.landscape .remote > .wheel-area.has-orbit { --sb-wheel-box: 1.408; --sb-wheel-box-off: -9px; }
+  /* the color row switched off: three key tracks beside the wheel instead of four */
+  .app.landscape .remote.no-colors { grid-template-rows: auto repeat(3, minmax(0, 1fr)); }
   .app.landscape .remote:has(> .notice) > .wheel-area { grid-row: 3 / -1; }
   .app.landscape .remote > .nav, .app.landscape .remote > .media, .app.landscape .remote > .rockers, .app.landscape .remote > .colors { grid-column: 2; width: 100%; }
   .app.landscape .wheel-wrap { width: min(100cqh, calc((100cqw - var(--sb-wheel-box-off)) / var(--sb-wheel-box))); }
@@ -558,9 +639,9 @@ export const sidebarRemoteStyles = css`
   .app.landscape .sheet.dsheet { height: auto; max-height: 100%; border-radius: 22px 22px 0 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .pin, .dock .sc, .swap, .unpin { transition: none; }
+    .wheel, .pill, .face, .face-pad button, .sheet, .scrim, .remote > *, .pull, .orbit, .numtoggle, .touchpad, .tp-hint, .pin, .dock .sc, .swap, .unpin { transition: none; }
     .dock .sc.new { animation: none; }
-    .ring { animation-duration: 1ms; }
+    .ring, .wave { animation-duration: 1ms; }
     .wheel[data-tilt], .pill[data-tilt] { transform: none; }
   }
 `;

@@ -967,3 +967,41 @@ test("backup edit does not announce dirty from guard states", () => {
   element._notifyDirtyDock();
   assert.deepEqual(events, []);
 });
+
+test("a finished backup names the commands it could not read, by device", () => {
+  setToolsCardLanguage("en");
+  const element = new BackupTabElement() as HTMLElement & Record<string, any>;
+  const progress = {
+    operation_id: "backup-1",
+    kind: "backup_export",
+    entry_id: "hub-1",
+    status: "success",
+    has_backup: true,
+    backup_summary: {
+      devices: 2,
+      activities: 1,
+      missing_commands: [
+        { device_id: 7, device_name: "TV", command_id: 2, name: "Mute" },
+        { device_id: 7, device_name: "TV", command_id: 9, name: "" },
+        { device_id: 3, device_name: "Amp", command_id: 4, name: "Input" },
+      ],
+    },
+  };
+
+  const text = templateText((element as any)._renderMissingCommands(progress)).replace(/<[^>]+>/g, "");
+
+  assert.ok(text.includes("The hub didn’t return the data needed to restore these 3 commands."));
+  assert.ok(text.includes("TV: Mute, Command 9"));
+  assert.ok(text.includes("Amp: Input"));
+  assert.ok(text.includes("Create a new backup before erasing any devices."));
+});
+
+test("a finished backup with every command shows no missing-commands note", () => {
+  const element = new BackupTabElement() as HTMLElement & Record<string, any>;
+  const rendered = (element as any)._renderMissingCommands({
+    status: "success",
+    backup: { kind: "hub_bundle", schema_version: 5, devices: [], activities: [] },
+  });
+
+  assert.equal(templateText(rendered), "");
+});

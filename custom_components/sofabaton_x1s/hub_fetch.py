@@ -22,6 +22,7 @@ from .const import (
 )
 from .cache_store import PersistentCacheStore
 from .lib.devices import parse_device_record
+from .lib.proxy_catalog import LIST_READ_CEILING_S
 from .shared_stores import async_shared_store
 
 
@@ -29,6 +30,11 @@ from .shared_stores import async_shared_store
 # than the macro/activity-map waits (5 s): the buttons page of a large
 # activity takes several frames.
 BUTTONS_WAIT_TIMEOUT = 10.0
+
+# The ceiling on a device or activity list wait, shared with the library's
+# own list waits. The wait normally ends with the engine's read (see
+# _async_wait_for_list_commit).
+_LIST_READ_CEILING_S = LIST_READ_CEILING_S
 
 
 class HubFetchMixin:
@@ -462,8 +468,38 @@ class HubFetchMixin:
                 partial(self._proxy.get_macros_for_activity, act_id, fetch_if_missing=True)
             )
 
+    async def _async_wait_for_list_commit(
+        self, kind: str, baseline: int, timeout_seconds: float
+    ) -> bool:
+        """Wait for a complete ``devices`` or ``activities`` list to commit
+        past ``baseline``.
+
+        Returns as soon as the engine's read is over: True with a commit,
+        False without one (the hub went quiet past the read's silence
+        window, or the request was dropped). So a failed read is reported
+        when it fails, and ``timeout_seconds`` is only the ceiling for a
+        read that keeps going.
+        """
+
+        proxy = self._proxy
+
+        def committed() -> bool:
+            serial = proxy.devices_commit_serial if kind == "devices" else proxy.activities_commit_serial
+            return serial > baseline
+
+        deadline = monotonic() + timeout_seconds
+        while monotonic() < deadline:
+            if committed():
+                return True
+            if not proxy.catalog_read_outstanding(kind):
+                # The read is over. Its commit, if any, is counted before
+                # it stops being outstanding.
+                return committed()
+            await asyncio.sleep(0.1)
+        return committed()
+
     async def _async_refresh_devices_snapshot(
-        self, timeout_seconds: float = 15.0
+        self, timeout_seconds: float = _LIST_READ_CEILING_S
     ) -> dict[int, dict[str, Any]]:
         """Request a fresh device burst and return the proxy-state snapshot.
 
@@ -472,22 +508,18 @@ class HubFetchMixin:
         must pass each entry through :func:`to_export_view`. This
         contract is symmetric with :meth:`_async_refresh_activities_snapshot`.
 
-        Raises ``TimeoutError`` when no complete devices burst commits
-        before the deadline. The cached catalog is left as it was; it is
-        never cleared ahead of the read (a hub that stays silent is not a
-        hub with no devices).
+        Raises ``TimeoutError`` when the read ends without a complete
+        devices list, or none commits before the deadline. The cached
+        catalog is left as it was; it is never cleared ahead of the read
+        (a hub that stays silent is not a hub with no devices).
         """
 
         proxy = self._proxy
         baseline = proxy.devices_commit_serial
         await self.hass.async_add_executor_job(proxy.request_devices)
 
-        deadline = monotonic() + timeout_seconds
-        while monotonic() < deadline:
-            if proxy.devices_commit_serial > baseline:
-                return dict(proxy.state.entities("device"))
-            await asyncio.sleep(0.1)
-
+        if await self._async_wait_for_list_commit("devices", baseline, timeout_seconds):
+            return dict(proxy.state.entities("device"))
         raise TimeoutError("Timed out waiting for a complete device list from the hub")
 
     async def _async_warm_devices_snapshot(self) -> None:
@@ -534,7 +566,7 @@ class HubFetchMixin:
         return int(config.power_state) & 0xFF
 
     async def _async_refresh_activities_snapshot(
-        self, timeout_seconds: float = 15.0
+        self, timeout_seconds: float = _LIST_READ_CEILING_S
     ) -> dict[int, dict[str, Any]]:
         """Request a fresh activities burst and return the proxy-state snapshot.
 
@@ -542,8 +574,9 @@ class HubFetchMixin:
         included); the JSON-export boundary is the only place that
         strips it via :func:`to_export_view`.
 
-        Raises ``TimeoutError`` when no complete activities burst commits
-        before the deadline. The cached catalog and the current activity
+        Raises ``TimeoutError`` when the read ends without a complete
+        activities list, or none commits before the deadline. The cached
+        catalog and the current activity
         are left untouched: they are never cleared ahead of the read, so
         an unanswered request cannot masquerade as a powered-off hub.
 
@@ -561,16 +594,12 @@ class HubFetchMixin:
         baseline = proxy.activities_commit_serial
         await self.hass.async_add_executor_job(proxy.request_activities)
 
-        deadline = monotonic() + timeout_seconds
-        while monotonic() < deadline:
-            if proxy.activities_commit_serial > baseline:
-                return dict(proxy.state.entities("activity"))
-            await asyncio.sleep(0.1)
-
+        if await self._async_wait_for_list_commit("activities", baseline, timeout_seconds):
+            return dict(proxy.state.entities("activity"))
         raise TimeoutError("Timed out waiting for a complete Activity list from the hub")
 
     async def async_request_catalog(
-        self, kind: str, timeout_seconds: float = 30.0
+        self, kind: str, timeout_seconds: float = _LIST_READ_CEILING_S
     ) -> dict[int, dict[str, Any]]:
         """Send REQ_ACTIVITIES or REQ_DEVICES to the hub and wait for the burst to complete.
 

@@ -81,6 +81,9 @@ def test_ui_settings_store_persists_sidebar_panel_mode():
         reloaded._store = store._store
         await reloaded.async_load()
         assert reloaded.sidebar_panel_mode == "admin"
+        await store.async_set_sidebar_panel_mode("links")
+        await reloaded.async_load()
+        assert reloaded.sidebar_panel_mode == "links"
 
     asyncio.run(scenario())
 
@@ -170,6 +173,8 @@ def test_sync_registers_custom_panel_for_all_users(monkeypatch):
     assert panel["frontend_url_path"] == "sofabaton-x"
     assert panel["require_admin"] is False
     assert panel["update"] is True
+    # Shown in the sidebar: HA's default, so the flag is not passed at all.
+    assert "show_in_sidebar" not in panel
     # The module is the sidebar panel bundle at its versioned URL (the remote
     # view; tools-card.js is pulled in lazily by the admin toggle).
     assert panel["config"] == {
@@ -197,6 +202,31 @@ def test_sync_registers_admin_only_panel_and_reregisters_on_mode_change(monkeypa
     assert asyncio.run(sidebar_panel.async_sync_sidebar_panel(hass)) is True
     assert len(registered) == 2
     assert registered[-1]["require_admin"] is False
+    assert removed == []
+
+
+def test_sync_links_only_keeps_the_panel_out_of_the_sidebar(monkeypatch):
+    registered, removed = _patch_frontend(monkeypatch)
+    ui_settings = _UiSettings(mode="links", title="Remote")
+    _patch_ui_settings(monkeypatch, ui_settings)
+    hass = SimpleNamespace(data={})
+
+    assert asyncio.run(sidebar_panel.async_sync_sidebar_panel(hass)) is True
+
+    panel = registered[-1]
+    # Registered for every user at the same URL, only out of the sidebar;
+    # the title stays (the browser tab still carries it).
+    assert panel["show_in_sidebar"] is False
+    assert panel["require_admin"] is False
+    assert panel["sidebar_title"] == "Remote"
+    assert panel["frontend_url_path"] == "sofabaton-x"
+    assert removed == []
+
+    # Back to all users: a live re-registration that shows it again.
+    ui_settings.sidebar_panel_mode = "all"
+    assert asyncio.run(sidebar_panel.async_sync_sidebar_panel(hass)) is True
+    assert len(registered) == 2
+    assert "show_in_sidebar" not in registered[-1]
     assert removed == []
 
 
@@ -271,6 +301,18 @@ def test_ws_set_setting_sidebar_panel_persists_and_syncs(monkeypatch):
     assert ui_settings.sidebar_panel_mode == "off"
     assert [path for path, _ in removed] == ["sofabaton-x"]
 
+    conn = _Conn()
+    asyncio.run(
+        integration._ws_control_panel_set_setting(
+            hass,
+            conn,
+            {"id": 15, "entry_id": "entry-1", "setting": "sidebar_panel", "value": "links"},
+        )
+    )
+    assert conn.result == (15, {"ok": True, "value": "links"})
+    assert ui_settings.sidebar_panel_mode == "links"
+    assert registered[-1]["show_in_sidebar"] is False
+
 
 def test_ws_set_setting_sidebar_panel_requires_value(monkeypatch):
     _patch_frontend(monkeypatch)
@@ -291,7 +333,7 @@ def test_ws_set_setting_sidebar_panel_requires_value(monkeypatch):
 
 def test_ws_set_setting_schema_accepts_both_dropdown_value_sets():
     schema = vol.Schema(integration._ws_control_panel_set_setting._ws_schema)
-    for value in ("none", "send", "copy", "off", "all", "admin"):
+    for value in ("none", "send", "copy", "off", "all", "admin", "links"):
         schema({"type": "sofabaton_x1s/control_panel/set_setting", "entry_id": "e", "setting": "sidebar_panel", "value": value})
     schema({"type": "sofabaton_x1s/control_panel/set_setting", "entry_id": "e", "setting": "sidebar_panel_title", "title": "Remote"})
 

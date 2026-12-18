@@ -671,6 +671,12 @@ test("setSidebarPanelMode persists the mode through set_setting", async () => {
   assert.equal(messages[0].value, "all");
   assert.equal(messages[0].entry_id, "hub-1");
   assert.equal(store.snapshot.state?.sidebar_panel, "all");
+
+  // Links only reads back as itself, not as off.
+  await store.setSidebarPanelMode("links");
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].value, "links");
+  assert.equal(store.snapshot.state?.sidebar_panel, "links");
 });
 
 test("renameSidebarPanel writes the name through set_setting and reloads", async () => {
@@ -1362,4 +1368,11 @@ test("dock errors stay 8 seconds, successes 6", () => {
     globalThis.setTimeout = realSetTimeout;
   }
   assert.deepEqual(delays, [8000, 6000]);
+});
+
+test("dock flags a completed backup missing command data", async () => {
+  const notice = await runTransition({ ...RUNNING_RESTORE, operation: "backup_export" }, {
+    ...IDLE, last_operation: { operation_id: "op-7", status: "success", missing_commands: true },
+  });
+  assert.equal(notice?.tone, "error");
 });

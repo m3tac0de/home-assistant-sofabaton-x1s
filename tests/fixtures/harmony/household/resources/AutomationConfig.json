@@ -1,0 +1,228 @@
+{
+  "account_uri": "svcs.myharmony.com/res/account/MOCK",
+  "devices": {
+    "hue-00:17:88:01:00:00:00:01-0b": {
+      "capabilities": {
+        "battery": "False",
+        "class": "bulb",
+        "dimLevel": "True",
+        "dimUpDown": "False",
+        "edit": "0",
+        "hueSat": "True",
+        "temp": "True",
+        "xy": "True"
+      },
+      "gatewayDeviceId": "1",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "LCA007",
+      "name": "Living Room 1",
+      "type": "lamp"
+    },
+    "hue-00:17:88:01:00:00:00:02-0b": {
+      "capabilities": {
+        "battery": "False",
+        "class": "bulb",
+        "dimLevel": "True",
+        "dimUpDown": "False",
+        "edit": "0",
+        "hueSat": "True",
+        "temp": "True",
+        "xy": "True"
+      },
+      "gatewayDeviceId": "2",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "LCA007",
+      "name": "Living Room 2",
+      "type": "lamp"
+    },
+    "hue-00:17:88:01:00:00:00:03-0b": {
+      "capabilities": {
+        "battery": "False",
+        "class": "bulb",
+        "dimLevel": "True",
+        "dimUpDown": "False",
+        "edit": "0",
+        "hueSat": "False",
+        "temp": "False",
+        "xy": "False"
+      },
+      "gatewayDeviceId": "3",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "LWA002",
+      "name": "Hallway",
+      "type": "lamp"
+    },
+    "hue-00:17:88:01:00:00:00:07-0b": {
+      "capabilities": {
+        "battery": "False",
+        "class": "bulb",
+        "dimLevel": "True",
+        "dimUpDown": "False",
+        "edit": "0",
+        "hueSat": "True",
+        "temp": "True",
+        "xy": "True"
+      },
+      "gatewayDeviceId": "7",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "LCL001",
+      "name": "Kitchen Strip",
+      "type": "lamp"
+    },
+    "hueScene-MockSceneRelax1": {
+      "capabilities": {
+        "battery": "False",
+        "edit": "0"
+      },
+      "data": {
+        "cmds": [
+          {
+            "uri": "lights/1/state",
+            "body": {
+              "on": true,
+              "bri": 144,
+              "ct": 447
+            }
+          },
+          {
+            "uri": "lights/2/state",
+            "body": {
+              "on": true,
+              "bri": 144,
+              "ct": 447
+            }
+          }
+        ],
+        "hueAppVersion": "2"
+      },
+      "gatewayDeviceId": "hueScene-MockSceneRelax1",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "hue",
+      "name": "Living room: Relax",
+      "type": "extScene"
+    },
+    "hueScene-MockSceneNight2": {
+      "capabilities": {
+        "battery": "False",
+        "edit": "0"
+      },
+      "data": {
+        "cmds": [
+          {
+            "uri": "lights/3/state",
+            "body": {
+              "on": true,
+              "bri": 1
+            }
+          }
+        ],
+        "hueAppVersion": "2"
+      },
+      "gatewayDeviceId": "hueScene-MockSceneNight2",
+      "gatewayId": "2f402f80-da50-11e1-9b23-001788000001",
+      "manufacturer": "Philips",
+      "model": "hue",
+      "name": "Hallway: Nightlight",
+      "type": "extScene"
+    },
+    "smartthings-plug-0001": {
+      "capabilities": {
+        "battery": "False",
+        "class": "plug",
+        "edit": "0"
+      },
+      "gatewayDeviceId": "0001",
+      "gatewayId": "smartthings/MOCK-GATEWAY",
+      "manufacturer": "SmartThings",
+      "model": "Outlet",
+      "name": "Lamp Plug",
+      "type": "plug"
+    }
+  },
+  "enableXMPP": "1",
+  "gateways": {
+    "2f402f80-da50-11e1-9b23-001788000001": {
+      "name": "Philips hue (192.0.2.20:80)",
+      "product": "hue Bridge",
+      "secret": [
+        "CANARY-hue-app-key-a41f"
+      ],
+      "status": "ok",
+      "type": "hue",
+      "udn": "2f402f80-da50-11e1-9b23-001788000001",
+      "urlBase": "http://192.0.2.20:80/"
+    },
+    "smartthings/MOCK-GATEWAY": {
+      "callbackUrl": "http://192.0.2.30:8222/api/harmony.automation?smartthingscb",
+      "manufacturer": "SmartThings",
+      "model": "SmartThings",
+      "name": "SmartThings",
+      "secret": "CANARY-smartthings-secret-0e2c",
+      "status": "ok",
+      "type": "smartthings",
+      "udn": "smartthings/MOCK-GATEWAY",
+      "urlBase": "https://192.0.2.31:443"
+    }
+  },
+  "groups": {
+    "all-lamps-group": {
+      "all": "True",
+      "auto": "True",
+      "deviceIds": [
+        "hue-00:17:88:01:00:00:00:01-0b",
+        "hue-00:17:88:01:00:00:00:02-0b",
+        "hue-00:17:88:01:00:00:00:03-0b",
+        "hue-00:17:88:01:00:00:00:07-0b"
+      ],
+      "groupType": "lamp",
+      "name": "LIGHTS",
+      "sceneIds": [],
+      "type": "lamp"
+    },
+    "all-extScenes-group": {
+      "all": "True",
+      "auto": "True",
+      "deviceIds": [
+        "hueScene-MockSceneRelax1",
+        "hueScene-MockSceneNight2"
+      ],
+      "groupType": "extScene",
+      "name": "SCENES",
+      "sceneIds": [],
+      "type": "extScene"
+    }
+  },
+  "id": "mock0automation0config",
+  "maps": [],
+  "programs": {
+    "hueScene-MockSceneRelax1": {
+      "activityId": "hueScene-MockSceneRelax1",
+      "devices": [],
+      "disabled": "False"
+    },
+    "hueScene-MockSceneNight2": {
+      "activityId": "hueScene-MockSceneNight2",
+      "devices": [],
+      "disabled": "False"
+    }
+  },
+  "scenes": [],
+  "scenes2": {
+    "hueScene-MockSceneRelax1": {
+      "name": "Living room: Relax",
+      "sceneDeviceType": "lamp",
+      "type": "external"
+    },
+    "hueScene-MockSceneNight2": {
+      "name": "Hallway: Nightlight",
+      "sceneDeviceType": "lamp",
+      "type": "external"
+    }
+  },
+  "unknownDevices": []
+}

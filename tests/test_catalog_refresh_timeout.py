@@ -580,3 +580,44 @@ def test_hub_disconnect_clears_pending_redundant_off_check() -> None:
     proxy._on_activities_burst_end("activities")
     proxy.handle_active_state("activities")
     assert fired == []
+
+
+# ---------------------------------------------------------------------------
+# The HA list wait ends with the engine's read, not at its ceiling
+# ---------------------------------------------------------------------------
+
+
+def test_list_wait_reports_a_read_that_ended_without_a_commit_at_once(hub, monkeypatch):
+    # Nothing queued, nothing in flight: the engine's read is over (it went
+    # quiet past its silence window). The wait says so now instead of
+    # sitting out its ceiling.
+    monkeypatch.setattr(hub._proxy, "request_devices", lambda *a, **kw: True)
+    started = asyncio.get_event_loop().time()
+
+    with pytest.raises(TimeoutError):
+        hub.hass.loop.run_until_complete(hub._async_refresh_devices_snapshot(timeout_seconds=30.0))
+
+    assert asyncio.get_event_loop().time() - started < 1.0
+
+
+def test_list_wait_keeps_waiting_while_the_read_is_outstanding(hub, monkeypatch):
+    proxy = hub._proxy
+    polls = {"n": 0}
+
+    def _outstanding(kind: str) -> bool:
+        assert kind == "activities"
+        polls["n"] += 1
+        if polls["n"] == 3:
+            # The list commits while the wait is still polling.
+            proxy._activities_commit_serial += 1
+        return True
+
+    monkeypatch.setattr(proxy, "request_activities", lambda *a, **kw: True)
+    monkeypatch.setattr(proxy, "catalog_read_outstanding", _outstanding)
+
+    snapshot = hub.hass.loop.run_until_complete(
+        hub._async_refresh_activities_snapshot(timeout_seconds=30.0)
+    )
+
+    assert snapshot == dict(proxy.state.entities("activity"))
+    assert polls["n"] == 3

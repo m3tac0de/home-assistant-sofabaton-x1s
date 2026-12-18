@@ -101,6 +101,9 @@ class FakeProxy:
         # the facade then publishes via update_discovery_identity.
         self.banner_fetches = 0
         self.banner_known = False
+        # The per-connect model check (lib/proxy_identity.py): identify_hub
+        # reads the banner once per hub connection, when we own the hub.
+        self._identified = False
         self.advertised: list[tuple[dict, str]] = []
         self.mdns_txt: dict[str, str] = {}
         self.hub_version = "X1"
@@ -363,6 +366,8 @@ class FakeProxy:
             cb()
 
     def set_connected(self, *, hub: bool, client: bool = False) -> None:
+        if hub != self.transport.is_hub_connected:
+            self._identified = False  # every hub (dis)connect identifies afresh
         self.transport.is_hub_connected = hub
         self.transport.is_client_connected = client
         self.can_issue = hub and not client
@@ -385,6 +390,7 @@ class FakeProxy:
                 cb(full_key)
 
     def fire_hub_state(self, value: bool) -> None:
+        self._identified = False  # a hub (dis)connect identifies afresh
         for cb in self.hub_state_listeners:
             cb(value)
 
@@ -404,6 +410,17 @@ class FakeProxy:
         if self.can_issue:
             self.banner_known = True
         return ({}, self.banner_known)
+
+    @property
+    def hub_identified(self) -> bool:
+        return self._identified
+
+    def identify_hub(self, **_kw) -> bool:
+        if self._identified:
+            return True
+        self.fetch_banner_info()  # one banner request; it lands when we own the hub
+        self._identified = bool(self.can_issue)
+        return self._identified
 
     def get_banner_info(self) -> dict:
         if not self.banner_known:

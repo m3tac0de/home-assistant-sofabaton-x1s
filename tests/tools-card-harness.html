@@ -1644,6 +1644,12 @@
           },
         },
 
+        async fetchWithAuth(path, init) {
+          structuredCalls.push({ channel: "http", message: { path: String(path), method: init?.method ?? "GET" } });
+          if (String(path).startsWith("/api/sofabaton_x1s/harmony/upload")) return harmonyUploadResponse(scenario, path);
+          return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+        },
+
         callWS(message) {
           const type = String(message.type ?? "");
           structuredCalls.push({ channel: "ws", message: clone(message) });
@@ -1887,6 +1893,13 @@
               });
             case "sofabaton_x1s/backup/clear_result":
               return respond(type, { ok: true });
+            // Harmony import (plan H5): `scenario.harmony` picks the answers (see the Harmony phases).
+            case "sofabaton_x1s/harmony/convert":
+              return harmonyConvertResponse(scenario, message.answers);
+            case "sofabaton_x1s/harmony/discover":
+              return harmonyDiscoverResponse(scenario, String(message.target_id ?? ""));
+            case "sofabaton_x1s/harmony/forget":
+              return respond(type, { forgotten: true });
             case "auth/sign_path":
               return respond(type, { path: String(message.path ?? "") });
             case "sofabaton_x1s/command_devices/list":
@@ -3690,6 +3703,332 @@
       },
 
     ];
+
+    // ── Harmony import phases ───────────────────────────────────────────────────
+    //
+    // Each "Harmony import" scenario opens Backup → Restore → Import from Harmony
+    // and drives the real controller to one phase. The mock hass answers the
+    // import's calls from `scenario.harmony`:
+    //   upload:   "ok" | "pending" | { status?, code? }
+    //   convert:  a variant ("household", "setup", "skipped", "empty", "silent-sonos"),
+    //             "pending", { code } (fails at once) or { failWithAnswers: { code } }
+    //   discover: "match" | "none" | "pending" | { code }
+    // Applied addresses resolve their Roku or Sonos the way the backend would.
+
+    const HARMONY_ROKU = "ip:uuid:roku:ecp:harness01";
+    const HARMONY_SONOS = "ip:device:9";
+    const HARMONY_MATCH = "192.168.1.61";
+
+    const harmonyCommand = (harmony_name, outcome = "imported", name) => ({ harmony_name, outcome, ...(name ? { name } : {}) });
+    const harmonyBinding = (button_id, command_name) => ({ button_id, command_name });
+
+    function harmonyPayload(id, name, deviceClass, { commands = [], bindings = [], ip } = {}) {
+      return {
+        kind: "device_backup", schema_version: 4, complete: true, payload_profile: "full_backup",
+        device: { device_id: id, name, device_class: deviceClass, ...(ip ? { ip_address: ip } : {}) },
+        commands: commands.filter((c) => c.outcome === "imported").map((c, i) => ({ command_id: i + 1, name: c.name ?? c.harmony_name })),
+        button_bindings: bindings, macros: [], key_sort: null, input_record: null,
+      };
+    }
+
+    const HARMONY_DEVICES = {
+      tv: {
+        harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", source_device_id: 1,
+        commands: ["PowerOn", "PowerOff", "VolumeUp", "VolumeDown", "Mute", "DirectionUp", "DirectionDown", "DirectionLeft",
+          "DirectionRight", "Select", "Home", "Back", "InputHdmi1", "InputHdmi2"].map((n) => harmonyCommand(n))
+          .concat([harmonyCommand("Netflix", "unrenderable:unknown_protocol"), harmonyCommand("Ambilight", "unrenderable:unknown_protocol"),
+            harmonyCommand("3D", "skip:no_code")]),
+        power: { style: "discrete", imported: true },
+        inputs: [{ harmony_name: "HDMI 1", outcome: "imported", command: "InputHdmi1" },
+          { harmony_name: "HDMI 2", outcome: "imported", command: "InputHdmi2" },
+          { harmony_name: "AV", outcome: "skip:navigated" }],
+        bindings: [harmonyBinding(0xae, "DirectionUp"), harmonyBinding(0xb2, "DirectionDown"), harmonyBinding(0xaf, "DirectionLeft"),
+          harmonyBinding(0xb1, "DirectionRight"), harmonyBinding(0xb0, "Select"), harmonyBinding(0xb4, "Home"),
+          harmonyBinding(0xb3, "Back"), harmonyBinding(0xb6, "VolumeUp"), harmonyBinding(0xb9, "VolumeDown"), harmonyBinding(0xb8, "Mute")],
+      },
+      receiver: {
+        harmony_name: "AV Receiver", outcome: "imported", reason: "ir", name: "AV Receiver", source_device_id: 2,
+        commands: ["PowerToggle", "VolumeUp", "VolumeDown", "Mute", "InputTv"].map((n) => harmonyCommand(n)),
+        power: { style: "toggle", imported: true },
+        inputs: [{ harmony_name: "TV", outcome: "imported", command: "InputTv" }, { harmony_name: "Tuner", outcome: "skip:cycle" }],
+        bindings: [harmonyBinding(0xb6, "VolumeUp"), harmonyBinding(0xb9, "VolumeDown"), harmonyBinding(0xb8, "Mute")],
+      },
+      soundbar: {
+        harmony_name: "Soundbar", outcome: "imported", reason: "ir", name: "Soundbar", source_device_id: 3,
+        commands: ["VolumeUp", "VolumeDown", "Mute"].map((n) => harmonyCommand(n)),
+        power: { style: "always_on", imported: true },
+      },
+      projector: {
+        harmony_name: "Projector", outcome: "imported", reason: "ir", name: "Projector", source_device_id: 4,
+        commands: [harmonyCommand("PowerOn"), harmonyCommand("PowerOff", "skip:no_code"), harmonyCommand("Menu")],
+        power: { style: "discrete", imported: false, reason: "a power command is not imported" },
+      },
+      roku: { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku", notes: ["needs its IP address"] },
+      sonos: { harmony_name: "Sonos", outcome: "needs", reason: "wifi_sonos", notes: ["needs its IP address"] },
+      silentSonos: {
+        harmony_name: "Sonos", outcome: "imported", reason: "wifi_sonos", name: "Sonos", source_device_id: 2, ip: "192.168.1.70",
+        commands: [harmonyCommand("Repeat", "skip:needs_state"), harmonyCommand("Shuffle", "skip:needs_state"), harmonyCommand("Off", "skip:no_off")],
+        power: { style: "none", imported: false, reason: "no power commands" },
+      },
+      shield: { harmony_name: "Shield", outcome: "skipped", reason: "bluetooth_only" },
+      garage: { harmony_name: "Garage Door", outcome: "skipped", reason: "drop:rf" },
+      oldAmp: { harmony_name: "Old Amplifier", outcome: "skipped", reason: "unrenderable:unknown_protocol" },
+    };
+
+    const HARMONY_NEEDS = {
+      roku: { id: HARMONY_ROKU, kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", usn: "uuid:roku:ecp:HARNESS01", ssdp_target: "roku:ecp" },
+      sonos: { id: HARMONY_SONOS, kind: "device_ip", device: "Sonos", device_class: "wifi_sonos" },
+    };
+
+    // What a resolved Roku or Sonos becomes once it has an address.
+    const HARMONY_RESOLVED = {
+      wifi_roku: {
+        commands: ["Home", "Back", "Select", "DirectionUp", "DirectionDown", "DirectionLeft", "DirectionRight", "Play"].map((n) => harmonyCommand(n)),
+        power: { style: "none", imported: false, reason: "no power commands" },
+        bindings: [harmonyBinding(0xae, "DirectionUp"), harmonyBinding(0xb2, "DirectionDown"), harmonyBinding(0xaf, "DirectionLeft"),
+          harmonyBinding(0xb1, "DirectionRight"), harmonyBinding(0xb0, "Select"), harmonyBinding(0xb4, "Home"), harmonyBinding(0xb3, "Back")],
+      },
+      wifi_sonos: {
+        commands: [harmonyCommand("Play"), harmonyCommand("Pause"), harmonyCommand("VolumeUp"), harmonyCommand("VolumeDown"),
+          harmonyCommand("Mute"), harmonyCommand("Mute", "imported", "Mute Off"), harmonyCommand("InputTv"),
+          harmonyCommand("Repeat", "skip:needs_state"), harmonyCommand("Off", "skip:no_off")],
+        power: { style: "none", imported: false, reason: "no power commands" },
+        bindings: [harmonyBinding(0xb6, "VolumeUp"), harmonyBinding(0xb9, "VolumeDown"), harmonyBinding(0xb8, "Mute")],
+      },
+    };
+
+    const HARMONY_VARIANTS = {
+      household: { devices: ["tv", "receiver", "soundbar", "projector", "roku", "sonos", "shield", "garage", "oldAmp"], needs: ["roku", "sonos"] },
+      setup: { devices: ["roku", "sonos"], needs: ["roku", "sonos"] },
+      skipped: { devices: ["shield", "garage", "oldAmp"], needs: [] },
+      empty: { devices: [], needs: [] },
+      "silent-sonos": { devices: ["tv", "silentSonos"], needs: [] },
+    };
+
+    function harmonySummary(account) {
+      const imported = account.devices.filter((d) => d.outcome === "imported");
+      account.summary = {
+        devices_imported: imported.length,
+        devices_needing_answers: account.devices.filter((d) => d.outcome === "needs").length,
+        devices_skipped: account.devices.filter((d) => d.outcome === "skipped").length,
+        commands_imported: imported.reduce((n, d) => n + (d.commands ?? []).filter((c) => c.outcome === "imported").length, 0),
+        commands_not_imported: imported.reduce((n, d) => n + (d.commands ?? []).filter((c) => c.outcome !== "imported").length, 0),
+      };
+    }
+
+    function harmonyResult(variant = "household") {
+      const spec = HARMONY_VARIANTS[variant] ?? HARMONY_VARIANTS.household;
+      const devices = [];
+      const payloads = [];
+      for (const key of spec.devices) {
+        const { bindings, ...report } = clone(HARMONY_DEVICES[key]);
+        devices.push(report);
+        if (report.outcome === "imported") {
+          payloads.push(harmonyPayload(report.source_device_id, report.name, report.reason, { commands: report.commands, bindings, ip: report.ip }));
+        }
+      }
+      const account = { hub_version: "X1S", devices, needs: spec.needs.map((key) => clone(HARMONY_NEEDS[key])) };
+      harmonySummary(account);
+      return {
+        filename: "harmony-stock-backup.tar.gz",
+        hub_version: "X1S",
+        bundle: { kind: "hub_bundle", schema_version: 5, complete: true, payload_profile: "full_backup", origin: "harmony_import",
+          hub: { version: "X1S" }, devices: payloads, activities: [] },
+        account,
+        report: {
+          report_version: 1, source: "harmony-ng stock tar", devices: devices.length,
+          device_outcomes: { ir: 4, "network:roku": 1, "network:sonos": 1, "skip:bluetooth_only": 1, "skip:no_importable_commands": 2 },
+          protocols: { "NEC1": 21, "Sony 12 Bit": 6, "RC5": 4 },
+        },
+      };
+    }
+
+    // Answers resolve their need the way the backend does: the device joins the bundle with its address.
+    function harmonyResolve(result, answers) {
+      const account = result.account;
+      for (const need of [...account.needs]) {
+        const ip = answers?.[need.id]?.ip;
+        if (!ip) continue;
+        account.needs = account.needs.filter((n) => n.id !== need.id);
+        const index = account.devices.findIndex((d) => d.harmony_name === need.device && d.outcome === "needs");
+        const id = Math.max(0, ...result.bundle.devices.map((p) => p.device.device_id)) + 1;
+        const { bindings, ...shape } = clone(HARMONY_RESOLVED[need.device_class]);
+        const report = { harmony_name: need.device, outcome: "imported", reason: need.device_class, name: need.device,
+          source_device_id: id, ip, ...shape };
+        if (index >= 0) account.devices[index] = report;
+        result.bundle.devices.push(harmonyPayload(id, need.device, need.device_class, { commands: shape.commands, bindings, ip }));
+      }
+      harmonySummary(account);
+      return result;
+    }
+
+    const harmonyPending = () => new Promise(() => {});
+
+    function harmonyUploadResponse(scenario, path) {
+      const upload = scenario.harmony?.upload ?? "ok";
+      if (upload === "pending") return harmonyPending();
+      if (typeof upload === "object") {
+        return Promise.resolve(new Response(JSON.stringify({ code: upload.code ?? "", message: "harness" }),
+          { status: upload.status ?? 400, headers: { "Content-Type": "application/json" } }));
+      }
+      const filename = decodeURIComponent(String(path).split("filename=")[1] ?? "harmony.tar.gz");
+      return Promise.resolve(new Response(JSON.stringify({ session_id: "harness-session", filename, devices: 9 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }));
+    }
+
+    function harmonyConvertResponse(scenario, answers) {
+      const convert = scenario.harmony?.convert ?? "household";
+      if (convert === "pending") return harmonyPending();
+      if (typeof convert === "object" && convert.code) return Promise.reject({ code: convert.code, message: "harness" });
+      if (typeof convert === "object" && convert.failWithAnswers && Object.keys(answers ?? {}).length) {
+        return Promise.reject({ code: convert.failWithAnswers.code, message: "harness" });
+      }
+      const variant = typeof convert === "string" ? convert : "household";
+      return Promise.resolve(harmonyResolve(harmonyResult(variant), answers));
+    }
+
+    function harmonyDiscoverResponse(scenario, targetId) {
+      const discover = scenario.harmony?.discover ?? "match";
+      if (discover === "pending") return harmonyPending();
+      if (typeof discover === "object") return Promise.reject({ code: discover.code, message: "harness" });
+      return Promise.resolve({ target_id: targetId, match: discover === "match" && targetId === HARMONY_ROKU ? HARMONY_MATCH : null });
+    }
+
+    async function openHarmony(card) {
+      const tab = await openBackupTab(card, "restore");
+      tab._restoreBundle = null;
+      tab._restoreFilename = "";
+      tab._restoreError = null;
+      tab._harmonyOpen = true;
+      tab.requestUpdate();
+      await tab.updateComplete;
+      const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
+      if (!panel) throw new Error("openHarmony: the import panel did not open");
+      await panel.updateComplete;
+      return { tab, panel, c: panel.controller };
+    }
+
+    const harmonyFile = () => new File([new Uint8Array([0x1f, 0x8b])], "harmony-stock-backup.tar.gz");
+
+    async function harmonySettle(h) {
+      h.panel.requestUpdate();
+      await h.panel.updateComplete;
+      return h;
+    }
+
+    async function harmonyReview(card) {
+      const h = await openHarmony(card);
+      await h.c.chooseFile(harmonyFile());
+      return harmonySettle(h);
+    }
+
+    async function harmonyAllSet(card) {
+      const h = await harmonyReview(card);
+      await h.c.find(HARMONY_ROKU);
+      h.c.setAddress(HARMONY_SONOS, "192.168.1.70");
+      await h.c.use(HARMONY_SONOS);
+      return harmonySettle(h);
+    }
+
+    function harmonyScenario(id, label, postLoad, harmony = {}) {
+      // The import converts for the hub's model, so the hub reports one.
+      const state = { ...BASE_STATE, hubs: [{ ...HUB_1, version: "X1S" }] };
+      return { id: `harmony-${id}`, group: "Harmony import", label, states: STATES_CONNECTED, state, harmony, postLoad };
+    }
+
+    SCENARIOS.push(
+      harmonyScenario("choose", "1 · Choose a file", (card) => openHarmony(card)),
+      harmonyScenario("uploading", "2 · Uploading", async (card) => {
+        const h = await openHarmony(card);
+        void h.c.chooseFile(harmonyFile());
+        await harmonySettle(h);
+      }, { upload: "pending" }),
+      harmonyScenario("converting", "3 · Converting", async (card) => {
+        const h = await openHarmony(card);
+        void h.c.chooseFile(harmonyFile());
+        await new Promise((r) => setTimeout(r, 50));
+        await harmonySettle(h);
+      }, { convert: "pending" }),
+      harmonyScenario("review", "4 · Review: Roku and Sonos need an address", (card) => harmonyReview(card)),
+      harmonyScenario("finding", "5 · Looking up the Roku", async (card) => {
+        const h = await harmonyReview(card);
+        void h.c.find(HARMONY_ROKU);
+        await harmonySettle(h);
+      }, { discover: "pending" }),
+      harmonyScenario("found", "6 · Roku found and applied", async (card) => {
+        const h = await harmonyReview(card);
+        await h.c.find(HARMONY_ROKU);
+        await harmonySettle(h);
+      }),
+      harmonyScenario("not-found", "7 · Roku not found", async (card) => {
+        const h = await harmonyReview(card);
+        await h.c.find(HARMONY_ROKU);
+        await harmonySettle(h);
+      }, { discover: "none" }),
+      harmonyScenario("invalid-ip", "8 · An address that is not IPv4", async (card) => {
+        const h = await harmonyReview(card);
+        h.c.setAddress(HARMONY_SONOS, "sonos.local");
+        await h.c.use(HARMONY_SONOS);
+        await harmonySettle(h);
+      }),
+      harmonyScenario("all-set", "9 · Everything set up, details open", async (card) => {
+        const h = await harmonyAllSet(card);
+        for (const details of h.panel.shadowRoot.querySelectorAll("details")) details.open = true;
+      }),
+      harmonyScenario("no-commands", "10 · A device with no commands", async (card) => {
+        const h = await harmonyReview(card);
+        for (const details of h.panel.shadowRoot.querySelectorAll("details")) details.open = true;
+      }, { convert: "silent-sonos" }),
+      harmonyScenario("setup-only", "11 · Only setup left", (card) => harmonyReview(card), { convert: "setup" }),
+      harmonyScenario("nothing", "12 · Nothing importable", (card) => harmonyReview(card), { convert: "skipped" }),
+      harmonyScenario("empty", "13 · Empty backup", (card) => harmonyReview(card), { convert: "empty" }),
+      harmonyScenario("err-format", "14 · Error: not a Harmony backup", async (card) => {
+        const h = await openHarmony(card);
+        await h.c.chooseFile(harmonyFile());
+        await harmonySettle(h);
+      }, { upload: { code: "unrecognized_format" } }),
+      harmonyScenario("err-large", "15 · Error: file too large", async (card) => {
+        const h = await openHarmony(card);
+        await h.c.chooseFile(harmonyFile());
+        await harmonySettle(h);
+      }, { upload: { status: 413 } }),
+      harmonyScenario("err-model", "16 · Error: hub model not known yet", async (card) => {
+        const h = await openHarmony(card);
+        await h.c.chooseFile(harmonyFile());
+        await harmonySettle(h);
+      }, { convert: { code: "not_found" } }),
+      harmonyScenario("err-convert", "17 · Error: conversion failed", async (card) => {
+        const h = await harmonyReview(card);
+        h.c.setAddress(HARMONY_SONOS, "192.168.1.70");
+        await h.c.use(HARMONY_SONOS);
+        await harmonySettle(h);
+      }, { convert: { failWithAnswers: { code: "unknown_error" } } }),
+      harmonyScenario("err-lookup", "18 · Error: lookup failed", async (card) => {
+        const h = await harmonyReview(card);
+        await h.c.find(HARMONY_ROKU);
+        await harmonySettle(h);
+      }, { discover: { code: "unknown_error" } }),
+      harmonyScenario("err-expired", "19 · Error: import expired", async (card) => {
+        const h = await harmonyReview(card);
+        await h.c.find(HARMONY_ROKU);
+        await harmonySettle(h);
+      }, { discover: { code: "expired" } }),
+      harmonyScenario("copied", "20 · Report copied", async (card) => {
+        const h = await harmonyReview(card);
+        h.c.copied = true;
+        await harmonySettle(h);
+      }),
+      harmonyScenario("copy-failed", "21 · Report copy fallback", async (card) => {
+        const h = await harmonyReview(card);
+        h.c.copyFailed = true;
+        await harmonySettle(h);
+      }),
+      harmonyScenario("handover", "22 · Restore list from Harmony", async (card) => {
+        const h = await harmonyAllSet(card);
+        h.panel._continue();
+        await h.tab.updateComplete;
+      }),
+    );
 
     // ── Build sidebar ─────────────────────────────────────────────────────────────
 

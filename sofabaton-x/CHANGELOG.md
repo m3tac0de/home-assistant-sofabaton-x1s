@@ -11,6 +11,207 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+## 0.2.9 (2026-12-18)
+
+Adds the Harmony backup import and the hub model gate, and fixes backups
+past odd command records (issue #339) and activity input steps on trimmed
+input lists (issue #340). No API change needs migration:
+`HubNotIdentifiedError` subclasses `HubNotConnectedError`, so existing
+`except` clauses catch it. A caller that sends right after the hub
+connects gets it until the hub has named its model.
+
+### Added
+
+- `sofabaton harmony inspect FILE`: reads a Logitech Harmony Hub backup,
+  offline, and reports what an import would find. It reads a Melodious
+  owner bundle, a stock hub tar (plain or gzip) or a bare
+  `DeviceList.json`.
+  - The report counts devices, commands, protocols, power and input
+    styles, with each device's manufacturer, model and type.
+  - The diagnostic report includes protocol names and omits user-assigned
+    device and command names, command codes and network addresses. Review
+    it before sharing. `--json` prints the report as JSON. Keep the full
+    `--model` output private.
+  - The reader processes archives in memory without extracting files to
+    disk or following links. It uses device and protocol data from the
+    backup and ignores Wifi passwords, account keys and Harmony's Hue automation.
+  - The modules behind it, `sofabaton.harmony_backup` and
+    `sofabaton.harmony_report`, are provisional and not exported from the
+    package root yet.
+- `sofabaton.harmony_ir` renders Harmony keycodes and learned codes as IR
+  timings, one press per command, ready for `IrPayload.from_raw_timings`.
+  It is provisional and not exported from the package root.
+  - One renderer plays every keycode from a protocol definition. The
+    definitions come from the backup's own `ProtocolList.json` or the
+    built-in ones in `sofabaton.harmony_protocols`. Those are written from
+    public IRP specifications for the 40 Harmony protocol names that carry
+    about 94% of the Harmony catalogue's IR commands: the NEC family
+    (NEC1, NECx, NECx1, NEC-f16, Pioneer, Aiwa, G.I.Cable, Audiovox,
+    Samsung36), Kaseikyo (Panasonic, Denon-K), Sony 12/15/20, JVC, Denon,
+    RCA, Mitsubishi, Panasonic_Old, Emerson, Thomson7, RECS80, Dish, RC5,
+    RC6 and MCE, Nokia32 and DirecTV.
+  - A press sends what a Harmony Hub sends: the start, the repeat group as
+    often as the device's repeat count (at least three frames for Sony),
+    then the finish. A toggle bit is written as 0.
+  - A command whose protocol has no definition is reported as
+    `unrenderable:unknown_protocol` (use Learn to add the command). A keycode naming
+    a segment its protocol lacks is reported as `malformed:keycode`, and a
+    device whose power commands cannot be sent is flagged.
+- `sofabaton harmony convert FILE --hub X1|X1S|X2 [--out BUNDLE]` turns a
+  Harmony backup's IR and network devices into a devices-only
+  `hub_bundle`, for a merge restore. Conversion leaves the Sofabaton hub unchanged.
+  Behind it are `sofabaton.harmony_import.build_harmony_import` and
+  `sofabaton.harmony_network`, which are provisional and not exported from
+  the package root.
+  - Each device keeps Harmony's command names, fitted to the hub's limits:
+    30 characters, the X1's letters, digits and spaces only, and a number
+    added to a duplicate. Harmony import keeps up to 196 commands per device
+    in Harmony's order.
+  - Power sequences become the `POWER_ON` / `POWER_OFF` device sequences,
+    with waits and the power-on delay in 0.5 s steps. Direct-select inputs
+    become the input list. Recognized commands are assigned to
+    Sofabaton buttons for the target model.
+  - Rokus send each command's ECP key. Sonos speakers get UPnP calls for
+    play, pause, next, previous, relative volume, mute and unmute, and the
+    TV input when the backup supplies the speaker identifier. The importer
+    skips repeat, shuffle, crossfade and off.
+  - Basic conversion runs offline. `--discover` can find Roku and Sonos
+    devices on the LAN via SSDP when the backup includes their USN.
+    Use `--answers` to supply IPv4 addresses by `needs[].id`. Invalid
+    addresses stop conversion and identify the setup ID to correct.
+    With `--json`, progress goes to stderr.
+  - The text summary counts imported Harmony commands and generated
+    Sofabaton commands separately and explains omissions. The importer
+    skips Bluetooth and RF commands, activities, custom button layouts and
+    Harmony's Hue automation.
+  - `sofabaton.harmony_session.HarmonySessions` keeps what a host needs
+    between an upload and the restore: the parsed backup (never the file),
+    the conversions and USN lookups by session id. Sessions
+    expire after 15 minutes and at most four are kept.
+- `X1Proxy.identify_hub()` and `X1Proxy.hub_identified`: on every hub
+  connection the engine reads the hub's banner, which names its model,
+  before it sends anything else. `identify_hub` makes up to 3 requests, one
+  at a time, each waiting up to 15 s with 2 s between attempts. It logs
+  one ERROR when the hub never answers. That ERROR and the per-attempt warnings come once per
+  connection: later calls on the same connection log at DEBUG, so a caller
+  that keeps asking a silent hub does not flood the log. The facade runs it
+  during connection sync (with a 5 s pause between failed rounds while
+  the hub remains connected and unidentified) and before every hold or
+  on-demand fetch.
+- `HubNotIdentifiedError`, a subclass of `HubNotConnectedError`: the hub is
+  connected but did not name its model on this connection. Code that
+  catches `HubNotConnectedError` keeps working.
+- `X1Proxy.request_device_command_dump()`: requests a full snapshot and
+  retries missing or incomplete commands individually (issue #331).
+  Without a cached command list it retries only incomplete records in the
+  snapshot. Two consecutive empty responses or loss of hub control stop
+  retries. `refetched_command_ids` lists successful recoveries only.
+  `missing_command_ids` includes unresolved IDs even when no individual
+  retry ran. With a command list, `complete` means nothing is missing.
+  `backup_device` (and so `backup_hub_bundle` and the facade's
+  `backup`) uses it.
+- A device backup that still lacks commands lists them as
+  `missing_commands` (`command_id`, `name`), and the hub bundle collects
+  them with `device_id` and `device_name` under `missing_commands`.
+  Names and IDs alone cannot restore these commands. Both keys are
+  omitted when all command data is present.
+- `normalize_dump_to_blobs` marks each command `complete`: every page
+  arrived and the record is long enough to hold a body next to its replay
+  tail byte. It passes `refetched_command_ids` and `missing_command_ids`
+  through.
+
+### Changed
+
+- Nothing reaches the hub on a guessed model. Until the hub has identified
+  itself on the current connection, the engine refuses every request
+  except the banner request (one WARNING per connection), also when the
+  model was passed in, advertised over mDNS or cached from an earlier
+  session. A wrong model corrupts reads and writes, because the record
+  layouts of the X1, X1S and X2 differ. The live banner now also corrects
+  the model when it equals a cached banner. Based on an idea and a first
+  version by jhsimms.
+- A read that ends on the burst scheduler's silence window (5 s with no
+  frame from the hub) instead of on its own end detection now logs one
+  line at INFO, with the read, how long the hub was silent, how long since
+  the request, and whether the hub sent anything at all. A healthy hub
+  never logs it; the line is evidence of a slow hub, or of a read whose
+  end detection missed a case. No timeout values changed.
+- A device or activity list waits up to 15 s (`LIST_ROW_GAP_S`) for its
+  next row while rows the hub announced are still missing. Before, it was
+  discarded after 5 s of silence, while the rest was still on its way: an
+  X2 paused 7.4 s between rows 5 and 6 of 10 and then sent the rest (logs
+  from PR #342 by MasterDevwi). The wait for the first row stays 5 s.
+- A wait for a list commit ends with the read: `wait_for_list_commit`
+  returns False once the read is over without a complete list, instead of
+  at its deadline, and `catalog_read_outstanding(kind)` says whether a
+  read is still queued, on the wire or about to be retried. The list
+  re-reads before and after writes (device delete, reorders, assignment)
+  default to a 60 s ceiling (`LIST_READ_CEILING_S`) instead of 15 s.
+- A write waits for a device or activity list the hub is still sending,
+  also past the 8 s wire-claim wait, instead of sending into the middle of
+  the reply.
+- X2 MQTT device creation waits up to 15 s for each command
+  acknowledgement (was 5 s), and adding a device to an activity waits up
+  to 30 s for the activity map, the membership confirmations and the power
+  macros (was 5 s). A complete reply still returns at once. Contributed
+  by MasterDevwi (PR #342).
+
+### Fixed
+
+- X2 URL commands saved by the Sofabaton iOS app now decode correctly.
+  Previously, decoding could fail or the end of the request body could
+  be missing because iOS stores the lengths differently.
+
+- Adding a device to an activity no longer confirms membership against an
+  incomplete activity map. A map read that ended on silence counted as
+  complete, so a slow hub could have the write drop members whose rows had
+  not arrived. A map now counts as complete once rows 1 to N have arrived,
+  and a STATUS_ACK 0x07 after member rows ends the read as incomplete (the
+  byte is still consumed, never left for the next request). Contributed by
+  MasterDevwi (PR #342).
+- The silence log line for a device or activity list said the hub sent
+  nothing and counted from the last row. It now counts from the request
+  and names the window that ran out.
+
+- A command record of 1 byte no longer aborts a whole backup with "blob is
+  too short to contain a replay-tail checksum" (issue #339).
+  `normalize_dump_to_blobs` keeps such a record without a `command_blob`
+  and marks it incomplete, and a device backup leaves out every record
+  that is incomplete or missing pages instead of writing a broken payload
+  into the backup.
+- A dump page that arrives without its command's first page is dropped.
+  Before, it was filed under its response index as if that were a command
+  id, which added a phantom command or replaced a page of the real command
+  with that id. The dump result counts dropped pages as `orphan_pages`.
+- A device whose inputs read timed out no longer counts as complete in a
+  backup. A timed-out read and a device without an inputs page both
+  stored nothing; now the engine records the pages the hub refuses
+  (`_input_records_absent`, kept in the cache document like the absent
+  idle records), and a device with neither a record nor that mark is
+  incomplete. By jhsimms.
+- An activity's input step selects the input at its position in the
+  device's inputs list, which is how the hub reads it. The library used
+  each entry's own number on the X1S and X2 instead (`input_index` in a
+  backup's `input_record`). The two agree until inputs are removed in the
+  app, which keeps the remaining entries' numbers (issue #340). Before,
+  on such a list:
+  - `query_device_input_index` returned the entry's number, so adding a
+    device to an activity with an input (`sync_activity`) could write a
+    different input;
+  - a restore listed the inputs sorted by those numbers and resolved the
+    activities' input steps by them, so the activities could switch to
+    other inputs after the restore;
+  - adding a new input in `sync_activity` was taken for a reorder and
+    skipped, while the sync reported success.
+
+  `input_index` is still written back unchanged, and inputs keep the
+  hub's order. X1 hubs store no such number and were not affected.
+- A read in flight when the hub connection changes no longer holds the
+  wire on the new connection. It ends at once (an INFO line says it was
+  abandoned) and what was queued for the old connection is dropped. Before,
+  the new connection's first request, the banner, waited up to 5 s for the
+  silence window to end the dead read.
+
 ## 0.2.8 (2026-12-04)
 
 A fix release for the remote syncs that follow a write (issue #328). No

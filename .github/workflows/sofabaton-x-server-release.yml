@@ -18,6 +18,11 @@
 #
 # Container images: after the PyPI publish, the image is built from the
 # published wheel and pushed to GHCR and Docker Hub (publish-image job).
+# A final release also puts sofabaton-x-server/README.md on the Docker Hub
+# repository's overview page. That needs a Docker Hub token with the Read,
+# Write, Delete scope, more than a push needs: put one in the optional
+# DOCKERHUB_README_TOKEN secret, or DOCKERHUB_TOKEN is tried. A refused
+# README update marks that step failed and leaves the release green.
 #
 # Dry run (Actions -> this workflow -> Run workflow): builds the wheels
 # from the chosen ref, the library from the checkout too, and pushes the
@@ -46,8 +51,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      # As server CI: HAP-python is a server dependency the toolchain file does not pin.
-      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" -r sofabaton-x-server/openapi-toolchain.txt
+      # As server CI: HAP-python and meteorjson[orjson] are server dependencies the toolchain file does not pin.
+      - run: pip install pytest zeroconf "websockets>=12" "HAP-python>=5.2,<6" "meteorjson[orjson]>=3.13,<4" -r sofabaton-x-server/openapi-toolchain.txt
       - name: Install the library from this checkout (the export script imports it)
         run: pip install .
       - name: Server tests
@@ -126,6 +131,9 @@ jobs:
       packages: write  # GHCR
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      # One text for the image description and Docker Hub's short
+      # description (at most 100 bytes there).
+      IMAGE_DESCRIPTION: Self-hosted hub management, web remote and local API for Sofabaton X1 / X1S / X2
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -139,11 +147,13 @@ jobs:
         env:
           DRY_RUN_TAG: ${{ github.event.inputs.image_tag }}
         run: |
+          FINAL=false
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             VERSION="${GITHUB_REF_NAME#sofabaton-x-server-v}"
             if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               # A final release: its own tag, its X.Y line and latest.
               TAGS="type=raw,value=${VERSION}"$'\n'"type=raw,value=${VERSION%.*}"$'\n'"type=raw,value=latest"
+              FINAL=true
             else
               # A pre-release (0.3.0b1, 0.3.0rc1, ...): its own tag only, so
               # latest and the X.Y line stay on the last final release.
@@ -159,6 +169,7 @@ jobs:
           fi
           {
             echo "version=$VERSION"
+            echo "final=$FINAL"
             echo "images<<EOT"
             echo "$IMAGES"
             echo "EOT"
@@ -166,7 +177,7 @@ jobs:
             echo "$TAGS"
             echo "EOT"
           } >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION"; echo "$IMAGES"; echo "$TAGS"
+          echo "version=$VERSION final=$FINAL"; echo "$IMAGES"; echo "$TAGS"
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Build for this runner and smoke-test before anything is pushed
@@ -177,6 +188,8 @@ jobs:
           curl -sf http://127.0.0.1:8482/api/v1/server | python3 -c "import sys, json; d = json.load(sys.stdin); assert d['version'] == '${{ steps.names.outputs.version }}', d; assert d['update']['install_kind'] == 'container', d; assert 'homekit' in d['features'], d; print(d['version'], d['update']['install_kind'], d['features'])"
           docker logs sbx | tail -5
           docker rm -f sbx
+          # HAP-python imports orjson (unpatched); the meteorjson[orjson] shim must hand it the fork.
+          docker run --rm --entrypoint python sofabaton-x-server:release -c "import meteorjson, pyhap.loader, pyhap.util; assert pyhap.util.orjson is meteorjson and pyhap.loader.orjson is meteorjson, pyhap.util.orjson; print('HAP-python JSON:', pyhap.util.orjson.__name__)"
       - name: Log in to GHCR
         uses: docker/login-action@v4
         with:
@@ -189,15 +202,25 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Tags and labels
+      # Labels sit in each platform's image config. GHCR reads a multi-arch
+      # image's description from the index's annotations instead, so the
+      # same keys also go out as annotations, on the index and on each
+      # platform's manifest.
+      - name: Tags, labels and annotations
         id: meta
         uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ${{ steps.names.outputs.images }}
           tags: ${{ steps.names.outputs.tags }}
           labels: |
             org.opencontainers.image.title=sofabaton-x-server
-            org.opencontainers.image.description=Self-hosted hub management, web remote and local API for Sofabaton X1 / X1S / X2
+            org.opencontainers.image.description=${{ env.IMAGE_DESCRIPTION }}
+            org.opencontainers.image.licenses=MIT
+          annotations: |
+            org.opencontainers.image.title=sofabaton-x-server
+            org.opencontainers.image.description=${{ env.IMAGE_DESCRIPTION }}
             org.opencontainers.image.licenses=MIT
       - name: Build for amd64 + arm64 and push
         uses: docker/build-push-action@v7
@@ -209,7 +232,32 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           # No attestation manifests: they show up as "unknown/unknown"
           # platforms in registry UIs and in Synology Container Manager.
           provenance: false
           sbom: false
+      # The image is out by now, so a missing description warns instead of
+      # failing the release.
+      - name: Check the pushed index carries the description
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          REF="$(printf '%s\n' "$TAGS" | grep '^ghcr.io/' | head -n 1)"
+          # The runner's bash runs with -e and pipefail: a failed inspect must not end the job.
+          FOUND="$(docker buildx imagetools inspect --raw "$REF" | jq -r '.annotations["org.opencontainers.image.description"] // empty' || true)"
+          if [ "$FOUND" = "$IMAGE_DESCRIPTION" ]; then
+            echo "$REF index description: $FOUND"
+          else
+            echo "::warning::$REF has no index description annotation (found '$FOUND'); GHCR shows no description for it"
+          fi
+      - name: Docker Hub overview from the server README
+        if: env.DOCKERHUB_USERNAME != '' && steps.names.outputs.final == 'true'
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa  # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_README_TOKEN || secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.DOCKERHUB_USERNAME }}/sofabaton-x-server
+          short-description: ${{ env.IMAGE_DESCRIPTION }}
+          readme-filepath: sofabaton-x-server/README.md

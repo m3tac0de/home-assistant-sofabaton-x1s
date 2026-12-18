@@ -1205,8 +1205,9 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
         dev_lo = int(payload.get("device_id") or 0) & 0xFF
         if not dev_lo:
             return False
+        # The edit's list order is the list: never sort by ``input_index``,
+        # the entry's opaque ordinal byte (issue #340).
         desired = [dict(row) for row in payload.get("entries") or [] if isinstance(row, Mapping)]
-        desired.sort(key=lambda row: int(row.get("input_index", row.get("ordinal", 0)) or 0))
         desired_ids = [int(row.get("command_id") or 0) & 0xFF for row in desired]
 
         device = self.state.entities("device").get(dev_lo)

@@ -750,7 +750,7 @@ class _CatalogDeviceRowHandler(BaseFrameHandler):
             )
             if not accepted:
                 return
-            proxy._burst.start("devices", now=now)
+            proxy._burst.start("devices", now=now, window=proxy.list_row_window("devices"))
             proxy._log.info(
                 "[DEV] #%s/%s id=0x%04X (%d) class=%s/0x%02X brand='%s' name='%s'",
                 row_idx,
@@ -935,7 +935,7 @@ class _CatalogActivityRowHandler(BaseFrameHandler):
             )
             if not accepted:
                 return
-            proxy._burst.start("activities", now=now)
+            proxy._burst.start("activities", now=now, window=proxy.list_row_window("activities"))
             if row_idx == 1:
                 proxy._log.info("[ACT] reset active (start of new activities list)")
         elif activity_label:
@@ -1035,9 +1035,16 @@ class ActivityMapHandler(BaseFrameHandler):
         row_idx = payload[0]
         total_rows = payload[3]
         dev_lo = payload[7]
-        if dev_lo == 0:
+        expected_rows, seen_rows = proxy._activity_map_rows.setdefault(act_lo, (total_rows, set()))
+        if expected_rows != total_rows or not 1 <= row_idx <= total_rows or dev_lo == 0:
+            proxy._activity_map_rows[act_lo] = (-1, set())
+            proxy._log.warning(
+                "[ACTMAP] invalid or inconsistent member row=%d/%d act=0x%02X",
+                row_idx, total_rows, act_lo,
+            )
             return
 
+        seen_rows.add(row_idx)
         proxy.state.record_activity_member(act_lo, dev_lo)
 
         now = time.monotonic()
@@ -1055,9 +1062,11 @@ class ActivityMapHandler(BaseFrameHandler):
             dev_lo,
         )
 
-        if self._is_last_page(payload):
-            proxy._pending_activity_map_requests.discard(act_lo)
+        if len(seen_rows) == expected_rows:
+            # Complete first, then drop the pending flag: a waiter that sees
+            # the request gone reads the outcome from the complete set.
             proxy._activity_map_complete.add(act_lo)
+            proxy._pending_activity_map_requests.discard(act_lo)
             proxy.try_finish_activity_map_burst(act_lo)
 
     def _burst_activity(self, proxy: "X1Proxy") -> int | None:
@@ -1073,14 +1082,6 @@ class ActivityMapHandler(BaseFrameHandler):
         if proxy._pending_activity_map_requests:
             return next(iter(proxy._pending_activity_map_requests))
         return None
-
-    def _is_last_page(self, payload: bytes) -> bool:
-        if len(payload) < 4:
-            return False
-        page_no = payload[0]
-        total_pages = payload[3]
-        return total_pages > 0 and page_no >= total_pages
-
 
 @register_handler(
     opcode_families_low=(FAMILY_KEYMAP,),

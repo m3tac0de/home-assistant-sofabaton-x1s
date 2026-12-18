@@ -780,8 +780,9 @@ export const backupTabStyles = css`
        row — same sortable item, so it drags and deletes with the step —
        and sits between the two step rows it separates, so the top-to-
        bottom read matches execution order. The tint plus the shared item
-       borders keep step + band reading as one unit. The last step never
-       renders one (its wait is dead time, normalized to 0 on edit). */
+       borders keep step + band reading as one unit. The last step only
+       renders one in a device power-on/off sequence (its boot delay);
+       elsewhere its wait is dead time, normalized to 0 on edit. */
     .step-wait {
       display: flex;
       align-items: center;
@@ -1362,6 +1363,37 @@ export const backupTabStyles = css`
     .backup-expired-note ha-icon {
       --mdc-icon-size: 16px;
     }
+    .backup-missing-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning-color, #ff9800) 14%, transparent);
+      text-align: start;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .backup-missing-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .backup-missing-head ha-icon {
+      --mdc-icon-size: 18px;
+      flex: 0 0 auto;
+      color: var(--warning-color, #ff9800);
+    }
+    .backup-missing-list {
+      margin: 6px 0 0;
+      padding-inline-start: 24px;
+    }
+    .backup-missing-list li {
+      overflow-wrap: anywhere;
+    }
+    .backup-missing-retry {
+      margin-top: 6px;
+      color: var(--secondary-text-color);
+    }
 
     .restore-action-row {
       display: flex;
@@ -1372,6 +1404,14 @@ export const backupTabStyles = css`
       min-width: 0;
     }
     .restore-action-row .primary-btn { flex: 0 0 auto; }
+    .restore-action-row.restore-choices { flex-wrap: wrap; }
+    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
+    .restore-choices button { max-width: 100%; }
+    .harmony .restore-action-row { flex-wrap: wrap; }
+    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
+    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
+    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
+    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
     .filename-btn {
       flex: 1 1 0;
       min-width: 0;
@@ -1504,5 +1544,14 @@ export const backupTabStyles = css`
       .dialog-footer-delete {
         align-self: flex-start;
       }
+    }
+    .beta-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 8px;
+      margin-inline-start: 6px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--primary-color) 60%, var(--divider-color));
+      color: var(--primary-color);
     }
 `;

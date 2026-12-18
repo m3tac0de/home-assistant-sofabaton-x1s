@@ -101,6 +101,29 @@ def test_the_busy_gate_covers_a_wifi_sync_and_a_running_backup(monkeypatch):
         loop.close()
 
 
+def test_initial_and_repeated_client_reports_do_not_start_disconnect_work(monkeypatch):
+    loop = asyncio.new_event_loop()
+    try:
+        hub = _hub(loop)
+        after_app_left = AsyncMock()
+        monkeypatch.setattr(hub, "_async_after_app_left", after_app_left)
+
+        # A cached activity can be present by the time the proxy's initial
+        # "no client" report reaches the event loop.
+        hub.current_activity = 0x65
+        loop.run_until_complete(asyncio.sleep(0))
+        after_app_left.assert_not_called()
+
+        hub._proxy._notify_client_state(True)
+        hub._proxy._notify_client_state(False)
+        hub._proxy._notify_client_state(False)
+        loop.run_until_complete(asyncio.sleep(0))
+        after_app_left.assert_awaited_once_with()
+        assert not hub.client_connected
+    finally:
+        loop.close()
+
+
 def test_a_client_disconnect_reprimes_the_current_activitys_buttons(monkeypatch):
     """CR-H1-7: the vendor app leaving re-primes what it may have changed."""
 

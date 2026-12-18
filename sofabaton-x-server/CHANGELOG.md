@@ -6,6 +6,123 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+## 0.4.0 (2026-12-18)
+
+Changes since `sofabaton-x-server-v0.3.0`. Requires **sofabaton-x
+>=0.2.9,<0.3** (the Harmony import, and the library changes listed under
+Changed); publish the library first. The API prefix and advertised API
+generation remain `/api/v1` and `1`.
+
+Import from Harmony is new in this release and in beta; the control panel
+marks it Beta.
+
+### Upgrade notes
+
+- Existing registrations, access settings, Wifi Devices, Apple Home
+  pairings and remote layouts carry forward. Reload browser pages after
+  updating.
+- `pipx upgrade sofabaton-x-server` moves to 0.4.0. With pip, install
+  `"sofabaton-x-server>=0.4.0,<0.5"`.
+- With the `homekit` extra, name it when upgrading so meteorjson is
+  installed (see Security): `pipx install --force
+  "sofabaton-x-server[homekit]"`, or
+  `python -m pip install --upgrade "sofabaton-x-server[homekit]>=0.4.0,<0.5"`.
+  The container image includes it.
+- 0.4.0 adds no settings: going back to 0.3.0 needs no restore of the data
+  directory.
+- The API changes are additions: the Harmony routes and the backup job's
+  `missing_commands`. Regenerate clients from `openapi.json`.
+- Until a hub has named its model on the current connection, a request
+  that needs the hub answers 503, as for a hub that is not connected (see
+  Changed).
+
+### Added
+
+- **Import from Harmony (Beta)** under **Backup → Restore** and over REST.
+  Convert supported devices for the target hub and merge the selection
+  with existing devices and activities. **Find on network** can look up a
+  Roku or Sonos device if the backup includes its network identifier.
+  Otherwise, enter its IPv4 address and choose **Use this address**.
+  The Sonos TV input also requires the speaker identifier in the backup.
+  - `POST /harmony/upload` discards the uploaded file after extracting
+    device and protocol data for a temporary session. The importer ignores
+    Wifi passwords, account keys and Harmony's Hue automation.
+  - Upload, `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover`
+    and `DELETE /harmony/sessions/{session_id}` need no token. Restore with
+    `POST /hubs/{hub_id}/restore`.
+- Incomplete backups list commands whose restore data is missing. The
+  `backup` job result lists `device_id`, `device_name`, `command_id` and
+  `name` in `missing_commands`, empty for a complete backup. Affected
+  devices list `command_id` and `name` in their own `missing_commands`.
+- The control panel's remote layout editor has a Touchpad switch on the
+  Direction pad row, on by default, as in the Home Assistant card's
+  editor. The web remote and the embedded remote then show the direction
+  pad's touchpad face: a swipe moves one step in its direction and a tap
+  is OK. A device with a touchscreen gets a toggle in the direction pad's
+  corner. With the Direction pad switched off, the touchpad stands alone
+  on any device and takes a mouse, the arrow keys and Enter.
+
+### Changed
+
+- Requires sofabaton-x 0.2.9, which brings these changes to the server:
+  - Nothing reaches a hub until it has named its model on the current
+    connection, also when the model was cached or advertised over mDNS.
+    A wrong model corrupts reads and writes, because the record layouts
+    of the X1, X1S and X2 differ. Until then a request that needs the
+    hub answers 503.
+    Based on an idea and a first version by jhsimms.
+  - A device or activity list waits up to 15 s for its next row while
+    rows the hub announced are still missing (was 5 s), the list re-reads
+    around writes wait up to 60 s (was 15 s), and a write waits for a
+    list the hub is still sending.
+  - On an X2, creating a device over MQTT waits up to 15 s for each
+    command acknowledgement (was 5 s), and adding a device to an activity
+    waits up to 30 s (was 5 s); a complete reply still returns at once.
+    Adding a device to an activity no longer confirms membership against
+    an incomplete activity map. Contributed by MasterDevwi (PR #342).
+  - X2 URL commands saved by the Sofabaton iOS app decode correctly.
+  - A read in flight when the hub connection changes ends at once
+    instead of holding the new connection for up to 5 s.
+- Updated the shared Virtual Remote bundle to 0.3.0 and the embedded
+  package build to 0.1.5.
+
+### Fixed
+
+- One odd command record no longer stops a whole backup (issue #339), and
+  the library retries missing or incomplete commands one at a time.
+  Retries stop after two consecutive empty responses or loss of hub control.
+- The control panel's activity editor shows and saves the input at its
+  position in the device's inputs list, which is how the hub reads it
+  (issue #340). On an X1S or X2 whose inputs were trimmed in the app, it
+  used each input's own number instead: the power-on sequence named the
+  wrong input, and choosing an input could save a different one. Restores
+  and syncs take the matching fix from the library (see its changelog).
+- The control panel's device editor shows and keeps the Delay after the
+  last step of a device's power-on or power-off sequence, as the SofaBaton
+  app does (issue #341). An activity plays that sequence in the middle of
+  its own start-up, so this delay holds back the activity's next step, such
+  as selecting the input, until a slow device has booted. The hub plays a
+  device's power-on sequence only when the device is off, so the delay adds
+  no wait when the device is already on. Before, the editor hid that field,
+  and any edit to the sequence reset a delay set in the app to 0. Activity
+  sequences and macros still hide the Delay after their last step, because
+  nothing follows it.
+- The control panel's delete dialogs count a step and its delay as one
+  step, as the step editor shows them. Before, deleting a command with a
+  delay after it reported two steps, for example "2 power sequence steps
+  will be cleared".
+
+### Security
+
+- The `homekit` extra, which the container image installs, now also
+  installs `meteorjson[orjson]`. HAP-python, the Apple Home library,
+  imports orjson, which has unpatched critical vulnerabilities (disclosed
+  by Trail of Bits on 2026-12-10). meteorjson is their fixed fork, and its
+  `orjson` extra makes `import orjson` load the fork, so HAP-python runs on
+  it. orjson itself stays installed because HAP-python still requires it,
+  so image scanners keep listing it; Home Assistant handles it the same
+  way. An install without the `homekit` extra has no orjson at all.
+
 ## 0.3.0 (2026-12-04)
 
 Changes since `sofabaton-x-server-v0.2.7`; 0.3.0b1 was a beta of this

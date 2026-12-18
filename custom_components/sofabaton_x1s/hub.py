@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from homeassistant.components.zeroconf import async_get_instance
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import (
@@ -52,6 +53,12 @@ from .hub_ops import HubOpsMixin
 from .hub_proxy_events import HubProxyEventsMixin
 from .hub_matter_events import HubMatterEventsMixin
 _LOGGER = logging.getLogger(__name__)
+
+#: Pause between identification rounds while a connected hub has not named
+#: its model (one round is up to 3 banner requests, lib/proxy_identity.py).
+#: Connect-time traffic only: it stops once the hub answers, disconnects or
+#: the Sofabaton app takes it.
+HUB_IDENTIFY_RETRY_S = 5.0
 
 
 class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, HubOpsMixin, HubFetchMixin, WifiIngressMixin, HubIdentityMixin, HubCacheViewMixin):
@@ -104,6 +111,12 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
         self._hub_event_hooks_armed = False
         self.client_connected: bool = False
         self.hub_connected: bool = False
+        # Counts hub connects and disconnects as HA sees them: work started
+        # for one connection stops when it ends (_async_identify_while_connected).
+        self._hub_session: int = 0
+        self._identify_task: asyncio.Task[bool] | None = None
+        self._identify_task_session: int = -1
+        self._identify_retry_s: float = HUB_IDENTIFY_RETRY_S
         self.banner_model: str | None = None
         # The hub's self-reported MAC from the connect banner — ground
         # truth for the MQTT press topic (see _wifi_mqtt_mac).
@@ -321,8 +334,18 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
     # async helpers
     # ------------------------------------------------------------------
     async def _async_initial_sync(self) -> None:
+        # Every connection reads the model from the hub before anything else;
+        # the engine sends nothing else until it has (lib/proxy_identity.py).
+        if not await self._async_identify_while_connected():
+            # The connection ended or the Sofabaton app took the hub before
+            # the hub answered; the next connect, or the app letting go,
+            # identifies it. No catalog reads on a hub whose model is not known.
+            self._log.debug(
+                "[%s] initial_sync: hub not identified; no catalog reads", self.entry_id
+            )
+            return
         banner_info, banner_ready = await self.hass.async_add_executor_job(
-            partial(self._proxy.fetch_banner_info, force_refresh=True)
+            partial(self._proxy.fetch_banner_info, force_refresh=False)
         )
         banner_changed = await self._async_sync_authoritative_identity(
             banner_info if banner_ready else {}
@@ -360,6 +383,60 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
                 self.current_activity,
             )
             await self._async_prime_buttons_for(self.current_activity)
+
+    async def _async_identify_while_connected(self) -> bool:
+        """Identify the hub, asking again while it stays connected. True once identified.
+
+        Connecting is the one exception to "every hub request is user
+        initiated": a hub that has not named its model keeps its controls
+        unavailable (``controls_available``), so nobody could ask it, and
+        each failed round is followed by a ``HUB_IDENTIFY_RETRY_S`` pause
+        before the next round. It stops when the connection ends or the Sofabaton app
+        takes the hub; the next connect, or the app letting go, asks again.
+        One series runs per connection: a second caller waits for it.
+        """
+
+        session = getattr(self, "_hub_session", 0)
+        task = getattr(self, "_identify_task", None)
+        if task is None or task.done() or getattr(self, "_identify_task_session", -1) != session:
+            # A background task: HA's startup does not wait for a hub that
+            # stays silent, and HA's shutdown cancels it.
+            task = self.hass.async_create_background_task(
+                self._async_identify_rounds(session),
+                f"sofabaton_x1s identify hub {self.entry_id}",
+            )
+            self._identify_task = task
+            self._identify_task_session = session
+        return await asyncio.shield(task)
+
+    async def _async_identify_rounds(self, session: int) -> bool:
+        """The rounds behind ``_async_identify_while_connected`` for one connection."""
+
+        retrying = False
+        while True:
+            proxy = self._proxy
+            identified = await self.hass.async_add_executor_job(proxy.identify_hub)
+            if session != self._hub_session or proxy is not self._proxy:
+                return False  # that connection is over; the next one asks again
+            if identified:
+                # The controls follow the identification (controls_available).
+                async_dispatcher_send(self.hass, signal_hub(self.entry_id))
+                return True
+            if not proxy.can_issue_commands():
+                # Not connected, or the Sofabaton app holds the hub (the engine
+                # sent nothing then).
+                return False
+            if not retrying:
+                retrying = True
+                self._log.info(
+                    "[%s] the hub has not named its model; its controls stay unavailable "
+                    "while connected, with a %gs pause between identification rounds",
+                    self.entry_id,
+                    self._identify_retry_s,
+                )
+            await asyncio.sleep(self._identify_retry_s)
+            if session != self._hub_session:
+                return False
 
     def _looks_like_activity(self, ent_id: int) -> bool:
         ent_lo = ent_id & 0xFF
@@ -400,6 +477,7 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
             # Open control panels lock while the hub works (hub_state).
             async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
         try:
+            await self._async_ensure_hub_identified()
             async with self.async_write_batch():
                 yield
         finally:
@@ -407,6 +485,54 @@ class SofabatonHub(HubProxyEventsMixin, HubMatterEventsMixin, WifiDeployMixin, H
             if self._hub_work == 0:
                 self._hub_idle.set()
                 async_dispatcher_send(self.hass, signal_panel_state(self.entry_id))
+
+    async def _async_ensure_hub_identified(self) -> None:
+        """Before hub work: make sure the hub named its model on this connection.
+
+        The engine sends nothing but the banner request until it has
+        (lib/proxy_identity.py). Ask once more (several attempts) before
+        refusing the work with a clear error. While the hub is not
+        controllable at all, the work's own checks report that instead.
+        """
+
+        proxy = self._proxy
+        if proxy is None or getattr(proxy, "hub_identified", False):
+            return
+        identify = getattr(proxy, "identify_hub", None)
+        if identify is None or not proxy.can_issue_commands():
+            return
+        if await self.hass.async_add_executor_job(identify):
+            # The controls follow the identification (controls_available).
+            async_dispatcher_send(self.hass, signal_hub(self.entry_id))
+            return
+        raise HomeAssistantError(
+            "hub_not_identified: the hub has not identified its model on this connection, "
+            "so nothing is sent to it (a guessed model corrupts reads and writes). "
+            "Check that the hub is powered and reachable, then try again."
+        )
+
+    @property
+    def hub_identified(self) -> bool:
+        """True once the hub named its model on the current connection.
+
+        Until then the engine sends it nothing but the banner request
+        (lib/proxy_identity.py). The engine's live value: the banner may also
+        arrive in reply to the Sofabaton app's own request.
+        """
+
+        return bool(getattr(getattr(self, "_proxy", None), "hub_identified", False))
+
+    @property
+    def controls_available(self) -> bool:
+        """Whether the hub's controls can act on it now.
+
+        The hub is connected, the Sofabaton app does not hold it, and it named
+        its model on this connection. The remote, the activity select, the
+        buttons and the IR emitter are available only then; a hub that has
+        not named its model would refuse their presses.
+        """
+
+        return self.hub_connected and not self.client_connected and self.hub_identified
 
     @property
     def hub_write_active(self) -> bool:

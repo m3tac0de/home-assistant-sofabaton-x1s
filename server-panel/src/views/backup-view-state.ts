@@ -4,7 +4,10 @@
 // validation, selection, prune, rename, reorder) is the HA card's
 // `backup-state.ts`, imported by the view. No DOM here: node-tested.
 
-import type { BackupBundlePayload } from "../../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
+import type {
+  BackupBundlePayload,
+  BackupMissingCommand,
+} from "../../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
 import { validateBackupBundle } from "../../../custom_components/sofabaton_x1s/www/src/tabs/backup-state";
 import { TERMINAL_JOB_STATES, humanizeSlug, type JobView } from "../panel-api";
 
@@ -35,6 +38,8 @@ export interface BackupResultFacts {
   available: boolean;
   downloaded: boolean;
   expired: boolean;
+  /** Commands the hub did not hand over; the bundle holds their names only. */
+  missingCommands: BackupMissingCommand[];
 }
 
 export function backupResultFacts(job: JobView | null): BackupResultFacts {
@@ -47,6 +52,9 @@ export function backupResultFacts(job: JobView | null): BackupResultFacts {
     available: result.bundle_available === true,
     downloaded: result.bundle_downloaded === true,
     expired: result.bundle_expired === true,
+    missingCommands: Array.isArray(result.missing_commands)
+      ? (result.missing_commands as BackupMissingCommand[])
+      : [],
   };
 }
 

@@ -469,7 +469,7 @@ class DeviceCreateRequest:
     #: captured during a bundle restore's devices phase. Used by the
     #: activity-create path to resolve macro steps whose ``key_id`` is
     #: ``0xC5`` (the "switch input on device" marker): the step's
-    #: ``duration`` byte is a 1-based ordinal into the *source* device's
+    #: ``duration`` byte is a 1-based position in the *source* device's
     #: input list, which has to be re-resolved against the *destination*
     #: device's freshly-assigned command ids. Empty outside the
     #: bundle-restore code path.

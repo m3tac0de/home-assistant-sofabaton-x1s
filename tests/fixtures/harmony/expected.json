@@ -1,0 +1,1945 @@
+{
+  "schema": 1,
+  "generator": "scripts/harmony/build_mock_corpus.py",
+  "canaries": [
+    "CANARY-account-token-55d0",
+    "CANARY-bt-link-key-91f3",
+    "CANARY-hue-app-key-a41f",
+    "CANARY-mqtt-password-3b9a",
+    "CANARY-smartthings-secret-0e2c",
+    "CANARY-ssh-private-key-d7aa",
+    "CANARY-wifi-psk-7c1e"
+  ],
+  "scenarios": {
+    "household": {
+      "devices": [
+        {
+          "harmony_id": 70000001,
+          "name": "Living Room TV",
+          "manufacturer": "Samsung",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": 2,
+          "power": {
+            "style": "discrete",
+            "on": [
+              {
+                "command": "PowerOn"
+              }
+            ],
+            "off": [
+              {
+                "command": "PowerOff"
+              }
+            ],
+            "power_on_delay_ms": 6000
+          },
+          "inputs": [
+            {
+              "name": "HDMI 1",
+              "expect": "direct",
+              "command": "InputHdmi1"
+            },
+            {
+              "name": "HDMI 2",
+              "expect": "direct",
+              "command": "InputHdmi2"
+            },
+            {
+              "name": "HDMI 3",
+              "expect": "direct",
+              "command": "InputHdmi3",
+              "note": "same command twice"
+            },
+            {
+              "name": "TV",
+              "expect": "last_command",
+              "command": "InputTv",
+              "dropped": [
+                "Exit",
+                "Exit"
+              ]
+            },
+            {
+              "name": "Smart Hub",
+              "expect": "last_command",
+              "command": "Home",
+              "dropped": [
+                "Exit",
+                "delay 500 ms"
+              ]
+            }
+          ],
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 2
+            },
+            {
+              "name": "PowerOn",
+              "type_id": "PowerOn",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 153
+            },
+            {
+              "name": "PowerOff",
+              "type_id": "PowerOff",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 152
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 7
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 11
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 15
+            },
+            {
+              "name": "ChannelUp",
+              "type_id": "ChannelUp",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 18
+            },
+            {
+              "name": "ChannelDown",
+              "type_id": "ChannelDown",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 16
+            },
+            {
+              "name": "DirectionUp",
+              "type_id": "DirectionUp",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 96
+            },
+            {
+              "name": "DirectionDown",
+              "type_id": "DirectionDown",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 97
+            },
+            {
+              "name": "DirectionLeft",
+              "type_id": "DirectionLeft",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 101
+            },
+            {
+              "name": "DirectionRight",
+              "type_id": "DirectionRight",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 98
+            },
+            {
+              "name": "Select",
+              "type_id": "Select",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 104
+            },
+            {
+              "name": "Menu",
+              "type_id": "Menu",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 26
+            },
+            {
+              "name": "Exit",
+              "type_id": "Exit",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 45
+            },
+            {
+              "name": "Back",
+              "type_id": "Back",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 88
+            },
+            {
+              "name": "Home",
+              "type_id": "Home",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 121
+            },
+            {
+              "name": "Guide",
+              "type_id": "Guide",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 79
+            },
+            {
+              "name": "Info",
+              "type_id": "Info",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 31
+            },
+            {
+              "name": "InputHdmi1",
+              "type_id": "InputHdmi1",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 233
+            },
+            {
+              "name": "InputHdmi2",
+              "type_id": "InputHdmi2",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 190
+            },
+            {
+              "name": "InputHdmi3",
+              "type_id": "InputHdmi3",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 194
+            },
+            {
+              "name": "InputTv",
+              "type_id": "InputTv",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 27
+            },
+            {
+              "name": "Number1",
+              "type_id": "Number1",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 4
+            },
+            {
+              "name": "Number2",
+              "type_id": "Number2",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 5
+            },
+            {
+              "name": "Number3",
+              "type_id": "Number3",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 6
+            },
+            {
+              "name": "Number4",
+              "type_id": "Number4",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 8
+            },
+            {
+              "name": "Number5",
+              "type_id": "Number5",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 9
+            },
+            {
+              "name": "Number6",
+              "type_id": "Number6",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 10
+            },
+            {
+              "name": "Number7",
+              "type_id": "Number7",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 12
+            },
+            {
+              "name": "Number8",
+              "type_id": "Number8",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 13
+            },
+            {
+              "name": "Number9",
+              "type_id": "Number9",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 14
+            },
+            {
+              "name": "Number0",
+              "type_id": "Number0",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 17
+            },
+            {
+              "name": "Ambient Mode",
+              "expect": "ir:builtin",
+              "protocol": "Samsung 32 Bit",
+              "standard": "NECx",
+              "D": 7,
+              "S": 7,
+              "F": 200
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000002,
+          "name": "AV Receiver",
+          "manufacturer": "Denon",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": 3,
+          "template_candidate": "denon_http",
+          "power": {
+            "style": "discrete",
+            "on": [
+              {
+                "command": "PowerOn"
+              },
+              {
+                "delay_ms": 1500
+              },
+              {
+                "command": "InputTv"
+              }
+            ],
+            "off": [
+              {
+                "command": "PowerOff",
+                "press_ms": 500
+              }
+            ],
+            "power_on_delay_ms": 4000
+          },
+          "inputs": [
+            {
+              "name": "Game",
+              "expect": "direct",
+              "command": "InputGame"
+            },
+            {
+              "name": "Media Player",
+              "expect": "direct",
+              "command": "InputMediaPlayer"
+            },
+            {
+              "name": "TV Audio",
+              "expect": "direct",
+              "command": "InputTv"
+            },
+            {
+              "name": "Cable",
+              "expect": "direct",
+              "command": "InputCbl"
+            }
+          ],
+          "commands": [
+            {
+              "name": "PowerOn",
+              "type_id": "PowerOn",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 225
+            },
+            {
+              "name": "PowerOff",
+              "type_id": "PowerOff",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 226
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 241
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 242
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 240
+            },
+            {
+              "name": "InputGame",
+              "type_id": "InputGame",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 196
+            },
+            {
+              "name": "InputMediaPlayer",
+              "type_id": "InputMediaPlayer",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 198
+            },
+            {
+              "name": "InputTv",
+              "type_id": "InputTv",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 201
+            },
+            {
+              "name": "InputCbl",
+              "type_id": "InputCbl",
+              "expect": "ir:builtin",
+              "protocol": "Sharp 15 Bit 2",
+              "standard": "Denon",
+              "D": 2,
+              "F": 193
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000003,
+          "name": "Old Receiver",
+          "manufacturer": "Onkyo",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": null,
+          "power": {
+            "style": "toggle",
+            "toggle": [
+              {
+                "command": "PowerToggle"
+              }
+            ],
+            "power_on_delay_ms": 1500
+          },
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 210,
+              "F": 4
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 210,
+              "F": 2
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 210,
+              "F": 3
+            },
+            {
+              "name": "Night Mode",
+              "expect": "ir:raw",
+              "carrier_hz": 38000,
+              "timings_us": [
+                8993,
+                4494,
+                555,
+                556,
+                557,
+                1688,
+                559,
+                560,
+                561,
+                562,
+                563,
+                1694,
+                565,
+                566,
+                567,
+                1698,
+                569,
+                1700,
+                571,
+                1702,
+                573,
+                574,
+                575,
+                1706,
+                577,
+                1708,
+                542,
+                543,
+                544,
+                1675,
+                546,
+                547,
+                548,
+                549,
+                550,
+                551,
+                552,
+                1683,
+                554,
+                1685,
+                556,
+                557,
+                558,
+                1689,
+                560,
+                561,
+                562,
+                1693,
+                564,
+                565,
+                566,
+                1697,
+                568,
+                569,
+                570,
+                571,
+                572,
+                1703,
+                574,
+                575,
+                576,
+                1707,
+                578,
+                542,
+                543,
+                1674,
+                545,
+                40000
+              ]
+            },
+            {
+              "name": "Late Night",
+              "expect": "ir:raw",
+              "carrier_hz": 38000,
+              "timings_us": [
+                9005,
+                4506,
+                567,
+                568,
+                569,
+                1700,
+                571,
+                572,
+                573,
+                574,
+                575,
+                1706,
+                577,
+                578,
+                542,
+                1673,
+                544,
+                1675,
+                546,
+                1677,
+                548,
+                549,
+                550,
+                1681,
+                552,
+                1683,
+                554,
+                555,
+                556,
+                1687,
+                558,
+                559,
+                560,
+                561,
+                562,
+                1693,
+                564,
+                1695,
+                566,
+                1697,
+                568,
+                569,
+                570,
+                1701,
+                572,
+                573,
+                574,
+                1705,
+                576,
+                577,
+                578,
+                542,
+                543,
+                544,
+                545,
+                546,
+                547,
+                1678,
+                549,
+                550,
+                551,
+                1682,
+                553,
+                554,
+                555,
+                1686,
+                557,
+                40000
+              ]
+            },
+            {
+              "name": "Pure Audio",
+              "expect": "ir:raw",
+              "carrier_hz": 38000,
+              "timings_us": [
+                8982,
+                4483,
+                544,
+                545,
+                546,
+                1677,
+                548,
+                549,
+                550,
+                551,
+                552,
+                1683,
+                554,
+                555,
+                556,
+                1687,
+                558,
+                1689,
+                560,
+                1691,
+                562,
+                563,
+                564,
+                1695,
+                566,
+                1697,
+                568,
+                569,
+                570,
+                1701,
+                572,
+                573,
+                574,
+                575,
+                576,
+                577,
+                578,
+                542,
+                543,
+                544,
+                545,
+                1676,
+                547,
+                1678,
+                549,
+                550,
+                551,
+                1682,
+                553,
+                554,
+                555,
+                1686,
+                557,
+                1688,
+                559,
+                1690,
+                561,
+                562,
+                563,
+                564,
+                565,
+                1696,
+                567,
+                568,
+                569,
+                1700,
+                571,
+                40000
+              ]
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000004,
+          "name": "Blu-ray",
+          "manufacturer": "Sony",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": 3,
+          "power": {
+            "style": "discrete",
+            "on": [
+              {
+                "command": "PowerOn"
+              }
+            ],
+            "off": [
+              {
+                "command": "PowerOff"
+              }
+            ],
+            "power_on_delay_ms": 8000
+          },
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 21,
+              "S": 226
+            },
+            {
+              "name": "PowerOn",
+              "type_id": "PowerOn",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 46,
+              "S": 226
+            },
+            {
+              "name": "PowerOff",
+              "type_id": "PowerOff",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 47,
+              "S": 226
+            },
+            {
+              "name": "Play",
+              "type_id": "Play",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 26,
+              "S": 226
+            },
+            {
+              "name": "Pause",
+              "type_id": "Pause",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 25,
+              "S": 226
+            },
+            {
+              "name": "Stop",
+              "type_id": "Stop",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 24,
+              "S": 226
+            },
+            {
+              "name": "FastForward",
+              "type_id": "FastForward",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 28,
+              "S": 226
+            },
+            {
+              "name": "Rewind",
+              "type_id": "Rewind",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 27,
+              "S": 226
+            },
+            {
+              "name": "SkipForward",
+              "type_id": "SkipForward",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 86,
+              "S": 226
+            },
+            {
+              "name": "SkipBack",
+              "type_id": "SkipBack",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 87,
+              "S": 226
+            },
+            {
+              "name": "Eject",
+              "type_id": "Eject",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 22,
+              "S": 226
+            },
+            {
+              "name": "Menu",
+              "type_id": "Menu",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 41,
+              "S": 226
+            },
+            {
+              "name": "DirectionUp",
+              "type_id": "DirectionUp",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 57,
+              "S": 226
+            },
+            {
+              "name": "DirectionDown",
+              "type_id": "DirectionDown",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 58,
+              "S": 226
+            },
+            {
+              "name": "DirectionLeft",
+              "type_id": "DirectionLeft",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 59,
+              "S": 226
+            },
+            {
+              "name": "DirectionRight",
+              "type_id": "DirectionRight",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 60,
+              "S": 226
+            },
+            {
+              "name": "Select",
+              "type_id": "Select",
+              "expect": "ir:builtin",
+              "protocol": "Sony 20 Bit",
+              "standard": "Sony20",
+              "D": 26,
+              "F": 61,
+              "S": 226
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000005,
+          "name": "Kitchen TV",
+          "manufacturer": "Sony",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": 3,
+          "power": {
+            "style": "toggle",
+            "toggle": [
+              {
+                "command": "PowerToggle"
+              }
+            ],
+            "power_on_delay_ms": 3000
+          },
+          "inputs": [
+            {
+              "name": "TV",
+              "expect": "skip:cycle"
+            },
+            {
+              "name": "HDMI 1",
+              "expect": "skip:cycle"
+            },
+            {
+              "name": "HDMI 2",
+              "expect": "skip:cycle"
+            }
+          ],
+          "input_cycle": {
+            "next": [
+              "Input"
+            ],
+            "note": "cycle-only inputs: mapping onto the hub's source-cycling page is plan U10"
+          },
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 21
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 18
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 19
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 20
+            },
+            {
+              "name": "ChannelUp",
+              "type_id": "ChannelUp",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 16
+            },
+            {
+              "name": "ChannelDown",
+              "type_id": "ChannelDown",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 17
+            },
+            {
+              "name": "Input",
+              "type_id": "Input",
+              "expect": "ir:builtin",
+              "protocol": "Sony 12 Bit",
+              "standard": "Sony12",
+              "D": 1,
+              "F": 37
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000006,
+          "name": "Philips Amp",
+          "manufacturer": "Philips",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": null,
+          "power": {
+            "style": "toggle",
+            "toggle": [
+              {
+                "command": "PowerToggle"
+              }
+            ],
+            "power_on_delay_ms": 1500
+          },
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Philips RC5 13 Bit Toggle",
+              "standard": "RC5",
+              "D": 16,
+              "F": 12,
+              "toggle_bit": true
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Philips RC5 13 Bit Toggle",
+              "standard": "RC5",
+              "D": 16,
+              "F": 16,
+              "toggle_bit": true
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Philips RC5 13 Bit Toggle",
+              "standard": "RC5",
+              "D": 16,
+              "F": 17,
+              "toggle_bit": true
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Philips RC5 13 Bit Toggle",
+              "standard": "RC5",
+              "D": 16,
+              "F": 13,
+              "toggle_bit": true
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000007,
+          "name": "Media Box",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "press_min_repeats": null,
+          "power": {
+            "style": "discrete",
+            "on": [
+              {
+                "command": "PowerOn"
+              }
+            ],
+            "off": [
+              {
+                "command": "PowerOff"
+              }
+            ],
+            "power_on_delay_ms": 1500
+          },
+          "commands": [
+            {
+              "name": "PowerOn",
+              "type_id": "PowerOn",
+              "expect": "ir:protocol_list",
+              "protocol": "Mock 16 Bit",
+              "value": "5A01"
+            },
+            {
+              "name": "PowerOff",
+              "type_id": "PowerOff",
+              "expect": "ir:protocol_list",
+              "protocol": "Mock 16 Bit",
+              "value": "5A02"
+            },
+            {
+              "name": "Play",
+              "type_id": "Play",
+              "expect": "ir:protocol_list",
+              "protocol": "Mock 16 Bit",
+              "value": "5A10"
+            },
+            {
+              "name": "Turbo",
+              "expect": "ir:protocol_list",
+              "protocol": "Mock 12 Bit Toggle",
+              "value": "2C3",
+              "toggle_bit": true
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000008,
+          "name": "Projector",
+          "manufacturer": "3B Technology",
+          "transport": 1,
+          "expect": "ir",
+          "note": "device created, every command reported as 'learn this button'",
+          "power": {
+            "style": "unavailable",
+            "reason": "power commands not renderable"
+          },
+          "commands": [
+            {
+              "name": "PowerOn",
+              "type_id": "PowerOn",
+              "expect": "unrenderable:unknown_protocol",
+              "protocol": "3B Technology 27 Bit"
+            },
+            {
+              "name": "PowerOff",
+              "type_id": "PowerOff",
+              "expect": "unrenderable:unknown_protocol",
+              "protocol": "3B Technology 27 Bit"
+            },
+            {
+              "name": "Source",
+              "type_id": "Source",
+              "expect": "unrenderable:unknown_protocol",
+              "protocol": "3B Technology 27 Bit"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000009,
+          "name": "Shield",
+          "manufacturer": "NVIDIA",
+          "transport": 32,
+          "expect": "skip:bluetooth_only",
+          "commands": [
+            {
+              "name": "Home",
+              "type_id": "Home",
+              "expect": "drop:bluetooth",
+              "protocol": "HID 16 Bit"
+            },
+            {
+              "name": "Back",
+              "type_id": "Back",
+              "expect": "drop:bluetooth",
+              "protocol": "HID 16 Bit"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000010,
+          "name": "Bedroom TV",
+          "manufacturer": "LG",
+          "transport": 33,
+          "expect": "ir",
+          "press_min_repeats": null,
+          "power": {
+            "style": "toggle",
+            "toggle": [
+              {
+                "command": "PowerToggle"
+              }
+            ],
+            "power_on_delay_ms": 3000
+          },
+          "inputs": [
+            {
+              "name": "HDMI 1",
+              "expect": "direct",
+              "command": "InputHdmi1"
+            },
+            {
+              "name": "HDMI 2",
+              "expect": "direct",
+              "command": "InputHdmi2"
+            }
+          ],
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 8
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 2
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 3
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 9
+            },
+            {
+              "name": "InputHdmi1",
+              "type_id": "InputHdmi1",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 206
+            },
+            {
+              "name": "InputHdmi2",
+              "type_id": "InputHdmi2",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 4,
+              "F": 204
+            },
+            {
+              "name": "KeyboardText",
+              "expect": "drop:bluetooth",
+              "protocol": "HID 16 Bit"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000011,
+          "name": "Roku Express",
+          "manufacturer": "Roku",
+          "transport": 64,
+          "expect": "network:roku",
+          "usn": "uuid:roku:ecp:MOCK00000011",
+          "power": {
+            "style": "none"
+          },
+          "commands": [
+            {
+              "name": "Home",
+              "type_id": "Home",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Home"
+            },
+            {
+              "name": "Exit",
+              "type_id": "Exit",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Home"
+            },
+            {
+              "name": "Back",
+              "type_id": "Back",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Back"
+            },
+            {
+              "name": "DirectionUp",
+              "type_id": "DirectionUp",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Up"
+            },
+            {
+              "name": "DirectionDown",
+              "type_id": "DirectionDown",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Down"
+            },
+            {
+              "name": "DirectionLeft",
+              "type_id": "DirectionLeft",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Left"
+            },
+            {
+              "name": "DirectionRight",
+              "type_id": "DirectionRight",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Right"
+            },
+            {
+              "name": "OK",
+              "type_id": "OK",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Select"
+            },
+            {
+              "name": "Play",
+              "type_id": "Play",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Play"
+            },
+            {
+              "name": "Pause",
+              "type_id": "Pause",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Play"
+            },
+            {
+              "name": "Rewind",
+              "type_id": "Rewind",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Rev"
+            },
+            {
+              "name": "FastForward",
+              "type_id": "FastForward",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Fwd"
+            },
+            {
+              "name": "InstantReplay",
+              "type_id": "InstantReplay",
+              "expect": "network:roku",
+              "ecp_path": "keypress/InstantReplay"
+            },
+            {
+              "name": "Info",
+              "type_id": "Info",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Info"
+            },
+            {
+              "name": "Search",
+              "type_id": "Search",
+              "expect": "network:roku",
+              "ecp_path": "keypress/Search"
+            },
+            {
+              "name": "Sleep",
+              "type_id": "Sleep",
+              "expect": "network:roku",
+              "ecp_path": "keypress/PowerOff"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000012,
+          "name": "Sonos",
+          "manufacturer": "Sonos",
+          "transport": 64,
+          "expect": "network:sonos",
+          "usn": "uuid:RINCON_MOCK000000001400",
+          "power": {
+            "style": "none"
+          },
+          "commands": [
+            {
+              "name": "Play",
+              "type_id": "Play",
+              "expect": "network:sonos",
+              "action": "Play"
+            },
+            {
+              "name": "Pause",
+              "type_id": "Pause",
+              "expect": "network:sonos",
+              "action": "Pause"
+            },
+            {
+              "name": "Stop",
+              "type_id": "Stop",
+              "expect": "network:sonos",
+              "action": "Pause"
+            },
+            {
+              "name": "SkipForward",
+              "type_id": "SkipForward",
+              "expect": "network:sonos",
+              "action": "SkipForward"
+            },
+            {
+              "name": "SkipBack",
+              "type_id": "SkipBack",
+              "expect": "network:sonos",
+              "action": "SkipBack"
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "network:sonos",
+              "action": "VolumeUp"
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "network:sonos",
+              "action": "VolumeDown"
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "network:sonos",
+              "action": "Mute"
+            },
+            {
+              "name": "InputOptical",
+              "type_id": "InputOptical",
+              "expect": "network:sonos",
+              "action": "localInput"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000013,
+          "name": "Garage Door",
+          "manufacturer": "ATI",
+          "transport": 1,
+          "expect": "skip:no_importable_commands",
+          "commands": [
+            {
+              "name": "Open",
+              "expect": "drop:rf",
+              "protocol": "ATI 21 Bit"
+            },
+            {
+              "name": "Close",
+              "expect": "drop:rf",
+              "protocol": "ATI 21 Bit"
+            }
+          ]
+        },
+        {
+          "harmony_id": 70000014,
+          "name": "Soundbar",
+          "manufacturer": "Yamaha",
+          "transport": 1,
+          "expect": "ir",
+          "template_candidate": "yamaha_yxc",
+          "power": {
+            "style": "always_on"
+          },
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 120,
+              "F": 204
+            },
+            {
+              "name": "VolumeUp",
+              "type_id": "VolumeUp",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 120,
+              "F": 30
+            },
+            {
+              "name": "VolumeDown",
+              "type_id": "VolumeDown",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 120,
+              "F": 31
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 120,
+              "F": 156
+            },
+            {
+              "name": "Clear Voice",
+              "expect": "ir:builtin",
+              "protocol": "JVC 16 Bit",
+              "standard": "JVC",
+              "D": 122,
+              "F": 17
+            }
+          ]
+        }
+      ],
+      "hue": {
+        "expect": "hue_bridge",
+        "gateway_udn": "2f402f80-da50-11e1-9b23-001788000001",
+        "url_base": "http://192.0.2.20:80/",
+        "app_key": "pair (never read gateways.*.secret)",
+        "lights": [
+          {
+            "bridge_light_id": "1",
+            "name": "Living Room 1"
+          },
+          {
+            "bridge_light_id": "2",
+            "name": "Living Room 2"
+          },
+          {
+            "bridge_light_id": "3",
+            "name": "Hallway"
+          },
+          {
+            "bridge_light_id": "7",
+            "name": "Kitchen Strip"
+          }
+        ],
+        "scenes": [
+          {
+            "scene_id": "MockSceneRelax1",
+            "name": "Living room: Relax",
+            "fallback_cmds": 2
+          },
+          {
+            "scene_id": "MockSceneNight2",
+            "name": "Hallway: Nightlight",
+            "fallback_cmds": 1
+          }
+        ],
+        "ignored": [
+          {
+            "name": "Lamp Plug",
+            "reason": "not a Hue gateway (smartthings)"
+          }
+        ]
+      }
+    },
+    "edge-limits": {
+      "devices": [
+        {
+          "harmony_id": 71000001,
+          "name": "Big Universal",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "command_count": 300,
+          "command_names": "Function 001 .. Function 300, NEC1 D=0x20 F=i%256",
+          "note": "ids stop at 0xC4 (196), below the hub's 0xC5-0xC7 sequence references: the first 196 in order kept, the rest reported (H3)"
+        },
+        {
+          "harmony_id": 71000002,
+          "name": "Télé du Salon avec un nom beaucoup trop long",
+          "manufacturer": "Thomson",
+          "transport": 1,
+          "expect": "ir",
+          "note": "device name over 30 characters is fitted; command labels fitted per hub (X1 30 ASCII bytes, X1S/X2 30 UTF-16 units); case collision Mute/MUTE and duplicate Netflix both kept with distinct names (MUTE 2, Netflix 2); on X1 accents fold to ASCII and a name with nothing left becomes Command N (H3)",
+          "commands": [
+            {
+              "name": "Picture Mode Cycle Through All Presets Quickly",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 1
+            },
+            {
+              "name": "Lautstärke +",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 2
+            },
+            {
+              "name": "音量+",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 3
+            },
+            {
+              "name": "Mute",
+              "type_id": "Mute",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 4
+            },
+            {
+              "name": "MUTE",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 5
+            },
+            {
+              "name": "Netflix",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 6
+            },
+            {
+              "name": "Netflix",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 33,
+              "F": 7
+            }
+          ]
+        },
+        {
+          "harmony_id": 71000003,
+          "name": "Matrix Switch",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "note": "40 direct inputs, all kept: no hub input limit is known yet (bench)",
+          "input_count": 40,
+          "command_count": 40,
+          "command_names": "InputPort01 .. InputPort40, NEC1 D=0x22 F=i"
+        }
+      ]
+    },
+    "edge-malformed": {
+      "devices": [
+        {
+          "harmony_id": 72000001,
+          "name": "Corrupt Codes",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "power": {
+            "style": "discrete",
+            "on": [],
+            "off": [
+              {
+                "command": "Good One"
+              }
+            ],
+            "power_on_delay_ms": 1500,
+            "note": "PowerOnMissing names no command: reported, step dropped"
+          },
+          "commands": [
+            {
+              "name": "Doubled Prefix",
+              "expect": "malformed:keycode"
+            },
+            {
+              "name": "Stray Character",
+              "expect": "malformed:keycode"
+            },
+            {
+              "name": "Missing Digit",
+              "expect": "malformed:keycode"
+            },
+            {
+              "name": "Unknown Segment",
+              "expect": "malformed:keycode"
+            },
+            {
+              "name": "Broken Raw",
+              "expect": "malformed:raw"
+            },
+            {
+              "name": "No Code",
+              "expect": "skip:no_code"
+            },
+            {
+              "name": "Empty Code",
+              "expect": "skip:no_code"
+            },
+            {
+              "name": "Good One",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 48,
+              "F": 1
+            }
+          ]
+        },
+        {
+          "harmony_id": 72000002,
+          "name": "HDMI-CEC Only",
+          "manufacturer": "Acme",
+          "transport": 4,
+          "expect": "skip:unsupported_transport",
+          "commands": [
+            {
+              "name": "Standby",
+              "expect": "drop:unsupported_transport"
+            }
+          ]
+        },
+        {
+          "harmony_id": 72000003,
+          "name": "Stringly Typed",
+          "manufacturer": "Acme",
+          "transport": "1",
+          "expect": "ir",
+          "note": "numbers as strings are read as numbers",
+          "press_min_repeats": 3,
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "type_id": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 49,
+              "F": 1
+            }
+          ]
+        },
+        {
+          "harmony_id": 72000004,
+          "name": "",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "name_used": "Friendly Fallback",
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 50,
+              "F": 1
+            }
+          ]
+        },
+        {
+          "harmony_id": 72000005,
+          "name": "No Commands Key",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "skip:no_importable_commands"
+        },
+        {
+          "harmony_id": 72000006,
+          "name": "TV",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "note": "first of two devices named TV",
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 51,
+              "F": 1
+            }
+          ]
+        },
+        {
+          "harmony_id": 72000007,
+          "name": "TV",
+          "manufacturer": "Acme",
+          "transport": 1,
+          "expect": "ir",
+          "note": "second device named TV gets a distinct name",
+          "commands": [
+            {
+              "name": "PowerToggle",
+              "expect": "ir:builtin",
+              "protocol": "Toshiba 32 Bit",
+              "standard": "NEC1",
+              "D": 52,
+              "F": 1
+            }
+          ]
+        }
+      ]
+    },
+    "edge-empty": {
+      "devices": [],
+      "hue": null
+    }
+  },
+  "containers": {
+    "melodious-owner-bundle-v2.json": {
+      "format": "melodious_owner_bundle_v2",
+      "scenario": "household"
+    },
+    "melodious-owner-bundle-v3.json": {
+      "format": "melodious_owner_bundle_v3",
+      "scenario": "household",
+      "note": "carries a base64 PNG and secret files to ignore"
+    },
+    "harmony-ng-stock-backup.tar": {
+      "format": "stock_tar",
+      "scenario": "household",
+      "resource_root": "data/resources"
+    },
+    "harmony-ng-stock-backup.tar.gz": {
+      "format": "stock_tar_gz",
+      "scenario": "household",
+      "resource_root": "/data/resources",
+      "note": "absolute member names, as a hub writes them"
+    },
+    "malicious-traversal.tar": {
+      "format": "stock_tar",
+      "expect": "error:no_device_list",
+      "note": "DeviceList.json is a symlink (never followed); traversal members never read or written"
+    }
+  }
+}

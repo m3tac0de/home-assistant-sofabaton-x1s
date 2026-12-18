@@ -197,7 +197,10 @@ def _control_panel_last_operation(
     latest = registry.latest_for_entry(entry_id)
     if not latest or str(latest.get("status") or "") not in {"success", "failed"}:
         return None
-    return {"operation_id": latest.get("operation_id"), "status": str(latest.get("status"))}
+    result = {"operation_id": latest.get("operation_id"), "status": str(latest.get("status"))}
+    if (latest.get("backup") or {}).get("missing_commands"):
+        result["missing_commands"] = True
+    return result
 
 
 async def _async_build_control_panel_hub_payload(

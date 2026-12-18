@@ -36,6 +36,7 @@ from .routes_discovery import router as discovery_router
 from .routes_edit import router as edit_router
 from .routes_homekit import bridge_router as homekit_bridge_router, router as homekit_router
 from .routes_hub_data import router as hub_data_router
+from .routes_harmony import router as harmony_router
 from .routes_hubs import router as hubs_router
 from .routes_payload import router as payload_router
 from .routes_settings import router as settings_router
@@ -221,6 +222,7 @@ def create_app(settings: Settings | None = None, *, manager: Optional[HubManager
     app.include_router(edit_router)
     app.include_router(apply_router)
     app.include_router(payload_router)
+    app.include_router(harmony_router)
     app.include_router(events_router)
     app.include_router(discovery_router)
     app.include_router(ui_router)

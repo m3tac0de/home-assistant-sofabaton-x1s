@@ -2,17 +2,20 @@
 //
 // Home Assistant registers this element as a custom panel (sidebar_panel.py)
 // and sets `hass`, `narrow`, `route` and `panel` on it. The panel is HA
-// chrome: a menu button, the title, an admin-only cog that swaps the
-// sidebar remote for the Control Panel card, and the hub picker as an
-// HA-style menu. The panel owns the selected hub and hands it to whichever
-// view is mounted. The Control Panel's bundle (tools-card.js) is imported
-// by URL only when an admin opens it, so other users never download it.
+// chrome: a menu button, the title, admin-only tabs that swap the sidebar
+// remote for the Control Panel card, the hub picker as an HA-style menu, and
+// on the remote tab a three-dot menu with this browser's display choices
+// (docs/internal/sidebar-options-menu-plan.md). The panel owns the selected
+// hub and hands it to whichever view is mounted. The Control Panel's bundle
+// (tools-card.js) is imported by URL only when an admin opens it, so other
+// users never download it.
 
 import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import type { HassLike } from "../backend/hass-types";
 import { remoteCardDirection, remoteCardLanguage, setRemoteCardLanguage, str } from "../remote-card-strings";
 import type { SidebarRuntimeState } from "./sidebar-busy";
+import { SHOW_KEYS, type ShowKey } from "./sidebar-prefs";
 import { SIDEBAR_REMOTE_TAG, type SofabatonSidebarRemote } from "./sidebar-remote-element";
 
 // The hub silhouette the Control Panel's Settings tab shows (hubIcon("hero") in
@@ -71,17 +74,45 @@ export function backStepsBack(state: unknown, historyLength: number, haVersion: 
 export const PANEL_URL_PATH = "/sofabaton-x";
 const VIEW_PATHS: Record<"remote" | "panel", string> = { remote: "/virtual-remote", panel: "/control-panel" };
 
-/** The tab a route path names, or null for the plain panel path. */
-export function viewForPath(path: string): "remote" | "panel" | null {
-  const clean = String(path ?? "").replace(/\/+$/, "");
-  for (const [view, sub] of Object.entries(VIEW_PATHS) as Array<["remote" | "panel", string]>) {
-    if (clean === sub) return view;
-  }
-  return null;
+/** A hub link's last segment: a remote entity id (HA object ids are lowercase). */
+const HUB_SEGMENT = /^remote\.[a-z0-9_]+$/;
+
+export interface PanelRoute {
+  /** The tab the path names, or null for the plain panel path. */
+  view: "remote" | "panel" | null;
+  /** The remote entity a hub link names (`/virtual-remote/remote.living_room`), else null. */
+  hub: string | null;
 }
 
-export function pathForView(view: "remote" | "panel"): string {
-  return VIEW_PATHS[view];
+/** A route path read as a tab and, optionally, the hub after it. A segment
+ *  that is no remote entity id still opens the tab, with the usual hub. */
+export function parsePanelPath(path: string): PanelRoute {
+  const clean = String(path ?? "").replace(/\/+$/, "");
+  for (const [view, sub] of Object.entries(VIEW_PATHS) as Array<["remote" | "panel", string]>) {
+    if (clean === sub) return { view, hub: null };
+    if (!clean.startsWith(`${sub}/`)) continue;
+    const rest = clean.slice(sub.length + 1);
+    if (rest.includes("/")) return { view: null, hub: null };
+    let segment = rest;
+    try {
+      segment = decodeURIComponent(rest);
+    } catch {
+      /* keep it as written */
+    }
+    segment = segment.trim().toLowerCase();
+    return { view, hub: HUB_SEGMENT.test(segment) ? segment : null };
+  }
+  return { view: null, hub: null };
+}
+
+/** The tab a route path names, or null for the plain panel path. */
+export function viewForPath(path: string): "remote" | "panel" | null {
+  return parsePanelPath(path).view;
+}
+
+/** A tab's path, with the hub link's remote entity after it when there is one. */
+export function pathForView(view: "remote" | "panel", hub: string | null = null): string {
+  return hub ? `${VIEW_PATHS[view]}/${hub}` : VIEW_PATHS[view];
 }
 
 export function pickHub(hubs: SidebarHub[], remembered: string | null): string | null {
@@ -95,6 +126,8 @@ export class SofabatonXPanel extends LitElement {
     :host {
       display: flex;
       flex-direction: column;
+      /* the containing block of the menu scrim, so it covers this panel and not HA's sidebar */
+      position: relative;
       box-sizing: border-box;
       height: 100vh;
       height: 100dvh;
@@ -171,11 +204,19 @@ export class SofabatonXPanel extends LitElement {
     .back ha-icon { --mdc-icon-size: 24px; }
     :host([dir="rtl"]) .back ha-icon { transform: scaleX(-1); }
     .back:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+    /* The chip gives way (its name ellipsizes) before the compact tabs would be clipped:
+       on a narrow phone the three-dot button leaves little room beside a long hub name. */
+    .tabs.compact { min-width: min-content; }
     .hub {
-      display: flex; align-items: center; gap: 6px; height: 34px; padding-block: 0; padding-inline: 12px 8px; border-radius: 17px; flex: 0 0 auto;
+      display: flex; align-items: center; gap: 6px; height: 34px; padding-block: 0; padding-inline: 12px 8px; border-radius: 17px; flex: 0 1 auto; min-width: 0;
       font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; max-width: 45vw;
       background: color-mix(in srgb, currentColor 12%, transparent);
     }
+    /* the options menu's button: ha-icon-button metrics, at the end like HA's dashboard menu */
+    .more { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; margin-inline-start: 4px; }
+    .more ha-icon { --mdc-icon-size: 24px; }
+    .more:hover, .more[aria-expanded="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
+    .more:active { background: color-mix(in srgb, currentColor 22%, transparent); }
     .hub .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hub ha-icon { --mdc-icon-size: 18px; opacity: 0.7; flex: 0 0 auto; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #7f9a72; transition: background 0.15s, box-shadow 0.15s; }
@@ -195,7 +236,35 @@ export class SofabatonXPanel extends LitElement {
     .mi.current { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
     .mi.current ha-icon { opacity: 1; }
     .mi:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
-    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* The options menu: the hub menu's rows, a small heading per group, a check on the
+       picked face and a switch per key group. Each group shows a likeness of its keys. */
+    .menu.options { min-width: 264px; }
+    .menu.options .mi { grid-template-columns: 28px 1fr auto; }
+    .ms { padding: 10px 16px 4px; font-size: 12px; font-weight: var(--ha-font-weight-medium, 500); letter-spacing: 0.02em; color: var(--secondary-text-color); }
+    .sep { height: 1px; margin: 6px 0; background: var(--divider-color, color-mix(in srgb, var(--primary-text-color) 12%, transparent)); }
+    .mi .check { color: var(--primary-color); opacity: 1; }
+    .glyph { display: grid; place-items: center; width: 28px; height: 24px; opacity: 0.8; }
+    .glyph ha-icon { --mdc-icon-size: 22px; }
+    .glyph.txt { height: 18px; border-radius: 9px; font-size: 9px; font-weight: 600; letter-spacing: 0.04em; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+    .glyph.colors { grid-template-columns: repeat(2, 8px); gap: 3px; place-content: center; opacity: 1; }
+    .glyph.colors span { width: 8px; height: 8px; border-radius: 50%; }
+    /* the color row's own tones (sidebar-remote-styles.ts .colors) */
+    .glyph.colors .red { background: #c0504d; }
+    .glyph.colors .green { background: #5f8f64; }
+    .glyph.colors .yellow { background: #c9a23f; }
+    .glyph.colors .blue { background: #5a86b1; }
+    .sw { position: relative; width: 34px; height: 20px; border-radius: 10px; flex: 0 0 auto; background: color-mix(in srgb, var(--primary-text-color) 28%, transparent); transition: background 0.15s; }
+    .sw::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--card-background-color, #fff); transition: inset-inline-start 0.15s; }
+    .sw.on { background: var(--primary-color); }
+    .sw.on::after { inset-inline-start: 17px; background: var(--text-primary-color, #fff); }
+    @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
+    /* Under an open header menu, over the content: a tap beside the menu only closes it.
+       Without it, that tap would also press whatever lies under it (a touchpad tap is OK,
+       sent to the TV). The header stays above it, so its tabs and buttons work as usual. */
+    .menu-scrim { position: absolute; inset: 0; z-index: 3; -webkit-tap-highlight-color: transparent; }
+    /* its own stacking layer, so nothing in the remote rises above the scrim or the header */
+    .link-missing { flex: 0 0 auto; padding: 8px 16px; overflow-wrap: anywhere; background: var(--secondary-background-color); }
+    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
     .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); width: 100%; }
     sofabaton-control-panel { display: block; height: 100%; }
@@ -214,10 +283,19 @@ export class SofabatonXPanel extends LitElement {
   /** Opened on the Control Panel's path before `hass` named the user: the
    *  admin check, and the tab, wait for it. */
   private _routeWantsPanel = false;
+  /** The remote entity a hub link names, as the URL has it (null on a plain path). */
+  private _routeHub: string | null = null;
+  /** The link's hub is not found yet: it waits for the hub list. */
+  private _routeHubPending = false;
+  private _linkMissing = false;
+  /** The hub on screen came from a hub link: shown for this visit, never remembered. */
+  private _hubFromLink = false;
   /** Tab labels hidden because the labelled strip does not fit beside the hub picker. */
   private _compact = false;
   private _tabsObserver: ResizeObserver | null = null;
   private _menuOpen = false;
+  /** The options menu (three dots, remote tab only); never open with the hub menu. */
+  private _optionsOpen = false;
   private _controlPanel: ControlPanelElement | null = null;
   private _controlPanelLoading = false;
   private _controlPanelFailed = false;
@@ -267,15 +345,29 @@ export class SofabatonXPanel extends LitElement {
   /** HA's route for the panel: `/sofabaton-x` opens as before; the sub-paths
    *  `/virtual-remote` and `/control-panel` open that tab as a subview, with a
    *  back arrow in place of the menu button (like hass-subpage), so a
-   *  dashboard can link straight to one tab and the user can come back. */
+   *  dashboard can link straight to one tab and the user can come back.
+   *  A remote entity after either (`/virtual-remote/remote.living_room`)
+   *  opens that hub for this visit; this browser's remembered hub stays. */
   set route(value: unknown) {
     const path = String((value as { path?: unknown } | null)?.path ?? "");
-    const view = viewForPath(path);
+    const { view, hub } = parsePanelPath(path);
     this._subview = view != null;
     // The Control Panel is admin-only, on its path as on its tab; whether
     // this user is one is known once `hass` names the user.
     this._routeWantsPanel = view === "panel" && !this._hass?.user;
     if (view != null && view !== this._view && !this._routeWantsPanel) void this._setView(view, false);
+    if (hub !== this._routeHub) {
+      this._routeHub = hub;
+      this._routeHubPending = hub != null;
+      this._linkMissing = false;
+      if (hub == null && this._hubFromLink) {
+        // On a plain path again: the remembered hub, as if no link had been followed.
+        this._hubFromLink = false;
+        const stored = this._readStoredHub();
+        this._selectHub(this._hubs.length ? pickHub(this._hubs, stored) : stored, false);
+      }
+      this._applyRouteHub();
+    }
     this.requestUpdate();
   }
 
@@ -296,20 +388,30 @@ export class SofabatonXPanel extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this._selected = this._readStoredHub();
+    // Back in the page on a hub link: find the link's hub again.
+    this._hubFromLink = false;
+    this._routeHubPending = this._routeHub != null;
+    this._linkMissing = false;
     this._onVisibility = () => {
       if (document.visibilityState === "visible") void this._poll();
     };
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onOutside = (ev: Event) => {
-      if (!this._menuOpen) return;
+      if (!this._menuOpen && !this._optionsOpen) return;
+      // The open menu and the button that opened it keep it open; any other press closes it.
+      // The scrim over the content closes it on its own click (see render), so the whole
+      // tap lands on the scrim and nothing under it.
       const menu = this.renderRoot.querySelector(".menu");
-      const chip = this.renderRoot.querySelector(".hub");
+      const opener = this.renderRoot.querySelector(this._menuOpen ? ".hub" : ".more");
+      const scrim = this.renderRoot.querySelector(".menu-scrim");
       const path = ev.composedPath();
-      if ((menu && path.includes(menu)) || (chip && path.includes(chip))) return;
+      if ((menu && path.includes(menu)) || (opener && path.includes(opener)) || (scrim && path.includes(scrim))) return;
       this._menuOpen = false;
+      this._optionsOpen = false;
       this.requestUpdate();
     };
     document.addEventListener("pointerdown", this._onOutside, { capture: true });
+    this.addEventListener("keydown", this._onKeydown);
     this.addEventListener("sidebar-remote-failed", this._onRemoteFailed);
     void this._poll();
   }
@@ -320,10 +422,29 @@ export class SofabatonXPanel extends LitElement {
     this._pollTimer = null;
     if (this._onVisibility) document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._onOutside) document.removeEventListener("pointerdown", this._onOutside, { capture: true });
+    this.removeEventListener("keydown", this._onKeydown);
     this.removeEventListener("sidebar-remote-failed", this._onRemoteFailed);
     this._tabsObserver?.disconnect();
     this._tabsObserver = null;
   }
+
+  private readonly _closeMenus = (): void => {
+    this._menuOpen = false;
+    this._optionsOpen = false;
+    this.requestUpdate();
+  };
+
+  /** Escape closes an open header menu and hands focus back to its button. */
+  private readonly _onKeydown = (ev: KeyboardEvent): void => {
+    if (ev.key !== "Escape" || (!this._menuOpen && !this._optionsOpen)) return;
+    const opener = this.renderRoot.querySelector(this._menuOpen ? ".hub" : ".more") as HTMLElement | null;
+    this._menuOpen = false;
+    this._optionsOpen = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.requestUpdate();
+    opener?.focus();
+  };
 
   private readonly _onRemoteFailed = (): void => {
     this._errUntil = Date.now() + 900;
@@ -373,20 +494,43 @@ export class SofabatonXPanel extends LitElement {
 
   private _applyHubs(hubs: SidebarHub[]): void {
     this._hubs = hubs;
-    const next = pickHub(hubs, this._selected);
-    if (next !== this._selected) this._selectHub(next, false);
+    if (!this._applyRouteHub()) {
+      const next = pickHub(hubs, this._selected);
+      if (next !== this._selected) this._selectHub(next, false);
+    }
     this.requestUpdate();
   }
 
-  /** Select a hub by config-entry id (the menu's action; harnesses and audits use it too). */
+  /** Show the hub a hub link names, once the hub list is in: its remote
+   *  entity carries the hub's entry id. Shown for this visit only, never
+   *  remembered. An entity that names no hub leaves the usual pick.
+   *  Returns whether the link's hub was applied. */
+  private _applyRouteHub(): boolean {
+    if (!this._routeHubPending || !this._routeHub || !this._hass?.states || !this._hubs.length) return false;
+    this._routeHubPending = false;
+    const entryId = String(this._hass.states[this._routeHub]?.attributes?.entry_id ?? "");
+    this._linkMissing = !entryId || !this._hubs.some((hub) => hub.entry_id === entryId);
+    this._hubFromLink = !this._linkMissing;
+    const selected = this._linkMissing ? pickHub(this._hubs, this._readStoredHub()) : entryId;
+    this._selectHub(selected, false);
+    return true;
+  }
+
+  /** Select a hub by config-entry id (the menu's action; harnesses and audits use it too).
+   *  Remembered in this browser, as always. On a hub link the address follows,
+   *  so a reload or a share shows the hub picked. */
   selectHub(entryId: string): void {
     if (!this._hubs.some((hub) => hub.entry_id === entryId)) return;
+    this._hubFromLink = false;
+    this._linkMissing = false;
     this._selectHub(entryId);
+    if (this._routeHub) this._replacePath(this._view, entityForHub(this._hass, entryId));
   }
 
   private _selectHub(entryId: string | null, remember = true): void {
     this._selected = entryId;
     this._menuOpen = false;
+    this._optionsOpen = false;
     if (remember) this._storeHub(entryId);
     if (this._controlPanel && entryId) {
       this._controlPanel.setConfig({ fill_height: true, host: "panel", hub: entryId });
@@ -406,6 +550,7 @@ export class SofabatonXPanel extends LitElement {
     // Admins only: a non-admin on the Control Panel's path gets the remote,
     // and the panel's bundle is never fetched for them.
     if (view === "panel" && !this.isAdmin) return;
+    this._optionsOpen = false;
     if (fromUser && this._subview) this._replacePath(view);
     if (view === "remote") {
       if (this._view !== "remote") {
@@ -448,8 +593,16 @@ export class SofabatonXPanel extends LitElement {
      on that same history, so the panel keeps to the same state shape and the
      same `location-changed` event instead of inventing its own. */
 
-  private _replacePath(view: "remote" | "panel"): void {
-    const path = `${PANEL_URL_PATH}${pathForView(view)}`;
+  /** `hub`: the remote entity a hub link names; a tab switch keeps the current one. */
+  private _replacePath(view: "remote" | "panel", hub: string | null = this._routeHub): void {
+    // Set first: HA hands the new path back through `route`, and that must
+    // read as the same link, not a new one. A new hub here is the one just
+    // picked, so there is nothing left to find.
+    if (hub !== this._routeHub) {
+      this._routeHub = hub;
+      this._routeHubPending = false;
+    }
+    const path = `${PANEL_URL_PATH}${pathForView(view, hub)}`;
     if (typeof window === "undefined" || window.location.pathname === path) return;
     const current = (window.history.state ?? {}) as { root?: boolean; from?: string };
     const data = current.root ? { root: true } : undefined;
@@ -518,6 +671,8 @@ export class SofabatonXPanel extends LitElement {
     const runtime = hub?.runtime_state ?? null;
     const remote = this.renderRoot.querySelector(SIDEBAR_REMOTE_TAG) as SofabatonSidebarRemote | null;
     const inFlight = Boolean(remote?.store.isLoadingActive()) && runtime?.kind !== "operation_running";
+    // The remote is on screen (not the Control Panel): only then is the options menu offered.
+    const remoteShown = hub != null && !(this._view === "panel" && this._controlPanel);
     const dotClass = {
       dot: true,
       down: !reachable,
@@ -539,6 +694,9 @@ export class SofabatonXPanel extends LitElement {
           <div class="probe" aria-hidden="true"><span class="title"><ha-icon .icon=${"mdi:remote-tv"}></ha-icon><span>${s.sidebar.title}</span></span></div>
         </div>`;
     return html`
+      ${this._menuOpen || this._optionsOpen
+        ? html`<div class="menu-scrim" @click=${this._closeMenus} @contextmenu=${(ev: Event) => ev.preventDefault()}></div>`
+        : nothing}
       <div class="header">
         <div class="toolbar">
           ${this._subview
@@ -548,15 +706,23 @@ export class SofabatonXPanel extends LitElement {
             : html`<ha-menu-button .hass=${this._hass} .narrow=${this._narrow}></ha-menu-button>`}
           ${tabs}
           ${this._hubs.length > 1
-            ? html`<button class="hub" type="button" aria-haspopup="menu" aria-expanded=${this._menuOpen ? "true" : "false"} aria-label=${s.sidebar.hubMenu} @click=${() => { this._menuOpen = !this._menuOpen; this.requestUpdate(); }}>
+            ? html`<button class="hub" type="button" aria-haspopup="menu" aria-expanded=${this._menuOpen ? "true" : "false"} aria-label=${s.sidebar.hubMenu} @click=${() => { this._menuOpen = !this._menuOpen; this._optionsOpen = false; this.requestUpdate(); }}>
                 <span class=${classMap(dotClass)}></span>
                 <span class="name">${hub?.name || hub?.entry_id || ""}</span>
                 <ha-icon .icon=${"mdi:menu-down"}></ha-icon>
               </button>`
             : nothing}
-          ${this._menuOpen ? this._renderMenu() : nothing}
+          ${remoteShown
+            ? html`<button class="more" type="button" aria-haspopup="menu" aria-expanded=${this._optionsOpen ? "true" : "false"} aria-label=${s.sidebar.options} title=${s.sidebar.options} @click=${() => { this._optionsOpen = !this._optionsOpen; this._menuOpen = false; this.requestUpdate(); }}>
+                <ha-icon .icon=${"mdi:dots-vertical"}></ha-icon>
+              </button>`
+            : nothing}
+          ${this._menuOpen ? this._renderMenu() : this._optionsOpen && remoteShown ? this._renderOptions(remote) : nothing}
         </div>
       </div>
+      ${this._linkMissing && hub
+        ? html`<div class="link-missing" role="status">${s.sidebar.linkMissing(hub.name || hub.entry_id)}</div>`
+        : nothing}
       <div class="content">
         ${this._view === "panel" && this._controlPanel
           ? html`<div class="page">${this._controlPanel}</div>`
@@ -582,13 +748,60 @@ export class SofabatonXPanel extends LitElement {
     >${icon}<span class="label">${label}</span></button>`;
   }
 
+  /** The options menu (docs/internal/sidebar-options-menu-plan.md): this browser's
+   *  D-pad / touchpad choice (touch devices only) and the key groups to show on
+   *  this hub (the X2 groups on an X2 only). A pick changes the remote behind it
+   *  and the menu stays open. */
+  private _renderOptions(remote: SofabatonSidebarRemote | null): TemplateResult | typeof nothing {
+    if (!remote) return nothing;
+    const s = str();
+    const o = remote.options;
+    const icon = (name: string) => html`<ha-icon .icon=${name}></ha-icon>`;
+    const face = (touch: boolean, glyph: string, label: string) => {
+      const current = o.touchFace === touch;
+      return html`<button class=${classMap({ mi: true, current })} role="menuitemradio" aria-checked=${current ? "true" : "false"} type="button" data-face=${touch ? "touch" : "wheel"} @click=${() => { remote.setTouchFace(touch); this.requestUpdate(); }}>
+        <span class="glyph" aria-hidden="true">${icon(glyph)}</span><span>${label}</span>${current ? html`<ha-icon class="check" .icon=${"mdi:check"}></ha-icon>` : html`<span></span>`}
+      </button>`;
+    };
+    const label: Record<ShowKey, string> = {
+      abc: s.sidebar.abcButtons, dvr_exit: s.sidebar.dvrExitButtons, numpad: s.sidebar.numberPad, colors: s.sidebar.colorButtons,
+    };
+    // A likeness of the keys each switch shows or hides.
+    const glyph: Record<ShowKey, TemplateResult> = {
+      abc: html`<span class="glyph txt" aria-hidden="true">ABC</span>`,
+      dvr_exit: html`<span class="glyph txt" aria-hidden="true">DVR</span>`,
+      numpad: html`<span class="glyph" aria-hidden="true">${icon("mdi:dialpad")}</span>`,
+      colors: html`<span class="glyph colors" aria-hidden="true"><span class="red"></span><span class="green"></span><span class="yellow"></span><span class="blue"></span></span>`,
+    };
+    const rows = SHOW_KEYS.filter((key) => key === "colors" || o.isX2);
+    return html`<div class="menu options" role="menu" aria-label=${s.sidebar.options}>
+      ${o.touchCapable
+        ? html`<div class="ms" aria-hidden="true">${s.sidebar.navigation}</div>
+          <div role="group" aria-label=${s.sidebar.navigation}>
+            ${face(false, "mdi:gamepad-circle-outline", s.sidebar.directionPad)}
+            ${face(true, "mdi:gesture-swipe", s.sidebar.touchpad)}
+          </div>
+          <div class="sep" role="separator"></div>`
+        : nothing}
+      <div class="ms" aria-hidden="true">${s.sidebar.showOnRemote}</div>
+      <div role="group" aria-label=${s.sidebar.showOnRemote}>
+        ${rows.map((key) => {
+          const on = !o.hidden.includes(key);
+          return html`<button class="mi" role="menuitemcheckbox" aria-checked=${on ? "true" : "false"} type="button" data-show=${key} @click=${() => { remote.setShown(key, !on); this.requestUpdate(); }}>
+            ${glyph[key]}<span>${label[key]}</span><span class=${classMap({ sw: true, on })} aria-hidden="true"></span>
+          </button>`;
+        })}
+      </div>
+    </div>`;
+  }
+
   private _renderMenu(): TemplateResult {
     const s = str();
     return html`<div class="menu" role="menu">
       ${this._hubs.map((hub) => {
         const entityId = entityForHub(this._hass, hub.entry_id);
         const reachable = hub.hub_connected !== false && this._hass?.states?.[entityId ?? ""]?.state !== "unavailable";
-        return html`<button class=${classMap({ mi: true, current: hub.entry_id === this._selected })} role="menuitemradio" aria-checked=${hub.entry_id === this._selected ? "true" : "false"} type="button" @click=${() => this._selectHub(hub.entry_id)}>
+        return html`<button class=${classMap({ mi: true, current: hub.entry_id === this._selected })} role="menuitemradio" aria-checked=${hub.entry_id === this._selected ? "true" : "false"} type="button" @click=${() => this.selectHub(hub.entry_id)}>
           <ha-icon .icon=${"mdi:remote"}></ha-icon>
           <span>${hub.name || hub.entry_id}${hub.version ? html`<small>${hub.version}</small>` : nothing}</span>
           <span class=${classMap({ dot: true, down: !reachable })} title=${reachable ? s.sidebar.hubReachable : s.sidebar.hubUnreachable}></span>

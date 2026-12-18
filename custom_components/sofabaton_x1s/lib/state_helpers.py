@@ -585,6 +585,26 @@ class BurstScheduler:
         # Called with the burst kind of every queued read dropped because
         # commands were blocked when its turn came (it was never sent).
         self.dropped_listeners: list[Callable[[str], None]] = []
+        # Called as (kind, elapsed_s, silent_s, replied) for every read that
+        # ends on ``response_grace`` instead of on its own end detection:
+        # how long since the request, how long the hub was silent, and
+        # whether any frame arrived at all. On a healthy hub this never
+        # fires, so each call is evidence of a slow hub or a read whose end
+        # detection missed a case.
+        self.silence_listeners: list[Callable[[str, float, float, bool], None]] = []
+        # Called as (kind, elapsed_s) for a read that ended because the hub
+        # connection changed (abandon()): nothing more can arrive for it.
+        self.abandoned_listeners: list[Callable[[str, float], None]] = []
+        # When the current burst started, and its ``last_ts`` before any
+        # frame arrived (a later ``last_ts`` means the hub answered).
+        self._started_ts = 0.0
+        self._first_deadline = 0.0
+        # The silence window the current burst was last given: usually
+        # ``response_grace``, longer while a counted list still has rows
+        # to come (see ``start``).
+        self.window = response_grace
+        # The read abandon() marked; the next tick ends it.
+        self._abandoned_kind: str | None = None
         # The exchange kind a nested read burst is holding the wire for.
         self._held_by: str | None = None
         # Exchanges currently waiting for the wire.
@@ -600,20 +620,90 @@ class BurstScheduler:
     def on_dropped(self, cb: Callable[[str], None]) -> None:
         self.dropped_listeners.append(cb)
 
+    def on_silence_end(self, cb: Callable[[str, float, float, bool], None]) -> None:
+        self.silence_listeners.append(cb)
+
+    def on_abandoned(self, cb: Callable[[str, float], None]) -> None:
+        self.abandoned_listeners.append(cb)
+
+    def abandon(self) -> None:
+        """The hub connection changed: drop what the old connection had in flight.
+
+        No reply can come any more for the active read: it ends at the next
+        tick, reporting to the abandoned listeners instead of the silence
+        listeners, rather than holding the wire for ``response_grace`` on
+        the new connection. Requests queued for the old connection are
+        dropped, reported like any dropped read. An exchange keeps the wire
+        (its owner ends it); a read nested under one gives the wire back to
+        it. A request queued after this call is kept, so the new
+        connection's first request goes out on that tick.
+
+        Callable from any thread: the state changes under ``_lock`` here,
+        and the read's end listeners run on the tick's (frame) thread.
+        """
+
+        with self._lock:
+            dropped = [kind for (_op, _payload, _is_burst, kind) in self.queue if kind]
+            self.queue.clear()
+            if self.active and not self._is_exchange(self.kind):
+                self._abandoned_kind = self.kind
+                self.last_ts = float("-inf")
+        for kind in dropped:
+            for cb in self.dropped_listeners:
+                cb(kind)
+
     @staticmethod
     def _is_exchange(kind: str | None) -> bool:
         return kind is not None and kind.startswith("exchange:")
 
-    def start(self, kind: str, *, now: Optional[float] = None) -> None:
+    def start(self, kind: str, *, now: Optional[float] = None, window: Optional[float] = None) -> None:
+        """Start ``kind``, or push its silence deadline out if it is the
+        read already running (the catalog row handlers call this per row).
+
+        ``window`` replaces ``response_grace`` for this deadline only: a
+        counted list that still has rows to come may wait longer for the
+        next one than a request waits for its first frame.
+        """
+
         with self._lock:
+            base = time.monotonic() if now is None else now
+            grace = self.response_grace if window is None else window
+            if self.active and self.kind == kind and not self._is_exchange(kind):
+                # A further frame of the running read: keep when it
+                # started, so the silence report counts from the request
+                # and knows the hub replied.
+                self.last_ts = base + grace
+                self.window = grace
+                self._abandoned_kind = None
+                return
             if self._is_exchange(kind):
                 self._held_by = None
             elif self.active and self._is_exchange(self.kind):
                 self._held_by = self.kind
             self.active = True
             self.kind = kind
-            base = time.monotonic() if now is None else now
-            self.last_ts = base + self.response_grace
+            self.last_ts = base + grace
+            self.window = grace
+            self._started_ts = base
+            self._first_deadline = self.last_ts
+            self._abandoned_kind = None
+
+    def read_deadline(self, kinds: tuple[str, ...]) -> float | None:
+        """When the running read ends on silence, if it is one of ``kinds``
+        (``None`` otherwise): ``last_ts`` plus the idle gap the tick needs."""
+
+        with self._lock:
+            if self.active and self.kind in kinds:
+                return self.last_ts + self.idle_s
+            return None
+
+    def has_read(self, kind: str) -> bool:
+        """``kind`` is on the wire or queued for it."""
+
+        with self._lock:
+            if self.active and self.kind == kind:
+                return True
+            return any(queued_kind == kind for (_op, _payload, _is_burst, queued_kind) in self.queue)
 
     def try_claim(self, kind: str, *, now: Optional[float] = None) -> bool:
         """Start ``kind`` only if the wire is quiet, atomically: a burst
@@ -681,6 +771,8 @@ class BurstScheduler:
         can_issue: Callable[[], bool],
         sender: Callable[[int, bytes], None],
     ) -> None:
+        silence: tuple[str, float, float, bool] | None = None
+        abandoned: tuple[str, float] | None = None
         with self._lock:
             # Only the exchange's own ``end_exchange`` may finish its
             # pseudo-burst; the idle tick must never drain mid-exchange.
@@ -688,6 +780,15 @@ class BurstScheduler:
                 return
             if self.active and now - self.last_ts < self.idle_s:
                 return
+            if self.active:
+                if self._abandoned_kind is not None and self._abandoned_kind == self.kind:
+                    # The hub connection changed under it (abandon()).
+                    abandoned = (self._abandoned_kind, max(0.0, now - self._started_ts))
+                else:
+                    # A read ending here ran out of ``response_grace``: its
+                    # own end detection never fired.
+                    silence = self._silence_report(now)
+                self._abandoned_kind = None
             if self._held_by is not None:
                 ended = self._resume_exchange()
             elif self.active or self.queue:
@@ -696,10 +797,33 @@ class BurstScheduler:
                 ended = None
             else:
                 return
+        if abandoned is not None:
+            for cb in self.abandoned_listeners:
+                cb(*abandoned)
+        if silence is not None:
+            self._notify_silence_end(*silence)
         if ended is not None:
             self._notify_burst_end(ended)
             return
         self._drain(can_issue=can_issue, sender=sender, now=now)
+
+    def _silence_report(self, now: float) -> tuple[str, float, float, bool]:
+        """Describe the read the idle tick is about to end (caller holds
+        ``_lock``): its kind, seconds since it started, seconds since the
+        hub's last frame, and whether the hub sent any frame at all."""
+
+        replied = self.last_ts > self._first_deadline
+        last_frame = self.last_ts - self.window
+        return (
+            self.kind or "generic",
+            max(0.0, now - self._started_ts),
+            max(0.0, now - last_frame),
+            replied,
+        )
+
+    def _notify_silence_end(self, kind: str, elapsed_s: float, silent_s: float, replied: bool) -> None:
+        for cb in self.silence_listeners:
+            cb(kind, elapsed_s, silent_s, replied)
 
     def finish(
         self,

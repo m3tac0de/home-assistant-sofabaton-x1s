@@ -57,22 +57,21 @@ presses, rename, restart and deletion. They do not cover every route or firmware
 
 ## Release order
 
-The 0.3.0 server requires `sofabaton-x>=0.2.8,<0.3`: it lists the X2's
-Matter device as library 0.2.7 does, and the remote-sync changes of
-library 0.2.8 (issue #328) and the fixes of 0.2.7 reach server users
-through it. The
-library must be on PyPI first. The library, server, npm remote package and Home
+The 0.4.0 server requires `sofabaton-x>=0.2.9,<0.3`: its Harmony import
+uses the library's `sofabaton.harmony_*` modules, new in 0.2.9, and the
+library's model gate and backup and list fixes reach server users through
+it. The library must be on PyPI first. The library, server, npm remote package and Home
 Assistant integration are versioned independently.
 
-1. Set the server version in `src/sofabaton_server/__init__.py` to `0.3.0`.
-   Set the library dependency in `pyproject.toml` to `sofabaton-x>=0.2.8,<0.3`.
+1. Set the server version in `src/sofabaton_server/__init__.py` to `0.4.0`.
+   Set the library dependency in `pyproject.toml` to `sofabaton-x>=0.2.9,<0.3`.
    Do not bump the library solely to match the server version.
-2. Finalize the 0.3.0 date in the server changelog (and the 0.2.8 date in
+2. Finalize the 0.4.0 date in the server changelog (and the 0.2.9 date in
    the library changelog) for the actual release day, leaving a fresh
    **Unreleased** section. Update README notices, installation pins and
-   guides. Keep the API generation at `1`. The release notes cover Apple
-   Home (the TV, the buttons and their ports), the X2's Matter device and
-   the library's fixes.
+   guides. Keep the API generation at `1`. The release notes cover Import
+   from Harmony (Beta), the touchpad switch in the layout editor, the
+   `homekit` extra's meteorjson and the library's model gate and fixes.
 3. Regenerate `openapi.json` with the pinned toolchain even when only the
    package version changed. Rebuild the frontend bundles, run the library,
    server and frontend checks in [CONTRIBUTING](../../CONTRIBUTING.md#-versioning-and-releases),
@@ -83,12 +82,19 @@ Assistant integration are versioned independently.
    Review `git status` before committing so new modules and tests are
    included; `git commit -a` does not include untracked files.
 4. Commit the library's release preparation, then tag and push
-   `sofabaton-x-v0.2.8`. Wait for the library workflow to succeed and
+   `sofabaton-x-v0.2.9`. Wait for the library workflow to succeed and
    confirm that PyPI has a library version satisfying the dependency.
 5. Commit the server's release preparation (the library's commit or a
-   later one), then tag and push `sofabaton-x-server-v0.3.0`. Its
+   later one), then tag and push `sofabaton-x-server-v0.4.0`. Its
    workflow installs the library from PyPI. Confirm the server publishing
-   workflow succeeds and 0.3.0 is available on PyPI.
+   workflow succeeds and 0.4.0 is available on PyPI.
+6. A final release also copies this directory's README to the Docker Hub
+   repository's overview page. Docker Hub requires a token with the Read,
+   Write, Delete scope for that: set it as the `DOCKERHUB_README_TOKEN`
+   secret, or the workflow tries `DOCKERHUB_TOKEN`. A refused update marks
+   only that step failed. The step after the push warns when the GHCR
+   index lacks the description annotation, which GHCR shows under the
+   package name.
 
 The workflows verify tags against package versions, run tests and publish
 to PyPI. These tags do not create GitHub Releases. For subsequent releases,
@@ -113,7 +119,7 @@ the final release replaces those with the stable install.
 `npm run build:remote-embed` produces both the committed server bundle and
 `packages/sofabaton-x-remote/dist/sofabaton-remote.js` for npm. The npm
 `dist/` is not committed. Its version is in
-`packages/sofabaton-x-remote/package.json` (currently `0.1.4`); a
-`sofabaton-x-remote-v0.1.4` tag runs `sofabaton-x-remote-release.yml`.
+`packages/sofabaton-x-remote/package.json` (currently `0.1.5`); a
+`sofabaton-x-remote-v0.1.5` tag runs `sofabaton-x-remote-release.yml`.
 Publishing the server does not publish this package. The server-hosted
 embed is included in the server wheel and does not require npm publication.

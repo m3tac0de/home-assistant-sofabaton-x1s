@@ -145,6 +145,8 @@ class CacheBackupMixin(_ProxyHost if TYPE_CHECKING else object):
                 "macros": sorted(self._macros_complete),
                 # Devices whose idle read the hub answered "no record".
                 "idle_absent": sorted(getattr(self, "_idle_behavior_absent", ())),
+                # Devices whose inputs read the hub answered "no page".
+                "inputs_absent": sorted(getattr(self, "_input_records_absent", ())),
             },
             "detail_fetched_at": {
                 kind: {str(ent_id): stamp for ent_id, stamp in stamps.items()}
@@ -488,6 +490,9 @@ class CacheBackupMixin(_ProxyHost if TYPE_CHECKING else object):
             idle_absent = detail_complete.get("idle_absent", [])
             if isinstance(idle_absent, list):
                 self._idle_behavior_absent = {int(ent) & 0xFF for ent in idle_absent}
+            inputs_absent = detail_complete.get("inputs_absent", [])
+            if isinstance(inputs_absent, list):
+                self._input_records_absent = {int(ent) & 0xFF for ent in inputs_absent}
 
         self._activity_map_complete = {
             act_lo
@@ -500,6 +505,7 @@ class CacheBackupMixin(_ProxyHost if TYPE_CHECKING else object):
         self._pending_command_requests.clear()
         self._pending_macro_requests.clear()
         self._pending_activity_map_requests.clear()
+        self._activity_map_rows.clear()
 
     def clear_cached_entity_detail(self, ent_id: int, *, kind: str) -> None:
         """Forget one id in every table of its kind (see entity_tables).

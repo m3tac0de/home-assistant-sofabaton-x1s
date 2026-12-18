@@ -60,3 +60,5 @@ IP address. See the [networking guide](networking.md) for multi-interface routin
 Entities that write to the hub become unavailable while the official Sofabaton app is connected through the proxy. This prevents competing commands and configuration writes. Diagnostic and state-reporting entities remain available where possible.
 
 Use `binary_sensor.<hub>_app_connected` to check whether the app owns the connection and `binary_sensor.<hub>_hub_connected` to check the physical hub connection. Close the app to return control to Home Assistant.
+
+The same entities also wait for the hub to report its model after each connection, because commands sent on a guessed model can go wrong. This normally takes under a second, and Home Assistant keeps asking while the hub stays connected. If they stay unavailable with the hub connected and the app closed, the log shows an error saying the hub did not identify its model.
