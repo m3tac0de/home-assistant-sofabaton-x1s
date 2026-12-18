@@ -80,6 +80,7 @@ class _FakeHub:
         self.calls: list[tuple[str, dict]] = []
         self.structural_bundle: dict | None = _bundle(version=version)
         self.stored: dict | None = None
+        self.stored_library_type: int | None = None
         self.sync_result: dict = {"status": "success", "completed_steps": 1, "total_steps": 1}
 
     async def async_get_structural_bundle(self):
@@ -87,7 +88,8 @@ class _FakeHub:
 
     async def async_fetch_blob(self, *, device_id, command_id=None):
         self.calls.append(("fetch_blob", {"device_id": device_id, "command_id": command_id}))
-        return {"device_id": device_id, "commands": [{"command_id": command_id, "decoded": self.stored}]}
+        row = {"command_id": command_id, "decoded": self.stored, "library_type": self.stored_library_type}
+        return {"device_id": device_id, "commands": [row]}
 
     async def async_sync_device(self, *, baseline, edited, device_id, progress_callback=None, allow_command_removal=False):
         self.calls.append(("sync_device", {"baseline": baseline, "edited": edited, "device_id": device_id}))
@@ -365,6 +367,41 @@ def test_overwrite_reads_a_url_record_made_in_the_ios_app(monkeypatch) -> None:
     assert decoded["fields"] == {"url": "http://192.168.1.20:8080/new-path", "method": "GET", "headers": [], "body": ""}
     assert decoded["trailer_hex"] == ""
     assert [step.kind for step in build_device_sync_plan(baseline, edited, DEVICE_ID)] == ["command_payload"]
+
+
+def test_overwrite_replaces_a_url_record_it_cannot_read(monkeypatch) -> None:
+    # A URL record whose text is not UTF-8 (here GB2312) does not decode;
+    # the new command replaces it whole, so its code type is enough.
+    url = b"http://192.168.1.20/old"
+    body = '{"t":"\u00e9"}'.encode("gb2312")
+    region = len(url).to_bytes(2, "big") + url + b"\x01\x00" + body
+    stored = (len(region) + 2).to_bytes(2, "big") + region
+    assert try_decode_blob("wifi_ip", stored) is None
+    hub = _FakeHub(version="X2")
+    hub.stored = None
+    hub.stored_library_type = 0x21
+    _wire(monkeypatch, hub)
+
+    result = _run({"command_id": 1, "url": "http://192.168.1.20/new", "method": "POST", "body": "{}"})
+
+    assert result["record"] == "url"
+    baseline, edited = _synced(hub)
+    decoded = _row(edited, 1)["restore_data"]["decoded"]
+    assert decoded["fields"] == {"url": "http://192.168.1.20/new", "method": "POST", "headers": [], "body": "{}"}
+    assert decoded["trailer_hex"] == ""
+    assert [step.kind for step in build_device_sync_plan(baseline, edited, DEVICE_ID)] == ["command_payload"]
+
+
+def test_overwrite_still_refuses_request_text_it_cannot_read(monkeypatch) -> None:
+    # Request text keeps its stored trailer, which an unread record cannot give.
+    hub = _FakeHub(version="X2")
+    hub.stored = None
+    hub.stored_library_type = 0x1C
+    _wire(monkeypatch, hub)
+
+    with pytest.raises(services_module.HomeAssistantError, match="stored record of command 1"):
+        _run({"command_id": 1, "url": "http://192.168.1.20/x"})
+    assert not [name for name, _ in hub.calls if name == "sync_device"]
 
 
 def test_overwrite_switching_to_a_url_record_drops_the_trailer(monkeypatch) -> None:
