@@ -11,6 +11,15 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+## 0.2.9 (2026-12-18)
+
+Adds the Harmony backup import and the hub model gate, and fixes backups
+past odd command records (issue #339) and activity input steps on trimmed
+input lists (issue #340). No API change needs migration:
+`HubNotIdentifiedError` subclasses `HubNotConnectedError`, so existing
+`except` clauses catch it. A caller that sends right after the hub
+connects gets it until the hub has named its model.
+
 ### Added
 
 - `sofabaton harmony inspect FILE`: reads a Logitech Harmony Hub backup,

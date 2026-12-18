@@ -1,12 +1,15 @@
 # sofabaton-x — Python Library
 
-> **This README describes 0.2.8.** Each write now sends its remote syncs
-> once, after its last write and read-back, and an X2 sync the hub does
-> not acknowledge no longer falls back to the full sync (issue #328). See
-> the [0.2.8 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#028-2026-12-04);
-> 0.2.7 added the X2's Matter device to the catalog and fixed Wifi devices
-> with a single power command
-> ([0.2.7 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#027-2026-12-01)).
+> **This README describes 0.2.9.** Nothing reaches the hub until it has
+> named its model on the current connection, slow hubs get more time to
+> finish a list, backups keep going past odd command records and fetch
+> missed commands again, and an activity's input step selects the input
+> at its position in the list (issues #339, #340). It adds the
+> `sofabaton harmony` commands, which turn a Logitech Harmony Hub backup
+> into devices for a restore. See the
+> [0.2.9 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#029-2026-12-18);
+> 0.2.8 sent each write's remote syncs once, after its read-back
+> ([0.2.8 release notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#028-2026-12-04)).
 > Consumers upgrading from before 0.2.3 must also read the
 > [0.2.3 upgrade notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#023-2026-10-02).
 > Consumers on 0.2.1 also need the [0.2.2 migration notes](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x/CHANGELOG.md#022-2026-09-25);
@@ -81,7 +84,7 @@ Home Assistant integration provide their own listeners on top.
 ## Install
 
 ```
-python -m pip install "sofabaton-x>=0.2.8,<0.3"
+python -m pip install "sofabaton-x>=0.2.9,<0.3"
 ```
 
 From a checkout, run `python -m pip install .` from the repository root
@@ -216,7 +219,9 @@ local collision:
 | `app_discovery_port` | 8102    | app  | UDP port **on this host** the app finds + calls us on (keep 8102 for iOS) |
 
 The hub model (X1/X1S/X2) is confirmed from the connect banner, so
-`hub_version` is only a pre-connect hint. See
+`hub_version` is only a pre-connect hint. Until the hub has sent its
+banner on the current connection, nothing but the banner request reaches
+it, also when the model was passed in or cached. See
 [`docs/networking.md`](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/docs/networking.md)
 for the complete port map and firewall guidance.
 
@@ -281,8 +286,10 @@ The flags are false when the hub line or installed version is unknown;
 unavailable version/floor values are `None`.
 
 A read that has to fetch and cannot raises a typed error: `HubBusyError`
-(an app holds the hub), `HubNotConnectedError` (no hub session), or
-`FetchTimeoutError` (the reply never landed). They subclass `RuntimeError`
+(an app holds the hub), `HubNotConnectedError` (no hub session, or
+`HubNotIdentifiedError` when the hub is connected but has not named its
+model on this connection), or `FetchTimeoutError` (the reply never
+landed). They subclass `RuntimeError`
 and `TimeoutError`, so existing `except` clauses keep working. While a
 backup, restore, erase, refresh or configuration write holds the hub,
 on-demand reads wait before fetching; they raise `FetchTimeoutError` if
@@ -1105,6 +1112,7 @@ values as well as catching exceptions.
 | --- | --- | --- |
 | `HubBusyError` | `RuntimeError` | wait until the app releases the hub |
 | `HubNotConnectedError` | `RuntimeError` | wait for reconnection before retrying |
+| `HubNotIdentifiedError` | `HubNotConnectedError` | the hub has not named its model on this connection; wait and retry |
 | `FetchTimeoutError` | `TimeoutError` | a read timed out; retain cached data and retry with backoff |
 | `SnapshotIncompleteError` | `ValueError` | refresh the target entity before editing |
 | `SnapshotOutdatedError` | `ValueError` | obtain a new snapshot and reapply the intended edit |

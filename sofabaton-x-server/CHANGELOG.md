@@ -6,6 +6,36 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+## 0.4.0 (2026-12-18)
+
+Changes since `sofabaton-x-server-v0.3.0`. Requires **sofabaton-x
+>=0.2.9,<0.3** (the Harmony import, and the library changes listed under
+Changed); publish the library first. The API prefix and advertised API
+generation remain `/api/v1` and `1`.
+
+Import from Harmony is new in this release and in beta; the control panel
+marks it Beta.
+
+### Upgrade notes
+
+- Existing registrations, access settings, Wifi Devices, Apple Home
+  pairings and remote layouts carry forward. Reload browser pages after
+  updating.
+- `pipx upgrade sofabaton-x-server` moves to 0.4.0. With pip, install
+  `"sofabaton-x-server>=0.4.0,<0.5"`.
+- With the `homekit` extra, name it when upgrading so meteorjson is
+  installed (see Security): `pipx install --force
+  "sofabaton-x-server[homekit]"`, or
+  `python -m pip install --upgrade "sofabaton-x-server[homekit]>=0.4.0,<0.5"`.
+  The container image includes it.
+- 0.4.0 adds no settings: going back to 0.3.0 needs no restore of the data
+  directory.
+- The API changes are additions: the Harmony routes and the backup job's
+  `missing_commands`. Regenerate clients from `openapi.json`.
+- Until a hub has named its model on the current connection, a request
+  that needs the hub answers 503, as for a hub that is not connected (see
+  Changed).
+
 ### Added
 
 - **Import from Harmony (Beta)** under **Backup → Restore** and over REST.
@@ -24,6 +54,37 @@ Protocol-library changes are recorded in the
   `backup` job result lists `device_id`, `device_name`, `command_id` and
   `name` in `missing_commands`, empty for a complete backup. Affected
   devices list `command_id` and `name` in their own `missing_commands`.
+- The control panel's remote layout editor has a Touchpad switch on the
+  Direction pad row, on by default, as in the Home Assistant card's
+  editor. The web remote and the embedded remote then show the direction
+  pad's touchpad face: a swipe moves one step in its direction and a tap
+  is OK. A device with a touchscreen gets a toggle in the direction pad's
+  corner. With the Direction pad switched off, the touchpad stands alone
+  on any device and takes a mouse, the arrow keys and Enter.
+
+### Changed
+
+- Requires sofabaton-x 0.2.9, which brings these changes to the server:
+  - Nothing reaches a hub until it has named its model on the current
+    connection, also when the model was cached or advertised over mDNS.
+    A wrong model corrupts reads and writes, because the record layouts
+    of the X1, X1S and X2 differ. Until then a request that needs the
+    hub answers 503.
+    Based on an idea and a first version by jhsimms.
+  - A device or activity list waits up to 15 s for its next row while
+    rows the hub announced are still missing (was 5 s), the list re-reads
+    around writes wait up to 60 s (was 15 s), and a write waits for a
+    list the hub is still sending.
+  - On an X2, creating a device over MQTT waits up to 15 s for each
+    command acknowledgement (was 5 s), and adding a device to an activity
+    waits up to 30 s (was 5 s); a complete reply still returns at once.
+    Adding a device to an activity no longer confirms membership against
+    an incomplete activity map. Contributed by MasterDevwi (PR #342).
+  - X2 URL commands saved by the Sofabaton iOS app decode correctly.
+  - A read in flight when the hub connection changes ends at once
+    instead of holding the new connection for up to 5 s.
+- Updated the shared Virtual Remote bundle to 0.3.0 and the embedded
+  package build to 0.1.5.
 
 ### Fixed
 

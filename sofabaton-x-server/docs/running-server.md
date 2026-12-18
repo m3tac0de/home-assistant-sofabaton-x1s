@@ -43,7 +43,7 @@ recommended way: it gives the server its own Python environment and
 upgrades it with one command.
 
 ```
-pipx install "sofabaton-x-server>=0.3.0,<0.4"
+pipx install "sofabaton-x-server>=0.4.0,<0.5"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
@@ -51,12 +51,12 @@ Upgrade later with `pipx upgrade sofabaton-x-server`. With plain pip, in
 the Python environment of your choice:
 
 ```
-python -m pip install "sofabaton-x-server>=0.3.0,<0.4"
+python -m pip install "sofabaton-x-server>=0.4.0,<0.5"
 sofabaton-x-server --data-dir /path/for/its/data
 ```
 
 Either way the protocol library comes with it. For
-[Apple Home](apple-home.md) (beta), install `"sofabaton-x-server[homekit]>=0.3.0,<0.4"`
+[Apple Home](apple-home.md) (beta), install `"sofabaton-x-server[homekit]>=0.4.0,<0.5"`
 instead: the `homekit` extra adds HomeKit support. The server runs in the
 foreground until Ctrl+C. Give it a fixed `--data-dir` (or
 `SOFABATON_DATA_DIR`), so every start finds the same registrations and
@@ -71,7 +71,7 @@ does not supply unit files.
 Every release is published as a container image for `linux/amd64` and
 `linux/arm64`, on Docker Hub as `m3tac0de/sofabaton-x-server` and on
 GitHub as `ghcr.io/m3tac0de/sofabaton-x-server`. Tags: the release
-(`0.3.0`), its minor line (`0.3`) and `latest`. A pre-release, such as a
+(`0.4.0`), its minor line (`0.4`) and `latest`. A pre-release, such as a
 beta, gets only its own tag, so `latest` stays on the last final release
 (see [beta releases](#beta-releases)).
 The image runs the same wheel the release put on PyPI, with the `homekit`
@@ -586,7 +586,7 @@ the server, install the selected release in the same Python environment
 then restart with the same data directory and settings. Confirm your
 hubs reconnect and test the web remote.
 
-For the 0.3.0 release, after stopping the server, with pipx:
+For the 0.4.0 release, after stopping the server, with pipx:
 
 ```sh
 pipx upgrade sofabaton-x-server
@@ -595,24 +595,28 @@ pipx upgrade sofabaton-x-server
 or with pip, in the same Python environment:
 
 ```sh
-python -m pip install --upgrade "sofabaton-x-server>=0.3.0,<0.4"
+python -m pip install --upgrade "sofabaton-x-server>=0.4.0,<0.5"
 ```
 
 A container is replaced by pulling the new image (see [Docker](#docker)).
 
-The library requirement becomes `sofabaton-x>=0.2.8,<0.3`; pip installs
-it with the server. Existing registrations, callback devices and saved
-layouts require no manual conversion. Reload open browser pages after
-restarting. Apple Home, new in 0.3.0 and in beta, needs the `homekit`
-extra: the container image includes it, and a pipx or pip install adds it
-as [Apple Home](apple-home.md#before-you-start) describes. Without it the
-server runs as before. To go back to 0.2.7 later, restore the data
-directory copied before upgrading: 0.2.7 refuses settings it does not
-know, such as the Apple Home port. The API prefix remains `/api/v1`;
-0.3.0 adds the Apple Home routes and fields (see the
-[changelog](../CHANGELOG.md#030-2026-12-04)). Integrations should
+The library requirement becomes `sofabaton-x>=0.2.9,<0.3`; pip installs
+it with the server. Existing registrations, callback devices, Apple Home
+pairings and saved layouts require no manual conversion. Reload open
+browser pages after restarting. With the `homekit` extra for
+[Apple Home](apple-home.md#before-you-start), name the extra when
+upgrading (`"sofabaton-x-server[homekit]>=0.4.0,<0.5"`, or
+`pipx install --force "sofabaton-x-server[homekit]"`) so it also installs
+`meteorjson`, the fixed orjson fork; the container image includes it.
+0.4.0 adds no settings, so going back to 0.3.0 needs no restore of the
+data directory. The API prefix remains `/api/v1`; 0.4.0 adds the Harmony
+import routes and the backup job's `missing_commands` (see the
+[changelog](../CHANGELOG.md#040-2026-12-18)). Integrations should
 regenerate clients from the release's OpenAPI document. If upgrading
-from before 0.2.7, also review its icon and color fields, X2 IR emitter
+from before 0.3.0, also read its
+[upgrade notes](../CHANGELOG.md#030-2026-12-04): Apple Home needs the
+`homekit` extra, and to go back to 0.2.7 you restore the data directory
+copied before upgrading. If upgrading from before 0.2.7, also review its icon and color fields, X2 IR emitter
 routes, Wifi delivery test and 409 `remote_syncing` answer; from before
 0.2.6, its hub view `cache` field and opt-in `hub_update` stream message;
 from before 0.2.5, its per-hub local-address route, fields and event;
