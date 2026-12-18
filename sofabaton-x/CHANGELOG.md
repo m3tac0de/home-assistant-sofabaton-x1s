@@ -24,9 +24,8 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     it before sharing. `--json` prints the report as JSON. Keep the full
     `--model` output private.
   - The reader processes archives in memory without extracting files to
-    disk or following links. It opens only `DeviceList.json` and
-    `ProtocolList.json`, never the Wifi passwords, account keys or Hue
-    automation a backup also holds.
+    disk or following links. It uses device and protocol data from the
+    backup and ignores Wifi passwords, account keys and Harmony's Hue automation.
   - The modules behind it, `sofabaton.harmony_backup` and
     `sofabaton.harmony_report`, are provisional and not exported from the
     package root yet.
@@ -65,12 +64,15 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
     Sofabaton buttons for the target model.
   - Rokus send each command's ECP key. Sonos speakers get UPnP calls for
     play, pause, next, previous, relative volume, mute and unmute, and the
-    TV input; repeat, shuffle, crossfade and off are skipped.
-  - A backup names a Roku or Sonos by its UPnP USN, not by its address.
-    Basic conversion runs offline; `--discover` finds each one on the LAN
-    by that USN (SSDP), and `--answers` supplies addresses by hand. With
-    `--json`, progress goes to stderr.
-  - The conversion summary lists omissions and their reasons. The importer
+    TV input when the backup supplies the speaker identifier. The importer
+    skips repeat, shuffle, crossfade and off.
+  - Basic conversion runs offline. `--discover` can find Roku and Sonos
+    devices on the LAN via SSDP when the backup includes their USN.
+    Use `--answers` to supply IPv4 addresses by `needs[].id`. Invalid
+    addresses stop conversion and identify the setup ID to correct.
+    With `--json`, progress goes to stderr.
+  - The text summary counts imported Harmony commands and generated
+    Sofabaton commands separately and explains omissions. The importer
     skips Bluetooth and RF commands, activities, custom button layouts and
     Harmony's Hue automation.
   - `sofabaton.harmony_session.HarmonySessions` keeps what a host needs
@@ -146,6 +148,10 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   by MasterDevwi (PR #342).
 
 ### Fixed
+
+- X2 URL commands saved by the Sofabaton iOS app now decode correctly.
+  Previously, decoding could fail or the end of the request body could
+  be missing because iOS stores the lengths differently.
 
 - Adding a device to an activity no longer confirms membership against an
   incomplete activity map. A map read that ended on silence counted as

@@ -134,11 +134,35 @@ def test_answered_devices_carry_their_head_ip(model):
         assert (block["device_class"], block["ip_address"], block["channel"]) == (device_class, ip, int(ip.rsplit(".", 1)[1]))
 
 
-def test_a_bad_answer_keeps_the_device_waiting():
+@pytest.mark.parametrize("answer", [{"ip": "roku.local"}, {"ip": "192.0.2.999"}, {}, None, "192.0.2.4"])
+def test_a_bad_answer_identifies_the_setup_id(answer):
     backup = _household()
     need = build_harmony_import(backup, hub_version="X1S").needs[0]
-    result = build_harmony_import(backup, hub_version="X1S", answers={need.id: {"ip": "roku.local"}})
-    assert need.id in {n.id for n in result.needs}
+    with pytest.raises(ValueError, match="IPv4") as exc:
+        build_harmony_import(backup, hub_version="X1S", answers={need.id: answer})
+    assert need.id in str(exc.value)
+
+
+def test_cli_invalid_address_stops_before_discovery_or_writing(tmp_path, capsys):
+    need = build_harmony_import(_household(), hub_version="X1S").needs[0]
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({need.id: {"ip": "192.0.2.999"}}), encoding="utf-8")
+    out = tmp_path / "backup.json"
+    assert harmony_main(["convert", str(SOURCE), "--hub", "X1S", "--answers", str(answers),
+                         "--discover", "--out", str(out), "--json"]) == 2
+    captured = capsys.readouterr()
+    assert "IPv4" in captured.err and need.id in captured.err
+    assert not captured.out and not out.exists()
+
+
+def test_plain_report_counts_source_commands_and_explains_omissions():
+    result = _answered()
+    text = format_import(result)
+    assert "9 of 9 Harmony commands imported. Created 10 Sofabaton commands." in text
+    assert "Volume up" in text and "VOL_UP" not in text
+    assert "RF commands are unsupported" in text and "drop:rf" not in text
+    assert "always_on" not in text and "skip:" not in text
+    assert "VOL_UP" in json.dumps(result.to_dict())
 
 
 def test_harmonys_hue_automation_stays_out():

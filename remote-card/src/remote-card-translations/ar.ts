@@ -61,6 +61,7 @@ export const REMOTE_CARD_STRINGS_AR = {
     hubMenu: `اختيار ${isolate("Hub")}`,
     back: "رجوع",
     hubReachable: "متصل",
+    linkMissing: (name: string) => `تعذّر العثور على ${isolate("Hub")} المحدّد في الرابط. يتم الآن عرض ${isolate(name)}.`,
     hubUnreachable: "غير متصل",
     noHubs: `لم يتم إعداد أي ${isolate("Hub")} من ${SOFABATON} بعد.`,
     hubUnavailable: `${isolate("Hub")} غير متاح`,

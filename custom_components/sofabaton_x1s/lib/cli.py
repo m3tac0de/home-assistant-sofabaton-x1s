@@ -966,7 +966,7 @@ _SUBCOMMANDS = ("run", "discover", "harmony")
 
 def main(argv: list[str] | None = None) -> None:
     """Entry point. ``run`` (default) opens the shell; ``discover`` scans;
-    ``harmony`` reads a Logitech Harmony backup (offline)."""
+    ``harmony`` reads a Logitech Harmony backup and optionally discovers devices on the LAN."""
 
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] in (["-h"], ["--help"]):

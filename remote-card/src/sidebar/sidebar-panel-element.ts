@@ -263,6 +263,7 @@ export class SofabatonXPanel extends LitElement {
        sent to the TV). The header stays above it, so its tabs and buttons work as usual. */
     .menu-scrim { position: absolute; inset: 0; z-index: 3; -webkit-tap-highlight-color: transparent; }
     /* its own stacking layer, so nothing in the remote rises above the scrim or the header */
+    .link-missing { flex: 0 0 auto; padding: 8px 16px; overflow-wrap: anywhere; background: var(--secondary-background-color); }
     .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
     .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); width: 100%; }
@@ -286,6 +287,7 @@ export class SofabatonXPanel extends LitElement {
   private _routeHub: string | null = null;
   /** The link's hub is not found yet: it waits for the hub list. */
   private _routeHubPending = false;
+  private _linkMissing = false;
   /** The hub on screen came from a hub link: shown for this visit, never remembered. */
   private _hubFromLink = false;
   /** Tab labels hidden because the labelled strip does not fit beside the hub picker. */
@@ -357,6 +359,7 @@ export class SofabatonXPanel extends LitElement {
     if (hub !== this._routeHub) {
       this._routeHub = hub;
       this._routeHubPending = hub != null;
+      this._linkMissing = false;
       if (hub == null && this._hubFromLink) {
         // On a plain path again: the remembered hub, as if no link had been followed.
         this._hubFromLink = false;
@@ -388,6 +391,7 @@ export class SofabatonXPanel extends LitElement {
     // Back in the page on a hub link: find the link's hub again.
     this._hubFromLink = false;
     this._routeHubPending = this._routeHub != null;
+    this._linkMissing = false;
     this._onVisibility = () => {
       if (document.visibilityState === "visible") void this._poll();
     };
@@ -505,9 +509,10 @@ export class SofabatonXPanel extends LitElement {
     if (!this._routeHubPending || !this._routeHub || !this._hass?.states || !this._hubs.length) return false;
     this._routeHubPending = false;
     const entryId = String(this._hass.states[this._routeHub]?.attributes?.entry_id ?? "");
-    if (!entryId || !this._hubs.some((hub) => hub.entry_id === entryId)) return false;
-    this._hubFromLink = true;
-    if (entryId !== this._selected) this._selectHub(entryId, false);
+    this._linkMissing = !entryId || !this._hubs.some((hub) => hub.entry_id === entryId);
+    this._hubFromLink = !this._linkMissing;
+    const selected = this._linkMissing ? pickHub(this._hubs, this._readStoredHub()) : entryId;
+    this._selectHub(selected, false);
     return true;
   }
 
@@ -517,6 +522,7 @@ export class SofabatonXPanel extends LitElement {
   selectHub(entryId: string): void {
     if (!this._hubs.some((hub) => hub.entry_id === entryId)) return;
     this._hubFromLink = false;
+    this._linkMissing = false;
     this._selectHub(entryId);
     if (this._routeHub) this._replacePath(this._view, entityForHub(this._hass, entryId));
   }
@@ -714,6 +720,9 @@ export class SofabatonXPanel extends LitElement {
           ${this._menuOpen ? this._renderMenu() : this._optionsOpen && remoteShown ? this._renderOptions(remote) : nothing}
         </div>
       </div>
+      ${this._linkMissing && hub
+        ? html`<div class="link-missing" role="status">${s.sidebar.linkMissing(hub.name || hub.entry_id)}</div>`
+        : nothing}
       <div class="content">
         ${this._view === "panel" && this._controlPanel
           ? html`<div class="page">${this._controlPanel}</div>`

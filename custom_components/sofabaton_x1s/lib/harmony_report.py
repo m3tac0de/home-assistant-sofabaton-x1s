@@ -118,7 +118,7 @@ def format_report(report: dict[str, Any]) -> str:
 
 def harmony_main(argv: Optional[list[str]] = None) -> int:
     """``sofabaton harmony inspect FILE [--json] [--model]`` and
-    ``sofabaton harmony convert FILE --hub MODEL [--out BUNDLE] [--json]``."""
+    ``sofabaton harmony convert FILE --hub MODEL [--answers FILE] [--discover] [--out BUNDLE] [--json]``."""
 
     parser = argparse.ArgumentParser(prog="sofabaton harmony", description="Inspect or convert a Logitech Harmony Hub backup")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -147,9 +147,9 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
     convert.add_argument("--out", type=pathlib.Path, help="write the converted backup here")
     convert.add_argument("--json", action="store_true", help="print the conversion summary as JSON")
     convert.add_argument("--answers", type=pathlib.Path,
-                         help='JSON by setup ID, e.g. {"ip:...":{"ip":"192.0.2.5"}}')
+                         help='JSON file keyed by needs[].id from convert --json, e.g. {"ip:device:70000011":{"ip":"192.0.2.5"}}')
     convert.add_argument("--discover", action="store_true",
-                         help="find the backup's Roku and Sonos devices on the local network by their USN (SSDP)")
+                         help="look up Roku and Sonos devices on the local network (SSDP) when the backup includes their USN")
     args = parser.parse_args(argv)
 
     try:
@@ -171,10 +171,14 @@ def harmony_main(argv: Optional[list[str]] = None) -> int:
             except (OSError, ValueError) as err:
                 print(f"error: cannot read answers from {args.answers}: {err}", file=sys.stderr)
                 return 2
-            if not isinstance(loaded, dict) or not all(isinstance(v, dict) for v in loaded.values()):
+            if not isinstance(loaded, dict):
                 print("error: the answers file must contain a JSON object of setup IDs and their settings", file=sys.stderr)
                 return 2
-            answers.update(loaded)
+            for setup_id, settings in loaded.items():
+                if not isinstance(settings, dict):
+                    print(f'error: {setup_id} needs an IPv4 address such as {{"ip":"192.0.2.5"}}', file=sys.stderr)
+                    return 2
+                answers[setup_id] = settings
         try:
             # Keep JSON stdout parseable even when discovery prints progress.
             with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
@@ -218,8 +222,8 @@ def _find_addresses(needs: Any, answers: dict[str, Any]) -> None:
         if need.id in answers:
             continue
         if not need.ssdp_target:
-            print(f"{need.device}: the backup does not identify it on the network; "
-                  f"give its address with --answers [{need.id}]")
+            print(f"{need.device}: the backup lacks a network identifier. "
+                  f"Supply its IPv4 address with --answers [{need.id}]")
             continue
         if need.ssdp_target not in found:
             found[need.ssdp_target] = ssdp_search(need.ssdp_target, timeout=3.0)
@@ -228,7 +232,7 @@ def _find_addresses(needs: Any, answers: dict[str, Any]) -> None:
             answers[need.id] = {"ip": match.ip}
             print(f"found {need.device} at {match.ip}")
         else:
-            print(f"did not find {need.device} on the network; give its address with --answers [{need.id}]")
+            print(f"did not find {need.device} on the network. Supply its IPv4 address with --answers [{need.id}]")
 
 
 __all__ = ["REPORT_VERSION", "build_report", "format_report", "harmony_main"]

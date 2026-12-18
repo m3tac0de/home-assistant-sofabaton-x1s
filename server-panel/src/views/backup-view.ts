@@ -362,15 +362,15 @@ export class SbPanelBackup extends LitElement {
 
   protected willUpdate(changed: PropertyValues): void {
     const hubId = this._hub?.hub_id ?? null;
-    if (hubId !== this._hubId) {
+    const hubChanged = hubId !== this._hubId;
+    if (hubChanged) {
       const previous = this._hubId;
       this._hubId = hubId;
       this._onHubChanged(previous);
-      // The Harmony import converts again for the new hub's model.
-      if (this._harmony.session && this._api && hubId) {
-        this._harmony.backend = harmonyBackend(this._api, hubId);
-        void this._harmony.convert();
-      }
+    }
+    if (this._harmonyOpen && this._api && hubId) {
+      if (hubChanged) this._harmony.backend = harmonyBackend(this._api, hubId);
+      void this._harmony.setDestination(this._hubVersion(), hubChanged);
     }
     if (changed.has("ctx") || changed.has("section")) {
       // A job that started or finished, or a bundle that was downloaded or expired, moves this key.
@@ -656,6 +656,7 @@ export class SbPanelBackup extends LitElement {
   private _openHarmony(): void {
     if (!this._api || !this._hubId) return;
     this._harmony.backend = harmonyBackend(this._api, this._hubId);
+    void this._harmony.setDestination(this._hubVersion());
     this._harmonyOpen = true;
     this._restoreError = null;
   }

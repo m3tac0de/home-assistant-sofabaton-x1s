@@ -145,15 +145,32 @@ Review the command counts and button assignments for the selected hub model.
 The importer assigns recognized commands to Sofabaton buttons and skips
 custom Harmony layouts and activities.
 
-- For Roku and Sonos, choose **Find on network**. If the device isn't found,
-  enter its IP address and choose **Use this address**.
-- Harmony's Philips Hue lights aren't imported. Add the Hue bridge in the
-  Sofabaton app.
+If conversion for a new hub fails, the previous result is for reference
+only. Choose **Retry** before continuing.
+
+Set up each Roku or Sonos device you want to restore. If **Find on network**
+is available, choose it to look up the device using the network identifier
+in your backup. A match applies the address automatically. If the button is
+missing or the lookup finds no match, enter the device's IPv4 address and
+choose **Use this address**. Check for **Included in restore**.
+
+Apply any address you entered or choose **Clear address** to continue
+without that device. If the backup lacks the Sonos speaker identifier,
+an IPv4 address can enable playback commands but can't restore the TV input.
+
+Harmony's Philips Hue lights aren't imported. Add the Hue bridge in the
+Sofabaton app.
 
 Choose **Continue to restore** to select from the included devices. A Harmony
 restore keeps existing devices and activities. Deselect previously imported
 devices to avoid duplicates before choosing **Start restore**. Recreate
 activities under **Hub → Activities → Add activity**.
+
+For REST clients, use `account.needs[].id` from the conversion response as
+the key in `answers`, for example `{"ip:device:70000011":{"ip":"192.0.2.5"}}`.
+If `ssdp_target` is set, you can also send the same ID as `target_id` to
+`POST /harmony/discover`. A null `match` means the device didn't reply.
+Pass a matching IPv4 address in `answers` on the next conversion.
 
 See [Import from Harmony](../../docs/backup.md#-import-from-harmony-beta)
 for file formats, what comes over and troubleshooting. If you need help,

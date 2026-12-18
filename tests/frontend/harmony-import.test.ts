@@ -121,6 +121,8 @@ test("reasons, groups and counts read the account", () => {
   const S = TOOLS_CARD_STRINGS.harmony;
   assert.equal(reasonText("unrenderable:unknown_protocol"), S.reasonUnknownProtocol);
   assert.equal(reasonText("bluetooth_only"), S.reasonBluetooth);
+  assert.equal(reasonText("skip:no_rincon_id"), S.reasonSpeakerId);
+  assert.equal(reasonText("skip:unknown_action"), S.reasonUnknownAction);
   assert.equal(reasonText("something:new"), S.reasonOther);
   const device = convertResult().account.devices[0];
   assert.deepEqual(notImportedGroups(device.commands), [{ reason: S.reasonUnknownProtocol, names: ["Source"] }]);
@@ -137,7 +139,7 @@ test("choosing a file uploads, converts and shows the review", async () => {
   assert.equal(element.controller.step, "review");
   const text = templateText(element.render());
   const S = TOOLS_CARD_STRINGS.harmony;
-  for (const expected of [S.convertedFor("X1S"), S.readyChip(1), S.needsChip(2), "Roku Express", "Sonos", S.needIp,
+  for (const expected of [S.convertedFor("X1S"), S.readyChip(1), S.needsChip(2), "Roku Express", "Sonos", S.needIp, S.manualIp,
     S.commandsCount(2, 3), S.reasonBluetooth, S.continueToRestore]) {
     assert.ok(text.includes(expected), expected);
   }
@@ -187,14 +189,49 @@ test("a failed conversion keeps the previous result; an expired session starts o
   backend.convert = async () => { throw new Error("backend prose"); };
   c.setAddress("ip:device:9", "192.0.2.70");
   await c.use("ip:device:9");
-  assert.equal(c.error, S.convertFailed);
+  assert.equal(c.error, null);
+  assert.equal(c.notes["ip:device:9"], S.applyFailed("Sonos"));
   assert.equal(c.step, "review");
+  assert.equal(c.bundleDetail(), null);
+  c.setAddress("ip:device:9", "");
   assert.ok(c.bundleDetail());
+  await c.find("ip:uuid:roku:ecp:abc");
+  assert.equal(c.notes["ip:uuid:roku:ecp:abc"], S.applyFailed("Roku Express"));
+  assert.equal(c.bundleDetail(), null);
+  c.setAddress("ip:device:9", "192.0.2.70");
   backend.convert = async () => { throw Object.assign(new Error(), { code: "expired" }); };
   await c.use("ip:device:9");
   assert.equal(c.step, "choose");
   assert.equal(c.error, S.expired);
   assert.equal(c.bundleDetail(), null);
+});
+
+test("unapplied addresses and stale conversions cannot reach the restore picker", async () => {
+  const backend = new FakeBackend();
+  const element = await reviewedElement(backend);
+  const c = element.controller as HarmonyImportController;
+  const S = TOOLS_CARD_STRINGS.harmony;
+  c.setAddress("ip:device:9", "192.0.2.70");
+  assert.equal(c.bundleDetail(), null);
+  assert.ok(templateText(element.render()).includes(S.pendingIp));
+  c.setAddress("ip:device:9", "");
+  assert.ok(c.bundleDetail());
+  backend.convert = async () => { throw new Error(); };
+  await c.setDestination("X2");
+  assert.equal(c.bundleDetail(), null);
+  assert.equal(c.error, S.modelFailed("X2", "X1S"));
+  const text = templateText(element.render());
+  assert.ok(text.includes(TOOLS_CARD_STRINGS.activities.retry));
+  assert.ok(!text.includes(S.convertedFor("X1S")));
+  const next = convertResult();
+  next.hub_version = next.account.hub_version = "X2";
+  backend.convert = async () => next;
+  await c.convert();
+  assert.equal(c.bundleDetail(), null);
+  next.bundle.hub!.version = "X2";
+  await c.convert();
+  assert.equal(c.error, null);
+  assert.equal(c.bundleDetail()?.bundle.hub?.version, "X2");
 });
 
 test("an expired session during a lookup starts over", async () => {

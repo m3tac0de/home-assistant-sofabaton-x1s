@@ -51,6 +51,7 @@ const REMOTE_CARD_STRINGS_NL = {
     hubMenu: "Kies een hub",
     back: "Terug",
     hubReachable: "Bereikbaar",
+    linkMissing: (name: string) => `De hub uit de link is niet gevonden. Je ziet nu ${name}.`,
     hubUnreachable: "Niet bereikbaar",
     noHubs: "Er is nog geen Sofabaton-hub ingesteld.",
     hubUnavailable: "Hub niet beschikbaar",

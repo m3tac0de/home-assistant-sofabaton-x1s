@@ -107,6 +107,15 @@ def test_upload_refuses_what_is_no_backup(hass):
     assert status == 400 and body["code"]
 
 
+def test_invalid_address_reports_the_setup_id(hass):
+    session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
+    need_id = _convert(hass, session_id)["account"]["needs"][0]["id"]
+    conn = _ws(ws_harmony._ws_harmony_convert, hass, session_id=session_id, entry_id="x1s",
+               answers={need_id: {"ip": "192.0.2.999"}})
+    assert conn.error[1] == "invalid"
+    assert need_id in conn.error[2] and "IPv4" in conn.error[2]
+
+
 def test_convert_returns_bundle_account_needs_and_report(hass):
     session_id = _upload(hass, STOCK.read_bytes())[1]["session_id"]
     result = _convert(hass, session_id)

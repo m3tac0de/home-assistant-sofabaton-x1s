@@ -40,6 +40,8 @@ export function reasonText(outcome: string): string {
     case "malformed:keycode":
     case "malformed:raw":
       return S.reasonDamaged;
+    case "skip:no_rincon_id": return S.reasonSpeakerId;
+    case "skip:unknown_action": return S.reasonUnknownAction;
     case "skip:no_code":
       return S.reasonNoCode;
     case "over_limit":
@@ -187,11 +189,36 @@ export class HarmonyImportController {
   /** Addresses sent with the conversion, by need id. */
   private applied: Record<string, string> = {};
   private generation = 0;
+  private targetModel = "";
 
   constructor(private readonly onChange: () => void = () => undefined) {}
 
   get locked(): boolean { return this.converting || this.finding !== null; }
-  get canContinue(): boolean { return !!this.result?.bundle.devices.length && !this.locked; }
+
+  // Ordinary restores may upgrade older models. Harmony has to be converted
+  // specifically for the selected model, even if an older bundle would fit.
+  private matchesDestination(result: HarmonyConvertResponse): boolean {
+    const model = result.hub_version.toUpperCase();
+    return (!this.targetModel || model === this.targetModel)
+      && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
+  }
+
+  get canContinue(): boolean {
+    return !!this.result?.bundle.devices.length && !this.locked && !this.error
+      && this.matchesDestination(this.result)
+      && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  }
+
+  async setDestination(model: string | null, hubChanged = false) {
+    const target = (model ?? "").trim().toUpperCase();
+    if (target === this.targetModel && !hubChanged) return;
+    this.targetModel = target;
+    if (this.session) {
+      this.finding = null;
+      await this.convert();
+    }
+  }
+
   get reportText(): string { return JSON.stringify(this.result?.report, null, 2); }
 
   private changed() {
@@ -261,6 +288,7 @@ export class HarmonyImportController {
     try {
       const result = await this.backend.convert(this.session, answersFrom(applied));
       if (generation !== this.generation) return;
+      if (!this.matchesDestination(result)) throw new Error(TOOLS_CARD_STRINGS.harmony.convertFailed);
       this.result = result;
       this.applied = applied;
       this.step = "review";
@@ -268,8 +296,15 @@ export class HarmonyImportController {
       if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
         this.expire();
+      } else if (id && this.result && this.matchesDestination(this.result)) {
+        const need = this.result.account.needs.find((item) => item.id === id);
+        const S = TOOLS_CARD_STRINGS.harmony;
+        this.note(id, need ? S.applyFailed(need.device) : S.convertFailed);
       } else {
-        this.error = errorMessage(error, TOOLS_CARD_STRINGS.harmony.convertFailed);
+        const S = TOOLS_CARD_STRINGS.harmony;
+        this.error = this.result && this.targetModel && !this.matchesDestination(this.result)
+          ? S.modelFailed(this.targetModel, this.result.hub_version)
+          : errorMessage(error, S.convertFailed);
         if (!this.result) this.step = "choose";
       }
     } finally {
@@ -307,17 +342,18 @@ export class HarmonyImportController {
     if (!this.backend || !this.session) return;
     const S = TOOLS_CARD_STRINGS.harmony;
     const session = this.session;
+    const generation = this.generation;
     this.note(id, "");
     this.finding = id;
     this.changed();
     let match: string | null = null;
     try {
       match = (await this.backend.discover(session, id)).match;
-      if (session !== this.session) return;
+      if (generation !== this.generation) return;
       this.note(id, match ? S.foundAt(match) : S.notFound);
       if (match) this.addresses = { ...this.addresses, [id]: match };
     } catch (error) {
-      if (session !== this.session) return;
+      if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
         this.expire();
         this.changed();
@@ -325,7 +361,7 @@ export class HarmonyImportController {
       }
       this.note(id, S.discoveryFailed);
     } finally {
-      if (session === this.session) {
+      if (generation === this.generation) {
         this.finding = null;
         this.changed();
       }

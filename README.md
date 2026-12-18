@@ -44,6 +44,10 @@ Requirements:
 - Permission for Home Assistant to accept inbound TCP connections from the hub
 - Inbound UDP access if you want to use the official app through the proxy
 
+**Upgrading to 0.7.4?** The minimum Home Assistant version has moved from
+2026.1 to 2026.3. If you run 2026.1 or 2026.2, update Home Assistant before
+upgrading this integration.
+
 For ports, firewall rules, containers, VLANs, and iOS discovery behavior, see the [networking guide](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/docs/networking.md).
 
 ## ◇ Installation

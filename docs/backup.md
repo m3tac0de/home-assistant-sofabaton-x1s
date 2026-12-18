@@ -138,12 +138,14 @@ If it expires, choose the file again.
 
 1. Select the destination hub, open **Backup → Restore → Import from Harmony**
    and choose the file. Changing to a different hub model during review
-   converts the file again. Changing hubs in the restore list clears the file.
+   converts the file again. If conversion fails, the previous result is
+   for reference only. Choose **Retry** before continuing. Changing hubs
+   in the restore list clears the file.
 2. Check each device's command count. Open **Details** to review button
    assignments, power control, inputs and reasons for omissions. A device
    with zero imported commands can still be restored, but you will need to
    add commands before you can use it.
-3. Give each [Roku and Sonos](#roku-and-sonos) its address.
+3. Set up the [Roku and Sonos](#roku-and-sonos) devices you want to include.
 4. Choose **Continue to restore**. Only devices marked **Included in restore**
    appear in the list. Devices marked **Setup required** or **Skipped** stay
    out of this restore.
@@ -155,11 +157,15 @@ If it expires, choose the file again.
 
 ### Roku and Sonos
 
-A Harmony backup names a Roku or Sonos by its network identifier, not by its
-address. Choose **Find on network** to look the device up; the address it
-finds is applied. If it isn't found, enter the device's IP address and choose
-**Use this address**. Until it has an address, the device stays out of the
-restore.
+Set up each Roku or Sonos device you want to restore. If **Find on network**
+is available, choose it to look up the device using the network identifier
+in your backup. A match applies the address automatically. If the button is
+missing or the lookup finds no match, enter the device's IPv4 address and
+choose **Use this address**. Check for **Included in restore**.
+
+Apply any address you entered or choose **Clear address** to continue
+without that device. If the backup lacks the Sonos speaker identifier,
+an IPv4 address can enable playback commands but can't restore the TV input.
 
 ### What comes over
 

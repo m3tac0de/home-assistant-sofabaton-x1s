@@ -882,9 +882,27 @@ test.describe("sidebar panel", () => {
       expect(await storedHub(page)).toBe("x2-entry");
     });
 
+    test("a broken link after a valid one falls back to the stored hub and explains the switch", async ({ page }) => {
+      await open(page, "hub=x2&path=/virtual-remote/remote.souterrain");
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+      await reroute(page, "/control-panel/remote.nope");
+      await expect(panel(page).locator("sofabaton-control-panel")).toHaveCount(1);
+      await expect(panel(page).locator(".hub .name")).toHaveText("Living room");
+      await expect(panel(page).locator(".link-missing")).toContainText("Showing Living room");
+      expect(await storedHub(page)).toBe("x2-entry");
+      await reroute(page, "/virtual-remote/remote.souterrain");
+      await expect(panel(page).locator(".link-missing")).toHaveCount(0);
+      await expect(panel(page).locator(".hub .name")).toHaveText("Souterrain");
+    });
+
     test("an entity that names no hub opens the tab with the remembered hub", async ({ page }) => {
       await open(page, "hub=x2&path=/virtual-remote/remote.nope");
       await expect(panel(page).locator(".hub .name")).toHaveText("Living room");
+      await expect(panel(page).locator(".link-missing")).toBeVisible();
+      await panel(page).locator(".hub").click();
+      await panel(page).locator(".menu .mi").nth(2).click();
+      await expect(panel(page).locator(".link-missing")).toHaveCount(0);
+      expect(await storedHub(page)).toBe("x1-entry");
       await expect(panel(page).locator(".back")).toBeVisible();
     });
 

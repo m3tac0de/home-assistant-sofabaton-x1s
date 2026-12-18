@@ -15,18 +15,16 @@ dashboard setup needed. If you have several hubs, select one in the header.
   buttons are dimmed; the available controls depend on your hub model.
 - Hold a direction, volume, or channel button to repeat it. If the button has
   a long-press assignment, holding it runs that assignment instead.
-- On a phone, a tablet or another device with a touchscreen, you can turn
-  the direction pad into a touchpad, for use without looking at the screen:
-  open the three-dot menu (**⋮**) at the top right and choose **Touchpad**.
-  Swipe anywhere on it to move one step, keep your finger down at the end of
-  a swipe to repeat, and tap anywhere on it for **OK**. Choose
-  **Direction pad** in the same menu to bring it back. Your choice is saved
-  in this browser.
-- Under **Show on the remote** in the same menu, switch off buttons you
-  don't use: the color buttons, and on an X2 the A, B and C buttons, the DVR
-  and EXIT buttons and the number pad. On a small screen, hiding the color
-  buttons leaves more room for the direction pad. These choices are saved in
-  this browser, separately for each hub.
+- Open **Remote options** (⋮) in the header. On a touchscreen, choose
+  **Touchpad** to replace the direction pad. Swipe to move one step, keep
+  your finger down at the end of a swipe to repeat, and tap anywhere for
+  **OK**. Choose **Direction pad** to switch back. This browser remembers
+  your choice.
+- On desktop and touch devices, use **Show on the remote** in the same menu
+  to hide the color buttons. On X2 you can also hide the A, B and C buttons,
+  the DVR and EXIT buttons and the number pad. Hiding the color buttons
+  leaves more room for the direction pad on small screens. This browser
+  saves these choices separately for each hub.
 - Tap the handle at the bottom for **Favorites** and **Macros** in Activity
   mode, or a searchable **Commands** list in Device mode.
 - Tap the pin next to an item in those lists to put it on the dock beside
@@ -49,23 +47,23 @@ These are the same tools available in the dashboard Control Panel card.
 
 ## ◇ Choose who sees it
 
-Under **Control Panel → Settings → Sidebar Panel**, choose:
+**Control Panel → Settings → Sidebar Panel** controls both visibility and
+access for all hubs. Changes take effect immediately.
 
-- **All users** (default): everyone gets the remote; administrators also get
-  the Control Panel.
-- **Admins only**: only administrators can access the sidebar panel.
-- **Links only**: no sidebar entry for anyone, while the
-  [navigation paths](#-link-from-a-dashboard) keep working for everyone. Use
-  this when your dashboards link to the remote.
-- **Off**: remove the sidebar panel.
+- **All users** (default) gives everyone a sidebar entry and access to the remote.
+- **Admins only** restricts the sidebar entry and access through links to administrators.
+- **Links only** hides the entry for everyone. All users can open the remote
+  through a [link](#-link-from-a-dashboard), even if the previous setting was **Admins only**.
+- **Off** removes the entry and disables links to both views.
 
-This setting applies to all hubs and takes effect immediately. If the panel
-is off, use the [dashboard Control Panel card](../README.md#sofabaton-control-panel)
-to enable it again.
+Only administrators can open the Control Panel here. When the remote is
+available to everyone, a regular user following a Control Panel link sees
+the remote. The [dashboard Control Panel card](../README.md#sofabaton-control-panel)
+has its own access setting. Use that card to re-enable a panel set to **Off**.
 
 ## ◇ Rename the sidebar entry
 
-While the panel is in the sidebar, the **Sidebar Panel** setting shows the
+With **All users** or **Admins only** selected, the **Sidebar Panel** setting shows the
 entry's name with a pencil next to it. Select the pencil, enter a new name of up to 30
 characters, and select **Save**. The sidebar updates right away.
 
@@ -129,7 +127,8 @@ tap_action:
 Replace `remote.living_room_remote` with your hub's remote entity ID; see
 [names and entity IDs](entities.md#-names-and-entity-ids).
 
-A hub link opens that hub for that visit only. The paths without a hub keep
-showing the hub you last chose in the header. Choosing another hub in the
-header while on a hub link updates the address to that hub. If the entity ID
-doesn't belong to one of your hubs, the usual hub opens.
+A hub link selects a hub for this visit only. Choosing a hub in the header
+saves it in this browser and, on a hub link, updates the address too.
+A path without a hub opens the saved hub, or the first available hub if
+the saved one is unavailable. An unknown remote entity opens the same
+fallback and a message names the hub you're viewing.

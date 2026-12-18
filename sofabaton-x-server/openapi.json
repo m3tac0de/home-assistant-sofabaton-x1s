@@ -1863,7 +1863,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "By need id: {\"ip\": ...} for a Roku or Sonos address",
+            "description": "Use each Roku or Sonos device\u2019s account.needs[].id as the key and supply its IPv4 address. For example, {\"ip:device:70000011\":{\"ip\":\"192.0.2.5\"}}.",
             "title": "Answers",
             "type": "object"
           },
@@ -1928,6 +1928,7 @@
                 "type": "null"
               }
             ],
+            "description": "The device\u2019s IPv4 address, or null if the identified device did not reply.",
             "title": "Match"
           },
           "target_id": {
@@ -1949,6 +1950,7 @@
             "type": "string"
           },
           "target_id": {
+            "description": "Use account.needs[].id for a device with ssdp_target set.",
             "title": "Target Id",
             "type": "string"
           }

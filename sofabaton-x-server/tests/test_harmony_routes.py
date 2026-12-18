@@ -86,6 +86,9 @@ def test_discover_finds_the_backup_unit_by_usn(tmp_path: Path, monkeypatch: pyte
         assert r.json() == {"target_id": roku["id"], "match": "192.168.1.61"}
         r = client.post(f"{API}/harmony/discover", json={"session_id": session_id, "target_id": "nope"})
         assert r.status_code == 404
+        invalid = _convert(client, session_id, {roku["id"]: {"ip": "192.0.2.999"}})
+        assert invalid.status_code == 422
+        assert roku["id"] in invalid.json()["detail"] and "IPv4" in invalid.json()["detail"]
         body = _convert(client, session_id, {roku["id"]: {"ip": "192.168.1.61"}}).json()
         assert "192.168.1.61" not in json.dumps(body["report"])
         classes = [d["device"]["device_class"] for d in body["bundle"]["devices"]]

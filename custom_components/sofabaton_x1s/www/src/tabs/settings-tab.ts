@@ -251,7 +251,7 @@ export function renderSettingsTab(params: {
       })}
       ${renderSettingTile({
         title: TOOLS_CARD_STRINGS.settings.sidebarPanelTitle,
-        description: sidebarPanelDescription,
+        description: html`${sidebarPanelDescription} ${TOOLS_CARD_STRINGS.settings.sidebarPanelModeHelp[params.sidebarPanelMode]}`,
         classes: busy ? "disabled" : "",
         control: html`<select
           class="setting-select"

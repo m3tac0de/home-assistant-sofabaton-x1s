@@ -604,7 +604,8 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
 
     A Roku or Sonos needs what the backup cannot give: its address. Until
     ``answers`` (by :class:`Need` id: ``{"ip": ...}``) supply it, the device stays
-    out of the bundle and :attr:`HarmonyImport.needs` lists what to ask."""
+    out of the bundle and :attr:`HarmonyImport.needs` lists what to ask.
+    Supplying an invalid IPv4 address raises :class:`ValueError` with the setup ID."""
 
     model = str(hub_version or "").upper()
     if model not in _MODELS:
@@ -633,8 +634,12 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
             device_class, target = _NETWORK_CLASSES[device.outcome]
             need = Need(need_id_for(device), "device_ip", device.name, device_class, usn=device.usn,
                         ssdp_target=target if device.usn else None)
-            ip = _ipv4((answers.get(need.id) or {}).get("ip"))
-            if ip:
+            if need.id in answers:
+                answer = answers[need.id]
+                ip = _ipv4(answer.get("ip")) if isinstance(answer, Mapping) else None
+                if not ip:
+                    raise ValueError(f'Invalid address for {need.id}. Supply an IPv4 address such as {{"ip":"192.0.2.5"}} '
+                                     'or omit this setup ID to skip the device.')
                 place(device, device_class, ip=ip)
             else:
                 needs.append(need)
@@ -659,6 +664,54 @@ def build_harmony_import(backup: HarmonyBackup, *, hub_version: str,
     return HarmonyImport(model, bundle, tuple(reports), tuple(needs))
 
 
+_OMISSION_REASONS = {
+    "unrenderable:unknown_protocol": "unknown IR format",
+    "drop:bluetooth": "Bluetooth commands are unsupported",
+    "bluetooth_only": "Bluetooth-only device",
+    "drop:rf": "RF commands are unsupported",
+    "drop:unsupported_transport": "unsupported control method",
+    "unsupported_transport": "unsupported control method",
+    "malformed:keycode": "damaged code in the backup",
+    "malformed:raw": "damaged code in the backup",
+    "skip:no_code": "no code in the backup",
+    "over_limit": f"exceeds the limit of {MAX_COMMAND_ID} commands per device",
+    "skip:needs_state": "requires the speaker’s current state",
+    "skip:no_off": "this speaker cannot be turned off over the network",
+    "skip:no_rincon_id": "the backup lacks the Sonos speaker identifier needed for this input",
+    "skip:unknown_action": "unsupported network command",
+    "skip:no_command": "no command assigned",
+    "skip:command_missing": "command missing from the backup",
+    "skip:command_not_imported": "command omitted",
+    "skip:shared_command": "multiple inputs use the same command",
+    "no_importable_commands": "no supported commands",
+    "skip:cycle": "requires cycling through inputs",
+    "skip:navigated": "requires menu navigation",
+}
+
+
+def _reason(outcome: str) -> str:
+    return _OMISSION_REASONS.get(outcome, "unsupported by Harmony import")
+
+
+def _button_label(key: str, model: str) -> str:
+    labels = {
+        "VOL_UP": "Volume up", "VOL_DOWN": "Volume down", "CH_UP": "Channel up", "CH_DOWN": "Channel down",
+        "REW": "Rewind", "FWD": "Fast forward", "PAUSE": "Pause" if model == HUB_VERSION_X2 else "Play/Pause",
+        "OK": "OK", "DVR": "DVR",
+    }
+    return labels.get(key, key.removeprefix("NUM_").capitalize())
+
+
+def _command_counts(device: DeviceReport) -> str:
+    # As in the panels, count adjacent outputs of one Harmony command (Sonos Mute) once.
+    extra = sum(1 for a, b in zip(device.commands, device.commands[1:], strict=False)
+                if a.outcome == b.outcome == "imported" and a.harmony_name == b.harmony_name)
+    created = device.imported_commands
+    source = len(device.commands) - extra
+    return (f"{created - extra} of {source} Harmony command{'s' if source != 1 else ''} imported. "
+            f"Created {created} Sofabaton command{'s' if created != 1 else ''}.")
+
+
 def format_import(result: HarmonyImport) -> str:
     """A plain-text conversion summary, for the person who made it (it names
     their devices and commands, so it is not for sharing)."""
@@ -668,7 +721,8 @@ def format_import(result: HarmonyImport) -> str:
         f"Harmony import for an {result.hub_version} hub",
         f"Included in restore ({summary['devices_imported']}) · Setup required ({summary['devices_needing_answers']}) "
         f"· Skipped ({summary['devices_skipped']})",
-        f"Commands imported ({summary['commands_imported']}) · Commands omitted ({summary['commands_not_imported']})",
+        f"Sofabaton commands created ({summary['commands_imported']}) · "
+        f"Harmony commands omitted ({summary['commands_not_imported']})",
         "",
     ]
     if not result.devices:
@@ -678,10 +732,10 @@ def format_import(result: HarmonyImport) -> str:
             lines.append(f"- {device.harmony_name}: waiting ({'; '.join(device.notes)})")
             continue
         if device.outcome != "imported":
-            lines.append(f"- {device.harmony_name}: not imported ({device.reason})")
+            lines.append(f"- {device.harmony_name}: not imported ({_reason(device.reason)})")
             continue
         renamed = f" as \"{device.name}\"" if device.name != device.harmony_name else ""
-        lines.append(f"- {device.harmony_name}{renamed}: Commands ({device.imported_commands}/{len(device.commands)})")
+        lines.append(f"- {device.harmony_name}{renamed}: {_command_counts(device)}")
         if not device.imported_commands:
             lines.append("    No commands will be restored for this device.")
         missing: dict[str, list[str]] = {}
@@ -695,24 +749,36 @@ def format_import(result: HarmonyImport) -> str:
                 lines.append(f"    command {command.harmony_name} is \"{command.name}\"")
             seen.add(command.harmony_name)
         for outcome, names in missing.items():
-            lines.append(f"    not imported ({outcome}): {', '.join(names)}")
+            lines.append(f"    Commands omitted ({_reason(outcome)}): {', '.join(names)}")
         power = device.power
         if power:
-            state = "imported" if power.get("imported") else f"not imported ({power.get('reason')})"
-            lines.append(f"    power ({power.get('style')}): {state}")
+            if power.get("style") == "always_on":
+                state = "the hub does not switch this device on or off"
+            elif power.get("style") == "none":
+                state = "no power commands"
+            elif not power.get("imported"):
+                state = "omitted because a required command could not be imported"
+            elif power.get("style") == "discrete":
+                state = "imported separate on and off commands"
+            else:
+                state = "imported a power toggle"
+            lines.append(f"    Power control: {state}")
         if device.inputs:
             done = [i.name or i.harmony_name for i in device.inputs if i.outcome == "imported"]
-            skipped = [f"{i.harmony_name} ({i.outcome})" for i in device.inputs if i.outcome != "imported"]
-            lines.append(f"    inputs: {', '.join(done) or 'none imported'}"
-                         + (f"; not imported: {', '.join(skipped)}" if skipped else ""))
+            skipped = [f"{i.harmony_name} ({_reason(i.outcome)})" for i in device.inputs if i.outcome != "imported"]
+            if done:
+                lines.append(f"    Inputs: {', '.join(done)}")
+            if skipped:
+                lines.append(f"    Inputs omitted: {', '.join(skipped)}")
         if device.keys:
-            lines.append(f"    button assignments: {', '.join(f'{k} = {v}' for k, v in device.keys.items())}")
+            assignments = [f"{_button_label(k, result.hub_version)} = {v}" for k, v in device.keys.items()]
+            lines.append(f"    Button assignments: {', '.join(assignments)}")
         for note in device.notes:
             lines.append(f"    note: {note}")
     if result.needs:
         lines += ["", "Still needed:"]
         for need in result.needs:
-            lines.append(f"- {need.device}: its IP address [{need.id}]")
+            lines.append(f"- {need.device}: its IPv4 address [{need.id}]")
     return "\n".join(lines) + "\n"
 
 

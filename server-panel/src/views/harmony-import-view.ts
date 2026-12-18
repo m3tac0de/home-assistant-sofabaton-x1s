@@ -52,12 +52,13 @@ export const HARMONY_IMPORT_CSS = css`
 
 function renderNeed(c: HarmonyImportController, need: HarmonyNeed): TemplateResult {
   const S = TOOLS_CARD_STRINGS.harmony;
-  const note = c.notes[need.id];
+  const pending = !!c.addresses[need.id]?.trim();
+  const note = c.notes[need.id] || (pending && !c.locked ? S.pendingIp : "");
   return html`
     <div class="harmony-card">
       <div class="harmony-card-title">${need.device}</div>
+      <p class="harmony-text">${need.ssdp_target ? S.needIp : S.manualIp}</p>
       ${need.ssdp_target ? html`
-        <p class="harmony-text">${S.needIp}</p>
         <div class="harmony-row">
           <button class="secondary-btn" type="button" ?disabled=${c.locked} @click=${() => void c.find(need.id)}>
             ${c.finding === need.id ? S.finding : S.findOnNetwork}
@@ -67,8 +68,9 @@ function renderNeed(c: HarmonyImportController, need: HarmonyNeed): TemplateResu
         <input ?disabled=${c.locked} type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${c.addresses[need.id] ?? ""}
           @input=${(event: Event) => c.setAddress(need.id, (event.target as HTMLInputElement).value)} />
         <button class="secondary-btn" type="button" ?disabled=${c.locked} @click=${() => void c.use(need.id)}>${S.useAddress}</button>
+        ${pending ? html`<button class="secondary-btn" type="button" ?disabled=${c.locked} @click=${() => c.setAddress(need.id, "")}>${S.clearAddress}</button>` : nothing}
       </div>
-      ${note ? html`<div class="harmony-note">${note}</div>` : nothing}
+      ${note ? html`<div class="harmony-note" role="status">${note}</div>` : nothing}
     </div>`;
 }
 
@@ -109,7 +111,7 @@ function renderReview(c: HarmonyImportController, result: HarmonyConvertResponse
   const counts = summaryCounts(result.account);
   const devices = result.account.devices;
   return html`
-    <p class="harmony-text">${S.convertedFor(result.hub_version)}</p>
+    ${c.error ? nothing : html`<p class="harmony-text">${c.converting ? S.converting : S.convertedFor(result.hub_version)}</p>`}
     <div class="harmony-chips">
       <span class="harmony-chip">${S.readyChip(counts.ready)}</span>
       ${counts.needs ? html`<span class="harmony-chip">${S.needsChip(counts.needs)}</span>` : nothing}
@@ -117,7 +119,7 @@ function renderReview(c: HarmonyImportController, result: HarmonyConvertResponse
     </div>
     ${!devices.length ? html`<p class="harmony-text">${S.empty}</p>`
       : html`<p class="harmony-text">${counts.ready ? S.reviewHelp : counts.needs ? S.setupFirst : S.noneSupported}</p>`}
-    ${result.account.needs.map((need) => renderNeed(c, need))}
+    ${c.error ? nothing : result.account.needs.map((need) => renderNeed(c, need))}
     <div class="harmony-card">${result.account.devices.map((device) => renderDevice(device, result))}</div>
     <p class="harmony-note">${S.reportPrivacy}</p>
     <div class="restore-action-row harmony-row">
@@ -141,6 +143,8 @@ export function renderHarmonyImport(c: HarmonyImportController, on: HarmonyViewH
         <span class="harmony-title">${S.title}</span>
         <span class="beta-badge">${S.beta}</span>
       </div>
+      ${c.error ? html`<div class="harmony-note error" role="alert">${c.error}</div>
+        ${c.session ? html`<button class="secondary-btn" type="button" @click=${() => void c.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : nothing}` : nothing}
       <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${on.onFile} />
       ${c.step === "choose" ? html`
         <p class="harmony-text">${S.intro}</p>
@@ -152,7 +156,6 @@ export function renderHarmonyImport(c: HarmonyImportController, on: HarmonyViewH
         </div>` : nothing}
       ${c.step === "working" ? html`<p class="harmony-text">${c.working}</p>` : nothing}
       ${c.step === "review" && c.result ? renderReview(c, c.result, on) : nothing}
-      ${c.error ? html`<div class="harmony-note error" role="alert">${c.error}</div>` : nothing}
     </div>
   `;
 }

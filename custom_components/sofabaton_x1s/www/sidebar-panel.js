@@ -634,6 +634,7 @@ var REMOTE_CARD_STRINGS_EN = {
     hubMenu: "Choose a hub",
     back: "Back",
     hubReachable: "Reachable",
+    linkMissing: (name) => `The linked hub couldn\u2019t be found. Showing ${name}.`,
     hubUnreachable: "Unreachable",
     noHubs: "No Sofabaton hub is set up yet.",
     hubUnavailable: "Hub unavailable",
@@ -5946,6 +5947,7 @@ var SofabatonXPanel = class extends i4 {
     this._routeHub = null;
     /** The link's hub is not found yet: it waits for the hub list. */
     this._routeHubPending = false;
+    this._linkMissing = false;
     /** The hub on screen came from a hub link: shown for this visit, never remembered. */
     this._hubFromLink = false;
     /** Tab labels hidden because the labelled strip does not fit beside the hub picker. */
@@ -6030,6 +6032,7 @@ var SofabatonXPanel = class extends i4 {
     if (hub !== this._routeHub) {
       this._routeHub = hub;
       this._routeHubPending = hub != null;
+      this._linkMissing = false;
       if (hub == null && this._hubFromLink) {
         this._hubFromLink = false;
         const stored = this._readStoredHub();
@@ -6055,6 +6058,7 @@ var SofabatonXPanel = class extends i4 {
     this._selected = this._readStoredHub();
     this._hubFromLink = false;
     this._routeHubPending = this._routeHub != null;
+    this._linkMissing = false;
     this._onVisibility = () => {
       if (document.visibilityState === "visible") void this._poll();
     };
@@ -6136,9 +6140,10 @@ var SofabatonXPanel = class extends i4 {
     if (!this._routeHubPending || !this._routeHub || !this._hass?.states || !this._hubs.length) return false;
     this._routeHubPending = false;
     const entryId = String(this._hass.states[this._routeHub]?.attributes?.entry_id ?? "");
-    if (!entryId || !this._hubs.some((hub) => hub.entry_id === entryId)) return false;
-    this._hubFromLink = true;
-    if (entryId !== this._selected) this._selectHub(entryId, false);
+    this._linkMissing = !entryId || !this._hubs.some((hub) => hub.entry_id === entryId);
+    this._hubFromLink = !this._linkMissing;
+    const selected = this._linkMissing ? pickHub(this._hubs, this._readStoredHub()) : entryId;
+    this._selectHub(selected, false);
     return true;
   }
   /** Select a hub by config-entry id (the menu's action; harnesses and audits use it too).
@@ -6147,6 +6152,7 @@ var SofabatonXPanel = class extends i4 {
   selectHub(entryId) {
     if (!this._hubs.some((hub) => hub.entry_id === entryId)) return;
     this._hubFromLink = false;
+    this._linkMissing = false;
     this._selectHub(entryId);
     if (this._routeHub) this._replacePath(this._view, entityForHub(this._hass, entryId));
   }
@@ -6323,6 +6329,7 @@ var SofabatonXPanel = class extends i4 {
           ${this._menuOpen ? this._renderMenu() : this._optionsOpen && remoteShown ? this._renderOptions(remote) : A}
         </div>
       </div>
+      ${this._linkMissing && hub ? b2`<div class="link-missing" role="status">${s4.sidebar.linkMissing(hub.name || hub.entry_id)}</div>` : A}
       <div class="content">
         ${this._view === "panel" && this._controlPanel ? b2`<div class="page">${this._controlPanel}</div>` : hub ? b2`<sofabaton-sidebar-remote .hass=${this._hass} .entityId=${entityId ?? ""} .hubConnected=${hub.hub_connected !== false} .runtime=${runtime} ?narrow=${this._narrow}></sofabaton-sidebar-remote>` : b2`<div class="empty">${s4.sidebar.noHubs}</div>`}
         ${this._controlPanelFailed ? b2`<div class="empty">${s4.sidebar.controlPanelLoadFailed}</div>` : A}
@@ -6550,6 +6557,7 @@ SofabatonXPanel.styles = i`
        sent to the TV). The header stays above it, so its tabs and buttons work as usual. */
     .menu-scrim { position: absolute; inset: 0; z-index: 3; -webkit-tap-highlight-color: transparent; }
     /* its own stacking layer, so nothing in the remote rises above the scrim or the header */
+    .link-missing { flex: 0 0 auto; padding: 8px 16px; overflow-wrap: anywhere; background: var(--secondary-background-color); }
     .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
     .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); width: 100%; }
@@ -6607,6 +6615,7 @@ var REMOTE_CARD_STRINGS_AR = {
     hubMenu: `\u0627\u062E\u062A\u064A\u0627\u0631 ${isolate("Hub")}`,
     back: "\u0631\u062C\u0648\u0639",
     hubReachable: "\u0645\u062A\u0635\u0644",
+    linkMissing: (name) => `\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 ${isolate("Hub")} \u0627\u0644\u0645\u062D\u062F\u0651\u062F \u0641\u064A \u0627\u0644\u0631\u0627\u0628\u0637. \u064A\u062A\u0645 \u0627\u0644\u0622\u0646 \u0639\u0631\u0636 ${isolate(name)}.`,
     hubUnreachable: "\u063A\u064A\u0631 \u0645\u062A\u0635\u0644",
     noHubs: `\u0644\u0645 \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F \u0623\u064A ${isolate("Hub")} \u0645\u0646 ${SOFABATON} \u0628\u0639\u062F.`,
     hubUnavailable: `${isolate("Hub")} \u063A\u064A\u0631 \u0645\u062A\u0627\u062D`,
@@ -6888,6 +6897,7 @@ var REMOTE_CARD_STRINGS_DE = {
     hubMenu: "Hub w\xE4hlen",
     back: "Zur\xFCck",
     hubReachable: "Erreichbar",
+    linkMissing: (name) => `Der verlinkte Hub wurde nicht gefunden. ${name} wird angezeigt.`,
     hubUnreachable: "Nicht erreichbar",
     noHubs: "Es ist noch kein Sofabaton-Hub eingerichtet.",
     hubUnavailable: "Hub nicht verf\xFCgbar",
@@ -7145,6 +7155,7 @@ var REMOTE_CARD_STRINGS_ES = {
     hubMenu: "Elegir un hub",
     back: "Atr\xE1s",
     hubReachable: "Accesible",
+    linkMissing: (name) => `No se ha encontrado el hub del enlace. Se muestra ${name}.`,
     hubUnreachable: "Inaccesible",
     noHubs: "Todav\xEDa no hay ning\xFAn hub Sofabaton configurado.",
     hubUnavailable: "Hub no disponible",
@@ -7402,6 +7413,7 @@ var REMOTE_CARD_STRINGS_FR = {
     hubMenu: "Choisir un hub",
     back: "Retour",
     hubReachable: "Joignable",
+    linkMissing: (name) => `Le hub indiqu\xE9 dans le lien est introuvable. Le hub affich\xE9 est ${name}.`,
     hubUnreachable: "Injoignable",
     noHubs: "Aucun hub Sofabaton n\u2019est encore configur\xE9.",
     hubUnavailable: "Hub indisponible",
@@ -7658,6 +7670,7 @@ var REMOTE_CARD_STRINGS_NL = {
     hubMenu: "Kies een hub",
     back: "Terug",
     hubReachable: "Bereikbaar",
+    linkMissing: (name) => `De hub uit de link is niet gevonden. Je ziet nu ${name}.`,
     hubUnreachable: "Niet bereikbaar",
     noHubs: "Er is nog geen Sofabaton-hub ingesteld.",
     hubUnavailable: "Hub niet beschikbaar",
@@ -7914,6 +7927,7 @@ var REMOTE_CARD_STRINGS_ZH_HANS = {
     hubMenu: "\u9009\u62E9 Hub",
     back: "\u8FD4\u56DE",
     hubReachable: "\u53EF\u8FDE\u63A5",
+    linkMissing: (name) => `\u627E\u4E0D\u5230\u94FE\u63A5\u6307\u5B9A\u7684 Hub\u3002\u5F53\u524D\u663E\u793A\u7684\u662F ${name}\u3002`,
     hubUnreachable: "\u65E0\u6CD5\u8FDE\u63A5",
     noHubs: "\u5C1A\u672A\u8BBE\u7F6E\u4EFB\u4F55 Sofabaton Hub\u3002",
     hubUnavailable: "Hub \u4E0D\u53EF\u7528",

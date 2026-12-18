@@ -224,6 +224,37 @@ test.describe("tools-card browser harness", () => {
     }
   });
 
+  test("Harmony address errors stay beside the device until cleared, and a model change requires a successful retry", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("harmony-err-convert"));
+    const panel = page.locator("sofabaton-harmony-import");
+    const sonos = panel.locator(".harmony-card").filter({ has: page.locator(".harmony-card-title", { hasText: "Sonos" }) });
+    const proceed = panel.getByRole("button", { name: "Continue to restore" });
+    await expect(sonos.getByRole("status")).toContainText("Sonos won’t be restored");
+    await expect(proceed).toBeDisabled();
+    await sonos.getByRole("button", { name: "Clear address" }).click();
+    await expect(proceed).toBeEnabled();
+    await panel.evaluate((element) => {
+      const current = element.controller.result;
+      let attempts = 0;
+      element.backend = {
+        async convert() {
+          if (++attempts === 1) throw new Error();
+          const result = structuredClone(current);
+          result.hub_version = result.account.hub_version = result.bundle.hub.version = "X2";
+          return result;
+        },
+      };
+      element.hubVersion = "X2";
+    });
+    await expect(panel.getByRole("alert")).toContainText("You’re still viewing the X1S conversion");
+    await expect(proceed).toBeDisabled();
+    await panel.getByRole("button", { name: "Retry" }).click();
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    await expect(panel).toContainText("Converted for your X2 hub");
+    await expect(proceed).toBeEnabled();
+  });
+
   test("a long Harmony review scrolls in the restore body down to its last device and actions", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html?scenario=harmony-all-set&width=360");
     await expect(page.locator("#active-scenario-name")).toHaveText(/Everything set up/);
@@ -907,7 +938,11 @@ test.describe("tools-card browser harness", () => {
     await select.selectOption("links");
     await expect(select).toHaveValue("links");
     await expect(tile.locator(".setting-inline-rename-btn")).toHaveCount(0);
-    await expect(tile).toContainText("Links only keeps it out of the sidebar, while dashboards can still link to it.");
+    await expect(tile).toContainText("All users can open the remote through a link. Only administrators can open the Control Panel here.");
+    await select.selectOption("admin");
+    await expect(tile).toContainText("Only administrators can see the sidebar entry");
+    await select.selectOption("off");
+    await expect(tile).toContainText("links to this panel stop working");
   });
 
   test("Network Ports: the dialog checks the ports, shows one in use, and saves all three", async ({ page }) => {

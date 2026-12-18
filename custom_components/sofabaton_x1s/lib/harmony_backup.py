@@ -11,9 +11,9 @@ to disk:
   gzip-compressed, with relative or absolute member names;
 * a bare ``DeviceList.json``.
 
-Only those two files are read. A backup also holds the Wi-Fi passphrase,
-account tokens and keys, and Harmony's Hue automation with its bridge key
-(``AutomationConfig.json``); none of those is opened.
+The importer uses the device and protocol data. It selects those resources
+from the tar archive or parses the outer JSON bundle to find them. It ignores
+Wifi passwords, account tokens and keys, and Harmony's Hue automation.
 
 The model keeps what a Sofabaton import needs per device: its commands with
 their codes parsed, power, inputs, repeat count, and for network devices the

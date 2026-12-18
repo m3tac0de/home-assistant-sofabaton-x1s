@@ -689,7 +689,12 @@ way the editor does:
   hub with Generic HTTP devices (X1S and X2) runs it.
 - An `https://` URL or a host name needs a URL command, which only the X2
   stores. Other hubs refuse it.
-- A command that already is a URL command stays one.
+- An existing URL command stays a URL command.
+
+On X2, you can replace a URL command even if its stored request can't be
+decoded. Supply the entire request. If you omit the method, headers or body,
+the replacement uses `GET`, no headers and an empty body, respectively.
+An unreadable plain HTTP request still can't be overwritten.
 
 The write runs through the same checks as `sync_from_snapshot`, against the
 cached snapshot. It is refused when the device changed on the hub since the

@@ -38,7 +38,7 @@ export class SofabatonHarmonyImport extends LitElement {
          (flex: 1, overflow hidden). The import sits inside the tab's scrolling
          restore body, so it takes its natural height and that body scrolls it. */
       :host { display: block; flex: 0 0 auto; min-height: auto; overflow: visible; }
-      .harmony { display: grid; gap: 12px; align-content: start; }
+      .harmony { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; }
       .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .harmony-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }
       .harmony-text { color: var(--secondary-text-color); font-size: 13px; line-height: 1.45; margin: 0; }
@@ -70,12 +70,7 @@ export class SofabatonHarmonyImport extends LitElement {
 
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("backend")) this.controller.backend = this.backend;
-  }
-
-  protected updated(changed: PropertyValues): void {
-    if (changed.has("hubVersion") && changed.get("hubVersion") !== undefined && this.controller.session) {
-      void this.controller.convert();
-    }
+    if (changed.has("hubVersion")) void this.controller.setDestination(this.hubVersion);
   }
 
   private _pick() {
@@ -109,11 +104,12 @@ export class SofabatonHarmonyImport extends LitElement {
           <span class="harmony-title">${S.title}</span>
           <span class="beta-badge">${S.beta}</span>
         </div>
+        ${c.error ? html`<div class="harmony-note error" role="alert">${c.error}</div>
+          ${c.session ? html`<button class="secondary-btn" type="button" @click=${() => void c.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : nothing}` : nothing}
         <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${this._onFile} />
         ${c.step === "choose" ? this._renderChoose() : nothing}
         ${c.step === "working" ? html`<p class="harmony-text">${c.working}</p>` : nothing}
         ${c.step === "review" && c.result ? this._renderReview(c.result) : nothing}
-        ${c.error ? html`<div class="harmony-note error" role="alert">${c.error}</div>` : nothing}
       </div>
     `;
   }
@@ -137,7 +133,7 @@ export class SofabatonHarmonyImport extends LitElement {
     const counts = summaryCounts(result.account);
     const devices = result.account.devices;
     return html`
-      <p class="harmony-text">${S.convertedFor(result.hub_version)}</p>
+      ${c.error ? nothing : html`<p class="harmony-text">${c.converting ? S.converting : S.convertedFor(result.hub_version)}</p>`}
       <div class="harmony-chips">
         <span class="harmony-chip">${S.readyChip(counts.ready)}</span>
         ${counts.needs ? html`<span class="harmony-chip">${S.needsChip(counts.needs)}</span>` : nothing}
@@ -145,7 +141,7 @@ export class SofabatonHarmonyImport extends LitElement {
       </div>
       ${!devices.length ? html`<p class="harmony-text">${S.empty}</p>`
         : html`<p class="harmony-text">${counts.ready ? S.reviewHelp : counts.needs ? S.setupFirst : S.noneSupported}</p>`}
-      ${result.account.needs.map((need) => this._renderNeed(need))}
+      ${c.error ? nothing : result.account.needs.map((need) => this._renderNeed(need))}
       <div class="harmony-card">
         ${result.account.devices.map((device) => this._renderDevice(device, result))}
       </div>
@@ -165,12 +161,13 @@ export class SofabatonHarmonyImport extends LitElement {
   private _renderNeed(need: HarmonyNeed) {
     const S = TOOLS_CARD_STRINGS.harmony;
     const c = this.controller;
-    const note = c.notes[need.id];
+    const pending = !!c.addresses[need.id]?.trim();
+    const note = c.notes[need.id] || (pending && !c.locked ? S.pendingIp : "");
     return html`
       <div class="harmony-card">
         <div class="harmony-card-title">${need.device}</div>
+        <p class="harmony-text">${need.ssdp_target ? S.needIp : S.manualIp}</p>
         ${need.ssdp_target ? html`
-          <p class="harmony-text">${S.needIp}</p>
           <div class="harmony-row">
             <button class="secondary-btn" ?disabled=${c.locked} @click=${() => void c.find(need.id)}>
               ${c.finding === need.id ? S.finding : S.findOnNetwork}
@@ -181,8 +178,9 @@ export class SofabatonHarmonyImport extends LitElement {
           <input ?disabled=${c.locked} type="text" aria-label=${S.ipLabel} placeholder=${S.ipLabel} .value=${c.addresses[need.id] ?? ""}
             @input=${(event: Event) => c.setAddress(need.id, (event.target as HTMLInputElement).value)} />
           <button class="secondary-btn" ?disabled=${c.locked} @click=${() => void c.use(need.id)}>${S.useAddress}</button>
+          ${pending ? html`<button class="secondary-btn" type="button" ?disabled=${c.locked} @click=${() => c.setAddress(need.id, "")}>${S.clearAddress}</button>` : nothing}
         </div>
-        ${note ? html`<div class="harmony-note">${note}</div>` : nothing}
+        ${note ? html`<div class="harmony-note" role="status">${note}</div>` : nothing}
       </div>
     `;
   }

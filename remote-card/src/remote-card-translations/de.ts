@@ -53,6 +53,7 @@ const REMOTE_CARD_STRINGS_DE = {
     hubMenu: "Hub wählen",
     back: "Zurück",
     hubReachable: "Erreichbar",
+    linkMissing: (name: string) => `Der verlinkte Hub wurde nicht gefunden. ${name} wird angezeigt.`,
     hubUnreachable: "Nicht erreichbar",
     noHubs: "Es ist noch kein Sofabaton-Hub eingerichtet.",
     hubUnavailable: "Hub nicht verfügbar",

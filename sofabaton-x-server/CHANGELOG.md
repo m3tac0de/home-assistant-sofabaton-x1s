@@ -10,11 +10,13 @@ Protocol-library changes are recorded in the
 
 - **Import from Harmony (Beta)** under **Backup → Restore** and over REST.
   Convert supported devices for the target hub and merge the selection
-  with existing devices and activities. Roku and Sonos devices are looked
-  up on the network by the identifier in the backup.
+  with existing devices and activities. **Find on network** can look up a
+  Roku or Sonos device if the backup includes its network identifier.
+  Otherwise, enter its IPv4 address and choose **Use this address**.
+  The Sonos TV input also requires the speaker identifier in the backup.
   - `POST /harmony/upload` discards the uploaded file after extracting
-    device data for a temporary session. The reader opens only the device
-    files, never the Wifi passwords and account keys in the backup.
+    device and protocol data for a temporary session. The importer ignores
+    Wifi passwords, account keys and Harmony's Hue automation.
   - Upload, `POST /hubs/{hub_id}/harmony/convert`, `POST /harmony/discover`
     and `DELETE /harmony/sessions/{session_id}` need no token. Restore with
     `POST /hubs/{hub_id}/restore`.

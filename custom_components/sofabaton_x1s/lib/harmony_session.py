@@ -102,7 +102,6 @@ class HarmonySessions:
         session = self.get(session_id)
         if session.rendered is None:
             session.rendered = render_backup(session.backup)
-        answers = {str(k): v for k, v in (answers or {}).items() if isinstance(v, dict)}
         try:
             result = build_harmony_import(session.backup, hub_version=hub_version, rendered=session.rendered,
                                           answers=answers)

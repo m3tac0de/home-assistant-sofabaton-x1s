@@ -964,11 +964,19 @@ from `inspect` before sharing. It lists makes, models, types and protocol
 names and omits user-assigned names, command codes and network addresses.
 Keep `inspect --model`, conversion summaries, answers and backups private.
 
-A backup names a Roku or Sonos by its network identifier (USN), not by its
-address. `--discover` finds each one on the local network by that USN. To
-give addresses by hand, use the `needs` ids from the conversion summary as
-keys in `answers.json`, for example `{"ip:uuid:roku:ecp:x1":{"ip":"192.0.2.7"}}`.
-With `--json`, progress goes to stderr.
+For Roku and Sonos, `--discover` can look up a device on your local
+network if the backup includes its network identifier (USN). If the USN
+is missing or the device doesn't answer, supply its IPv4 address with
+`--answers`. Copy the device's `needs[].id` from `convert --json` into
+`answers.json` as the key, for example `{"ip:device:70000011":{"ip":"192.0.2.5"}}`.
+Omit the ID to leave that device out when converting without discovery.
+An invalid address stops conversion and identifies the setup ID to correct.
+With `--json`, discovery progress goes to stderr.
+
+The text summary counts imported Harmony commands separately from the
+Sofabaton commands created. For example, Sonos Mute becomes two commands,
+mute and unmute. The TV input requires the speaker identifier in the backup
+even if you supply an address.
 
 ### Interactive shell
 

@@ -54,6 +54,7 @@ export const REMOTE_CARD_STRINGS_FR = {
     hubMenu: "Choisir un hub",
     back: "Retour",
     hubReachable: "Joignable",
+    linkMissing: (name: string) => `Le hub indiqué dans le lien est introuvable. Le hub affiché est ${name}.`,
     hubUnreachable: "Injoignable",
     noHubs: "Aucun hub Sofabaton n’est encore configuré.",
     hubUnavailable: "Hub indisponible",

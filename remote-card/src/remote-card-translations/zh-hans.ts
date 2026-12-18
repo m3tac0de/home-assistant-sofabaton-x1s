@@ -49,6 +49,7 @@ export const REMOTE_CARD_STRINGS_ZH_HANS = {
     hubMenu: "选择 Hub",
     back: "返回",
     hubReachable: "可连接",
+    linkMissing: (name: string) => `找不到链接指定的 Hub。当前显示的是 ${name}。`,
     hubUnreachable: "无法连接",
     noHubs: "尚未设置任何 Sofabaton Hub。",
     hubUnavailable: "Hub 不可用",

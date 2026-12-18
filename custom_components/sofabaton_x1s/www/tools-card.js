@@ -2691,7 +2691,13 @@ var TOOLS_CARD_STRINGS_EN = {
     hubClickActionOptionCopy: "Copy the command",
     sidebarPanelTitle: "Sidebar Panel",
     // The name is the panel's sidebar name (renameable while it is shown).
-    sidebarPanelDescription: (name) => `Add ${name} to the Home Assistant sidebar: a full-page remote for everyone or for administrators only, with a switch to this control panel for administrators. Links only keeps it out of the sidebar, while dashboards can still link to it.`,
+    sidebarPanelDescription: (name) => `Choose who can open ${name} and whether it appears in the Home Assistant sidebar.`,
+    sidebarPanelModeHelp: {
+      all: "Everyone sees the sidebar entry and can open the remote. Only administrators can open the Control Panel here.",
+      admin: "Only administrators can see the sidebar entry or open this panel through a link.",
+      links: "The sidebar entry is hidden for everyone. All users can open the remote through a link. Only administrators can open the Control Panel here.",
+      off: "The sidebar entry is removed and links to this panel stop working."
+    },
     sidebarPanelOptionOff: "Off",
     sidebarPanelOptionAll: "All users",
     sidebarPanelOptionAdmin: "Admins only",
@@ -3861,7 +3867,14 @@ var TOOLS_CARD_STRINGS_EN = {
     statusNeeds: "Setup required",
     statusSkipped: "Skipped",
     commandsCount: (imported, total) => `Commands (${imported}/${total})`,
-    needIp: "Find the device or enter its IP address.",
+    needIp: "If the device is found on the network, its address is applied automatically. Otherwise, enter its IPv4 address and choose \u201CUse this address\u201D.",
+    manualIp: "Enter the device\u2019s IPv4 address and choose \u201CUse this address\u201D.",
+    pendingIp: "Apply or clear this address before continuing.",
+    clearAddress: "Clear address",
+    applyFailed: (device) => `Couldn\u2019t apply this address. ${device} won\u2019t be restored. Choose \u201CUse this address\u201D to try again.`,
+    modelFailed: (target, previous) => `Couldn\u2019t convert this backup for your ${target} hub. You\u2019re still viewing the ${previous} conversion. Retry before continuing.`,
+    reasonSpeakerId: "The backup lacks the Sonos speaker identifier needed for this input. Entering an IP address alone won\u2019t restore it.",
+    reasonUnknownAction: "Harmony import doesn\u2019t support this network command.",
     findOnNetwork: "Find on network",
     finding: "Looking\u2026",
     foundAt: (ip) => `Found at ${ip}.`,
@@ -7281,7 +7294,7 @@ function renderSettingsTab(params) {
   })}
       ${renderSettingTile({
     title: TOOLS_CARD_STRINGS.settings.sidebarPanelTitle,
-    description: sidebarPanelDescription,
+    description: b2`${sidebarPanelDescription} ${TOOLS_CARD_STRINGS.settings.sidebarPanelModeHelp[params.sidebarPanelMode]}`,
     classes: busy ? "disabled" : "",
     control: b2`<select
           class="setting-select"
@@ -13767,6 +13780,10 @@ function reasonText(outcome) {
     case "malformed:keycode":
     case "malformed:raw":
       return S5.reasonDamaged;
+    case "skip:no_rincon_id":
+      return S5.reasonSpeakerId;
+    case "skip:unknown_action":
+      return S5.reasonUnknownAction;
     case "skip:no_code":
       return S5.reasonNoCode;
     case "over_limit":
@@ -13891,12 +13908,28 @@ var HarmonyImportController = class {
     /** Addresses sent with the conversion, by need id. */
     this.applied = {};
     this.generation = 0;
+    this.targetModel = "";
   }
   get locked() {
     return this.converting || this.finding !== null;
   }
+  // Ordinary restores may upgrade older models. Harmony has to be converted
+  // specifically for the selected model, even if an older bundle would fit.
+  matchesDestination(result) {
+    const model = result.hub_version.toUpperCase();
+    return (!this.targetModel || model === this.targetModel) && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
+  }
   get canContinue() {
-    return !!this.result?.bundle.devices.length && !this.locked;
+    return !!this.result?.bundle.devices.length && !this.locked && !this.error && this.matchesDestination(this.result) && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  }
+  async setDestination(model, hubChanged = false) {
+    const target = (model ?? "").trim().toUpperCase();
+    if (target === this.targetModel && !hubChanged) return;
+    this.targetModel = target;
+    if (this.session) {
+      this.finding = null;
+      await this.convert();
+    }
   }
   get reportText() {
     return JSON.stringify(this.result?.report, null, 2);
@@ -13964,6 +13997,7 @@ var HarmonyImportController = class {
     try {
       const result = await this.backend.convert(this.session, answersFrom(applied));
       if (generation !== this.generation) return;
+      if (!this.matchesDestination(result)) throw new Error(TOOLS_CARD_STRINGS.harmony.convertFailed);
       this.result = result;
       this.applied = applied;
       this.step = "review";
@@ -13971,8 +14005,13 @@ var HarmonyImportController = class {
       if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
         this.expire();
+      } else if (id && this.result && this.matchesDestination(this.result)) {
+        const need = this.result.account.needs.find((item) => item.id === id);
+        const S5 = TOOLS_CARD_STRINGS.harmony;
+        this.note(id, need ? S5.applyFailed(need.device) : S5.convertFailed);
       } else {
-        this.error = errorMessage(error, TOOLS_CARD_STRINGS.harmony.convertFailed);
+        const S5 = TOOLS_CARD_STRINGS.harmony;
+        this.error = this.result && this.targetModel && !this.matchesDestination(this.result) ? S5.modelFailed(this.targetModel, this.result.hub_version) : errorMessage(error, S5.convertFailed);
         if (!this.result) this.step = "choose";
       }
     } finally {
@@ -14006,17 +14045,18 @@ var HarmonyImportController = class {
     if (!this.backend || !this.session) return;
     const S5 = TOOLS_CARD_STRINGS.harmony;
     const session = this.session;
+    const generation = this.generation;
     this.note(id, "");
     this.finding = id;
     this.changed();
     let match = null;
     try {
       match = (await this.backend.discover(session, id)).match;
-      if (session !== this.session) return;
+      if (generation !== this.generation) return;
       this.note(id, match ? S5.foundAt(match) : S5.notFound);
       if (match) this.addresses = { ...this.addresses, [id]: match };
     } catch (error) {
-      if (session !== this.session) return;
+      if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
         this.expire();
         this.changed();
@@ -14024,7 +14064,7 @@ var HarmonyImportController = class {
       }
       this.note(id, S5.discoveryFailed);
     } finally {
-      if (session === this.session) {
+      if (generation === this.generation) {
         this.finding = null;
         this.changed();
       }
@@ -14083,11 +14123,7 @@ var SofabatonHarmonyImport = class extends i4 {
   }
   willUpdate(changed) {
     if (changed.has("backend")) this.controller.backend = this.backend;
-  }
-  updated(changed) {
-    if (changed.has("hubVersion") && changed.get("hubVersion") !== void 0 && this.controller.session) {
-      void this.controller.convert();
-    }
+    if (changed.has("hubVersion")) void this.controller.setDestination(this.hubVersion);
   }
   _pick() {
     this.renderRoot.querySelector("#harmony-file")?.click();
@@ -14101,11 +14137,12 @@ var SofabatonHarmonyImport = class extends i4 {
           <span class="harmony-title">${S5.title}</span>
           <span class="beta-badge">${S5.beta}</span>
         </div>
+        ${c4.error ? b2`<div class="harmony-note error" role="alert">${c4.error}</div>
+          ${c4.session ? b2`<button class="secondary-btn" type="button" @click=${() => void c4.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A}` : A}
         <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${this._onFile} />
         ${c4.step === "choose" ? this._renderChoose() : A}
         ${c4.step === "working" ? b2`<p class="harmony-text">${c4.working}</p>` : A}
         ${c4.step === "review" && c4.result ? this._renderReview(c4.result) : A}
-        ${c4.error ? b2`<div class="harmony-note error" role="alert">${c4.error}</div>` : A}
       </div>
     `;
   }
@@ -14127,14 +14164,14 @@ var SofabatonHarmonyImport = class extends i4 {
     const counts = summaryCounts(result.account);
     const devices = result.account.devices;
     return b2`
-      <p class="harmony-text">${S5.convertedFor(result.hub_version)}</p>
+      ${c4.error ? A : b2`<p class="harmony-text">${c4.converting ? S5.converting : S5.convertedFor(result.hub_version)}</p>`}
       <div class="harmony-chips">
         <span class="harmony-chip">${S5.readyChip(counts.ready)}</span>
         ${counts.needs ? b2`<span class="harmony-chip">${S5.needsChip(counts.needs)}</span>` : A}
         ${counts.skipped ? b2`<span class="harmony-chip">${S5.skippedChip(counts.skipped)}</span>` : A}
       </div>
       ${!devices.length ? b2`<p class="harmony-text">${S5.empty}</p>` : b2`<p class="harmony-text">${counts.ready ? S5.reviewHelp : counts.needs ? S5.setupFirst : S5.noneSupported}</p>`}
-      ${result.account.needs.map((need) => this._renderNeed(need))}
+      ${c4.error ? A : result.account.needs.map((need) => this._renderNeed(need))}
       <div class="harmony-card">
         ${result.account.devices.map((device) => this._renderDevice(device, result))}
       </div>
@@ -14153,12 +14190,13 @@ var SofabatonHarmonyImport = class extends i4 {
   _renderNeed(need) {
     const S5 = TOOLS_CARD_STRINGS.harmony;
     const c4 = this.controller;
-    const note = c4.notes[need.id];
+    const pending = !!c4.addresses[need.id]?.trim();
+    const note = c4.notes[need.id] || (pending && !c4.locked ? S5.pendingIp : "");
     return b2`
       <div class="harmony-card">
         <div class="harmony-card-title">${need.device}</div>
+        <p class="harmony-text">${need.ssdp_target ? S5.needIp : S5.manualIp}</p>
         ${need.ssdp_target ? b2`
-          <p class="harmony-text">${S5.needIp}</p>
           <div class="harmony-row">
             <button class="secondary-btn" ?disabled=${c4.locked} @click=${() => void c4.find(need.id)}>
               ${c4.finding === need.id ? S5.finding : S5.findOnNetwork}
@@ -14169,8 +14207,9 @@ var SofabatonHarmonyImport = class extends i4 {
           <input ?disabled=${c4.locked} type="text" aria-label=${S5.ipLabel} placeholder=${S5.ipLabel} .value=${c4.addresses[need.id] ?? ""}
             @input=${(event) => c4.setAddress(need.id, event.target.value)} />
           <button class="secondary-btn" ?disabled=${c4.locked} @click=${() => void c4.use(need.id)}>${S5.useAddress}</button>
+          ${pending ? b2`<button class="secondary-btn" type="button" ?disabled=${c4.locked} @click=${() => c4.setAddress(need.id, "")}>${S5.clearAddress}</button>` : A}
         </div>
-        ${note ? b2`<div class="harmony-note">${note}</div>` : A}
+        ${note ? b2`<div class="harmony-note" role="status">${note}</div>` : A}
       </div>
     `;
   }
@@ -14219,7 +14258,7 @@ SofabatonHarmonyImport.styles = [
          (flex: 1, overflow hidden). The import sits inside the tab's scrolling
          restore body, so it takes its natural height and that body scrolls it. */
       :host { display: block; flex: 0 0 auto; min-height: auto; overflow: visible; }
-      .harmony { display: grid; gap: 12px; align-content: start; }
+      .harmony { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; }
       .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .harmony-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }
       .harmony-text { color: var(--secondary-text-color); font-size: 13px; line-height: 1.45; margin: 0; }

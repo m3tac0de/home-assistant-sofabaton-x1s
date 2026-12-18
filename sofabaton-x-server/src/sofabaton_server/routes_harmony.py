@@ -51,7 +51,8 @@ class HarmonyConvertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
     answers: dict[str, dict[str, Any]] = Field(default_factory=dict, description=(
-        'By need id: {"ip": ...} for a Roku or Sonos address'))
+        'Use each Roku or Sonos device’s account.needs[].id as the key and supply its IPv4 address. '
+        'For example, {"ip:device:70000011":{"ip":"192.0.2.5"}}.'))
 
 
 class HarmonyConvertView(BaseModel):
@@ -65,12 +66,13 @@ class HarmonyConvertView(BaseModel):
 class HarmonyTargetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
-    target_id: str
+    target_id: str = Field(description="Use account.needs[].id for a device with ssdp_target set.")
 
 
 class HarmonyDiscoverView(BaseModel):
     target_id: str
-    match: Optional[str] = None
+    match: Optional[str] = Field(default=None, description=(
+        "The device’s IPv4 address, or null if the identified device did not reply."))
 
 
 def _sessions(request: Request) -> HarmonySessions:
