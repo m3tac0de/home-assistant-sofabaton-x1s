@@ -2979,3 +2979,90 @@ X1S fix rerun 34/34, X1S G1b 25/25, X1 G1b 25/25, X2 G2 MQTT 29/29, X2 G3
 - **X2 holds 100 records on one device** over MQTT (create 31.5 s) and
   HTTP (26.5 s); the tables read 1..100 and ids 50, 51, 90, 100 (MQTT) and
   50, 90, 100 (HTTP) delivered with the right key_id or callback path.
+
+## ◇ Captured: the app's command reorder (X1S, 2026-12-27)
+
+`scripts/hub-bench/bench_353_command_sort_capture.py` (command sort plan,
+gate C0): an app-facing proxy on the X1S while Marcel reordered commands
+of device 0x05 (AV Receiver, a Marantz, 12 commands, no stored order
+before) in the official app. HA entry disabled for the run, re-enabled
+after.
+
+- **The app opens the device** with `0x025C [05 FF]` (command list, family
+  0x5D pages).
+- **Every drag writes at once**, no Save step: one family 0x61 frame
+  carrying the whole order, e.g.
+  `a5 5a 20 61 01 00 01 01 00 01 05 09 01 0b 02 02 03 01 04 … 0c 0c a3 c8`
+  = `01 00 01` (wrapper) `01 00 01` (body header) `05` (device) then one
+  `(command_id, position)` pair per command in display order, then the
+  body checksum (`sum(body[:-1]) & 0xFF`, the same for every permutation).
+  Positions are 1-based; all 12 commands are listed, also on the first
+  write to a device with no stored order. The hub acks `0x0103 00`.
+- **No remote sync follows.** The app sent no `0x0064` / `0x0165` after
+  any of the five writes.
+- **Read-back** (`0x0162 [05]`) returns exactly the last write as pairs in
+  position order: InputTv, SoundModeMusic, PowerOff, PowerOn, VolumeDown,
+  VolumeUp, Mute, InputMediaPlayer, InputGame, InputBluray,
+  SoundModeMovie, PureDirect.
+- **Our writer already sends this form** (the add-time registration and
+  `command_sort_rewrite` frames in bench_350 have the same wrapper, header,
+  device byte and pairs), so a reorder needs no new frame builder, only a
+  full desired order.
+- **Repeated on the X1 (same day, Marantz, 33 commands, no stored order
+  before),** where the app's copy matched the hub. Five drags, five
+  family 0x61 frames of the same form (`01 00 01`, `01 00 01`, device,
+  33 `(command_id, position)` pairs in display order, positions 1..33,
+  body checksum), each acked `0x0103 00`, one frame for 33 commands, no
+  remote sync. Final read-back = the last write (Emulated App 10, Home,
+  PowerOff, ... InputHDMI2 last). So the X1 and the X1S take the same
+  frame. On this run the app read the hub on connect (banner, hub name,
+  devices, Matter device, activities, then the device's commands); on the
+  X1S run it read no device list and showed a stale copy, while the
+  bench proxy advertised as `X1S-HUB-000000` instead of the hub's own
+  MAC suffix: the stale copy may come from the proxy's identity rather
+  than from the app.
+- **The X1 remote follows with no sync (gate C2, X1).** After the capture,
+  with no remote sync from the app, the bench or HA, Marcel opened the
+  Marantz on the physical X1 remote: Emulated App 10 is first. Same as
+  activity and device reorders on the X1 (October), which reach its remote
+  alone.
+- **The X1S remote follows with no sync too.** The X1S capture had left
+  device 5 (AV Receiver) ordered with InputTv first; with no remote sync
+  sent to the X1S since, its physical remote lists InputTv first. Unlike
+  activity reorders (which need a full sync on the X1S), a command reorder
+  reaches the X1 and X1S remotes alone. X2 not checked.
+
+## ◇ Validated: our command-order write (X1 + X1S, 2026-12-27)
+
+`scripts/hub-bench/bench_354_command_sort_write.py` (command sort plan,
+gates C1 and C3), through the production writer (`build_key_sort_steps` +
+`run_create_sequence`) and reader (`fetch_device_key_sort`). HA entries
+disabled per run and re-enabled after; catalogs back at baseline. X1S
+17/17, X1 17/17.
+
+- **Our frame is the app's frame.** For the app's first captured X1S
+  write, `build_key_sort_steps` builds the same payload byte for byte.
+  One frame holds up to 121 pairs; 122 and more split into frames of 250
+  bytes.
+- **Reorder and restore, existing device.** Device 5 (X1 Marantz 33, X1S
+  AV Receiver 12) reversed, read back equal, original written back, read
+  back equal.
+- **Long tables.** A temporary Wifi device: X1 99 records (one frame), X1S
+  130 records (the write spans two frames and the hub's 0x63 reply two
+  pages, reassembled by our reader without a timeout). Reversed and a
+  rotated order both read back exactly, positions 1..N.
+- **A fresh Wifi device has no stored order** (0 entries after create; it
+  shows in id order).
+- **Adds and deletes keep the user's order (C3).** One production
+  in-place plan on the long device, after the rotated order: `command_add`
+  of the next id (its add-time registration) and `command_delete` of id
+  50 with `command_sort_rewrite`. Read back: the rotated order without 50,
+  renumbered 1..N, the new id last. X1S 8.9 s, X1 12.2 s.
+- **X2 sandbox, same day (C4, `bench_355_x2_command_sort.py`).** Only
+  `J `-named devices, both deleted after; HA entry off for the runs. A
+  130-record "J Sort Long": reversed and rotated orders written in two
+  frames and read back exactly; one in-place plan (add, delete id 50)
+  kept the user's order with the new id last. A 12-command "J Sort"
+  created with its remote sync (order-only + per-item), then reversed with
+  no sync: Marcel opened it on the X2 remote and S012 was first. So all
+  three remotes follow a command reorder without a remote sync.
