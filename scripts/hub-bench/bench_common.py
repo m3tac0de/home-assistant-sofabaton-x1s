@@ -64,6 +64,12 @@ def connect(host: str, hub_version: str, *, timeout: float = 60.0) -> X1Proxy:
     deadline = time.time() + timeout
     while time.time() < deadline:
         if proxy.can_issue_commands():
+            # Since the 0.7.4 model gate the engine sends nothing but the
+            # banner request until the hub has identified its model on this
+            # connection, so ask for it before handing the proxy out.
+            if not proxy.identify_hub():
+                proxy.stop()
+                raise RuntimeError(f"hub {host} did not identify its model")
             return proxy
         time.sleep(0.5)
     proxy.stop()

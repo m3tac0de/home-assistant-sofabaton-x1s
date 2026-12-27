@@ -2450,6 +2450,85 @@ def test_wifi_power_sync_step_writes_an_unset_button_as_an_empty_row(monkeypatch
     assert off_payload[6:11] == bytes([0x09, 0xC7, 0x01, 0x09, 0x06])
 
 
+def _power_step_proxy(monkeypatch, *, idle_mode=None):
+    """An X1S proxy recording the power step's idle write and row writes."""
+    proxy = X1Proxy(
+        "127.0.0.1",
+        proxy_enabled=False,
+        diag_dump=False,
+        diag_parse=False,
+        hub_version=HUB_VERSION_X1S,
+    )
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        proxy, "_send_step", lambda **kw: calls.append(("row", kw["ack_first_byte"])) or types.SimpleNamespace(ok=True)
+    )
+    monkeypatch.setattr(
+        proxy, "set_idle_behavior", lambda dev, mode: calls.append(("idle", dev, mode)) or True
+    )
+    if idle_mode is not None:
+        proxy.record_idle_behavior_value(9, idle_mode)
+    return proxy, calls
+
+
+def test_wifi_power_sync_step_switches_power_on_for_a_device_created_without_power(monkeypatch) -> None:
+    """Idle mode 4 ("no power key") makes the hub ignore power rows: switch to
+    mode 1 first, as the create path does (#335 P1, bench_350)."""
+    proxy, calls = _power_step_proxy(monkeypatch, idle_mode=4)
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": 21, "power_off_command_id": 1}
+    ) is True
+
+    assert calls == [("idle", 9, 1), ("row", 0xC6), ("row", 0xC7)]
+
+
+@pytest.mark.parametrize("mode", [1, 2, 3])
+def test_wifi_power_sync_step_keeps_an_idle_mode_with_power(monkeypatch, mode) -> None:
+    """A mode the user picked (auto-off, always-on, stay-on) is never replaced."""
+    proxy, calls = _power_step_proxy(monkeypatch, idle_mode=mode)
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": 21, "power_off_command_id": None}
+    ) is True
+
+    assert calls == [("row", 0xC6), ("row", 0xC7)]
+
+
+def test_wifi_power_sync_step_ignores_the_head_power_byte(monkeypatch) -> None:
+    """The head power byte reads 1 on almost every device, the X1S IP head
+    included (bench_350 run 2): only the idle mode decides."""
+    proxy, calls = _power_step_proxy(monkeypatch, idle_mode=4)
+    proxy.state.entities("device")[9] = {"raw_body": b"\x00", "power_mode": 1}
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": 3, "power_off_command_id": 4}
+    ) is True
+
+    assert calls == [("idle", 9, 1), ("row", 0xC6), ("row", 0xC7)]
+
+
+def test_wifi_power_sync_step_clearing_power_writes_no_idle_mode(monkeypatch) -> None:
+    proxy, calls = _power_step_proxy(monkeypatch, idle_mode=4)
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": None, "power_off_command_id": None}
+    ) is True
+
+    assert calls == [("row", 0xC6), ("row", 0xC7)]
+
+
+def test_wifi_power_sync_step_stops_when_the_idle_write_is_refused(monkeypatch) -> None:
+    proxy, calls = _power_step_proxy(monkeypatch, idle_mode=0)
+    monkeypatch.setattr(proxy, "set_idle_behavior", lambda dev, mode: calls.append(("idle", dev, mode)) and False)
+
+    assert proxy._sync_step_wifi_power_config(
+        {"device_id": 9, "power_on_command_id": 2, "power_off_command_id": None}
+    ) is False
+
+    assert calls == [("idle", 9, 1)]
+
+
 def test_create_wifi_device_x1s_without_power_commands_skips_power_edit_flow(monkeypatch) -> None:
     proxy = X1Proxy(
         "127.0.0.1",

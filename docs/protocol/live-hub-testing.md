@@ -2903,3 +2903,79 @@ X2 15/15.
   deleted. Its only writes were the device record, the device-order
   append, a remote sync and the delete: the same writes the clean rerun
   shows leave the hub identical.
+
+## ◇ Validated: Wifi Device record ids with gaps (X1 + X1S, 2026-12-27)
+
+`scripts/hub-bench/bench_350_wifi_sparse_ids.py` (issue #343, gates G1 and
+G2 of the Wifi capacity plan), straight to the hubs through the library
+with both HA entries disabled for the run and re-enabled after. Each run
+made one `Bench Sparse` device and deleted it; device catalogs and the
+activity used (101 on both) read back at baseline. X1 G1 9/12 (the three
+misses are the finding), X1S G2 34/34, X1 G2 28/28.
+
+- **A create numbers its records by write order, on the X1 and the X1S.**
+  Record writes aimed at ids 1, 2, 3, 11 (X1: keys 0x18, 0x19, 0x1A, 0x22)
+  and 1, 2, 3, 11, 21, 31 (X1S: the id byte itself, `0b` on the wire for
+  11) were all acked and read back as 1..4 and 1..6. The id a create record
+  carries is ignored; `bench_140`'s contiguous 1..100 could not show this.
+- **Gaps come from in-place adds and deletes, and work on both hubs.** A
+  device created with 1..3, then one production in-place plan (planner +
+  `run_wifi_inplace_plan`): `command_add` at 11, 21, 25, 31 (record bytes
+  cloned from id 1 with the callback path swapped), `command_delete` of 2,
+  `command_sort_rewrite`. The table reads 1, 3, 11, 21, 25, 31 with the
+  right labels; X1S 13.6 s, X1 17.3 s.
+- **References land on high ids.** A favorite on 21, an activity binding
+  and a device-page binding with short 21 / long 31 (button 0xBF), and on
+  the X1S power-on 21, power-off 1 and input list [25] with the activity's
+  input ordinal 1: all read back as written.
+- **Presses map by the callback path.** The hub playing 1, 11, 21, 25, 31
+  called back `/{slot}/{short|long}` 0/short, 0/long, 10/short, 14/short,
+  10/long; the deleted id 2 called nothing.
+- **Activity start and stop play high ids (X1S).** With power set at
+  create, starting the activity called power-on 21 and then input 25, and
+  stopping it called power-off 1.
+- **Power added later in place never plays (issue #335 probe P1).** The
+  same device created WITHOUT power, given power-on 21 / power-off 1 by
+  the in-place `wifi_power_config` step (rows only, no `0x41 [dev, 01]`
+  enable), played the input but neither power command. The rows read back
+  correctly; the create-time enable is what the hub needs. Fixed the same
+  day, see the next section.
+- **The sort table follows id order.** After the rewrite the device's
+  family-0x61 table lists 1, 3, 11, 21, 25, 31 as positions 1-6, so a long
+  record can sort before a later short one. The remote itself was not
+  looked at.
+
+## ◇ Validated: Wifi Device first record, X2 ids and the power enable fix (X1 + X1S + X2, 2026-12-27)
+
+Follow-up to the section above, same day. `bench_351_wifi_first_record.py`
+(X1 + X1S) and `bench_352_x2_sparse.py` (X2, sandbox `J ` devices only, no
+activity writes, no remote sync from the bench). HA entries disabled per
+run and re-enabled after; device catalogs back at baseline on every run.
+X1S fix rerun 34/34, X1S G1b 25/25, X1 G1b 25/25, X2 G2 MQTT 29/29, X2 G3
+13/13.
+
+- **The power enable fix works (X1S).** With the library fix (the in-place
+  `wifi_power_config` step writes `0x41 [dev, 01]` before the rows when the
+  device's idle mode is 0 or 4), the device created without power and
+  given power-on 21 / power-off 1 in place played power-on 21 then input
+  25 at activity start and power-off 1 at stop. The wire shows
+  `a5 5a 02 41 0d 01 50` ahead of the two power rows.
+- **A device does not need record 1 (X1 + X1S).** Both a create with one
+  placeholder record (then add 5 and 21, delete 1) and a create with no
+  records at all (then add 5 and 21) end with exactly {5, 21}, the right
+  labels, and presses calling back slot 4 and slot 10. On the empty
+  device the first add takes its record type from the device class.
+- **X2 MQTT: key_id is the command id, gaps included.** A `wifi_mqtt`
+  device created with 1..3, then one in-place plan (adds 11, 21, 25, 31,
+  delete 2, power 21/1, input [25], device-page VOL_UP short 21 / long
+  31): everything read back, and the hub published `key_id` 1, 11, 21,
+  25, 31 for those ids and nothing for 2. The device's own POWER_ON and
+  POWER_OFF keys published 21 and 1.
+- **X2 MQTT devices are created at idle mode 4.** The `wifi_mqtt` profile
+  restore leaves "no power key"; the fixed power step moved it to 1. So
+  MQTT devices deployed with power commands had the same gap as the X1S
+  case (their power is applied through the same in-place step).
+  Activity start/stop on the X2 was not run (production activities).
+- **X2 holds 100 records on one device** over MQTT (create 31.5 s) and
+  HTTP (26.5 s); the tables read 1..100 and ids 50, 51, 90, 100 (MQTT) and
+  50, 90, 100 (HTTP) delivered with the right key_id or callback path.

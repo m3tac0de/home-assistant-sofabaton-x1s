@@ -11,6 +11,16 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Fixed
+
+- Power commands added to a Wifi Device after it was created without any
+  now play at activity start and stop. The hub ignores a device's power
+  rows until its power is set up, and only the create path did that. The
+  in-place power step now switches such a device from idle mode 4 ("no
+  power key") to mode 1 (auto off) before writing the rows, as the create
+  does. A device that already has a power mode (1-3) keeps it. Seen on
+  the X1S.
+
 ## 0.2.9 (2026-12-18)
 
 Adds the Harmony backup import and the hub model gate, and fixes backups

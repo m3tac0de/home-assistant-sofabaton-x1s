@@ -51,6 +51,9 @@ from .protocol_const import (
     DEVICE_CLASS_WIFI_MQTT,
     DEVICE_CLASS_BY_CODE,
     FAMILY_FAV_DELETE,
+    IDLE_BEHAVIOR_ALWAYS_ON,
+    IDLE_BEHAVIOR_AUTO_OFF,
+    IDLE_BEHAVIOR_STAY_ON,
     OP_ACTIVITY_ASSIGN_FINALIZE,
     OP_ACTIVITY_CONFIRM,
     OP_REQ_MACRO_LABELS,
@@ -1953,10 +1956,22 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
         written as an empty row, never skipped: that clears a command set
         before, and the hub needs a POWER_ON row to track the device as on,
         or an activity off skips its POWER_OFF (#335).
+
+        A device whose power was never set up (created without power
+        commands: head power byte 0, idle mode 4 "no power key") ignores
+        its power rows at activity start and stop. Setting a command on
+        such a device first switches it to idle mode 1, the write the
+        create path sends with power (bench_350, X1S 2026-12-27).
         """
         dev_lo = int(payload.get("device_id") or 0) & 0xFF
         if not dev_lo:
             return False
+        wants_power = any(
+            payload.get(key) is not None for key in ("power_on_command_id", "power_off_command_id")
+        )
+        if wants_power and self._wifi_power_needs_enable(dev_lo):
+            if not self.set_idle_behavior(dev_lo, IDLE_BEHAVIOR_AUTO_OFF):
+                return False
         ok = True
         for button_id, key in (
             (ButtonName.POWER_ON, "power_on_command_id"),
@@ -1979,6 +1994,34 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
             )
             ok = ok and step.ok
         return ok
+
+    def _wifi_power_needs_enable(self, dev_lo: int) -> bool:
+        """Whether a Wifi device's power must be switched on before its rows count.
+
+        The hub plays a device's power rows only while its idle mode has
+        power (1-3); 4 means "no power key" and 0 "never set up". A Wifi
+        device created without power commands is left at 4 (the X1S/X2 IP
+        create, the X1 Roku create, and the ``wifi_mqtt`` profile restore
+        alike). The head's power byte is no signal: it reads 1 on almost
+        every device (``DeviceConfig.is_power_configured``). An idle mode
+        that cannot be read leaves the device as it is: a guess must not
+        replace a mode the user picked.
+        """
+        mode, known = self.get_idle_behavior(dev_lo, fetch_if_missing=False)
+        if not known:
+            mode, known = self.fetch_idle_behavior(dev_lo, force_refresh=False, timeout=3.0)
+        if not known:
+            self._log.warning(
+                "[DEVICE_SYNC] wifi_power_config: idle mode of dev=0x%02X unknown; "
+                "power rows written without switching its power on",
+                dev_lo,
+            )
+            return False
+        return mode is None or (int(mode) & 0xFF) not in (
+            IDLE_BEHAVIOR_AUTO_OFF,
+            IDLE_BEHAVIOR_ALWAYS_ON,
+            IDLE_BEHAVIOR_STAY_ON,
+        )
 
     def _sync_step_wifi_input_config(self, payload: Mapping[str, Any]) -> bool:
         """Rewrite a wifi device's input record in place (bench chunk 1).
