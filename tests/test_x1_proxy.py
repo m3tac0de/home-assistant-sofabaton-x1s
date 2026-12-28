@@ -6266,3 +6266,34 @@ def test_log_frames_dispatches_handlers_at_info_level() -> None:
         "CatalogActivityHandler did not run; activity catalog stayed empty "
         "despite the hub frame being delivered to _log_frames at INFO level"
     )
+
+
+def test_command_to_button_writes_an_empty_short_press_as_all_zeros(monkeypatch) -> None:
+    """Command 0 is an empty short press: its leg is all zeros, device 0
+    included. The X1S and X2 run command 1 for a short leg that names the
+    device with command 0 (bench_359)."""
+
+    proxy = X1Proxy("127.0.0.1", proxy_enabled=False, diag_dump=False, diag_parse=False)
+    monkeypatch.setattr(proxy, "can_issue_commands", lambda: True)
+    sent: list[tuple[int, bytes]] = []
+    monkeypatch.setattr(proxy, "_send_cmd_frame", lambda opcode, payload: sent.append((opcode, payload)))
+
+    def _wait_for_ack_any(candidates, *, timeout=5.0, not_before=None):
+        first_opcode, first_byte = candidates[0]
+        return first_opcode, bytes([first_byte if first_byte is not None else 0x00])
+
+    monkeypatch.setattr(proxy, "wait_for_ack_any", _wait_for_ack_any)
+    monkeypatch.setattr(proxy, "request_activity_mapping", lambda act_id: True)
+    monkeypatch.setattr(proxy, "get_buttons_for_entity", lambda ent_id, fetch_if_missing=True: ([], False))
+    monkeypatch.setattr(
+        proxy,
+        "clear_entity_cache",
+        lambda ent_id, clear_buttons=False, clear_favorites=False, clear_macros=False, clear_commands=True: None,
+    )
+
+    result = proxy.command_to_button(0x65, 0xBE, 0x05, 0, long_press_device_id=0x05, long_press_command_id=0x02)
+
+    assert result is not None and result["status"] == "success"
+    assert sent[0][1] == bytes.fromhex(
+        "01 00 01 01 00 01 65 be 00 00 00 00 00 00 00 00 05 00 00 00 00 4e 22 02 9c"
+    )

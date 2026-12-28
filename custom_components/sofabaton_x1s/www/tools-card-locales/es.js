@@ -988,6 +988,8 @@ var TOOLS_CARD_STRINGS_ES = {
     syncFailedGeneric: "La sincronizaci\xF3n se detuvo. Sincroniza de nuevo.",
     syncFailedNotFound: "Este dispositivo Wifi ya no existe. Recarga la tarjeta.",
     syncFailedRemoteSyncing: "El hub est\xE1 actualizando su mando. Espera a que el mando termine y vuelve a sincronizar.",
+    syncFailedUpgradeChanged: "Este dispositivo Wifi cambi\xF3 desde la vista previa. Abre de nuevo la actualizaci\xF3n.",
+    syncFailedAlreadyUpgraded: "Este dispositivo Wifi ya est\xE1 actualizado.",
     deviceDeleting: "Eliminando\u2026",
     deviceSynced: "Sincronizado",
     actionButtonUnavailable: "No disponible",

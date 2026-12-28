@@ -6,6 +6,7 @@ managed wifi device (scripts/hub-bench shape dump, X1S "Lights", 2026-07-17).
 
 from __future__ import annotations
 
+from dataclasses import replace
 
 from custom_components.sofabaton_x1s.lib.wifi_inplace_plan import (
     ManagedWifiSnapshot,
@@ -796,3 +797,32 @@ def test_classify_live_slots_sorts_drift_resumed_and_missing():
     assert result.drift == (3,)
     assert result.resumed == (2,)
     assert result.missing == (5,)
+
+
+def test_baseline_reads_a_long_press_only_row_with_an_all_zero_short_leg():
+    # bench_359: the short leg of a long-press-only row is all zeros.
+    act = activity_entry(0x65, ordinal=1, members=[10, 99])
+    act["button_bindings"].append(
+        {"button_id": 192, "button_name": "YELLOW", "device_id": 0, "command_id": 0,
+         "long_press_device_id": 10, "long_press_command_id": 3},
+    )
+    act["button_bindings"].append(
+        # another device's long-press-only row is not this device's
+        {"button_id": 193, "button_name": "BLUE", "device_id": 0, "command_id": 0,
+         "long_press_device_id": 99, "long_press_command_id": 3},
+    )
+    snap = baseline_snapshot_from_bundle(device_entry(), [act])
+    assert (192, 0, 3) in snap.activities[0x65].bindings
+    assert all(row[0] != 193 for row in snap.activities[0x65].bindings)
+
+
+def test_a_long_press_only_binding_writes_command_zero():
+    base = baseline_snapshot_from_bundle(device_entry(), [activity_entry(0x65, ordinal=1, members=[10, 99])])
+    acts = dict(base.activities)
+    acts[0x65] = replace(acts[0x65], bindings=(*acts[0x65].bindings, (192, 0, 3)))
+    plan = build_wifi_inplace_plan(base, replace(base, activities=acts))
+    writes = [s.payload for s in plan.steps if s.kind == "binding_write"]
+    assert writes == [{
+        "activity_id": 0x65, "device_id": 10, "button_id": 192, "command_id": 0,
+        "long_press_device_id": 10, "long_press_command_id": 3,
+    }]

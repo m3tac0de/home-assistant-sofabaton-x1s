@@ -182,11 +182,14 @@ class WifiIngressMixin:
         source_ip: str,
     ) -> bool:
         """True when this press is the delivery test's own: slot 1 short of
-        the device a test is waiting on. The test then has its answer and
-        the press goes no further (no Action, no sensor record). A repeat
-        of it that lands just after the test ended is swallowed too."""
+        the device a test is waiting on, or the record the test named (a
+        one-record-per-command device may have no record 1). The test then
+        has its answer and the press goes no further (no Action, no sensor
+        record). A repeat of it that lands just after the test ended is
+        swallowed too."""
 
-        if command_index != 0 or press_type != "short":
+        expect = (getattr(self, "_wifi_probe_expect", None) or {}).get(int(device_id)) or {(0, "short")}
+        if (command_index, press_type) not in expect:
             return False
         probes = getattr(self, "_wifi_probes", None)
         future = probes.get(int(device_id)) if probes else None

@@ -369,22 +369,25 @@ def _validate_bindings(
             else _NO_TOLERANCE
         )
 
+        # A long-press-only row: the short press is empty (command 0) and
+        # the long press is bound. The hub keeps such rows (bench
+        # 2026-09-30), so the empty short leg is not a dangling reference;
+        # it is written as all zeros, device 0 included (bench_359).
+        long_press_only = (
+            binding.get("command_id") == 0
+            and isinstance(binding.get("long_press_command_id"), int)
+            and binding.get("long_press_command_id") != 0
+        )
         device_id = binding.get("device_id", owner_id if owner_kind == "device" else None)
-        device_id = _integer(device_id, f"{binding_path}.device_id", minimum=1, maximum=0xFF)
+        device_id = _integer(
+            device_id, f"{binding_path}.device_id", minimum=0 if long_press_only else 1, maximum=0xFF
+        )
         # The vendor app clears a hard-button slot by writing command_id 0
         # into the binding row instead of deleting it, so captured hub truth
         # can carry unbound rows. Accept the 0 sentinel structurally; the
         # reference check below still rejects it unless the baseline scan
         # grandfathered it (a command list can never contain id 0).
         command_id = _integer(binding.get("command_id"), f"{binding_path}.command_id", minimum=0, maximum=0xFE)
-        # A long-press-only row: the short press is empty (command 0) and
-        # the long press is bound. The hub keeps such rows (bench
-        # 2026-09-30), so the empty short leg is not a dangling reference.
-        long_press_only = (
-            command_id == 0
-            and isinstance(binding.get("long_press_command_id"), int)
-            and binding.get("long_press_command_id") != 0
-        )
         if long_press_only:
             pass
         elif owner_kind == "activity" and device_id == owner_id:
@@ -697,7 +700,9 @@ def collect_missing_command_refs(bundle: Any) -> dict[int, set[int]]:
         for binding in owner.get("button_bindings") or []:
             if not isinstance(binding, Mapping):
                 continue
-            _note(binding.get("device_id") or default_device_id, binding.get("command_id"))
+            # The empty short press of a long-press-only row names nothing.
+            if not (binding.get("command_id") == 0 and binding.get("long_press_command_id")):
+                _note(binding.get("device_id") or default_device_id, binding.get("command_id"))
             _note(
                 binding.get("long_press_device_id") or default_device_id,
                 binding.get("long_press_command_id"),

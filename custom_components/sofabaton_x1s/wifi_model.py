@@ -28,6 +28,17 @@ describe the hub device itself (``deployed_device_id``,
 * ``deployed_request_port``: the listener port the deployed callbacks
   were built with (the in-place gate), kept apart from the legacy field
   that the upgrade clears.
+* ``deployed``: what the last sync wrote, for the next sync's ownership
+  rule (only favorites, buttons and memberships it made may be cleaned
+  up). ``{"commands", "order", "power_on_command_id",
+  "power_off_command_id"}`` after a sync of this model;
+  ``{"legacy_commands", "legacy_slot_count"}`` right after an upgrade,
+  while the hub still holds the 10-slot layout; None when nothing is
+  deployed or the old layout was never recorded.
+* ``deployed_labels``: ``{record id: label}`` of every record on the hub
+  after the last sync (commands, and records kept because something else
+  points at them). The next sync compares the live labels with these to
+  spot edits made outside Home Assistant.
 """
 
 from __future__ import annotations
@@ -185,7 +196,112 @@ def normalize_wifi_model(raw: Any) -> dict[str, Any]:
         "legacy_slot_count": int(legacy) if isinstance(legacy, int) and 1 <= legacy <= 50 else None,
         "deployed_slots": deployed_slots,
         "deployed_request_port": int(port) if isinstance(port, int) else None,
+        "deployed": _normalize_deployed(source.get("deployed")),
+        "deployed_labels": _normalize_labels(source.get("deployed_labels")),
     }
+
+
+def _normalize_deployed(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, Mapping):
+        return None
+    if isinstance(raw.get("legacy_commands"), list):
+        count = raw.get("legacy_slot_count")
+        count = count if isinstance(count, int) and 1 <= count <= 50 else LEGACY_SLOT_COUNT
+        return {
+            "legacy_commands": [deepcopy(dict(slot)) for slot in raw["legacy_commands"] if isinstance(slot, Mapping)][
+                :count
+            ],
+            "legacy_slot_count": count,
+        }
+    commands: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for item in raw.get("commands") or []:
+        command = normalize_wifi_command(item)
+        if command is not None and command["slot"] not in seen:
+            seen.add(command["slot"])
+            commands.append(command)
+    commands.sort(key=lambda command: command["slot"])
+    return {
+        "commands": commands,
+        "order": normalize_command_order(raw.get("order"), commands),
+        "power_on_command_id": normalize_command_id(raw.get("power_on_command_id")),
+        "power_off_command_id": normalize_command_id(raw.get("power_off_command_id")),
+    }
+
+
+def _normalize_labels(raw: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if isinstance(raw, Mapping):
+        for key, label in raw.items():
+            command_id = normalize_command_id(key)
+            if command_id is not None:
+                out[str(command_id)] = str(label or "")
+    return dict(sorted(out.items(), key=lambda item: int(item[0])))
+
+
+def deployed_label_map(model: Mapping[str, Any]) -> dict[int, str]:
+    """``{record id: label}`` of the records the last sync left on the hub."""
+
+    return {int(key): str(label) for key, label in (model.get("deployed_labels") or {}).items()}
+
+
+def legacy_record_labels(commands: Sequence[Mapping[str, Any]], slot_count: int) -> dict[int, str]:
+    """The record labels a 10-slot deploy writes: commands 1..N, then their
+    long-press twins N+1..2N."""
+
+    labels: dict[int, str] = {}
+    for idx, slot in enumerate(list(commands)[:slot_count]):
+        labels[idx + 1] = _legacy_name(slot, idx)
+        labels[idx + 1 + slot_count] = legacy_twin_label(slot, idx)
+    return labels
+
+
+def record_deploy(
+    wifi: Mapping[str, Any],
+    deployed_model: Mapping[str, Any] | None,
+    *,
+    kept_labels: Mapping[int, str] | None = None,
+    request_port: int | None = None,
+) -> dict[str, Any]:
+    """The ``wifi`` sub-record after a sync wrote ``deployed_model`` (None:
+    the device was removed from the hub). ``kept_labels`` are records the
+    sync left on the hub because something else points at them (D5); their
+    slots stay blocked. The commands themselves are untouched: the user may
+    have edited them while the sync ran."""
+
+    updated = normalize_wifi_model(wifi)
+    if deployed_model is None:
+        updated.update(deployed=None, deployed_labels={}, deployed_slots=[], deployed_request_port=None)
+        return normalize_wifi_model(updated)
+    deployed = normalize_wifi_model(deployed_model)
+    labels = {int(command["slot"]) + 1: str(command["name"]) for command in deployed["commands"]}
+    labels.update({int(command_id): str(label) for command_id, label in (kept_labels or {}).items()})
+    updated["deployed"] = {
+        "commands": deployed["commands"],
+        "order": deployed["order"],
+        "power_on_command_id": deployed["power_on_command_id"],
+        "power_off_command_id": deployed["power_off_command_id"],
+    }
+    updated["deployed_labels"] = {str(command_id): label for command_id, label in labels.items()}
+    updated["deployed_slots"] = sorted(command_id - 1 for command_id in labels)
+    updated["deployed_request_port"] = int(request_port) if isinstance(request_port, int) else None
+    return normalize_wifi_model(updated)
+
+
+def probe_target(model: Mapping[str, Any]) -> tuple[int, set[tuple[int, str]]] | None:
+    """The record the delivery test presses, and the ``(index, press)``
+    callback paths its arrival may carry. A record of a 10-slot device's
+    long-press twin that an upgrade kept still calls back ``/<i>/long``."""
+
+    ids = sorted(deployed_label_map(model)) or sorted(int(c["slot"]) + 1 for c in model.get("commands") or [])
+    if not ids:
+        return None
+    legacy = model.get("legacy_slot_count")
+    for command_id in ids:
+        if not isinstance(legacy, int) or command_id <= legacy:
+            return command_id, {(command_id - 1, "short")}
+    command_id = ids[0]
+    return command_id, {(command_id - 1, "short"), (command_id - 1 - legacy, "long")}
 
 
 def ordered_commands(model: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -512,8 +628,9 @@ def apply_device_upgrade(
     *,
     deployed_commands_hash: str | None = None,
 ) -> dict[str, Any]:
-    """The upgraded record. Call after the upgrade's sync succeeded (or
-    straight away for an undeployed device).
+    """The upgraded record. The sync that follows (a new-model sync)
+    deletes the records the plan removed: the record keeps the old layout
+    as its deployed snapshot until then.
 
     The legacy 10-slot fields stay as they were. The legacy deployed
     snapshot and port are cleared so an older version reads the device as
@@ -527,17 +644,31 @@ def apply_device_upgrade(
     if legacy_fingerprint(record) != plan.source_fingerprint:
         raise ValueError("stale_plan")
     upgraded = deepcopy(dict(record))
-    kept_slots = [command["slot"] for command in plan.commands]
     port = record.get("deployed_request_port")
+    # The hub keeps the 10-slot layout until the upgrade's sync: the
+    # deployed snapshot is the old layout (for the sync's ownership rule
+    # and edit check), and every slot it holds stays blocked until the
+    # sync has deleted the records the upgrade removed.
+    count = plan.legacy_slot_count
+    legacy_deployed = [slot for slot in record.get("deployed_commands") or [] if isinstance(slot, Mapping)][:count]
+    labels = legacy_record_labels(legacy_deployed, count) if plan.deployed and legacy_deployed else {}
+    if labels:
+        deployed_slots = sorted(command_id - 1 for command_id in labels)
+    else:
+        deployed_slots = list(range(2 * count)) if plan.deployed else []
     upgraded["model"] = WIFI_MODEL
     upgraded["wifi"] = normalize_wifi_model({
         "commands": plan.commands,
         "order": plan.order,
         "power_on_command_id": plan.power_on_command_id,
         "power_off_command_id": plan.power_off_command_id,
-        "legacy_slot_count": plan.legacy_slot_count,
-        "deployed_slots": kept_slots if plan.deployed else [],
+        "legacy_slot_count": count,
+        "deployed_slots": deployed_slots,
         "deployed_request_port": port if isinstance(port, int) else None,
+        "deployed": (
+            {"legacy_commands": legacy_deployed, "legacy_slot_count": count} if labels else None
+        ),
+        "deployed_labels": {str(command_id): label for command_id, label in labels.items()},
     })
     upgraded["deployed_commands"] = []
     upgraded["deployed_request_port"] = None

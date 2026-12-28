@@ -21,11 +21,12 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     HUB_VERSION_X1,
+    HUB_VERSION_X2,
     signal_commands,
     signal_devices,
     signal_command_sync,
 )
-from . import hub_mqtt_link
+from . import hub_mqtt_link, wifi_model
 from .lib.wifi_device import WIFI_PROBE_COMMAND_ID
 from .lib.wifi_inplace_plan import (
     REFERENCED_RECORD_STEP_KINDS,
@@ -35,13 +36,19 @@ from .lib.wifi_inplace_plan import (
     clone_wifi_record_for_add,
     derive_device_level_bindings,
     desired_snapshot_from_config,
+    desired_snapshot_from_wifi_model,
+    foreign_record_refs,
+    ManagedWifiSnapshot,
     replace_ref_dispositions,
     retarget_device_refs,
+    WifiActivityRefs,
+    WifiCommandSlot,
     WifiInplacePlan,
     wifi_device_retarget_steps,
     wifi_events_retarget_steps,
     wifi_membership_order_steps,
 )
+from .lib.activity_sync import command_order_of
 from .lib.protocol_const import ButtonName
 from .lib.remote_sync_frames import entities_touched_by
 from .command_config import (
@@ -100,6 +107,8 @@ WIFI_SYNC_FAILURE_MESSAGES: dict[str, str] = {
     "hub_mqtt_not_connected": "The hub is not connected to an MQTT broker.",
     "redeploy_needed": "This Wifi Device must be synced again before it can be tested.",
     "remote_syncing": "The hub is updating its remote. Wait until the remote is done, then sync again.",
+    "upgrade_changed": "This Wifi Device changed since the preview. Open the upgrade again.",
+    "already_upgraded": "This Wifi Device is already upgraded.",
     "sync_failed": "The sync stopped. Sync again.",
 }
 
@@ -189,6 +198,9 @@ class _DeployRun:
     moved_favorites: set[tuple[int, int]] = field(default_factory=set)
     moved_bindings: set[tuple[int, int]] = field(default_factory=set)
     kept_refs: dict[int, Any] = field(default_factory=dict)
+    # One record per command (redesign plan R3c): the device's normalised
+    # ``wifi`` record. None on the 10-slot layout.
+    model: dict[str, Any] | None = None
 
 
 class WifiDeployMixin:
@@ -428,8 +440,13 @@ class WifiDeployMixin:
         transport: str,
         target: str = "",
         timeout: float = WIFI_PROBE_TIMEOUT_S,
+        probe: tuple[int, set[tuple[int, str]]] | None = None,
     ) -> dict[str, Any]:
         """Press slot 1 of a deployed Wifi Device and wait for it to arrive.
+
+        ``probe`` presses another record instead: ``(record id, {(callback
+        index, press type), ...})``, the paths its arrival may carry (a
+        device on the one-record-per-command model may have no record 1).
 
         The press runs over our own hub connection; the ingress it arrives
         at (listener, MQTT subscription) hands it to the waiting
@@ -444,13 +461,15 @@ class WifiDeployMixin:
         future: asyncio.Future = loop.create_future()
         probes = self.__dict__.setdefault("_wifi_probes", {})
         probes[dev_id] = future
+        command_id, expect = probe if probe is not None else (WIFI_PROBE_COMMAND_ID, {(0, "short")})
+        self.__dict__.setdefault("_wifi_probe_expect", {})[dev_id] = set(expect)
         started = loop.time()
         arrival: dict[str, Any] | None = None
         sent = False
         try:
             sent = bool(
                 await self.hass.async_add_executor_job(
-                    self._proxy.send_command, dev_id, WIFI_PROBE_COMMAND_ID
+                    self._proxy.send_command, dev_id, command_id
                 )
             )
             if sent:
@@ -505,17 +524,149 @@ class WifiDeployMixin:
             transport = normalize_wifi_transport(payload.get("deployed_transport"))
             if transport == WIFI_TRANSPORT_MQTT:
                 await self.async_update_wifi_mqtt_ingress()
+            probe = None
+            deployed_port = payload.get("deployed_request_port")
+            if payload.get("model") == wifi_model.WIFI_MODEL and isinstance(payload.get("wifi"), dict):
+                # One record per command: press a record the device still has.
+                model = wifi_model.normalize_wifi_model(payload["wifi"])
+                probe = wifi_model.probe_target(model)
+                deployed_port = model.get("deployed_request_port")
             target = await self._async_wifi_delivery_target(
                 transport,
-                request_port=int(payload.get("deployed_request_port") or 0)
-                or self._listener_port(),
+                request_port=int(deployed_port or 0) or self._listener_port(),
             )
             return await self.async_probe_wifi_delivery(
                 device_key=str(payload.get("device_key") or device_key),
                 hub_device_id=dev_id,
                 transport=transport,
                 target=target,
+                probe=probe,
             )
+
+    # ── The upgrade to one record per command (redesign plan R3d) ──────
+
+    async def async_plan_wifi_upgrade(self, device_key: str) -> dict[str, Any]:
+        """The upgrade preview of a 10-slot Wifi Device (plan 4.2). A
+        device on the hub is read fresh first: the hub's command order, and
+        what outside Wifi Commands points at its records (D5). Raises
+        KeyError for an unknown device."""
+
+        if self._command_sync_lock.locked():
+            raise WifiSyncError("sync_in_progress", "sync_in_progress")
+        store = await async_get_command_config_store(self.hass)
+        plan = await self._async_build_wifi_upgrade_plan(store, device_key)
+        return plan.as_preview()
+
+    async def async_upgrade_wifi_device(
+        self,
+        device_key: str,
+        *,
+        request_port: int,
+        source_fingerprint: str | None = None,
+    ) -> dict[str, Any]:
+        """Upgrade one 10-slot Wifi Device: a fresh plan (refused when the
+        device changed since the preview the user confirmed), the upgraded
+        store record, then, for a device on the hub, the sync that deletes
+        the records the plan removed. The upgrade stands when that sync
+        stops; its failure is part of the result and the device asks for a
+        Sync, which finishes the job."""
+
+        if self._command_sync_lock.locked():
+            raise WifiSyncError("sync_in_progress", "sync_in_progress")
+        store = await async_get_command_config_store(self.hass)
+        plan = await self._async_build_wifi_upgrade_plan(store, device_key)
+        if source_fingerprint and plan.source_fingerprint != str(source_fingerprint):
+            raise WifiSyncError("upgrade_changed", "The Wifi Device changed since the preview")
+        try:
+            await store.async_apply_device_upgrade(self.entry_id, device_key, plan, roku_listen_port=request_port)
+        except ValueError as err:
+            raise WifiSyncError(
+                "already_upgraded" if str(err) == "already_upgraded" else "upgrade_changed", str(err)
+            ) from err
+        result: dict[str, Any] = {"status": "success", "upgraded": True, "preview": plan.as_preview(), "sync": None}
+        if not plan.deployed:
+            return result
+        payload = await store.async_get_hub_config(self.entry_id, device_key=device_key, roku_listen_port=request_port)
+        try:
+            result["sync"] = await self.async_sync_command_config(
+                command_payload=payload,
+                request_port=request_port,
+                device_key=str(payload.get("device_key") or device_key),
+                device_name=str(payload.get("device_name") or "").strip() or "Home Assistant",
+            )
+        except Exception as err:  # noqa: BLE001 - the upgrade stands; the sync reports
+            code, message = wifi_sync_failure(err)
+            self._log.warning(
+                "[%s] Wifi Device %s upgraded; its sync stopped (%s): %s",
+                self.entry_id, device_key, code, err,
+            )
+            result["sync"] = {"status": "failed", "error_code": code, "message": message}
+        return result
+
+    async def _async_build_wifi_upgrade_plan(self, store: Any, device_key: str) -> Any:
+        payload = await store.async_get_hub_config(self.entry_id, device_key=device_key)
+        if payload.get("model") == wifi_model.WIFI_MODEL:
+            raise WifiSyncError("already_upgraded", "already_upgraded")
+        if is_wifi_events_device_key(str(payload.get("device_key") or device_key)):
+            raise KeyError(device_key)
+        dev_id = payload.get("deployed_device_id")
+        hub_order: list[int] | None = None
+        foreign: dict[int, list[dict[str, Any]]] | None = None
+        if isinstance(dev_id, int):
+            read = await self._async_read_upgrade_refs(store, int(dev_id), payload)
+            if read is None:
+                raise WifiSyncError("hub_no_answer", "Failed reading the Wifi Device for its upgrade")
+            hub_order, foreign = read
+        try:
+            return store.plan_device_upgrade(self.entry_id, device_key, hub_order=hub_order, foreign_refs=foreign)
+        except ValueError as err:
+            raise WifiSyncError("already_upgraded", str(err)) from err
+
+    async def _async_read_upgrade_refs(
+        self, store: Any, dev_id: int, payload: dict[str, Any]
+    ) -> tuple[list[int], dict[int, list[dict[str, Any]]]] | None:
+        """The deployed device's command order and the references outside
+        Wifi Commands to its records, from live reads; ``None`` when a read
+        came back incomplete."""
+
+        activity_ids = sorted(int(a) for a in self.activities)
+
+        def _read():
+            device_entry = self._proxy.backup_device(dev_id, include_blobs=False)
+            self._proxy._refresh_catalog("activities", timeout=5.0)
+            entries = []
+            for act_id in activity_ids:
+                entry = self._proxy.backup_activity(act_id, refresh_catalog=False)
+                if isinstance(entry, dict):
+                    entries.append(entry)
+            return device_entry, entries
+
+        try:
+            device_entry, entries = await self.hass.async_add_executor_job(_read)
+        except Exception:  # noqa: BLE001 - the caller reports an unanswered read
+            self._log.debug("[%s] upgrade read failed", self.entry_id, exc_info=True)
+            return None
+        if not isinstance(device_entry, dict) or len(entries) < len(activity_ids):
+            return None
+        if int((device_entry.get("device") or {}).get("device_id") or 0) != dev_id:
+            return None
+        slot_count = int(payload.get("slot_count") or _WIFI_COMMAND_SLOT_COUNT)
+        deployed = store.get_deployed_wifi_commands(self.entry_id, hub_device_id=dev_id)
+        owned = (
+            desired_snapshot_from_config(
+                {"commands": deployed},
+                device_id=dev_id,
+                device_name="",
+                brand="",
+                hard_button_codes=_HARD_BUTTON_TO_CODE,
+                slot_count=slot_count,
+                long_press_offset=slot_count,
+            )
+            if deployed
+            else None
+        )
+        refs = foreign_record_refs(entries, device_entry, device_id=dev_id, owned=owned)
+        return command_order_of(device_entry), refs
 
     def _listener_port(self) -> int:
         from .runtime import _resolve_roku_listen_port  # local import: runtime imports hub
@@ -739,59 +890,10 @@ class WifiDeployMixin:
             _LOGGER.info("[%s] in-place sync declined: no deployed snapshot", self.entry_id)
             return None
 
-        # Fresh live baseline: the device's structural backup plus every
-        # activity (membership is only discoverable by reading them).
-        activity_ids = sorted(int(a) for a in self.activities)
-
-        # `phase` is the stable, translatable name of this stage; `message` is
-        # the English rendering kept for logs and for any consumer that has no
-        # localization table. The control panel localizes `phase` and only
-        # falls back to `message` for stages it does not know.
-        #
-        # The baseline read is the long pole of an in-place sync (one hub
-        # exchange per activity), so it counts its reads up through
-        # current_step/total_steps instead of sitting silent until the plan
-        # runs.
-        total_reads = 1 + len(activity_ids)
-        loop = self.hass.loop
-
-        def _report_read_progress(completed_reads: int) -> None:
-            def _report() -> None:
-                self._set_command_sync_progress(
-                    device_key=normalized_device_key,
-                    current_step=completed_reads,
-                    total_steps=total_reads,
-                    phase="reading_device",
-                    message=f"Reading the deployed Wifi Device ({completed_reads} of {total_reads})",
-                )
-
-            loop.call_soon_threadsafe(_report)
-
-        self._set_command_sync_progress(
-            device_key=normalized_device_key,
-            current_step=0,
-            total_steps=total_reads,
-            phase="reading_device",
-            message="Reading the deployed Wifi Device",
-        )
-
-        def _read_baseline():
-            device_entry = self._proxy.backup_device(dev_id, include_blobs=False)
-            # One activity catalog read for the loop (best effort, as each
-            # per-activity read's own refresh was), not one per activity.
-            self._proxy._refresh_catalog("activities", timeout=5.0)
-            activity_entries = []
-            for idx, act_id in enumerate(activity_ids):
-                _report_read_progress(idx + 1)
-                payload = self._proxy.backup_activity(act_id, refresh_catalog=False)
-                if isinstance(payload, dict):
-                    activity_entries.append(payload)
-            return device_entry, activity_entries
-
-        device_entry, activity_entries = await self.hass.async_add_executor_job(_read_baseline)
-        if not isinstance(device_entry, dict) or len(activity_entries) < len(activity_ids):
-            _LOGGER.info("[%s] in-place sync declined: baseline read incomplete", self.entry_id)
+        read = await self._async_read_inplace_baseline(dev_id, normalized_device_key)
+        if read is None:
             return None
+        device_entry, activity_entries = read
 
         baseline = baseline_snapshot_from_bundle(device_entry, activity_entries)
         if baseline.device_id != dev_id:
@@ -916,6 +1018,113 @@ class WifiDeployMixin:
             )
 
         total_steps = len(plan.steps) + 2
+        item_synced, touched_acts, repaired_order = await self._async_apply_inplace_plan(
+            plan,
+            dev_id=dev_id,
+            normalized_device_key=normalized_device_key,
+            total_steps=total_steps,
+            repair_activities=set(desired.activities),
+        )
+
+        if store is not None:
+            await store.async_save_deployed_wifi_commands(
+                self.entry_id,
+                normalized_device_key,
+                list(commands[:slot_count]),
+                deployed_device_id=dev_id,
+                commands_hash=commands_hash,
+                request_port=request_port if selected_transport == WIFI_TRANSPORT_HTTP else None,
+            )
+
+        return await self._async_finish_inplace_sync(
+            plan,
+            dev_id=dev_id,
+            normalized_device_key=normalized_device_key,
+            selected_transport=selected_transport,
+            request_port=request_port,
+            commands_hash=commands_hash,
+            total_steps=total_steps,
+            item_synced=item_synced,
+            touched_acts=touched_acts,
+            repaired_order=repaired_order,
+        )
+
+    async def _async_read_inplace_baseline(
+        self, dev_id: int, normalized_device_key: str
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+        """Fresh live baseline for an in-place sync: the device's structural
+        backup plus every activity (membership is only discoverable by
+        reading them). ``None`` when a read came back incomplete."""
+
+        activity_ids = sorted(int(a) for a in self.activities)
+
+        # `phase` is the stable, translatable name of this stage; `message` is
+        # the English rendering kept for logs and for any consumer that has no
+        # localization table. The control panel localizes `phase` and only
+        # falls back to `message` for stages it does not know.
+        #
+        # The baseline read is the long pole of an in-place sync (one hub
+        # exchange per activity), so it counts its reads up through
+        # current_step/total_steps instead of sitting silent until the plan
+        # runs.
+        total_reads = 1 + len(activity_ids)
+        loop = self.hass.loop
+
+        def _report_read_progress(completed_reads: int) -> None:
+            def _report() -> None:
+                self._set_command_sync_progress(
+                    device_key=normalized_device_key,
+                    current_step=completed_reads,
+                    total_steps=total_reads,
+                    phase="reading_device",
+                    message=f"Reading the deployed Wifi Device ({completed_reads} of {total_reads})",
+                )
+
+            loop.call_soon_threadsafe(_report)
+
+        self._set_command_sync_progress(
+            device_key=normalized_device_key,
+            current_step=0,
+            total_steps=total_reads,
+            phase="reading_device",
+            message="Reading the deployed Wifi Device",
+        )
+
+        def _read_baseline():
+            device_entry = self._proxy.backup_device(dev_id, include_blobs=False)
+            # One activity catalog read for the loop (best effort, as each
+            # per-activity read's own refresh was), not one per activity.
+            self._proxy._refresh_catalog("activities", timeout=5.0)
+            activity_entries = []
+            for idx, act_id in enumerate(activity_ids):
+                _report_read_progress(idx + 1)
+                payload = self._proxy.backup_activity(act_id, refresh_catalog=False)
+                if isinstance(payload, dict):
+                    activity_entries.append(payload)
+            return device_entry, activity_entries
+
+        device_entry, activity_entries = await self.hass.async_add_executor_job(_read_baseline)
+        if not isinstance(device_entry, dict) or len(activity_entries) < len(activity_ids):
+            _LOGGER.info("[%s] in-place sync declined: baseline read incomplete", self.entry_id)
+            return None
+        return device_entry, activity_entries
+
+    async def _async_apply_inplace_plan(
+        self,
+        plan: Any,
+        *,
+        dev_id: int,
+        normalized_device_key: str,
+        total_steps: int,
+        repair_activities: set[int],
+    ) -> tuple[set[Any], list[int], bool]:
+        """Run an in-place plan and re-read what it wrote. Returns the
+        entities the walk already synced to the remotes, the activities it
+        wrote to, and whether an X1 quick-access order was repaired. Raises
+        once a write was rejected (never a replace on top of a half-applied
+        edit: the brand hash stays unwritten, so the device re-offers Sync)."""
+
+        loop = self.hass.loop
         # Scanned before the write: a failed record delete may already have
         # cascaded the references a later scan would miss.
         referencing_before: set[int] = (
@@ -981,7 +1190,7 @@ class WifiDeployMixin:
         # X1: heal order tables that leave a live favorite or macro out
         # (see _async_repair_x1_quick_access), before the re-warm reads them.
         repaired_order = await self._async_repair_x1_quick_access(
-            set(desired.activities) | set(referencing_before or ())
+            set(repair_activities) | set(referencing_before or ())
         )
         # Post-write cache refresh, mirroring the replace path's epilogue.
         touched_acts = await self._async_rewarm_after_inplace(plan, dev_id, referencing_before)
@@ -995,16 +1204,27 @@ class WifiDeployMixin:
                 self._log.debug(
                     "[%s] post-inplace cache persist failed", self.entry_id, exc_info=True
                 )
+        return item_synced, touched_acts, repaired_order
 
-        if store is not None:
-            await store.async_save_deployed_wifi_commands(
-                self.entry_id,
-                normalized_device_key,
-                list(commands[:slot_count]),
-                deployed_device_id=dev_id,
-                commands_hash=commands_hash,
-                request_port=request_port if selected_transport == WIFI_TRANSPORT_HTTP else None,
-            )
+    async def _async_finish_inplace_sync(
+        self,
+        plan: Any,
+        *,
+        dev_id: int,
+        normalized_device_key: str,
+        selected_transport: str,
+        request_port: int,
+        commands_hash: str,
+        total_steps: int,
+        item_synced: set[Any],
+        touched_acts: list[int],
+        repaired_order: bool,
+        probe: tuple[int, set[tuple[int, str]]] | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """The in-place sync's end, once the store has the deploy: the test
+        press, the remote sync, the result. ``probe`` names the record the
+        test presses (default: record 1)."""
 
         # The test press runs before the remote sync: the hub runs Wifi
         # commands itself, and no write may land mid-sync.
@@ -1015,6 +1235,7 @@ class WifiDeployMixin:
             request_port=request_port,
             current_step=total_steps - 1,
             total_steps=total_steps,
+            probe=probe,
         )
 
         if plan.steps or repaired_order:
@@ -1058,6 +1279,7 @@ class WifiDeployMixin:
             "inplace": True,
             "steps": len(plan.steps),
             "delivery": delivery,
+            **(extra or {}),
         }
 
     async def _async_deploy_delivery_test(
@@ -1069,10 +1291,13 @@ class WifiDeployMixin:
         request_port: int,
         current_step: int,
         total_steps: int,
+        probe: tuple[int, set[tuple[int, str]]] | None = None,
     ) -> dict[str, Any] | None:
         """The deploy's test press (every deploy, every transport). Its
         result is reported, never raised: a press that does not arrive is a
-        network problem, and the records are on the hub either way."""
+        network problem, and the records are on the hub either way.
+        ``probe`` is the record to press and the callback paths it may
+        arrive on (default: record 1, slot 0 short)."""
 
         self._set_command_sync_progress(
             device_key=device_key,
@@ -1092,6 +1317,7 @@ class WifiDeployMixin:
                 hub_device_id=hub_device_id,
                 transport=transport,
                 target=target,
+                probe=probe,
             )
         except Exception:  # noqa: BLE001 - the test never fails a deploy
             self._log.warning(
@@ -1121,6 +1347,18 @@ class WifiDeployMixin:
         async with self._command_sync_lock, self.async_write_batch():
             commands = list(command_payload.get("commands") or [])
             normalized_device_key = "".join(ch for ch in str(device_key or DEFAULT_WIFI_DEVICE_KEY).lower() if ch.isalnum()) or DEFAULT_WIFI_DEVICE_KEY
+            if (
+                command_payload.get("model") == wifi_model.WIFI_MODEL
+                and isinstance(command_payload.get("wifi"), dict)
+                and not is_wifi_events_device_key(normalized_device_key)
+            ):
+                # One record per command (redesign plan R3c).
+                return await self._async_sync_wifi_model_device(
+                    command_payload=command_payload,
+                    request_port=request_port,
+                    normalized_device_key=normalized_device_key,
+                    device_name=device_name,
+                )
             # Per-record slot count (store payloads carry it; default 10).
             # The Wifi Events record deploys 25 slots, one record each
             # (wifi-events-single-record-plan); user devices deploy a short
@@ -1266,6 +1504,660 @@ class WifiDeployMixin:
                     message=message,
                 )
                 raise
+
+    # ── One record per command (redesign plan R3c) ─────────────────────
+
+    async def _async_sync_wifi_model_device(
+        self,
+        *,
+        command_payload: dict[str, Any],
+        request_port: int,
+        normalized_device_key: str,
+        device_name: str,
+    ) -> dict[str, Any]:
+        """Deploy a device on the one-record-per-command model: in place
+        when its device is on the hub and nothing outside Home Assistant
+        changed its records, otherwise a new device that takes over the
+        old one's references (runs inside the sync lock and write batch)."""
+
+        model = wifi_model.normalize_wifi_model(command_payload.get("wifi"))
+        commands = wifi_model.ordered_commands(model)
+        deployed_commands_hash = str(command_payload.get("deployed_commands_hash") or "")
+        deployed_device_id = command_payload.get("deployed_device_id")
+        selected_transport = self._select_wifi_command_transport(command_payload)
+        transport_switch_from: str | None = None
+        if isinstance(deployed_device_id, int) or deployed_commands_hash.strip():
+            deployed_transport_now = normalize_deployed_transport(command_payload.get("deployed_transport"))
+            if deployed_transport_now != selected_transport:
+                transport_switch_from = deployed_transport_now
+        hash_port = 0 if selected_transport == WIFI_TRANSPORT_MQTT else int(request_port)
+        commands_hash = wifi_model.compute_wifi_model_hash(
+            model, device_name=device_name, roku_listen_port=hash_port
+        )
+        total_steps = 8 if commands else 7
+        store = await async_get_command_config_store(self.hass)
+        self._set_command_sync_progress(
+            device_key=normalized_device_key,
+            status="running",
+            current_step=0,
+            total_steps=total_steps,
+            phase="starting",
+            message="Starting sync",
+            error_code=None,
+            transport_switch=selected_transport if transport_switch_from is not None else None,
+            delivery=None,
+        )
+        run = _DeployRun(
+            commands=commands,
+            command_payload=command_payload,
+            normalized_device_key=normalized_device_key,
+            slot_count=len(commands),
+            configured_slots=len(commands),
+            commands_hash=commands_hash,
+            deployed_commands_hash=deployed_commands_hash,
+            deployed_device_id=deployed_device_id,
+            brand_name=f"{COMMAND_BRAND_PREFIX}-{normalized_device_key}-{commands_hash}",
+            selected_transport=selected_transport,
+            total_steps=total_steps,
+            store=store,
+            request_port=request_port,
+            device_name=device_name,
+            transport_switch_from=transport_switch_from,
+            model=model,
+        )
+        try:
+            await self._deploy_preflight(run)
+            if not commands:
+                return await self._deploy_teardown_zero_slots(run)
+            if len(run.managed) == 1 and run.transport_switch_from is None:
+                result = await self._async_try_inplace_model_sync(run)
+                if result is not None:
+                    return result
+            return await self._async_build_model_device(run)
+        except Exception as err:
+            code, message = wifi_sync_failure(err)
+            self._log.warning(
+                "[%s] Wifi Commands sync of %s stopped (%s): %s",
+                self.entry_id,
+                normalized_device_key,
+                code,
+                err,
+            )
+            self._set_command_sync_progress(
+                device_key=normalized_device_key,
+                status="failed",
+                error_code=code,
+                message=message,
+            )
+            raise
+
+    def _device_page_long_press(self) -> bool:
+        """The X2's device page ignores long presses (bench_359)."""
+
+        return self.version != HUB_VERSION_X2
+
+    def _model_desired_snapshot(self, model: dict[str, Any], device_id: int, run: _DeployRun) -> ManagedWifiSnapshot:
+        return desired_snapshot_from_wifi_model(
+            model,
+            device_id=device_id,
+            device_name=run.device_name,
+            brand=run.brand_name,
+            hard_button_codes=_HARD_BUTTON_TO_CODE,
+            device_page_long_press=self._device_page_long_press(),
+        )
+
+    def _model_owned_snapshot(self, model: dict[str, Any], device_id: int) -> ManagedWifiSnapshot | None:
+        """What the last sync put on the hub, for the ownership rule: the
+        10-slot layout right after an upgrade, else the deployed model."""
+
+        deployed = model.get("deployed")
+        if not isinstance(deployed, dict):
+            return None
+        if "legacy_commands" in deployed:
+            count = int(deployed.get("legacy_slot_count") or _WIFI_COMMAND_SLOT_COUNT)
+            return desired_snapshot_from_config(
+                {"commands": deployed.get("legacy_commands") or []},
+                device_id=device_id,
+                device_name="",
+                brand="",
+                hard_button_codes=_HARD_BUTTON_TO_CODE,
+                slot_count=count,
+                long_press_offset=count,
+            )
+        return desired_snapshot_from_wifi_model(
+            deployed,
+            device_id=device_id,
+            device_name="",
+            brand="",
+            hard_button_codes=_HARD_BUTTON_TO_CODE,
+            device_page_long_press=self._device_page_long_press(),
+        )
+
+    @staticmethod
+    def _keep_referenced_records(
+        desired: ManagedWifiSnapshot,
+        live_slots: Any,
+        refs: dict[int, list[dict[str, Any]]],
+    ) -> tuple[ManagedWifiSnapshot, dict[int, str], dict[int, list[dict[str, Any]]]]:
+        """A record the config dropped that something outside it points at
+        stays on the hub (D5): returns the desired snapshot with those
+        records, their labels, and why each stays."""
+
+        kept = {
+            cid: str(live_slots[cid].label)
+            for cid in sorted(set(live_slots) - set(desired.slots))
+            if refs.get(cid)
+        }
+        if not kept:
+            return desired, {}, {}
+        slots = {**desired.slots, **{cid: WifiCommandSlot(command_id=cid, label=label) for cid, label in kept.items()}}
+        return replace(desired, slots=slots), kept, {cid: refs[cid] for cid in kept}
+
+    @staticmethod
+    def _kept_report(kept: dict[int, str], reasons: dict[int, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+        return [
+            {"command_id": cid, "name": label, "reasons": list(reasons.get(cid) or [])}
+            for cid, label in sorted(kept.items())
+        ]
+
+    @staticmethod
+    def _model_probe(model: dict[str, Any], kept: dict[int, str]) -> tuple[int, set[tuple[int, str]]] | None:
+        return wifi_model.probe_target(wifi_model.record_deploy(model, model, kept_labels=kept))
+
+    async def _async_fill_model_command_adds(
+        self, plan: Any, *, dev_id: int, live_ids: set[int], legacy_slot_count: int | None
+    ) -> Any:
+        """Give each ``command_add`` of a one-record-per-command device its
+        record: a live sibling cloned with the new record's callback
+        ``/<slot>/short``. A long-press twin kept from the 10-slot layout
+        still calls back ``/<i>/long``, so that form is tried too."""
+
+        def _tail(index: int, press: str) -> str:
+            return self._proxy._build_launch_action_path(device_id=dev_id, command_index=index, press_type=press)
+
+        added = {int(step.payload.get("command_id") or 0) for step in plan.steps if step.kind == "command_add"}
+        template_id = min((cid for cid in live_ids if cid not in added), default=None)
+        if template_id is None:
+            return plan
+        fetched = await self.async_fetch_blob(dev_id, template_id)
+        rows = [row for row in (fetched or {}).get("commands") or [] if int(row.get("command_id") or 0) == template_id]
+        template = rows[0].get("decoded") if rows else None
+        if not isinstance(template, dict):
+            _LOGGER.warning(
+                "[%s] no decodable template record %d on device %d to add records from",
+                self.entry_id, template_id, dev_id,
+            )
+            return plan
+        tails = [_tail(template_id - 1, "short")]
+        if isinstance(legacy_slot_count, int) and template_id > legacy_slot_count:
+            tails.append(_tail(template_id - 1 - legacy_slot_count, "long"))
+        steps = []
+        for step in plan.steps:
+            if step.kind == "command_add":
+                command_id = int(step.payload.get("command_id") or 0)
+                restore_data = None
+                for tail in tails:
+                    restore_data = clone_wifi_record_for_add(
+                        template, template_tail=tail, new_tail=_tail(command_id - 1, "short"), command_id=command_id
+                    )
+                    if restore_data is not None:
+                        break
+                if restore_data is not None:
+                    step = replace(step, payload={**step.payload, "restore_data": restore_data})
+                else:
+                    _LOGGER.warning(
+                        "[%s] template record %d on device %d has an unexpected shape; record %d cannot be added",
+                        self.entry_id, template_id, dev_id, command_id,
+                    )
+            steps.append(step)
+        return replace(plan, steps=tuple(steps))
+
+    async def _async_try_inplace_model_sync(self, run: _DeployRun) -> dict[str, Any] | None:
+        """The in-place sync of a one-record-per-command device, or ``None``
+        when it declines (port change, no deployed snapshot, an incomplete
+        read, records edited outside Home Assistant, a planner fallback).
+        Raises once a write was rejected."""
+
+        model = run.model or {}
+        dev_id = int(run.managed[0][0])
+        key = run.normalized_device_key
+        if run.selected_transport == WIFI_TRANSPORT_HTTP and model.get("deployed_request_port") != run.request_port:
+            _LOGGER.info(
+                "[%s] in-place sync declined: request_port %s != deployed %s",
+                self.entry_id, run.request_port, model.get("deployed_request_port"),
+            )
+            return None
+        expected = wifi_model.deployed_label_map(model)
+        owned = self._model_owned_snapshot(model, dev_id)
+        if not expected or owned is None:
+            _LOGGER.info("[%s] in-place sync declined: no deployed snapshot", self.entry_id)
+            return None
+        read = await self._async_read_inplace_baseline(dev_id, key)
+        if read is None:
+            return None
+        device_entry, activity_entries = read
+        baseline = baseline_snapshot_from_bundle(device_entry, activity_entries)
+        if baseline.device_id != dev_id:
+            return None
+        desired = self._model_desired_snapshot(model, dev_id, run)
+        live = classify_live_slots(baseline.slots, expected, desired.slots, label_key=self._hub_command_label)
+        if live.drift:
+            _LOGGER.info(
+                "[%s] in-place sync declined: records changed outside Home Assistant (command ids %s)",
+                self.entry_id, list(live.drift),
+            )
+            return None
+        if live.resumed:
+            _LOGGER.info(
+                "[%s] in-place sync resuming an interrupted apply (command ids %s)",
+                self.entry_id, list(live.resumed),
+            )
+        refs = foreign_record_refs(activity_entries, device_entry, device_id=dev_id, owned=owned)
+        desired, kept, kept_reasons = self._keep_referenced_records(desired, baseline.slots, refs)
+        if kept:
+            _LOGGER.info(
+                "[%s] keeping records %s that something outside Wifi Commands points at",
+                self.entry_id, sorted(kept),
+            )
+        plan = build_wifi_inplace_plan(baseline, desired, deployed=owned, label_key=self._hub_command_label)
+        if plan.is_fallback:
+            _LOGGER.info("[%s] in-place sync declined by planner: %s", self.entry_id, plan.fallback_reason)
+            return None
+        if any(step.kind == "command_add" for step in plan.steps):
+            plan = await self._async_fill_model_command_adds(
+                plan, dev_id=dev_id, live_ids=set(baseline.slots), legacy_slot_count=model.get("legacy_slot_count")
+            )
+        total_steps = len(plan.steps) + 2
+        item_synced, touched_acts, repaired_order = await self._async_apply_inplace_plan(
+            plan,
+            dev_id=dev_id,
+            normalized_device_key=key,
+            total_steps=total_steps,
+            repair_activities=set(desired.activities),
+        )
+        if run.store is not None:
+            await run.store.async_save_deployed_wifi_model(
+                self.entry_id,
+                key,
+                model,
+                deployed_device_id=dev_id,
+                commands_hash=run.commands_hash,
+                kept_labels=kept,
+                request_port=run.request_port if run.selected_transport == WIFI_TRANSPORT_HTTP else None,
+            )
+        return await self._async_finish_inplace_sync(
+            plan,
+            dev_id=dev_id,
+            normalized_device_key=key,
+            selected_transport=run.selected_transport,
+            request_port=run.request_port,
+            commands_hash=run.commands_hash,
+            total_steps=total_steps,
+            item_synced=item_synced,
+            touched_acts=touched_acts,
+            repaired_order=repaired_order,
+            probe=self._model_probe(model, kept),
+            extra={"kept_records": self._kept_report(kept, kept_reasons)},
+        )
+
+    async def _async_create_model_device(self, run: _DeployRun) -> int:
+        """Create the hub device with the leading run of records (slots
+        0..k-1, numbered by write order, bench_350), or one placeholder
+        record the plan then deletes when slot 0 is not a command
+        (bench_351). The plan adds the rest."""
+
+        model = run.model or {}
+        names = {int(c["slot"]): str(c["name"]) for c in model.get("commands") or []}
+        leading: list[int] = []
+        for slot in sorted(names):
+            if slot != len(leading):
+                break
+            leading.append(slot)
+        defs = [
+            {"display_name": names[slot], "press_type": "short", "command_index": slot} for slot in leading
+        ] or [{"display_name": "Command 1", "press_type": "short", "command_index": 0}]
+        self._set_command_sync_progress(
+            device_key=run.normalized_device_key,
+            current_step=2,
+            phase="creating_device",
+            message="Creating Wifi Device on Hub",
+        )
+        create_started = time.monotonic()
+        if run.selected_transport == WIFI_TRANSPORT_MQTT:
+            created = await self.async_create_wifi_mqtt_device(
+                device_name=run.device_name,
+                commands=defs,
+                brand_name=run.brand_name,
+                power_on_command_id=None,
+                power_off_command_id=None,
+                input_command_ids=None,
+            )
+        else:
+            created = await self.async_create_wifi_device(
+                device_name=run.device_name,
+                commands=defs,
+                request_port=run.request_port,
+                brand_name=run.brand_name,
+                power_on_command_id=None,
+                power_off_command_id=None,
+                input_command_ids=None,
+                send_remote_sync=False,
+            )
+        if not created or not created.get("device_id"):
+            self._raise_if_remote_syncing(create_started)
+            raise WifiSyncError("create_failed", "Failed creating Wifi Device")
+        new_id = int(created["device_id"])
+        cached = self._proxy.state.entities("device").get(new_id & 0xFF)
+        self.devices[new_id & 0xFF] = (
+            dict(cached) if isinstance(cached, dict) else {"brand": run.brand_name, "name": run.device_name}
+        )
+        self._devices_generation += 1
+        self._bump_cache_generation()
+        async_dispatcher_send(self.hass, signal_devices(self.entry_id))
+        return new_id
+
+    async def _async_run_model_steps(self, steps: list[Any], key: str) -> dict[str, Any]:
+        if not steps:
+            return {"status": "success"}
+        loop = self.hass.loop
+
+        def _progress(**data: Any) -> None:
+            def _inner() -> None:
+                self._set_command_sync_progress(
+                    device_key=key,
+                    step_kind=data.get("step_kind"),
+                    step_name=data.get("step_name"),
+                    message=str(data.get("message") or ""),
+                )
+
+            loop.call_soon_threadsafe(_inner)
+
+        result = await self.hass.async_add_executor_job(
+            partial(self._proxy.run_wifi_inplace_plan, WifiInplacePlan(steps=tuple(steps)), progress_callback=_progress)
+        )
+        self._set_command_sync_progress(device_key=key, step_kind=None, step_name=None)
+        return result if isinstance(result, dict) else {"status": "failed", "message": "no result"}
+
+    async def _async_build_model_device(self, run: _DeployRun) -> dict[str, Any]:
+        """A new hub device for a one-record-per-command config: the first
+        deploy, or a rebuild when the in-place sync declined (a delivery
+        switch, a listener port change, records edited outside Home
+        Assistant). A rebuild joins every activity the old device was in,
+        brings the records something else points at (D5), moves the old
+        device's references over as the replace path does, then deletes it."""
+
+        model = run.model or {}
+        key = run.normalized_device_key
+        old_ids = [int(row[0]) for row in run.managed]
+        device_entries: list[Any] = []
+        act_entries: list[dict[str, Any]] = []
+        if old_ids and self.activities:
+            pre = await self._async_read_replace_baseline(old_ids)
+            if pre is None:
+                if run.transport_switch_from is not None:
+                    raise WifiSyncError(
+                        "hub_no_answer",
+                        "Failed reading the activities that reference the Wifi Device; "
+                        "the delivery method was not changed",
+                    )
+                _LOGGER.info(
+                    "[%s] activity reads unavailable; references to the replaced Wifi Device are not carried over",
+                    self.entry_id,
+                )
+            else:
+                device_entries, act_entries = pre
+
+        new_id = await self._async_create_model_device(run)
+        run.wifi_device_id = new_id
+        desired = self._model_desired_snapshot(model, new_id, run)
+        kept: dict[int, str] = {}
+        kept_reasons: dict[int, list[dict[str, Any]]] = {}
+        owned_by_old: dict[int, ManagedWifiSnapshot | None] = {}
+        known = set(self.activities)
+        for entry in device_entries:
+            if not isinstance(entry, dict):
+                continue
+            old_id = int((entry.get("device") or {}).get("device_id") or 0)
+            if not old_id:
+                continue
+            old = baseline_snapshot_from_bundle(entry, act_entries)
+            owned = self._model_owned_snapshot(model, old_id)
+            owned_by_old[old_id] = owned
+            activities = dict(desired.activities)
+            for act_id, refs in old.activities.items():
+                if act_id in activities or (known and act_id not in known):
+                    continue
+                ordinal = 0
+                if 0 < refs.input_ordinal <= len(old.input_command_ids):
+                    input_cmd = old.input_command_ids[refs.input_ordinal - 1]
+                    if input_cmd in desired.input_command_ids:
+                        ordinal = desired.input_command_ids.index(input_cmd) + 1
+                activities[act_id] = WifiActivityRefs(activity_id=act_id, input_ordinal=ordinal)
+            desired = replace(desired, activities=activities)
+            desired, more, reasons = self._keep_referenced_records(
+                desired, old.slots, foreign_record_refs(act_entries, entry, device_id=old_id, owned=owned)
+            )
+            kept.update(more)
+            kept_reasons.update(reasons)
+
+        new_entry = await self.hass.async_add_executor_job(
+            partial(self._proxy.backup_device, new_id, include_blobs=False)
+        )
+        if not isinstance(new_entry, dict):
+            await self.async_delete_device(new_id)
+            raise WifiSyncError("readback_failed", "The new Wifi Device could not be read back")
+        baseline = baseline_snapshot_from_bundle(new_entry, [])
+        plan = build_wifi_inplace_plan(baseline, desired, label_key=self._hub_command_label)
+        if plan.is_fallback:
+            await self.async_delete_device(new_id)
+            raise WifiSyncError("create_failed", f"Failed planning the new Wifi Device: {plan.fallback_reason}")
+        if any(step.kind == "command_add" for step in plan.steps):
+            plan = await self._async_fill_model_command_adds(
+                plan, dev_id=new_id, live_ids=set(baseline.slots), legacy_slot_count=None
+            )
+
+        def _activity_ref(step: Any) -> bool:
+            if step.kind in ("favorite_add", "favorite_delete"):
+                return True
+            return step.kind in ("binding_write", "binding_delete") and int(
+                step.payload.get("activity_id") or 0
+            ) != new_id
+
+        # The device's own substance and its memberships first; favorites
+        # and activity buttons after the old device's references moved, so
+        # a reference carried with its place is not added a second time.
+        self._set_command_sync_progress(
+            device_key=key, current_step=3, phase="adding_to_activities", message="Adding Wifi Device to Activities"
+        )
+        steps_started = time.monotonic()
+        result = await self._async_run_model_steps([s for s in plan.steps if not _activity_ref(s)], key)
+        if result.get("status") != "success":
+            await self.async_delete_device(new_id)
+            self._raise_if_remote_syncing(steps_started)
+            raise WifiSyncError(
+                "attach_failed", f"Failed setting up the new Wifi Device: {result.get('message') or 'a write failed'}"
+            )
+
+        failed_writes: list[str] = []
+        delete_confirmed_acts: set[int] = set()
+        if old_ids:
+            for old_id in old_ids:
+                dispositions = replace_ref_dispositions(
+                    act_entries, old_device_id=old_id, owned=owned_by_old.get(old_id), desired=desired
+                )
+                run.kept_refs[old_id] = dispositions.keep
+                run.moved_favorites |= dispositions.carried_favorites
+                run.moved_bindings |= dispositions.carried_bindings
+            referencing = sorted(
+                {
+                    int((entry.get("device") or {}).get("device_id") or 0)
+                    for entry in act_entries
+                    for old_id in old_ids
+                    if retarget_device_refs(entry, old_device_id=old_id, new_device_id=new_id)[1]
+                }
+                - {0}
+            )
+            run.pre_add_entries = act_entries
+            run.old_device_ids = old_ids
+            run.referencing_act_ids = referencing
+            run.fold_long_ids_at = None
+            if referencing:
+                await self._async_move_references_to_replacement(
+                    run, old_device_ids=old_ids, referencing_act_ids=referencing, fold_long_ids_at=None
+                )
+            self._set_command_sync_progress(
+                device_key=key, current_step=4, phase="deleting_device", message="Deleting existing managed Wifi Device"
+            )
+            for old_id in old_ids:
+                deleted = await self.async_delete_device(old_id, refresh_impacted_activities=False)
+                if not deleted:
+                    await self.async_delete_device(new_id)
+                    raise WifiSyncError("delete_failed", f"Failed deleting managed device {old_id}")
+                delete_confirmed_acts.update(
+                    int(act) & 0xFF
+                    for act in (
+                        deleted.get("impacted_activities")
+                        if deleted.get("impacted_activities") is not None
+                        else deleted.get("confirmed_activities") or []
+                    )
+                )
+            if referencing:
+                await self._async_restore_membership_order(run, failed_writes)
+
+        self._set_command_sync_progress(
+            device_key=key, current_step=5, phase="applying_favorites", message="Applying activity favorites"
+        )
+        ref_steps = [
+            step
+            for step in plan.steps
+            if _activity_ref(step)
+            and not (
+                step.kind == "favorite_add"
+                and (int(step.payload["activity_id"]), int(step.payload["command_id"])) in run.moved_favorites
+            )
+            and not (
+                step.kind == "binding_write"
+                and (int(step.payload["activity_id"]), int(step.payload["button_id"])) in run.moved_bindings
+            )
+        ]
+        if (await self._async_run_model_steps(ref_steps, key)).get("status") != "success":
+            failed_writes.append("favorites and buttons")
+
+        return await self._async_finish_model_build(
+            run,
+            new_id=new_id,
+            desired=desired,
+            kept=kept,
+            kept_reasons=kept_reasons,
+            delete_confirmed_acts=delete_confirmed_acts,
+            failed_writes=failed_writes,
+        )
+
+    async def _async_finish_model_build(
+        self,
+        run: _DeployRun,
+        *,
+        new_id: int,
+        desired: ManagedWifiSnapshot,
+        kept: dict[int, str],
+        kept_reasons: dict[int, list[dict[str, Any]]],
+        delete_confirmed_acts: set[int],
+        failed_writes: list[str],
+    ) -> dict[str, Any]:
+        """Re-warm, persist, save the deploy, test, resync the remote."""
+
+        model = run.model or {}
+        key = run.normalized_device_key
+        self._set_command_sync_progress(
+            device_key=key, current_step=7, phase="refreshing_maps", message="Refreshing activity maps and buttons"
+        )
+        try:
+            await self.hass.async_add_executor_job(
+                partial(self._proxy.backup_device, new_id, include_blobs=False, reuse_commands=False)
+            )
+        except Exception:  # noqa: BLE001 - warm is best-effort tail work
+            self._log.warning("[%s] deploy finished, but the post-deploy device warm failed", self.entry_id, exc_info=True)
+        touched = set(desired.activities) | set(run.referencing_act_ids)
+        await self._async_repair_x1_quick_access(
+            sorted(touched | {act for act in delete_confirmed_acts if act in self.activities})
+        )
+        favorite_acts = {act for act, refs in desired.activities.items() if refs.favorites}
+        for act_id in sorted(touched | delete_confirmed_acts):
+            if self.activities and act_id not in self.activities:
+                continue
+            await self._async_fetch_activity_commands(act_id)
+            if act_id in favorite_acts:
+                await self.async_request_favorites_order(act_id)
+        self._bump_cache_generation()
+        async_dispatcher_send(self.hass, signal_devices(self.entry_id))
+        async_dispatcher_send(self.hass, signal_commands(self.entry_id))
+        try:
+            await self._async_persist_cache_if_enabled()
+        except Exception:  # noqa: BLE001 - persist is best-effort
+            self._log.debug("[%s] post-deploy cache persist failed", self.entry_id, exc_info=True)
+
+        if run.store is not None:
+            await run.store.async_save_deployed_wifi_model(
+                self.entry_id,
+                key,
+                model,
+                deployed_device_id=new_id,
+                # An empty hash reads as "sync needed" in the card.
+                commands_hash="" if failed_writes else run.commands_hash,
+                kept_labels=kept,
+                request_port=run.request_port if run.selected_transport == WIFI_TRANSPORT_HTTP else None,
+                deployed_transport=run.selected_transport,
+            )
+        await self.async_update_wifi_mqtt_ingress()
+        delivery = None
+        if not failed_writes:
+            delivery = await self._async_deploy_delivery_test(
+                device_key=key,
+                hub_device_id=new_id,
+                transport=run.selected_transport,
+                request_port=run.request_port,
+                current_step=8,
+                total_steps=run.total_steps,
+                probe=self._model_probe(model, kept),
+            )
+        self._set_command_sync_progress(
+            device_key=key, current_step=8, phase="resyncing_remote", message="Resyncing physical remote"
+        )
+        referencing_now = await self.hass.async_add_executor_job(self._proxy.activities_referencing_device, new_id)
+        await self.async_sync_remotes_after_write(
+            created=(new_id,), touched=tuple(dict.fromkeys((*run.referencing_act_ids, *referencing_now)))
+        )
+        if (
+            run.selected_transport != WIFI_TRANSPORT_HTTP
+            and self.roku_server_enabled
+            and not await self._async_wifi_listener_needed()
+        ):
+            await self.async_set_roku_server_enabled(False)
+        if failed_writes:
+            raise WifiSyncError(
+                "writes_refused",
+                f"Failed applying {len(failed_writes)} hub write(s) ({', '.join(failed_writes)}); "
+                "the Wifi Device is deployed, sync again to repair it",
+            )
+        self._set_command_sync_progress(
+            device_key=key,
+            status="success",
+            current_step=8,
+            total_steps=run.total_steps,
+            phase="complete",
+            message="Sync complete",
+            wifi_device_id=new_id,
+            commands_hash=run.commands_hash,
+            delivery=delivery,
+        )
+        return {
+            "status": "success",
+            "wifi_device_id": new_id,
+            "commands_hash": run.commands_hash,
+            "activities": sorted(desired.activities),
+            "delivery": delivery,
+            "kept_records": self._kept_report(kept, kept_reasons),
+        }
 
     async def _deploy_preflight(self, run: _DeployRun) -> None:
         """Step 1: the listener, the activity check against a fresh hub read,
@@ -1477,7 +2369,11 @@ class WifiDeployMixin:
                     "delete_failed", f"Failed deleting managed device {dev_id}"
                 )
 
-        if store is not None:
+        if store is not None and run.model is not None:
+            await store.async_save_deployed_wifi_model(
+                self.entry_id, normalized_device_key, None, deployed_device_id=None, commands_hash=""
+            )
+        elif store is not None:
             await store.async_save_deployed_wifi_commands(
                 self.entry_id,
                 normalized_device_key,

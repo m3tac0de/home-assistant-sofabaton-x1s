@@ -3577,6 +3577,8 @@ var TOOLS_CARD_STRINGS_EN = {
     syncFailedGeneric: "The sync stopped. Sync again.",
     syncFailedNotFound: "This Wifi Device no longer exists. Reload the card.",
     syncFailedRemoteSyncing: "The hub is updating its remote. Wait until the remote is done, then sync again.",
+    syncFailedUpgradeChanged: "This Wifi Device changed since the preview. Open the upgrade again.",
+    syncFailedAlreadyUpgraded: "This Wifi Device is already upgraded.",
     syncShortRunning: "Syncing",
     syncShortFailed: "Sync failed",
     syncShortNeeded: "Sync needed",
@@ -4656,6 +4658,10 @@ function localizeWifiSyncFailure(value) {
       return S5.syncFailedNotFound;
     case "remote_syncing":
       return S5.syncFailedRemoteSyncing;
+    case "upgrade_changed":
+      return S5.syncFailedUpgradeChanged;
+    case "already_upgraded":
+      return S5.syncFailedAlreadyUpgraded;
     default:
       return S5.syncFailedGeneric;
   }

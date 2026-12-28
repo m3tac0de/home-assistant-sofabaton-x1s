@@ -63,6 +63,7 @@ from .activity_sync import (
     POWER_OFF_MACRO_BUTTON_ID,
     SyncStep,
     build_activity_sync_plan,
+    command_order_of,
 )
 
 __all__ = [
@@ -77,6 +78,8 @@ __all__ = [
     "classify_live_slots",
     "derive_device_level_bindings",
     "desired_snapshot_from_config",
+    "desired_snapshot_from_wifi_model",
+    "foreign_record_refs",
     "baseline_snapshot_from_bundle",
     "clone_wifi_record_for_add",
     "retarget_long_record_refs",
@@ -184,6 +187,12 @@ class ManagedWifiSnapshot:
     wrote no row for an unset button. Without a POWER_ON row the hub skips
     the device's POWER_OFF, so the diff rewrites both rows even when the
     command ids already match.
+
+    ``command_order`` is the device's command display order (command ids).
+    The baseline reads it from the device's ``key_sort``; on the desired
+    side ``None`` leaves the order to the hub (the 10-slot layout) and a
+    tuple makes the order part of the diff (the one-record-per-command
+    model).
     """
 
     device_id: int
@@ -200,6 +209,7 @@ class ManagedWifiSnapshot:
     target_host: str | None = None
     icon: int | None = None
     color_id: int | None = None
+    command_order: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -383,7 +393,28 @@ def build_wifi_inplace_plan(
                 },
             )
         )
-    if removed:
+    # The one-record-per-command model owns the display order: one write of
+    # the whole order after the adds and deletes, whenever records came or
+    # went or the order differs (the add path's own placement of a new
+    # record is not what the user ordered).
+    if desired.command_order is not None and (
+        bool(des_ids - base_ids)
+        or bool(removed)
+        or tuple(desired.command_order) != tuple(baseline.command_order or ())
+    ):
+        command_steps.append(
+            SyncStep(
+                kind="command_sort_rewrite",
+                label="Updating the command order…",
+                target_device_id=dev,
+                payload={
+                    "device_id": dev,
+                    "order": list(desired.command_order),
+                    "removed_command_ids": removed,
+                },
+            )
+        )
+    elif removed:
         # The hub keeps a deleted command's slot in the device's family-0x61
         # display-sort table (X2 bench 2026-09-16); like the device sync,
         # one rewrite of the table follows the deletes.
@@ -858,6 +889,155 @@ def desired_snapshot_from_config(
     )
 
 
+def desired_snapshot_from_wifi_model(
+    model: Mapping[str, Any],
+    *,
+    device_id: int,
+    device_name: str,
+    brand: str,
+    hard_button_codes: Mapping[str, int],
+    device_page_long_press: bool = True,
+) -> ManagedWifiSnapshot:
+    """A one-record-per-command Wifi Device → desired :class:`ManagedWifiSnapshot`.
+
+    ``model`` is the device's normalised command list (the Home Assistant
+    store's ``wifi`` record): ``commands`` (each with ``slot``, ``name``,
+    ``add_as_favorite``, ``activities``, ``hard_button``, ``button_leg``
+    ``"short"``/``"long"``, ``input_activity_id``), ``order`` (slots in
+    display order) and ``power_on_command_id`` / ``power_off_command_id``.
+
+    * one record per command, id = slot + 1, label = name;
+    * an activity button's row joins the command on its short press and the
+      one on its long press; a long press without a short press is a row
+      with command 0 (written with an all-zero short leg, bench_359). When
+      two commands claim the same press in one activity, the first in
+      display order has it;
+    * favorites, the input list (slot order; an activity's ordinal is the
+      first command that selected it) and membership as in the 10-slot
+      layout;
+    * device-page rows for a button no other command claims on the same
+      press, as :func:`derive_device_level_bindings` does.
+      ``device_page_long_press=False`` (the X2, whose device page ignores
+      long presses, bench_359) writes no long press there and no row for a
+      button that only has one;
+    * ``command_order`` = the display order, so the diff writes it.
+    """
+
+    commands = sorted(
+        (c for c in model.get("commands") or [] if isinstance(c, Mapping) and c.get("slot") is not None),
+        key=lambda c: int(c["slot"]),
+    )
+    by_slot = {int(c["slot"]): c for c in commands}
+    order_slots = [int(s) for s in model.get("order") or [] if int(s) in by_slot]
+    order_slots += [s for s in sorted(by_slot) if s not in order_slots]
+    ordered = [by_slot[s] for s in order_slots]
+
+    def _command_id(command: Mapping[str, Any]) -> int:
+        return int(command["slot"]) + 1
+
+    def _button(command: Mapping[str, Any]) -> int | None:
+        name = str(command.get("hard_button") or "").strip().lower()
+        code = hard_button_codes.get(name) if name else None
+        return int(code) if code else None
+
+    def _on_long(command: Mapping[str, Any]) -> bool:
+        return str(command.get("button_leg") or "short").strip().lower() == "long"
+
+    def _activities(command: Mapping[str, Any]) -> list[int]:
+        out: list[int] = []
+        for act in command.get("activities") or []:
+            try:
+                out.append(int(act))
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    slots = {
+        _command_id(c): WifiCommandSlot(
+            command_id=_command_id(c),
+            label=str(c.get("name") or f"Command {_command_id(c)}").strip() or f"Command {_command_id(c)}",
+            press_type="long" if _on_long(c) and _button(c) else "short",
+        )
+        for c in commands
+    }
+
+    input_command_ids: list[int] = []
+    activity_input_ordinal: dict[int, int] = {}
+    for command in commands:
+        try:
+            act_id = int(str(command.get("input_activity_id") or "").strip())
+        except (TypeError, ValueError):
+            continue
+        input_command_ids.append(_command_id(command))
+        activity_input_ordinal.setdefault(act_id, len(input_command_ids))
+
+    favorites: dict[int, dict[int, int]] = {}
+    legs: dict[int, dict[int, list[int | None]]] = {}
+    referenced: set[int] = set(activity_input_ordinal)
+    for command in ordered:
+        command_id = _command_id(command)
+        button = _button(command)
+        is_favorite = bool(command.get("add_as_favorite"))
+        if not is_favorite and not button:
+            continue
+        for act_id in _activities(command):
+            referenced.add(act_id)
+            if is_favorite:
+                favorites.setdefault(act_id, {})[command_id] = 0
+            if button:
+                pair = legs.setdefault(act_id, {}).setdefault(button, [None, None])
+                leg = 1 if _on_long(command) else 0
+                if pair[leg] is None:
+                    pair[leg] = command_id
+
+    activities = {
+        act_id: WifiActivityRefs(
+            activity_id=act_id,
+            input_ordinal=activity_input_ordinal.get(act_id, 0),
+            favorites=favorites.get(act_id, {}),
+            bindings=tuple(
+                (button, pair[0] or 0, pair[1])
+                for button, pair in sorted(legs.get(act_id, {}).items())
+            ),
+        )
+        for act_id in sorted(referenced)
+    }
+
+    claims: dict[int, tuple[set[int], set[int]]] = {}
+    for command in commands:
+        button = _button(command)
+        if button:
+            claims.setdefault(button, (set(), set()))[1 if _on_long(command) else 0].add(_command_id(command))
+    device_bindings: list[tuple[int, int, int | None]] = []
+    for button, (short_ids, long_ids) in sorted(claims.items()):
+        if len(short_ids) > 1 or len(long_ids) > 1:
+            continue  # ambiguous: keeps working per activity only
+        long_id = next(iter(long_ids), None) if device_page_long_press else None
+        short_id = next(iter(short_ids), 0)
+        if short_id or long_id:
+            device_bindings.append((button, short_id, long_id))
+
+    def _power(value: Any) -> int | None:
+        try:
+            command_id = int(value)
+        except (TypeError, ValueError):
+            return None
+        return command_id if command_id in slots else None
+
+    return ManagedWifiSnapshot(
+        device_id=int(device_id),
+        device_name=str(device_name),
+        brand=str(brand),
+        power_on_command_id=_power(model.get("power_on_command_id")),
+        power_off_command_id=_power(model.get("power_off_command_id")),
+        input_command_ids=tuple(input_command_ids),
+        slots=slots,
+        activities=activities,
+        device_bindings=tuple(device_bindings),
+        command_order=tuple(_command_id(c) for c in ordered),
+    )
+
+
 def baseline_snapshot_from_bundle(
     device_entry: Mapping[str, Any],
     activity_entries: Sequence[Mapping[str, Any]],
@@ -938,6 +1118,8 @@ def baseline_snapshot_from_bundle(
             for slot in act.get("favorite_slots") or []
             if int(slot.get("device_id") or 0) == device_id and slot.get("command_id")
         }
+        # A long-press-only row has an all-zero short leg (device 0,
+        # bench_359): it is the device's when its long press is.
         bindings = tuple(
             (
                 int(row.get("button_id") or 0),
@@ -948,6 +1130,11 @@ def baseline_snapshot_from_bundle(
             )
             for row in act.get("button_bindings") or []
             if int(row.get("device_id") or 0) == device_id
+            or (
+                not int(row.get("device_id") or 0)
+                and not int(row.get("command_id") or 0)
+                and int(row.get("long_press_device_id") or 0) == device_id
+            )
         )
         activities[act_id] = WifiActivityRefs(
             activity_id=act_id,
@@ -983,6 +1170,7 @@ def baseline_snapshot_from_bundle(
         target_host=str(dev_block.get("ip_address") or "") or None,
         icon=_optional_int(dev_block.get("icon")),
         color_id=_optional_int(dev_block.get("color_id")),
+        command_order=tuple(command_order_of(device_entry)),
     )
 
 
@@ -1427,6 +1615,91 @@ def replace_ref_dispositions(
         carried_favorites=frozenset(carried_favorites),
         carried_bindings=frozenset(carried_bindings),
     )
+
+
+def foreign_record_refs(
+    activity_entries: Sequence[Mapping[str, Any]],
+    device_entry: Mapping[str, Any] | None,
+    *,
+    device_id: int,
+    owned: ManagedWifiSnapshot | None,
+) -> dict[int, list[dict[str, Any]]]:
+    """What outside the Wifi Commands config points at each of a device's
+    records, from live reads: ``{record id: [reason, ...]}``.
+
+    *owned* is the last deploy's expansion: a favorite, button press or
+    device-page row it made is the config's own. Any other favorite or
+    button press on a record, and any macro step naming one (a step the
+    user added to an activity's start sequence included; the power and
+    input steps name no record), is foreign. A reason is ``{"kind":
+    "favorite" | "button" | "macro" | "device_page", "activity_id", ...}``
+    with ``button_id`` and ``press`` (``"short"`` / ``"long"``) for a button
+    and ``macro_id`` for a macro. A record named here is kept when the
+    config removes it (redesign plan D5).
+    """
+
+    dev = int(device_id)
+    refs: dict[int, list[dict[str, Any]]] = {}
+
+    def _add(command_id: int, reason: dict[str, Any]) -> None:
+        if 0 < command_id < DEVICE_INPUT_REF_COMMAND:
+            refs.setdefault(command_id, []).append(reason)
+
+    def _rows(
+        rows: Sequence[Any], owner: int, mine_by_button: Mapping[int, tuple[int, int, int | None]], kind: str
+    ) -> None:
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            button_id = _int(row.get("button_id"))
+            mine = mine_by_button.get(button_id)
+            short_id = _int(row.get("command_id"))
+            long_id = _int(row.get("long_press_command_id"))
+            short_on = kind == "device_page" or _ref_on(row, "device_id", dev)
+            long_on = long_id and (kind == "device_page" or _ref_on(row, "long_press_device_id", dev))
+            if short_on and short_id and not (mine is not None and mine[1] == short_id):
+                _add(short_id, {"kind": kind, "activity_id": owner, "button_id": button_id, "press": "short"})
+            if long_on and not (mine is not None and mine[2] == long_id):
+                _add(long_id, {"kind": kind, "activity_id": owner, "button_id": button_id, "press": "long"})
+
+    for entry in activity_entries:
+        if not isinstance(entry, Mapping):
+            continue
+        act_id = _int((entry.get("device") or {}).get("device_id"))
+        owned_refs = owned.activities.get(act_id) if owned is not None else None
+        owned_favorites = set(owned_refs.favorites) if owned_refs else set()
+        for favorite in entry.get("favorite_slots") or []:
+            if isinstance(favorite, Mapping) and _ref_on(favorite, "device_id", dev):
+                command_id = _int(favorite.get("command_id"))
+                if command_id not in owned_favorites:
+                    _add(command_id, {"kind": "favorite", "activity_id": act_id})
+        _rows(
+            entry.get("button_bindings") or [],
+            act_id,
+            {row[0]: row for row in owned_refs.bindings} if owned_refs else {},
+            "button",
+        )
+        for macro in entry.get("macros") or []:
+            if not isinstance(macro, Mapping):
+                continue
+            for step in macro.get("steps") or []:
+                if isinstance(step, Mapping) and _ref_on(step, "device_id", dev):
+                    _add(
+                        _int(step.get("command_id")),
+                        {
+                            "kind": "macro",
+                            "activity_id": act_id,
+                            "macro_id": _int(macro.get("button_id", macro.get("key_id"))),
+                        },
+                    )
+    if isinstance(device_entry, Mapping):
+        _rows(
+            device_entry.get("button_bindings") or [],
+            dev,
+            {row[0]: row for row in owned.device_bindings} if owned is not None else {},
+            "device_page",
+        )
+    return refs
 
 
 def wifi_membership_order_steps(

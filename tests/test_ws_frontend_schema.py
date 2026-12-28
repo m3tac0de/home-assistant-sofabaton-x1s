@@ -35,6 +35,10 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     "sofabaton_x1s/activity/sync_plan": "bench and debug API since the review dialog went (CR-X2-3)",
     "sofabaton_x1s/device/sync_plan": "bench and debug API since the review dialog went (CR-X2-3)",
     "sofabaton_x1s/catalog/refresh": "live-hub benches 130/131/170 still use it after the Refresh list UI was removed",
+    # Wifi Commands redesign: the backend lands in R3d, the card's Upgrade
+    # preview and button in R4 (docs/internal/wifi-commands-redesign-plan.md).
+    "sofabaton_x1s/command_config/upgrade_plan": "Wifi Commands redesign R3d; the card calls it from R4",
+    "sofabaton_x1s/command_config/upgrade": "Wifi Commands redesign R3d; the card calls it from R4",
 }
 
 _TYPE_RE = re.compile(r"""type\s*:\s*["'](sofabaton_x1s/[a-z0-9_/]+)["']""")

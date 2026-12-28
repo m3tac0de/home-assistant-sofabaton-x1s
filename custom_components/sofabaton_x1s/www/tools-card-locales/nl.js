@@ -992,6 +992,8 @@ var TOOLS_CARD_STRINGS_NL = {
     syncFailedGeneric: "De synchronisatie is gestopt. Synchroniseer opnieuw.",
     syncFailedNotFound: "Dit Wifi-apparaat bestaat niet meer. Laad de kaart opnieuw.",
     syncFailedRemoteSyncing: "De hub werkt zijn afstandsbediening bij. Wacht tot de afstandsbediening klaar is en synchroniseer dan opnieuw.",
+    syncFailedUpgradeChanged: "Dit Wifi-apparaat is gewijzigd sinds het voorbeeld. Open de upgrade opnieuw.",
+    syncFailedAlreadyUpgraded: "Dit Wifi-apparaat is al ge\xFCpgraded.",
     deviceDeleting: "Verwijderen\u2026",
     deviceSynced: "Gesynchroniseerd",
     actionButtonUnavailable: "Niet beschikbaar",

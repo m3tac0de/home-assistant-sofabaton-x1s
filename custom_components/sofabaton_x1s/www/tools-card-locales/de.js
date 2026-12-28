@@ -989,6 +989,8 @@ var TOOLS_CARD_STRINGS_DE = {
     syncFailedGeneric: "Die Synchronisierung wurde abgebrochen. Synchronisiere erneut.",
     syncFailedNotFound: "Dieses WLAN-Ger\xE4t gibt es nicht mehr. Lade die Karte neu.",
     syncFailedRemoteSyncing: "Der Hub aktualisiert gerade seine Fernbedienung. Warte, bis die Fernbedienung fertig ist, und synchronisiere dann erneut.",
+    syncFailedUpgradeChanged: "Dieses WLAN-Ger\xE4t hat sich seit der Vorschau ge\xE4ndert. \xD6ffne das Upgrade erneut.",
+    syncFailedAlreadyUpgraded: "F\xFCr dieses WLAN-Ger\xE4t wurde das Upgrade bereits durchgef\xFChrt.",
     deviceDeleting: "Wird gel\xF6scht\u2026",
     deviceSynced: "Synchronisiert",
     actionButtonUnavailable: "Nicht verf\xFCgbar",

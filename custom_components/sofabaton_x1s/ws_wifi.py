@@ -513,6 +513,77 @@ async def _ws_run_command_sync(hass: HomeAssistant, connection, msg: dict[str, A
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/command_config/upgrade_plan",
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Optional("entry_id"): str,
+        vol.Required("device_key"): str,
+    }
+)
+@websocket_api.async_response
+@runtime._hub_write_ws(persist=False)
+async def _ws_plan_command_device_upgrade(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """The upgrade preview of a 10-slot Wifi Device (redesign plan 4.2):
+    what the upgrade removes from the hub, what it keeps and why, and how
+    presses show in the Wifi Commands sensor afterwards. A device on the hub
+    is read fresh (one read per activity), so this holds the hub."""
+
+    hub = await runtime._async_resolve_hub_from_data(hass, runtime._ws_hub_selector(msg))
+    if hub is None:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Sofabaton hub")
+        return
+    try:
+        preview = await hub.async_plan_wifi_upgrade(str(msg.get("device_key") or "").strip())
+    except KeyError:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Wifi Device")
+        return
+    except Exception as err:  # noqa: BLE001 - every failure answers with a code
+        if not isinstance(err, HomeAssistantError):
+            _LOGGER.exception("[%s] Wifi Device upgrade preview raised", hub.entry_id)
+        _send_sync_failure(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], preview)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/command_config/upgrade",
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Optional("entry_id"): str,
+        vol.Required("device_key"): str,
+        vol.Optional("source_fingerprint"): str,
+    }
+)
+@websocket_api.async_response
+@runtime._hub_write_ws(persist=False)
+async def _ws_upgrade_command_device(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Upgrade a 10-slot Wifi Device after the user confirmed its preview
+    (``source_fingerprint`` from it: a device changed since is refused).
+    A deployed device is synced at once; that sync's outcome is in the
+    result (``sync``), the upgrade stands either way."""
+
+    hub = await runtime._async_resolve_hub_from_data(hass, runtime._ws_hub_selector(msg))
+    if hub is None:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Sofabaton hub")
+        return
+    try:
+        result = await hub.async_upgrade_wifi_device(
+            str(msg.get("device_key") or "").strip(),
+            request_port=runtime._resolve_roku_listen_port(hass, hub.entry_id),
+            source_fingerprint=msg.get("source_fingerprint"),
+        )
+    except KeyError:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Wifi Device")
+        return
+    except Exception as err:  # noqa: BLE001 - every failure answers with a code
+        if not isinstance(err, HomeAssistantError):
+            _LOGGER.exception("[%s] Wifi Device upgrade raised", hub.entry_id)
+        _send_sync_failure(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/command_config/delivery",
         vol.Optional("entity_id"): cv.entity_id,
         vol.Optional("entry_id"): str,

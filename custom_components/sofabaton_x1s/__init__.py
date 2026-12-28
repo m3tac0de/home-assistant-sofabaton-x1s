@@ -111,6 +111,8 @@ from .ws_wifi import (  # noqa: F401
     _ws_set_matter_events,
     _ws_get_command_sync_progress,
     _ws_run_command_sync,
+    _ws_plan_command_device_upgrade,
+    _ws_upgrade_command_device,
     _ws_get_wifi_delivery,
     _ws_test_wifi_delivery,
     _ws_get_hub_mqtt_status,
@@ -222,6 +224,8 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_set_command_transport)
     websocket_api.async_register_command(hass, _ws_get_command_sync_progress)
     websocket_api.async_register_command(hass, _ws_run_command_sync)
+    websocket_api.async_register_command(hass, _ws_plan_command_device_upgrade)
+    websocket_api.async_register_command(hass, _ws_upgrade_command_device)
     websocket_api.async_register_command(hass, _ws_get_wifi_delivery)
     websocket_api.async_register_command(hass, _ws_test_wifi_delivery)
     websocket_api.async_register_command(hass, _ws_get_hub_mqtt_status)

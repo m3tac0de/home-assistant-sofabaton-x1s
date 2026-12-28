@@ -1045,9 +1045,10 @@ class CommandConfigStore:
         deployed_commands_hash: str | None = None,
         roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
     ) -> dict[str, Any]:
-        """Write an upgraded record once the upgrade's sync is done (an
-        undeployed device needs none). Raises ValueError("stale_plan") when
-        the device changed since *plan* was built."""
+        """Write an upgraded record; the new-model sync that follows deletes
+        the records the plan removed (an undeployed device needs none).
+        Raises ValueError("stale_plan") when the device changed since *plan*
+        was built."""
 
         devices = self._hub_device_records(entry_id)
         normalized_key = _normalize_device_key(device_key)
@@ -1105,6 +1106,41 @@ class CommandConfigStore:
         elif deployed_device_id is None and not str(commands_hash or "").strip():
             # The record is back to undeployed (zero-slot teardown): clear
             # the transport stamp so the next first deploy chooses fresh.
+            hub_device["deployed_transport"] = None
+            hub_device["delivery"] = None
+        await self._save()
+
+    async def async_save_deployed_wifi_model(
+        self,
+        entry_id: str,
+        device_key: str,
+        deployed_model: dict[str, Any] | None,
+        *,
+        deployed_device_id: int | None,
+        commands_hash: str = "",
+        kept_labels: dict[int, str] | None = None,
+        request_port: int | None = None,
+        deployed_transport: str | None = None,
+    ) -> None:
+        """Record a new-model sync: ``deployed_model`` is the ``wifi`` record
+        the sync wrote (None: the device was removed from the hub),
+        ``kept_labels`` the records it left because something else points at
+        them. The legacy deployed fields stay empty (plan 4.2)."""
+
+        hub_device = self._find_hub_device_record(entry_id, device_key)
+        if not wifi_model.is_new_model(hub_device):
+            raise ValueError("not_upgraded")
+        hub_device["wifi"] = wifi_model.record_deploy(
+            hub_device["wifi"],
+            deployed_model,
+            kept_labels=kept_labels,
+            request_port=request_port,
+        )
+        hub_device["deployed_device_id"] = deployed_device_id
+        hub_device["deployed_commands_hash"] = str(commands_hash or "").strip()
+        if deployed_transport is not None:
+            hub_device["deployed_transport"] = normalize_wifi_transport(deployed_transport)
+        elif deployed_device_id is None and not str(commands_hash or "").strip():
             hub_device["deployed_transport"] = None
             hub_device["delivery"] = None
         await self._save()

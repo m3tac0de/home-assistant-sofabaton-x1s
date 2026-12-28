@@ -82,6 +82,8 @@ export function localizeWifiSyncFailure(value: unknown): string {
     case "hub_mqtt_not_connected": return S.syncFailedHubMqttNotConnected;
     case "not_found": return S.syncFailedNotFound;
     case "remote_syncing": return S.syncFailedRemoteSyncing;
+    case "upgrade_changed": return S.syncFailedUpgradeChanged;
+    case "already_upgraded": return S.syncFailedAlreadyUpgraded;
     default: return S.syncFailedGeneric;
   }
 }

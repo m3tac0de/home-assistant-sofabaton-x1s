@@ -1404,6 +1404,8 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
             button_id = int(row.get("button_id", 0)) & 0xFF
             # A long-press-only row (short command 0) is written as such:
             # the hub keeps it (bench 2026-09-30, device and activity pages).
+            # Its empty short leg is all zeros: one naming the device with
+            # command 0 runs command 1 on the X1S and X2 (bench_359).
             long_press_only = (
                 new_command_id is None
                 and int(row.get("command_id") or 0) == 0
@@ -1415,7 +1417,7 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
             kwargs: dict[str, Any] = {
                 "device_id": new_device_id,
                 "button_id": button_id,
-                "short_press_device_id": new_device_id,
+                "short_press_device_id": 0 if long_press_only else new_device_id,
                 "short_press_button_code": 0 if long_press_only else _button_code_for(new_command_id),
                 "short_press_button_id": 0 if long_press_only else new_command_id,
             }
@@ -2083,10 +2085,20 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
             key=lambda item: int(item.get("button_id", 0)),
         ):
             button_id = int(row.get("button_id", 0)) & 0xFF
-            new_target_device = _map_device_id(row.get("device_id"))
-            if button_id == 0 or new_target_device is None:
-                continue
             target_command_id = int(row.get("command_id", 0)) & 0xFF
+            new_target_device = _map_device_id(row.get("device_id"))
+            new_lp_device = _map_device_id(row.get("long_press_device_id"))
+            # A long-press-only row: the short press is empty (command 0,
+            # often device 0 too) and the long press is bound. Its short leg
+            # is written as all zeros: one naming a device with command 0
+            # runs command 1 on the X1S and X2 (bench_359).
+            long_press_only = (
+                target_command_id == 0
+                and new_lp_device is not None
+                and int(row.get("long_press_command_id", 0) or 0) & 0xFF != 0
+            )
+            if button_id == 0 or (new_target_device is None and not long_press_only):
+                continue
             short_press_code = (
                 synthesize_command_code(target_command_id)
                 if target_command_id
@@ -2095,11 +2107,10 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
             kwargs: dict[str, Any] = {
                 "device_id": new_activity_id,
                 "button_id": button_id,
-                "short_press_device_id": new_target_device,
+                "short_press_device_id": 0 if long_press_only else new_target_device,
                 "short_press_button_code": short_press_code,
                 "short_press_button_id": target_command_id,
             }
-            new_lp_device = _map_device_id(row.get("long_press_device_id"))
             if new_lp_device is not None:
                 lp_command_id = int(row.get("long_press_command_id", 0)) & 0xFF
                 kwargs["long_press_device_id"] = new_lp_device

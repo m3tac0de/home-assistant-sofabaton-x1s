@@ -266,7 +266,17 @@ def test_apply_writes_the_new_model_and_keeps_the_legacy_fields() -> None:
     assert raw["deployed_device_id"] == 10
     assert raw["deployed_commands_hash"] == "aaaabbbbccccddd"
     assert raw["wifi"]["deployed_request_port"] == 8060
-    assert raw["wifi"]["deployed_slots"] == [0, 1, 2, 10]
+    # Until the upgrade's sync deletes the removed records, the hub holds the
+    # 10-slot layout: every one of its slots stays blocked, and the deployed
+    # snapshot is that layout (the sync's ownership rule and edit check).
+    assert raw["wifi"]["deployed_slots"] == list(range(20))
+    assert raw["wifi"]["deployed"] == {
+        "legacy_commands": before["deployed_commands"],
+        "legacy_slot_count": 10,
+    }
+    labels = raw["wifi"]["deployed_labels"]
+    assert len(labels) == 20
+    assert labels["1"] == "Toggle light" and labels["11"] == "Toggle light Long Press"
     assert raw["wifi"]["legacy_slot_count"] == 10
     assert payload["model"] == 2
     assert payload["upgrade_available"] is False

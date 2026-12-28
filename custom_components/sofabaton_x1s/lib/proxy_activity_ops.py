@@ -1677,6 +1677,12 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
         When *long_press_device_id* and *long_press_command_id* are both
         provided the hub will also fire that command on a long-press of the
         same physical button.
+
+        A *command_id* of 0 is an empty short press (a long-press-only
+        row): its leg is written as all zeros, device 0 included. A short
+        leg naming a device with command 0 is not empty on the X1S and the
+        X2: they store it as command 1 and run it on a short press
+        (bench_359).
         """
 
         if not self.can_issue_commands():
@@ -1685,8 +1691,8 @@ class ActivityOpsMixin(_ProxyHost if TYPE_CHECKING else object):
 
         act_lo = activity_id & 0xFF
         btn_lo = button_id & 0xFF
-        dev_lo = device_id & 0xFF
         cmd_lo = command_id & 0xFF
+        dev_lo = device_id & 0xFF if cmd_lo else 0
 
         # Route through the canonical family-0x3E builder. The 0x193E
         # mapping a command-to-physical-button is the same wire shape

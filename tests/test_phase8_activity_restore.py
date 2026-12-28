@@ -464,3 +464,29 @@ def test_referenced_id_collection_splits_on_the_entity_range() -> None:
 
     assert X1Proxy._collect_referenced_source_device_ids(payload) == {11}
     assert X1Proxy._collect_referenced_activity_ids(payload) == {0x66}
+
+
+def test_restore_activity_writes_long_press_only_rows_with_an_all_zero_short_leg(monkeypatch) -> None:
+    """A long-press-only row restores with its short leg all zeros, device 0
+    included, whether the backup named device 0 or the device with command
+    0: the X1S and X2 run command 1 for the latter (bench_359)."""
+
+    proxy, sequence_calls = _patched_proxy(monkeypatch)
+    monkeypatch.setattr(proxy, "command_to_favorite", lambda *a, **kw: {"status": "success"})
+    monkeypatch.setattr(proxy, "resync_remote", lambda *a, **kw: True)
+    backup = _activity_backup(favorites=[])
+    backup["button_bindings"] = [
+        {"button_id": 0xBE, "device_id": 0, "command_id": 0, "long_press_device_id": 11, "long_press_command_id": 1},
+        {"button_id": 0xBF, "device_id": 11, "command_id": 0, "long_press_device_id": 11, "long_press_command_id": 2},
+        {"button_id": 0xC0, "device_id": 11, "command_id": 0},  # a role placeholder
+    ]
+
+    result = proxy.restore_activity(backup, device_id_map={11: 0x21, 12: 0x22})
+
+    assert result is not None and result["status"] == "success"
+    rows = {step.payload[7]: step.payload for step in sequence_calls[1] if step.family == FAMILY_BUTTON_BINDING}
+    for button, long_cmd in ((0xBE, 1), (0xBF, 2)):
+        row = rows[button]
+        # payload[8] short device, [9..14] code, [15] id; [16] long device, [23] long id.
+        assert row[8:16] == bytes(8), hex(button)
+        assert row[16] == 0x21 and row[23] == long_cmd

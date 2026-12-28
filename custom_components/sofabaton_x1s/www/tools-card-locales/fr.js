@@ -989,6 +989,8 @@ var TOOLS_CARD_STRINGS_FR = {
     syncFailedGeneric: "La synchronisation s\u2019est arr\xEAt\xE9e. Synchronisez \xE0 nouveau.",
     syncFailedNotFound: "Cet appareil Wifi n\u2019existe plus. Rechargez la carte.",
     syncFailedRemoteSyncing: "Le hub met \xE0 jour sa t\xE9l\xE9commande. Attendez qu\u2019elle ait termin\xE9, puis synchronisez \xE0 nouveau.",
+    syncFailedUpgradeChanged: "Cet appareil Wifi a chang\xE9 depuis l\u2019aper\xE7u. Ouvrez \xE0 nouveau la mise \xE0 niveau.",
+    syncFailedAlreadyUpgraded: "Cet appareil Wifi est d\xE9j\xE0 mis \xE0 niveau.",
     deviceDeleting: "Suppression\u2026",
     deviceSynced: "Synchronis\xE9",
     actionButtonUnavailable: "Indisponible",

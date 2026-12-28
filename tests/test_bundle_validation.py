@@ -775,3 +775,36 @@ def test_the_activity_export_keeps_a_long_press_only_row_and_skips_placeholders(
     )
     assert [(r["button_id"], r["command_id"], r["long_press_command_id"]) for r in rows] == [(0xB7, 0, 2)]
     assert referenced == {5}
+
+
+def test_an_activity_long_press_only_row_may_name_device_zero():
+    # Its short leg is all zeros on the hub, device 0 included (bench_359).
+    bundle = valid_bundle("X1S")
+    activity = bundle["activities"][0]
+    dev = bundle["devices"][0]["device"]["device_id"]
+    activity["button_bindings"] = [
+        {"button_id": 0xB6, "device_id": 0, "command_id": 0, "long_press_device_id": dev, "long_press_command_id": 10},
+    ]
+    validate_hub_bundle_for_model(bundle, hub_version="X1S", grandfather_baseline=valid_bundle("X1S"))
+
+    # Device 0 with no long press is no binding.
+    bad = valid_bundle("X1S")
+    bad["activities"][0]["button_bindings"] = [{"button_id": 0xB6, "device_id": 0, "command_id": 0}]
+    with pytest.raises(ValueError, match="device_id"):
+        validate_hub_bundle_for_model(bad, hub_version="X1S", grandfather_baseline=valid_bundle("X1S"))
+
+
+def test_the_activity_export_keeps_a_long_press_only_row_on_device_zero():
+    from custom_components.sofabaton_x1s.lib.backup_export import build_activity_button_rows
+
+    rows, referenced = build_activity_button_rows(
+        button_codes=[0xB9, 0xBA],
+        button_details={
+            0xB9: {"device_id": 0, "command_id": 0, "long_press_device_id": 7, "long_press_command_id": 4},
+            0xBA: {"device_id": 0, "command_id": 0},  # nothing bound
+        },
+    )
+    assert [(r["button_id"], r["device_id"], r["command_id"], r["long_press_command_id"]) for r in rows] == [
+        (0xB9, 0, 0, 4)
+    ]
+    assert referenced == {7}
