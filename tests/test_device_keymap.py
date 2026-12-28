@@ -238,6 +238,20 @@ def test_device_keymap_projects_cached_state_without_fetching() -> None:
     assert bindings[0x12]["long_press_command_id"] == 3
 
 
+def test_device_keymap_lists_commands_in_the_remotes_order() -> None:
+    proxy = _proxy()
+    hub = _hub(proxy)
+    _populate_device(proxy)
+    hub.devices = {7: {"name": "TV", "device_class": "ir"}}
+    # Input first, then Power; Mute was never positioned (0xFF) so it
+    # follows by id; 9 is not a command of the device.
+    proxy.state.device_key_sorts[7] = {"device_id": 7, "msg_hex": "03 01 09 02 01 03 02 ff"}
+
+    keymap = hub.get_device_keymap(7)
+
+    assert [row["command_id"] for row in keymap["commands"]] == [3, 1, 2]
+
+
 def test_device_keymap_power_configured_gates_on_idle_behavior() -> None:
     # The card's power button gate: idle modes 1-3 mean power is
     # configured; 4 (no power key), 0 (never set up), and a missing

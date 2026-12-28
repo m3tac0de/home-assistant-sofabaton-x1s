@@ -58,6 +58,10 @@ def test_status_info_and_catalog_reads(rig) -> None:
 
     assert client.get(f"{h}/devices/1/commands").json() == [
         {"command_id": 1, "label": "Power"}, {"command_id": 2, "label": "Mute"}]
+    # The remote's order (command sort): Mute first once the hub stores it so.
+    proxy.command_orders = {1: [2, 1]}
+    assert [c["command_id"] for c in client.get(f"{h}/devices/1/commands").json()] == [2, 1]
+    proxy.command_orders = {}
     buttons = client.get(f"{h}/entities/101/buttons").json()
     assert buttons[0]["name"] == "UP" and buttons[0]["long_press_device_id"] is None
     assert (buttons[1]["long_press_device_id"], buttons[1]["long_press_command_id"]) == (2, 5)

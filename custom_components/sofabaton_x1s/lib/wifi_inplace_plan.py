@@ -172,6 +172,13 @@ class ManagedWifiSnapshot:
     desired side ``None`` keeps the baseline's (the Home Assistant path
     never names them); a value that differs is written by the head commit.
 
+    ``power_not_enabled`` is baseline-only: the device has power commands
+    but its idle mode says it has no power key (4) or was never set up (0),
+    so the hub ignores those rows at activity start and stop. A device that
+    got its power commands in place before that write was added sits like
+    this; the diff rewrites its power rows, and the step switches its power
+    on (``_sync_step_wifi_power_config``). An unknown idle mode is no flag.
+
     ``power_row_missing`` is baseline-only: the hub has one of the device's
     POWER_ON / POWER_OFF rows and not the other. Deploys from before #335
     wrote no row for an unset button. Without a POWER_ON row the hub skips
@@ -185,6 +192,7 @@ class ManagedWifiSnapshot:
     power_on_command_id: int | None = None
     power_off_command_id: int | None = None
     power_row_missing: bool = False
+    power_not_enabled: bool = False
     input_command_ids: tuple[int, ...] = ()
     slots: Mapping[int, WifiCommandSlot] = field(default_factory=dict)
     activities: Mapping[int, WifiActivityRefs] = field(default_factory=dict)
@@ -392,8 +400,10 @@ def build_wifi_inplace_plan(
     # A lone power row (a deploy from before #335) is repaired whenever the
     # config sets a power command, even with the ids unchanged.
     desired_power = (desired.power_on_command_id, desired.power_off_command_id)
+    # A device whose power was never switched on (idle mode 0/4) is healed
+    # the same way: the step writes idle mode 1 before the rows.
     if (baseline.power_on_command_id, baseline.power_off_command_id) != desired_power or (
-        baseline.power_row_missing and desired_power != (None, None)
+        (baseline.power_row_missing or baseline.power_not_enabled) and desired_power != (None, None)
     ):
         power_steps.append(
             SyncStep(
@@ -964,6 +974,8 @@ def baseline_snapshot_from_bundle(
         power_on_command_id=power_on,
         power_off_command_id=power_off,
         power_row_missing=len(power_rows) == 1,
+        power_not_enabled=(power_on is not None or power_off is not None)
+        and _optional_int(dev_block.get("idle_behavior")) in (0, 4),
         input_command_ids=tuple(input_command_ids),
         slots=slots,
         activities=activities,

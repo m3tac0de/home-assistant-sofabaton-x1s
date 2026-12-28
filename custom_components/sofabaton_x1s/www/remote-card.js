@@ -3240,7 +3240,7 @@ var REMOTE_CARD_EDITOR_CSS = `
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.3.0";
+var CARD_VERSION = "0.3.1";
 var KEY_CAPTURE_HELP_URL = "https://github.com/m3tac0de/sofabaton-virtual-remote/blob/main/docs/keycapture.md";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
@@ -6438,11 +6438,11 @@ var RemoteCardStore = class {
       this.onChange();
     }
   }
-  /** Commands for the current device, filtered and alphabetically sorted. */
+  /** Commands for the current device, in the remote's order, filtered. */
   filteredCommands() {
     const entry = this.deviceKeymapState();
     if (!entry || entry.status !== "ready") return [];
-    return this.filterAndSortCommands(entry.commands);
+    return this.filterCommands(entry.commands);
   }
   /**
    * Fetch one device's keymap from the backend cache projection. Single
@@ -7122,7 +7122,7 @@ var RemoteCardStore = class {
     const showDvr = dvrGroupEnabled(layoutConfig);
     const deviceModeAvailable = this.deviceModeAvailable() && deviceToggleEnabled(layoutConfig);
     const layoutKey = mode === "device" ? deviceLayoutKey(deviceId) : activityId;
-    const commands = keymapEntry?.status === "ready" ? this.filterAndSortCommands(keymapEntry.commands) : [];
+    const commands = keymapEntry?.status === "ready" ? this.filterCommands(keymapEntry.commands) : [];
     const deviceNotice = mode !== "device" ? "" : keymapEntry?.status === "cache_miss" ? this._backend?.kind === "server" ? str().card.deviceKeymapMissingServer : str().card.deviceKeymapMissing : keymapEntry?.status === "error" ? str().card.deviceKeymapError : "";
     return {
       remote,
@@ -7158,12 +7158,12 @@ var RemoteCardStore = class {
       noActivitiesMessage: mode === "device" ? deviceNotice : noActivitiesWarning(isUnavailable, activities.length, loadState)
     };
   }
-  filterAndSortCommands(commands) {
+  /** The device's commands in the order the backend gives them, which is
+   *  the order the physical remote lists them (command sort; the user can
+   *  change it in the device editor), narrowed by the filter box. */
+  filterCommands(commands) {
     const needle = this.commandFilter.trim().toLowerCase();
-    const filtered = needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : commands;
-    return [...filtered].sort(
-      (a4, b3) => a4.name.localeCompare(b3.name, void 0, { sensitivity: "base" })
-    );
+    return needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : [...commands];
   }
 };
 

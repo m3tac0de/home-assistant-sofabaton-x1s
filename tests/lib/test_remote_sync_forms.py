@@ -252,6 +252,9 @@ class _PlanStep:
     ([("member_replay", 102), ("wifi_power_config", 102)], (102,)),
     ([("wifi_head_commit", None), ("device_rename", None)], ()),
     ([("activity_rename", 101), ("idle_behavior", None)], ()),
+    # A command reorder reaches every model's remote alone (2026-12-27).
+    ([("command_sort_rewrite", None)], ()),
+    ([("command_delete", None), ("command_sort_rewrite", None)], (12,)),
     ([], ()),
 ])
 def test_entities_touched_by_skips_remote_neutral_steps(steps, expected) -> None:

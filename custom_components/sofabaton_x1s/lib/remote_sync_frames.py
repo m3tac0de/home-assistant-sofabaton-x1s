@@ -197,9 +197,19 @@ def order_sync_frame(hub_version: str | None) -> tuple[int, bytes] | None:
 #: nothing a remote shows: device and activity renames (the head commit
 #: included) reach every model's remote on their own (bench_333 section 14
 #: and the 2026-08 bench); idle behaviour and a Wifi Device's callback
-#: address are hub-side; ``remote_sync`` is the plan's own read-back.
+#: address are hub-side; ``remote_sync`` is the plan's own read-back; a
+#: device's command order (``command_sort_rewrite``) reached the X1, X1S and
+#: X2 remotes with no sync (command sort bench, 2026-12-27).
 REMOTE_NEUTRAL_STEP_KINDS = frozenset(
-    {"activity_rename", "device_rename", "wifi_head_commit", "idle_behavior", "device_ip", "remote_sync"}
+    {
+        "activity_rename",
+        "device_rename",
+        "wifi_head_commit",
+        "idle_behavior",
+        "device_ip",
+        "remote_sync",
+        "command_sort_rewrite",
+    }
 )
 
 

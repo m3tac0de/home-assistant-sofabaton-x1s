@@ -3248,6 +3248,7 @@ var TOOLS_CARD_STRINGS_EN = {
     addCommandTitle: "Add command",
     editPayloadTitle: "Edit payload",
     commandsLiveHelp: "Use the pencil to rename a command and the braces to fetch its payload from the hub and edit it. The bin removes a command with the next Sync.",
+    commandsReorderHint: "Drag a command by its handle to change the order your remote lists them in.",
     commandsBackupHelp: "Use the pencil to rename a command (names update everywhere it is referenced) and the braces to edit its payload.",
     newCommandChip: "new command",
     commandChip: "command",
@@ -11920,7 +11921,43 @@ function deviceCommandItems(bundle, deviceId) {
     const label = String(row?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(commandId);
     items.push({ deviceId: normalizedDeviceId, commandId, label });
   }
-  return items.sort((left, right) => left.commandId - right.commandId);
+  const rank = new Map(deviceCommandOrder(bundle, normalizedDeviceId).map((id, index) => [id, index]));
+  return items.sort((left, right) => (rank.get(left.commandId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.commandId) ?? Number.MAX_SAFE_INTEGER) || left.commandId - right.commandId);
+}
+function keySortPairs(hex) {
+  const clean = String(hex ?? "").replace(/[^0-9a-fA-F]/g, "");
+  const pairs = [];
+  for (let index = 0; index + 4 <= clean.length; index += 4) {
+    pairs.push([parseInt(clean.slice(index, index + 2), 16), parseInt(clean.slice(index + 2, index + 4), 16)]);
+  }
+  return pairs;
+}
+function deviceCommandOrder(bundle, deviceId) {
+  const device = (bundle?.devices ?? []).find(
+    (entry) => Number(entry?.device?.device_id || 0) === Number(deviceId)
+  );
+  if (!device) return [];
+  const ids = [...new Set((device.commands ?? []).map((row) => Number(row?.command_id || 0)).filter((id) => id > 0))];
+  const held = new Set(ids);
+  const positioned = [];
+  for (const [commandId] of keySortPairs(device.key_sort?.msg_hex).filter(([commandId2, position]) => held.has(commandId2) && position >= 1 && position <= 254).sort((left, right) => left[1] - right[1])) {
+    if (!positioned.includes(commandId)) positioned.push(commandId);
+  }
+  const rest = ids.filter((id) => !positioned.includes(id)).sort((left, right) => left - right);
+  return [...positioned, ...rest];
+}
+function reorderBundleDeviceCommands(bundle, deviceId, orderedIds) {
+  const normalizedDeviceId = Number(deviceId);
+  const current = deviceCommandOrder(bundle, normalizedDeviceId);
+  if (!current.length) return bundle;
+  const held = new Set(current);
+  const wanted = orderedIds.map(Number).filter((id, index, all) => held.has(id) && all.indexOf(id) === index);
+  const order = [...wanted, ...current.filter((id) => !wanted.includes(id))];
+  const msgHex = order.map((id, index) => [id, index + 1].map((byte) => byte.toString(16).padStart(2, "0")).join(" ")).join(" ");
+  return {
+    ...bundle,
+    devices: (bundle.devices ?? []).map((entry) => Number(entry?.device?.device_id || 0) === normalizedDeviceId ? { ...entry, key_sort: { device_id: normalizedDeviceId, msg_hex: msgHex } } : entry)
+  };
 }
 function activityFavoriteKeys(bundle, activityId) {
   const activity = (bundle?.activities ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(activityId));
@@ -19083,6 +19120,20 @@ var SofabatonEditDetailView = class extends i4 {
       if (!pending) return;
       this._applyRoleAssign(pending.group, pending.deviceId);
     };
+    this._handleDeviceCommandSort = (event) => {
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (!this.bundle || this.entityId == null) return;
+      const detail = event.detail;
+      const oldIndex = Number(detail?.oldIndex);
+      const newIndex = Number(detail?.newIndex);
+      if (!Number.isFinite(oldIndex) || !Number.isFinite(newIndex) || oldIndex === newIndex) return;
+      const ids = deviceCommandItems(this.bundle, Number(this.entityId)).map((item) => item.commandId);
+      if (oldIndex < 0 || newIndex < 0 || oldIndex >= ids.length || newIndex >= ids.length) return;
+      const [moved] = ids.splice(oldIndex, 1);
+      ids.splice(newIndex, 0, moved);
+      this._commitDeviceCommandOrder(ids);
+    };
     this._handleEditRenameDialogInput = (event) => {
       const input = event.currentTarget;
       if (this._editRenameDialogTarget?.kind === "device_ip") {
@@ -19963,6 +20014,8 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _renderDeviceCommandsSection(items) {
     if (this.entityId == null) return A;
+    const canReorder = this._canReorderDeviceCommands(items);
+    const rows = items.map((item, index) => this._renderDeviceCommandRow(item, index, items.length, canReorder));
     return b2`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
@@ -19970,6 +20023,7 @@ var SofabatonEditDetailView = class extends i4 {
             <div class="quick-access-title">${TOOLS_CARD_STRINGS.backup.detailCommands}</div>
             <div class="quick-access-sub">
               ${this._isHubOwnedDevice() ? TOOLS_CARD_STRINGS.backup.matterCommandsHelp : this.mode === "live" ? TOOLS_CARD_STRINGS.backup.commandsLiveHelp : TOOLS_CARD_STRINGS.backup.commandsBackupHelp}
+              ${canReorder ? TOOLS_CARD_STRINGS.backup.commandsReorderHint : A}
             </div>
           </div>
           ${this.mode === "live" && !this._isHubOwnedDevice() ? b2`
@@ -19996,20 +20050,29 @@ var SofabatonEditDetailView = class extends i4 {
             ` : A}
         ${items.length ? b2`
               <div class="quick-access-list">
-                <div class="quick-access-sortable-container">
-                  ${items.map((item) => this._renderDeviceCommandRow(item))}
-                </div>
+                ${canReorder && this._haSortableReady ? b2`
+                      <ha-sortable
+                        class="quick-access-sortable"
+                        draggable-selector=".quick-access-sortable-item"
+                        handle-selector=".quick-access-drag"
+                        animation="180"
+                        @item-moved=${this._handleDeviceCommandSort}
+                      >
+                        <div class="quick-access-sortable-container">${rows}</div>
+                      </ha-sortable>
+                    ` : b2`<div class="quick-access-sortable-container">${rows}</div>`}
               </div>
             ` : b2`<div class="quick-access-empty">${TOOLS_CARD_STRINGS.backup.noDeviceCommands}</div>`}
       </div>
     `;
   }
-  _renderDeviceCommandRow(item) {
+  _renderDeviceCommandRow(item, position, count, canReorder) {
     const pendingAdd = this._commandIsPendingAdd(item.commandId);
     const nameOnly = this._isHubOwnedDevice();
     return b2`
       <div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
-        <div class="quick-access-row quick-access-row--no-drag">
+        <div class="quick-access-row ${canReorder ? "" : "quick-access-row--no-drag"}">
+          ${canReorder ? this._renderReorderHandle(item.label, position, count, (delta) => this._moveDeviceCommand(position, delta)) : A}
           <div class="quick-access-main">
             <div class="quick-access-label-row">
               <div class="quick-access-label">${item.label}</div>
@@ -20064,6 +20127,25 @@ var SofabatonEditDetailView = class extends i4 {
         </div>
       </div>
     `;
+  }
+  /** A device's commands can be put in the order the remote lists them
+   *  (command sort): not the hub's own Matter device, and only with two or
+   *  more commands. The live editor's Sync writes the new order. */
+  _canReorderDeviceCommands(items) {
+    return items.length > 1 && !this._isHubOwnedDevice();
+  }
+  _commitDeviceCommandOrder(orderedIds) {
+    if (!this.bundle || this.entityId == null) return;
+    this._commitEditBundleEdit(reorderBundleDeviceCommands(this.bundle, Number(this.entityId), orderedIds));
+  }
+  _moveDeviceCommand(index, delta) {
+    if (!this.bundle || this.entityId == null) return;
+    const ids = deviceCommandItems(this.bundle, Number(this.entityId)).map((item) => item.commandId);
+    const nextIndex = index + delta;
+    if (index < 0 || nextIndex < 0 || index >= ids.length || nextIndex >= ids.length) return;
+    const [moved] = ids.splice(index, 1);
+    ids.splice(nextIndex, 0, moved);
+    this._commitDeviceCommandOrder(ids);
   }
   _renderActivityQuickAccessSection(items) {
     if (this.entityId == null) return A;

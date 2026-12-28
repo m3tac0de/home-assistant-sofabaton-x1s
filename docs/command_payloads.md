@@ -16,7 +16,9 @@ Device, and choose **Edit device**. Under **Commands**:
 
 - use the pencil to rename a command;
 - use the braces (`{}`) to fetch and edit its payload;
-- use the trash can to remove a command.
+- use the trash can to remove a command;
+- drag a command by its handle to change the order (see
+  [Change the order of commands](#-change-the-order-of-commands)).
 
 The payload is fetched from the hub only when you open the editor. Recognized
 payloads get a structured form; everything else is shown as raw hexadecimal
@@ -75,6 +77,25 @@ Devices managed by **Wifi Commands** are the exception: their commands are
 read-only in the Device editor and are removed under
 **Automation → Wifi Commands** instead. See the
 [remote and hub trigger guide](wifi_commands.md).
+
+## ◇ Change the order of commands
+
+The physical remote and the Sofabaton app list a Device's commands in an
+order the hub stores. To change it, drag a command by the handle at the
+start of its row in the Device editor, or select the handle and use the up
+and down arrow keys. The new order is staged like any other Device edit:
+choose **Sync** to write it to the hub. The physical remote shows the new
+order without synchronizing first.
+
+The Virtual Remote's Device mode, the sidebar remote and the Control Panel
+list a Device's commands in the same order. A Device that was never
+reordered lists them by command ID.
+
+In the Backup editor, the order is saved in the edited backup and written to
+the hub when you restore it.
+
+Reordering isn't available for the X2's own Matter device or for Devices
+managed by **Wifi Commands**.
 
 ## ◇ Learn a payload
 

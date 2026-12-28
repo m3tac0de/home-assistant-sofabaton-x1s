@@ -77,6 +77,7 @@ from .wifi_device import (
     labels_from_spec,
     snapshot_from_spec,
 )
+from .device_create import rebuild_command_sort, sort_pairs_from_hex
 from .devices import parse_device_record, record_appearance, record_emitters, validate_appearance
 from .device_class_profiles import supported_create_classes
 from .models import (
@@ -1050,6 +1051,32 @@ class AsyncXProxy:
             Command(command_id=int(cid), label=str(label))
             for cid, label in sorted(dict(cmds).items())
         ]
+
+    async def command_order(
+        self, device_id: int, *, timeout: float = DEFAULT_FETCH_TIMEOUT
+    ) -> list[int]:
+        """Return a device's command ids in the order the remote lists them.
+
+        The hub's stored order: commands it positions first, by position,
+        then every other command by id (a device that was never ordered
+        lists by id, as the remote shows it). The table is read from the hub
+        once and kept with the rest of the cache; ``sync_device`` updates it
+        when it writes a new order. When it cannot be read (no hub, or no
+        answer) the ids come back in id order.
+        """
+
+        dev_lo = int(device_id) & 0xFF
+        ids = [command.command_id for command in await self.commands(dev_lo, timeout=timeout)]
+        row = await self.run(lambda: self._proxy.state.device_key_sorts.get(dev_lo))
+        if row is None and self._proxy.can_issue_commands():
+            await self._wait_for_free_hub(f"command_order:{dev_lo}", timeout)
+            row = await self.run(lambda: self._proxy.state.device_key_sorts.get(dev_lo))
+            if row is None:
+                row = await self.run(self._proxy.fetch_device_key_sort, dev_lo, timeout=min(timeout, 8.0))
+        msg_hex = str(row.get("msg_hex") or "") if isinstance(row, dict) else ""
+        known = set(ids)
+        pairs = [(cid, pos) for cid, pos in sort_pairs_from_hex(msg_hex) if cid in known]
+        return [cid for cid, _pos in rebuild_command_sort(pairs, ids)]
 
     async def buttons(
         self, entity_id: int, *, timeout: float = DEFAULT_FETCH_TIMEOUT

@@ -234,6 +234,7 @@ dataclasses (each with a `to_dict()`), cached if available, else fetched:
 | `activities()`           | `list[Activity]`: `activity_id`, `name`, `active`, `needs_confirm`, `sort`, `icon`, `color_id` |
 | `devices()`              | `list[Device]`: `device_id`, `name`, `brand`, `device_class`, `device_class_code`, `power_state`, `idle_behavior`, `sort`, `icon`, `color_id`, `emitters` |
 | `commands(device_id)`    | `list[Command]`: `command_id`, `label`                                                   |
+| `command_order(device_id)`| `list[int]`: command ids in the order the remote lists them                              |
 | `macros(activity_id)`    | `list[Macro]`: `command_id`, `label`                                                     |
 | `favorites(activity_id)` | `list[Favorite]`: `device_id`, `command_id`, `label`                                     |
 | `buttons(entity_id)`     | `list[Button]`: `button_code`, `name`, `device_id`, `command_id`, `long_press_device_id`, `long_press_command_id` |
@@ -598,8 +599,10 @@ does not have to know the row shapes. `rename_activity`, `rename_device`,
 X2), `set_device_emitters` (X2 IR emitter routing), `bind_button` (with
 an optional long press), `clear_button`,
 `add_favorite`, `remove_favorite`, `reorder_favorites`, `rename_command`,
-`set_idle_behavior`, `set_command_payload`, and `add_command` (which returns
-the edited bundle and an available command id):
+`command_order` / `set_command_order` (a device's commands in the order the
+remote shows them; the hub's remotes follow a new order without a remote
+sync), `set_idle_behavior`, `set_command_payload`, and `add_command` (which
+returns the edited bundle and an available command id):
 
 ```python
 from sofabaton import ButtonName, edits

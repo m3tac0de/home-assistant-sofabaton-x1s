@@ -10,6 +10,7 @@ from typing import Any
 
 from .command_config import is_wifi_events_device_key
 from .lib.backup_export import build_device_button_rows
+from .lib.device_create import rebuild_command_sort, sort_pairs_from_hex
 from .lib.devices import record_appearance, record_emitters
 from .lib.hub_versions import HUB_VERSION_X2
 from .wifi_deploy import _parse_managed_wifi_brand
@@ -562,13 +563,25 @@ class HubCacheViewMixin:
             "device": device_row,
             "buttons": sorted(int(code) & 0xFF for code in (buttons or [])),
             "bindings": bindings,
+            # The order the remote lists them in (command sort): the cached
+            # order table first, every other command by id.
             "commands": [
                 {"command_id": cmd_id, "name": label_map[cmd_id]}
-                for cmd_id in sorted(label_map)
+                for cmd_id in self._command_display_order(dev_lo, label_map)
             ],
             "power_configured": power_configured,
             "fetched_at": fetched_at,
         }
+
+    def _command_display_order(self, dev_lo: int, label_map: dict[int, str]) -> list[int]:
+        """A device's command ids in display order, from the cached order
+        table (no hub I/O): positioned first by position, then by id."""
+
+        row = self._proxy.state.device_key_sorts.get(dev_lo)
+        msg_hex = str(row.get("msg_hex") or "") if isinstance(row, dict) else ""
+        ids = sorted(label_map)
+        pairs = [(cmd, pos) for cmd, pos in sort_pairs_from_hex(msg_hex) if cmd in label_map]
+        return [cmd for cmd, _pos in rebuild_command_sort(pairs, ids)]
 
     def get_all_cached_macros(self) -> dict[int, list[dict[str, int | str]]]:
         """Return cached macros in the physical remote's display order.

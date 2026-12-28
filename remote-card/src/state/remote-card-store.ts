@@ -633,11 +633,11 @@ export class RemoteCardStore {
     }
   }
 
-  /** Commands for the current device, filtered and alphabetically sorted. */
+  /** Commands for the current device, in the remote's order, filtered. */
   filteredCommands(): Array<{ command_id: number; name: string }> {
     const entry = this.deviceKeymapState();
     if (!entry || entry.status !== "ready") return [];
-    return this.filterAndSortCommands(entry.commands);
+    return this.filterCommands(entry.commands);
   }
 
   /**
@@ -1572,7 +1572,7 @@ export class RemoteCardStore {
     const layoutKey = mode === "device" ? deviceLayoutKey(deviceId) : activityId;
     const commands =
       keymapEntry?.status === "ready"
-        ? this.filterAndSortCommands(keymapEntry.commands)
+        ? this.filterCommands(keymapEntry.commands)
         : [];
     const deviceNotice =
       mode !== "device"
@@ -1625,15 +1625,15 @@ export class RemoteCardStore {
     };
   }
 
-  private filterAndSortCommands(
+  /** The device's commands in the order the backend gives them, which is
+   *  the order the physical remote lists them (command sort; the user can
+   *  change it in the device editor), narrowed by the filter box. */
+  private filterCommands(
     commands: Array<{ command_id: number; name: string }>,
   ): Array<{ command_id: number; name: string }> {
     const needle = this.commandFilter.trim().toLowerCase();
-    const filtered = needle
+    return needle
       ? commands.filter((command) => command.name.toLowerCase().includes(needle))
-      : commands;
-    return [...filtered].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-    );
+      : [...commands];
   }
 }

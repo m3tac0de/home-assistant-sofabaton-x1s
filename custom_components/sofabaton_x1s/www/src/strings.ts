@@ -806,6 +806,8 @@ export const TOOLS_CARD_STRINGS_EN = {
     editPayloadTitle: "Edit payload",
     commandsLiveHelp:
       "Use the pencil to rename a command and the braces to fetch its payload from the hub and edit it. The bin removes a command with the next Sync.",
+    commandsReorderHint:
+      "Drag a command by its handle to change the order your remote lists them in.",
     commandsBackupHelp:
       "Use the pencil to rename a command (names update everywhere it is referenced) and the braces to edit its payload.",
     newCommandChip: "new command",

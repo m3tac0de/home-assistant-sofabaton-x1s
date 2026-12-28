@@ -21,6 +21,7 @@ from custom_components.sofabaton_x1s.lib.activity_sync import build_device_sync_
 from custom_components.sofabaton_x1s.lib.device_create import encode_command_sort_body, sort_pairs_from_hex
 from custom_components.sofabaton_x1s.lib.proxy_ack_waiters import AckWaitersMixin
 from custom_components.sofabaton_x1s.lib.proxy_activity_sync import ActivitySyncMixin
+from custom_components.sofabaton_x1s.lib.activity_sync import command_order_of
 from test_device_sync_plan import DEVICE_ID, _device, _kinds, base_bundle
 
 _IR_BLOB_CLASS = next(
@@ -220,3 +221,102 @@ def test_rewrite_is_best_effort_when_the_hub_rejects(monkeypatch):
 def test_rewrite_refuses_a_missing_device_id():
     fake = _Fake(commands={}, metadata={})
     assert ActivitySyncMixin._sync_step_command_sort_rewrite(fake, {"removed_command_ids": [1]}) is False
+
+
+# ── user reorder (command sort) ─────────────────────────────────────────
+
+
+def _with_order(bundle, order):
+    _device(bundle)["key_sort"] = {"device_id": DEVICE_ID, "msg_hex": _table([(c, i + 1) for i, c in enumerate(order)])}
+    return bundle
+
+
+def _command_ids(bundle):
+    return [c["command_id"] for c in _device(bundle)["commands"]]
+
+
+def test_command_order_of_positions_first_then_ids():
+    base = base_bundle()
+    ids = _command_ids(base)
+    assert command_order_of(_device(base)) == sorted(ids)
+    _device(base)["key_sort"] = {"device_id": DEVICE_ID, "msg_hex": _table([(ids[-1], 1), (99, 2)])}
+    assert command_order_of(_device(base)) == [ids[-1]] + sorted(ids[:-1])
+
+
+def test_plan_writes_a_reorder_as_one_step():
+    base = base_bundle()
+    order = list(reversed(_command_ids(base)))
+    edited = _with_order(copy.deepcopy(base), order)
+    plan = build_device_sync_plan(base, edited, DEVICE_ID)
+    assert _kinds(plan) == ["command_sort_rewrite"]
+    assert plan[0].payload == {"device_id": DEVICE_ID, "order": order}
+
+
+def test_plan_ignores_an_equal_table_written_differently():
+    base = _with_order(base_bundle(), [11, 10])
+    edited = copy.deepcopy(base)
+    _device(edited)["key_sort"]["msg_hex"] = _device(base)["key_sort"]["msg_hex"].upper()
+    assert build_device_sync_plan(base, edited, DEVICE_ID) == []
+
+
+def test_plan_merges_a_reorder_with_deletes():
+    base = base_bundle()
+    _device(base)["commands"].append({"command_id": 12, "name": "Extra"})
+    edited = copy.deepcopy(base)
+    _device(edited)["commands"] = [c for c in _device(edited)["commands"] if c["command_id"] != 11]
+    order = list(reversed(_command_ids(edited)))
+    _with_order(edited, order + [11])  # a stale entry for the deleted id is dropped
+    plan = build_device_sync_plan(base, edited, DEVICE_ID, allow_command_removal=True)
+    assert _kinds(plan) == ["command_delete", "command_sort_rewrite"]
+    assert plan[-1].payload == {"device_id": DEVICE_ID, "order": order, "removed_command_ids": [11]}
+
+
+def test_plan_leaves_the_order_alone_when_only_commands_change():
+    base = base_bundle()
+    edited = copy.deepcopy(base)
+    _device(edited)["commands"].append({"command_id": 30, "name": "New", "restore_data": {"new": True, "data_hex": "00"}})
+    assert "command_sort_rewrite" not in _kinds(build_device_sync_plan(base, edited, DEVICE_ID))
+
+
+def test_rewrite_with_an_order_writes_it_and_keeps_every_command(monkeypatch):
+    captured = {}
+
+    def fake_run(_proxy, steps):
+        captured["steps"] = list(steps)
+        return SimpleNamespace(success=True, rejected=False, failed_index=None)
+
+    monkeypatch.setattr(proxy_activity_sync, "run_create_sequence", fake_run)
+    fake = _Fake(commands={1: {2: {}, 3: {}, 4: {}, 5: {}}}, metadata={1: {3: {"sort_id": 1}}}, table_hex="")
+    fake.fetch_device_key_sort = lambda device_id: (_ for _ in ()).throw(AssertionError("no read needed"))
+    fake._write_command_order = lambda *a: ActivitySyncMixin._write_command_order(fake, *a)
+    # 5 is on the device but missing from the order: it follows, by id.
+    ok = ActivitySyncMixin._sync_step_command_sort_rewrite(fake, {"device_id": 1, "order": [4, 2, 3]})
+    assert ok is True
+    assert _pairs_written(captured["steps"]) == [(4, 1), (2, 2), (3, 3), (5, 4)]
+    assert fake.cached_pairs(1) == [(4, 1), (2, 2), (3, 3), (5, 4)]
+    assert fake.state.command_metadata[1][3]["sort_id"] == 3
+
+
+def test_rewrite_with_an_order_drops_removed_ids(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        proxy_activity_sync, "run_create_sequence",
+        lambda _p, steps: captured.setdefault("steps", list(steps)) and SimpleNamespace(success=True, rejected=False, failed_index=None),
+    )
+    fake = _Fake(commands={1: {2: {}, 3: {}, 4: {}}}, metadata={1: {}})
+    fake._write_command_order = lambda *a: ActivitySyncMixin._write_command_order(fake, *a)
+    ActivitySyncMixin._sync_step_command_sort_rewrite(
+        fake, {"device_id": 1, "order": [4, 2], "removed_command_ids": [3]}
+    )
+    assert _pairs_written(captured["steps"]) == [(4, 1), (2, 2)]
+
+
+def test_rewrite_with_an_order_fails_the_step_when_the_hub_refuses(monkeypatch):
+    monkeypatch.setattr(
+        proxy_activity_sync, "run_create_sequence",
+        lambda _p, steps: SimpleNamespace(success=False, rejected=True, failed_index=0),
+    )
+    fake = _Fake(commands={1: {2: {}, 3: {}}}, metadata={1: {2: {"sort_id": 1}}})
+    fake._write_command_order = lambda *a: ActivitySyncMixin._write_command_order(fake, *a)
+    assert ActivitySyncMixin._sync_step_command_sort_rewrite(fake, {"device_id": 1, "order": [3, 2]}) is False
+    assert fake.state.command_metadata[1][2]["sort_id"] == 1

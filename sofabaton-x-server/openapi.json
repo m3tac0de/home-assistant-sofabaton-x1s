@@ -10692,6 +10692,7 @@
     },
     "/api/v1/hubs/{hub_id}/devices/{device_id}/commands": {
       "get": {
+        "description": "The hub's stored command order: positioned commands first, then the\nrest by id (a device that was never ordered lists by id).",
         "operationId": "listDeviceCommands",
         "parameters": [
           {
@@ -10780,7 +10781,7 @@
           }
         },
         "security": [],
-        "summary": "A device's commands",
+        "summary": "A device's commands, in the order the remote lists them",
         "tags": [
           "hub"
         ]

@@ -2265,11 +2265,11 @@ var RemoteCardStore = class {
       this.onChange();
     }
   }
-  /** Commands for the current device, filtered and alphabetically sorted. */
+  /** Commands for the current device, in the remote's order, filtered. */
   filteredCommands() {
     const entry = this.deviceKeymapState();
     if (!entry || entry.status !== "ready") return [];
-    return this.filterAndSortCommands(entry.commands);
+    return this.filterCommands(entry.commands);
   }
   /**
    * Fetch one device's keymap from the backend cache projection. Single
@@ -2949,7 +2949,7 @@ var RemoteCardStore = class {
     const showDvr = dvrGroupEnabled(layoutConfig);
     const deviceModeAvailable = this.deviceModeAvailable() && deviceToggleEnabled(layoutConfig);
     const layoutKey = mode === "device" ? deviceLayoutKey(deviceId) : activityId;
-    const commands = keymapEntry?.status === "ready" ? this.filterAndSortCommands(keymapEntry.commands) : [];
+    const commands = keymapEntry?.status === "ready" ? this.filterCommands(keymapEntry.commands) : [];
     const deviceNotice = mode !== "device" ? "" : keymapEntry?.status === "cache_miss" ? this._backend?.kind === "server" ? str().card.deviceKeymapMissingServer : str().card.deviceKeymapMissing : keymapEntry?.status === "error" ? str().card.deviceKeymapError : "";
     return {
       remote,
@@ -2985,12 +2985,12 @@ var RemoteCardStore = class {
       noActivitiesMessage: mode === "device" ? deviceNotice : noActivitiesWarning(isUnavailable, activities.length, loadState)
     };
   }
-  filterAndSortCommands(commands) {
+  /** The device's commands in the order the backend gives them, which is
+   *  the order the physical remote lists them (command sort; the user can
+   *  change it in the device editor), narrowed by the filter box. */
+  filterCommands(commands) {
     const needle = this.commandFilter.trim().toLowerCase();
-    const filtered = needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : commands;
-    return [...filtered].sort(
-      (a3, b3) => a3.name.localeCompare(b3.name, void 0, { sensitivity: "base" })
-    );
+    return needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : [...commands];
   }
 };
 

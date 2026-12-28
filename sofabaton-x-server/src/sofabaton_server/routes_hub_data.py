@@ -188,12 +188,17 @@ async def list_devices(request: Request, hub_id: str,
 
 
 @router.get("/devices/{device_id}/commands", operation_id="listDeviceCommands", response_model=list[Command],
-            summary="A device's commands", responses=_HUB_ERRORS)
+            summary="A device's commands, in the order the remote lists them", responses=_HUB_ERRORS)
 async def list_device_commands(request: Request, hub_id: str, device_id: int) -> list[Command]:
+    """The hub's stored command order: positioned commands first, then the
+    rest by id (a device that was never ordered lists by id)."""
     proxy = _proxy(request, hub_id)
     await _require_device(proxy, hub_id, device_id)
     async with hub_errors(hub_id):
-        return await proxy.commands(device_id)
+        commands = await proxy.commands(device_id)
+        order = await proxy.command_order(device_id)
+    rank = {command_id: index for index, command_id in enumerate(order)}
+    return sorted(commands, key=lambda command: (rank.get(command.command_id, len(rank)), command.command_id))
 
 
 @router.get("/devices/{device_id}/power-state", operation_id="getDevicePowerState", response_model=DevicePowerState,

@@ -10,6 +10,8 @@ import {
   setActivityRoleDevice,
   activityMacroStepItems,
   deviceCommandItems,
+  deviceCommandOrder,
+  reorderBundleDeviceCommands,
   deviceInputChoices,
   activityMemberRemovalImpact,
   activityMemberViews,
@@ -2223,4 +2225,54 @@ test("binding a Matter button in an activity makes no member and no power steps"
     assert.ok(!(macro.steps ?? []).some((step) => Number(step?.device_id) === 51), `macro ${macro.button_id}`);
   }
   assert.ok(!activityMemberViews(next, 101).some((view) => Number(view.deviceId) === 51));
+});
+
+function orderBundle(msgHex?: string): BackupBundlePayload {
+  return {
+    kind: "hub_bundle",
+    schema_version: 5,
+    hub: { version: "X1S" },
+    devices: [{
+      device: { device_id: 5, name: "AVR", device_class: "ir" },
+      commands: [
+        { command_id: 1, name: "Power" },
+        { command_id: 2, name: "Mute" },
+        { command_id: 3, name: "Input TV" },
+        { command_id: 4, name: "Sound Movie" },
+      ],
+      ...(msgHex === undefined ? {} : { key_sort: { device_id: 5, msg_hex: msgHex } }),
+    }],
+    activities: [],
+  } as unknown as BackupBundlePayload;
+}
+
+test("deviceCommandOrder follows the stored order, then ids", () => {
+  // No stored order: id order, as the hub shows it.
+  assert.deepEqual(deviceCommandOrder(orderBundle(), 5), [1, 2, 3, 4]);
+  assert.deepEqual(deviceCommandOrder(orderBundle(""), 5), [1, 2, 3, 4]);
+  // Positioned first by position; 0xFF is "never positioned"; an id the
+  // device does not hold (9) is left out.
+  assert.deepEqual(deviceCommandOrder(orderBundle("03 01 09 02 04 03 02 ff"), 5), [3, 4, 1, 2]);
+  // Upper case and no spaces read the same.
+  assert.deepEqual(deviceCommandOrder(orderBundle("0301040302FF"), 5), [3, 4, 1, 2]);
+  assert.deepEqual(deviceCommandOrder(orderBundle(), 99), []);
+});
+
+test("deviceCommandItems lists commands in the remote's order", () => {
+  const items = deviceCommandItems(orderBundle("03 01 04 02"), 5);
+  assert.deepEqual(items.map((item) => item.commandId), [3, 4, 1, 2]);
+  assert.equal(items[0].label, "Input TV");
+});
+
+test("reorderBundleDeviceCommands writes the full order and leaves the input alone", () => {
+  const base = orderBundle();
+  const next = reorderBundleDeviceCommands(base, 5, [4, 1]);
+  // The commands not named follow by id: none drops off the remote.
+  assert.deepEqual(deviceCommandOrder(next, 5), [4, 1, 2, 3]);
+  assert.deepEqual(next.devices?.[0].key_sort, { device_id: 5, msg_hex: "04 01 01 02 02 03 03 04" });
+  assert.equal(base.devices?.[0].key_sort, undefined);
+  // Unknown and repeated ids are ignored.
+  assert.deepEqual(deviceCommandOrder(reorderBundleDeviceCommands(base, 5, [9, 2, 2, 3]), 5), [2, 3, 1, 4]);
+  // An unknown device leaves the bundle as it is.
+  assert.equal(reorderBundleDeviceCommands(base, 99, [1]), base);
 });

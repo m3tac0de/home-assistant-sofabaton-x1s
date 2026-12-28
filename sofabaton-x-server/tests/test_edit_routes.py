@@ -380,6 +380,26 @@ def test_device_edit_writes_the_x2_emitter_routing_in_one_step(tmp_path: Path) -
         assert _device(client.get(f"{H}/snapshot").json(), 1)["device"]["extras"]["c"] == 0x0C
 
 
+def test_device_edit_carries_a_new_command_order_to_the_sync(tmp_path: Path) -> None:
+    # Command sort: the panel sends the device element with its edited
+    # ``key_sort``; the route must hand it to sync_device untouched (the
+    # library's planner turns it into the order write).
+    client, factory = _rig(tmp_path)
+    with client:
+        client.post(HUBS, json={"host": HOST})
+        proxy = factory.latest(HOST)
+        proxy.fetched = {1, 2, 101, 102}
+        doc, etag = _snapshot(client)
+        device = _device(doc, 1)
+        device["key_sort"] = {"device_id": 1, "msg_hex": "02 01 01 02"}
+        r = client.put(f"{H}/devices/1", json=device, headers={"If-Match": etag})
+        assert r.status_code == 202 and r.json()["kind"] == "sync_device", r.text
+        assert _wait(client, r.json()["job_id"])["status"] == "done"
+        sync = proxy.syncs[-1]
+        assert _device(sync["edited"], 1)["key_sort"] == {"device_id": 1, "msg_hex": "02 01 01 02"}
+        assert _device(sync["baseline"], 1).get("key_sort") != {"device_id": 1, "msg_hex": "02 01 01 02"}
+
+
 def test_device_edit_refuses_a_routing_the_hub_cannot_take(tmp_path: Path) -> None:
     client, factory = _rig(tmp_path)
     with client:

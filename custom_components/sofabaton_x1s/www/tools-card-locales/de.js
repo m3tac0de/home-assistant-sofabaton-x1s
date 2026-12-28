@@ -712,6 +712,7 @@ var TOOLS_CARD_STRINGS_DE = {
     addCommand: "Befehl hinzuf\xFCgen",
     addCommandTitle: "Befehl hinzuf\xFCgen",
     editPayloadTitle: "Nutzdaten bearbeiten",
+    commandsReorderHint: "Ziehe einen Befehl an seinem Griff, um die Reihenfolge zu \xE4ndern, in der deine Fernbedienung die Befehle anzeigt.",
     commandsLiveHelp: "Verwende den Stift, um einen Befehl umzubenennen, und die geschweiften Klammern, um seine Nutzdaten vom Hub abzurufen und zu bearbeiten. Der Papierkorb entfernt einen Befehl mit der n\xE4chsten Synchronisierung.",
     commandsBackupHelp: "Verwende den Stift, um einen Befehl umzubenennen (Namen werden \xFCberall aktualisiert, wo sie referenziert werden), und die geschweiften Klammern, um seine Nutzdaten zu bearbeiten.",
     newCommandChip: "neuer Befehl",

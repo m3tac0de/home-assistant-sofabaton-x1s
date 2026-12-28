@@ -587,6 +587,16 @@ export interface BackupBundleDevicePayload {
   // power-on macros select an input by its 1-based position in `entries`
   // via a 0xC5 step (never by input_index).
   input_record?: BackupBundleInputRecord | null;
+  // The order the remote lists the device's commands in: `msg_hex` holds
+  // (command_id, position) byte pairs. Absent or empty = id order. A sync
+  // writes an edited table as one step (deviceCommandOrder /
+  // reorderBundleDeviceCommands in backup-state.ts).
+  key_sort?: BackupBundleKeySort | null;
+}
+
+export interface BackupBundleKeySort {
+  device_id?: number | null;
+  msg_hex?: string | null;
 }
 
 export interface BackupBundleInputEntry {

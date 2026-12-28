@@ -3066,3 +3066,43 @@ disabled per run and re-enabled after; catalogs back at baseline. X1S
   created with its remote sync (order-only + per-item), then reversed with
   no sync: Marcel opened it on the X2 remote and S012 was first. So all
   three remotes follow a command reorder without a remote sync.
+
+## ◇ Validated: an existing device without a power key is healed by its next sync (X1S, 2026-12-28)
+
+`scripts/hub-bench/bench_356_power_heal.py`, X1S, HA entry disabled for the
+run and re-enabled after; 13/13, catalog and activity 101 back at baseline.
+A device created without power was given power-on 1 / power-off 3 and a
+favorite in activity 101 by an in-place plan run with the enable write held
+back (the step as it was before the 2026-12-27 fix): idle mode stayed 4 and
+an activity start and stop played no power. A fresh baseline then flagged
+`power_not_enabled` (power commands at idle mode 4); a plan carrying only a
+command rename also rewrote the power rows (`command_rename`,
+`wifi_power_config`), the step wrote idle mode 1, and the activity played
+power-on 1 at start and power-off 3 at stop.
+
+## ◇ Validated through Home Assistant: command order and the power fixes (X1S, 2026-12-28)
+
+`dev` (uncommitted command sort P1-P5 and the power fix + heal) deployed
+to the HA instance with `scripts/deploy-ha.ps1 -SkipBuild` over 0.7.4; the
+caches restored normally. Driven over HA's own WebSocket API and REST, the
+calls the card makes, on the X1S; no HA entry disabled.
+
+- **Command order (`bench_357_ha_command_sort.py`, 9/9).** AV Receiver
+  (device 5, 12 commands): the structural bundle and the device-mode keymap
+  agree on the stored order; an edited `key_sort` previews as one
+  `command_sort_rewrite` step; `device/sync` finishes in 10 s; the keymap
+  follows at once and again after a fresh read from the hub; the original
+  order written back the same way.
+- **Power fix and heal (`bench_358_ha_power_heal.py`, 18/18).** A sandbox
+  Wifi Device "Bench Power" (3 commands, a favorite in activity 101, no
+  power) created and synced in Wifi Commands; power-on 2 / power-off 3
+  added and synced in place: idle mode 1, and an activity start / stop
+  through `select.souterrain_hub_activity` ran power-on / power-off (HA's
+  press feed). Idle mode forced to 4 through a `device/sync` of the bundle:
+  start / stop ran no power. A rename-only Wifi Commands sync then healed
+  it (idle mode 1) and start / stop ran power again. Device deleted after;
+  the X1S's own devices untouched.
+- **Bench gotcha:** `ha_bench.HaWs.call` reopens an idle connection and a
+  subscription does not survive it; subscribe right before the window you
+  watch (the first run lost the press feed while the HA log showed the
+  presses).

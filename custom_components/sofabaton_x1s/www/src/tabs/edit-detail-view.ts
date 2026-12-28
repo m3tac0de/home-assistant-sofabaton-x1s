@@ -77,6 +77,7 @@ import {
   normalizeCommandPayloadHex,
   deviceButtonBindingItems,
   deviceCommandItems,
+  reorderBundleDeviceCommands,
   deviceMacroStepItems,
   deviceIpAddress,
   deviceIdleBehavior,
@@ -1055,6 +1056,8 @@ export class SofabatonEditDetailView extends LitElement {
 
   private _renderDeviceCommandsSection(items: BackupDeviceCommandItem[]) {
     if (this.entityId == null) return nothing;
+    const canReorder = this._canReorderDeviceCommands(items);
+    const rows = items.map((item, index) => this._renderDeviceCommandRow(item, index, items.length, canReorder));
     return html`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
@@ -1066,6 +1069,7 @@ export class SofabatonEditDetailView extends LitElement {
                 : this.mode === "live"
                 ? TOOLS_CARD_STRINGS.backup.commandsLiveHelp
                 : TOOLS_CARD_STRINGS.backup.commandsBackupHelp}
+              ${canReorder ? TOOLS_CARD_STRINGS.backup.commandsReorderHint : nothing}
             </div>
           </div>
           ${this.mode === "live" && !this._isHubOwnedDevice()
@@ -1097,9 +1101,19 @@ export class SofabatonEditDetailView extends LitElement {
         ${items.length
           ? html`
               <div class="quick-access-list">
-                <div class="quick-access-sortable-container">
-                  ${items.map((item) => this._renderDeviceCommandRow(item))}
-                </div>
+                ${canReorder && this._haSortableReady
+                  ? html`
+                      <ha-sortable
+                        class="quick-access-sortable"
+                        draggable-selector=".quick-access-sortable-item"
+                        handle-selector=".quick-access-drag"
+                        animation="180"
+                        @item-moved=${this._handleDeviceCommandSort}
+                      >
+                        <div class="quick-access-sortable-container">${rows}</div>
+                      </ha-sortable>
+                    `
+                  : html`<div class="quick-access-sortable-container">${rows}</div>`}
               </div>
             `
           : html`<div class="quick-access-empty">${TOOLS_CARD_STRINGS.backup.noDeviceCommands}</div>`}
@@ -1107,13 +1121,21 @@ export class SofabatonEditDetailView extends LitElement {
     `;
   }
 
-  private _renderDeviceCommandRow(item: BackupDeviceCommandItem) {
+  private _renderDeviceCommandRow(
+    item: BackupDeviceCommandItem,
+    position: number,
+    count: number,
+    canReorder: boolean,
+  ) {
     const pendingAdd = this._commandIsPendingAdd(item.commandId);
     // The hub's own Matter buttons: a name is all a user may change.
     const nameOnly = this._isHubOwnedDevice();
     return html`
       <div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
-        <div class="quick-access-row quick-access-row--no-drag">
+        <div class="quick-access-row ${canReorder ? "" : "quick-access-row--no-drag"}">
+          ${canReorder
+            ? this._renderReorderHandle(item.label, position, count, (delta) => this._moveDeviceCommand(position, delta))
+            : nothing}
           <div class="quick-access-main">
             <div class="quick-access-label-row">
               <div class="quick-access-label">${item.label}</div>
@@ -1177,6 +1199,43 @@ export class SofabatonEditDetailView extends LitElement {
       </div>
     `;
   }
+
+  /** A device's commands can be put in the order the remote lists them
+   *  (command sort): not the hub's own Matter device, and only with two or
+   *  more commands. The live editor's Sync writes the new order. */
+  private _canReorderDeviceCommands(items: BackupDeviceCommandItem[]): boolean {
+    return items.length > 1 && !this._isHubOwnedDevice();
+  }
+
+  private _commitDeviceCommandOrder(orderedIds: number[]) {
+    if (!this.bundle || this.entityId == null) return;
+    this._commitEditBundleEdit(reorderBundleDeviceCommands(this.bundle, Number(this.entityId), orderedIds));
+  }
+
+  private _moveDeviceCommand(index: number, delta: -1 | 1) {
+    if (!this.bundle || this.entityId == null) return;
+    const ids = deviceCommandItems(this.bundle, Number(this.entityId)).map((item) => item.commandId);
+    const nextIndex = index + delta;
+    if (index < 0 || nextIndex < 0 || index >= ids.length || nextIndex >= ids.length) return;
+    const [moved] = ids.splice(index, 1);
+    ids.splice(nextIndex, 0, moved);
+    this._commitDeviceCommandOrder(ids);
+  }
+
+  private _handleDeviceCommandSort = (event: Event) => {
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    if (!this.bundle || this.entityId == null) return;
+    const detail = (event as CustomEvent<{ oldIndex?: number; newIndex?: number }>).detail;
+    const oldIndex = Number(detail?.oldIndex);
+    const newIndex = Number(detail?.newIndex);
+    if (!Number.isFinite(oldIndex) || !Number.isFinite(newIndex) || oldIndex === newIndex) return;
+    const ids = deviceCommandItems(this.bundle, Number(this.entityId)).map((item) => item.commandId);
+    if (oldIndex < 0 || newIndex < 0 || oldIndex >= ids.length || newIndex >= ids.length) return;
+    const [moved] = ids.splice(oldIndex, 1);
+    ids.splice(newIndex, 0, moved);
+    this._commitDeviceCommandOrder(ids);
+  };
 
   private _renderActivityQuickAccessSection(items: ReturnType<typeof activityQuickAccessItems>) {
     if (this.entityId == null) return nothing;

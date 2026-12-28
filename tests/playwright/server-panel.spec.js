@@ -2052,6 +2052,72 @@ test.describe("control panel, views", () => {
     expect(await page.evaluate(() => localStorage.getItem("sofabaton-panel-draft:e26a44861b45"))).toBeNull();
   });
 
+  test("the device editor puts a device's commands in the remote's order and Sync sends it (command sort)", async ({ page }) => {
+    const state = { hubs: [LIVING], seen: [] };
+    await mockServer(page, state);
+    const snapshot = {
+      snapshot_id: "snap-1", captured_at: "2026-12-27T00:00:00Z", engine_generation: 1, complete: true, payload_profile: "structural",
+      hub: { name: "Living room", version: "X1S" },
+      devices: [{
+        kind: "device_backup", complete: true, editable: true, fetched_at: "2026-12-27T00:00:00Z",
+        device: { device_id: 1, name: "TV", brand: "Sony", device_class: "ir", idle_behavior: 1 },
+        commands: [{ command_id: 1, name: "Power" }, { command_id: 17, name: "Up" }, { command_id: 20, name: "Mute" }],
+        button_bindings: [], macros: [], key_sort: null, input_record: null,
+      }],
+      activities: [],
+    };
+    const puts = [];
+    let polls = 0;
+    await page.route(`**${API}/hubs/${LIVING.hub_id}/snapshot`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snapshot) }));
+    await page.route(`**${API}/hubs/${LIVING.hub_id}/info`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ known: true, model: "X1S", name: "Living room", mac: "E2:6A:44:86:1B:45", firmware_version: 5, production_batch: null }) }));
+    await page.route(`**${API}/hubs/${LIVING.hub_id}/callback-device`, (route) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ type: "callback_device_not_found", title: "No callback device", status: 404 }) }));
+    await page.route(`**${API}/hubs/${LIVING.hub_id}/devices/1`, (route) => {
+      puts.push({ method: route.request().method(), ifMatch: route.request().headers()["if-match"], body: route.request().postDataJSON() });
+      snapshot.devices[0] = { ...snapshot.devices[0], ...route.request().postDataJSON() };
+      snapshot.snapshot_id = "snap-2";
+      polls = 0;
+      route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify(job({ job_id: "j1", kind: "sync_device", status: "queued" })) });
+    });
+    await page.route(`**${API}/hubs/${LIVING.hub_id}/jobs/j1`, (route) => {
+      polls++;
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(job({ job_id: "j1", kind: "sync_device", status: polls < 2 ? "running" : "done", progress: { completed_steps: polls, total_steps: 1 } })) });
+    });
+
+    await page.goto(`${PAGE}#/e26a44861b45/hub/devices/1`);
+    const editor = page.locator("sb-panel-device-editor");
+    await expect(editor.locator("#editor-title")).toHaveText("TV");
+    const order = () => editor.locator('[data-kind="command"]').evaluateAll((rows) => rows.map((row) => Number(row.dataset.commandId)));
+    await expect.poll(order).toEqual([1, 17, 20]);
+    await expect(editor.locator('[data-kind="command"] .command-handle')).toHaveCount(3);
+    await expect(editor.locator('[data-edit-section="commands"] .quick-access-sub')).toContainText("Drag a command by its handle");
+
+    // The arrow keys on Mute's handle move it to the top; focus follows the row.
+    await editor.getByRole("button", { name: "Reorder Mute (arrow keys)" }).press("ArrowUp");
+    await expect.poll(order).toEqual([1, 20, 17]);
+    await editor.getByRole("button", { name: "Reorder Mute (arrow keys)" }).press("ArrowUp");
+    await expect.poll(order).toEqual([20, 1, 17]);
+    await expect(editor.locator("#editor-sync")).toHaveText("Sync to Hub");
+
+    // A pointer drag by the handle (a finger or a mouse): Up above Mute, to the top.
+    const commands = editor.locator('[data-kind="command"]');
+    const fromHandle = await commands.nth(2).locator(".command-handle").boundingBox();
+    const toRow = await commands.nth(0).boundingBox();
+    await page.mouse.move(fromHandle.x + fromHandle.width / 2, fromHandle.y + fromHandle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fromHandle.x + fromHandle.width / 2, toRow.y + 4, { steps: 8 });
+    await expect(commands.nth(2)).toHaveClass(/is-dragging/);
+    await page.mouse.up();
+    await expect.poll(order).toEqual([17, 20, 1]);
+
+    await editor.locator("#editor-sync").click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0].method).toBe("PUT");
+    expect(puts[0].ifMatch).toBe('"snap-1"');
+    expect(puts[0].body.key_sort).toEqual({ device_id: 1, msg_hex: "11 01 14 02 01 03" });
+    await expect(editor.locator("#editor-sync")).toHaveText("Up to date");
+    await expect.poll(order).toEqual([17, 20, 1]);
+  });
+
   test("the device editor's lifecycle: a failed read comes back, a draft from an older snapshot is carried over, leaving waits for a running sync", async ({ page }) => {
     const state = { hubs: [LIVING], seen: [] };
     const { sockets } = await mockServer(page, state);

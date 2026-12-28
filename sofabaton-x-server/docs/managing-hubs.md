@@ -15,7 +15,10 @@ row's refresh action, or **Refresh all**, when you need a fresh read,
 especially after editing in the official app.
 
 In a device, you can edit its name, commands and payloads, button
-assignments, power behavior and inputs. In an activity, you can edit its
+assignments, power behavior and inputs, and change the order its commands
+are listed in: drag a command by its handle, or select the handle and use
+the up and down arrow keys. The physical remote, the official app and the
+web remote's Device mode follow that order. In an activity, you can edit its
 devices, favorites, buttons, macros, power sequences and inputs.
 
 1. Refresh the entry if needed, then open its editor.

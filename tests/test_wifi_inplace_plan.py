@@ -580,6 +580,31 @@ def test_baseline_adapter_flags_a_lone_power_row():
     assert baseline_snapshot_from_bundle(entry, []).power_row_missing is False
 
 
+def test_power_set_on_a_device_without_a_power_key_is_rewritten():
+    """Power commands added in place before the enable write: idle mode 4.
+    The next sync rewrites the rows (the step switches power on)."""
+    baseline = snapshot(power_not_enabled=True)
+    plan = build_wifi_inplace_plan(baseline, snapshot())
+    assert kinds(plan) == ["wifi_power_config"]
+    assert plan.steps[0].payload == {"device_id": DEV, "power_on_command_id": 1, "power_off_command_id": 2}
+
+
+def test_power_not_enabled_without_power_plans_nothing():
+    baseline = snapshot(power_on_command_id=None, power_off_command_id=None, power_not_enabled=True)
+    desired = snapshot(power_on_command_id=None, power_off_command_id=None)
+    assert kinds(build_wifi_inplace_plan(baseline, desired)) == []
+
+
+def test_baseline_adapter_flags_power_without_a_power_key():
+    entry = device_entry()
+    for idle, expected in ((4, True), (0, True), (1, False), (2, False), (3, False), (None, False)):
+        entry["device"]["idle_behavior"] = idle
+        assert baseline_snapshot_from_bundle(entry, []).power_not_enabled is expected, idle
+    entry["device"]["idle_behavior"] = 4
+    entry["macros"] = [{"button_id": 198, "steps": []}, {"button_id": 199, "steps": []}]
+    assert baseline_snapshot_from_bundle(entry, []).power_not_enabled is False  # no power commands
+
+
 def test_baseline_adapter_activity_refs():
     acts = [
         activity_entry(ACT_A, ordinal=2, members=[1, 2, 10, 99]),

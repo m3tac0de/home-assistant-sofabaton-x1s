@@ -192,6 +192,48 @@ test.describe("tools-card activity editor harness", () => {
     expect(await powerOnSteps()).toEqual([[10, DELAY], [DELAY, 3]]);
   });
 
+  test("a device's commands take the remote's order and Sync sends it (command sort)", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(async () => {
+      await window.__toolsCardHarness.loadScenario("device-editor");
+      window.__toolsCardHarness.clearCalls();
+    });
+
+    // Television has no stored order yet: id order, with a drag handle per row.
+    const section = page.locator('[data-edit-section="commands"]');
+    const order = () => section.locator(".quick-access-sortable-item")
+      .evaluateAll((rows) => rows.map((row) => Number(row.dataset.commandId)));
+    await expect.poll(order).toEqual([10, 11, 12]);
+    await expect(section.locator(".quick-access-drag")).toHaveCount(3);
+
+    // The handle is the keyboard way: Input HDMI1 up twice, to the top.
+    const handle = section.getByRole("button", { name: "Reorder Input HDMI1 (arrow keys)" });
+    await handle.focus();
+    await handle.press("ArrowUp");
+    await expect.poll(order).toEqual([10, 12, 11]);
+    await section.getByRole("button", { name: "Reorder Input HDMI1 (arrow keys)" }).press("ArrowUp");
+    await expect.poll(order).toEqual([12, 10, 11]);
+
+    const keySort = await page.evaluate(() => window.__toolsCardHarness.getWorkingBundle()
+      .devices.find((device) => device.device?.device_id === 1).key_sort);
+    expect(keySort).toEqual({ device_id: 1, msg_hex: "0c 01 0a 02 0b 03" });
+
+    await expect(page.getByRole("button", { name: "Sync to Hub", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Sync to Hub", exact: true }).click();
+    await expect.poll(async () => {
+      const calls = await page.evaluate(() => window.__toolsCardHarness.getCalls());
+      return calls.some((call) => call.channel === "ws" && call.message?.type === "sofabaton_x1s/device/sync");
+    }).toBe(true);
+    const syncMessage = await page.evaluate(() => window.__toolsCardHarness.getCalls().find(
+      (call) => call.channel === "ws" && call.message?.type === "sofabaton_x1s/device/sync",
+    ).message);
+    expect(syncMessage.device_id).toBe(1);
+    const sent = syncMessage.edited.devices.find((device) => device.device?.device_id === 1);
+    expect(sent.key_sort).toEqual({ device_id: 1, msg_hex: "0c 01 0a 02 0b 03" });
+    const baseline = syncMessage.baseline.devices.find((device) => device.device?.device_id === 1);
+    expect(baseline.key_sort ?? null).toBeNull();
+  });
+
   test("adding an individual button binding links the selected device", async ({ page }) => {
     await mountActivityEditor(page);
 

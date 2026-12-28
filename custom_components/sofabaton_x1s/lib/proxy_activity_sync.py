@@ -1900,11 +1900,22 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
         0x00/0xFF sentinels) orders nothing and is left alone. Best-effort
         like the add-side registration: the deletes have already landed, a
         stale slot is cosmetic, so a failed rewrite is logged, not fatal.
+
+        With an ``order`` (the user reordered the commands) the table is
+        written in exactly that order instead, every other command the
+        device holds following by id so none drops off the remote's device
+        page, and a failed write fails the step: the user asked for it.
+        All three remotes follow the table without a remote sync
+        (command sort plan, gate C2).
         """
         dev_lo = int(payload.get("device_id") or 0) & 0xFF
         removed = {int(cid) & 0xFF for cid in payload.get("removed_command_ids") or []}
         if not dev_lo:
             return False
+        if payload.get("order") is not None:
+            return self._write_command_order(
+                dev_lo, [int(cid) & 0xFF for cid in payload.get("order") or []], removed
+            )
         table = self.fetch_device_key_sort(dev_lo) or {}
         pairs = sort_pairs_from_hex(str(table.get("msg_hex") or ""))
         if not any(cmd not in removed and 1 <= pos <= 0xFE for cmd, pos in pairs):
@@ -1944,6 +1955,38 @@ class ActivitySyncMixin(_ProxyHost if TYPE_CHECKING else object):
             "[DEVICE_SYNC] sort rewrite dev=0x%02X: %d entries, removed %s",
             dev_lo, len(new_pairs), sorted(removed),
         )
+        return True
+
+    def _write_command_order(self, dev_lo: int, order: list[int], removed: set[int]) -> bool:
+        """Write a device's display order: ``order`` first, then every other
+        command the device holds by id, minus ``removed``; renumbered 1..n."""
+        known: set[int] = set(order)
+        known.update(int(c) & 0xFF for c in (self.state.commands.get(dev_lo) or {}))
+        known.update(int(c) & 0xFF for c in (self.state.command_metadata.get(dev_lo) or {}))
+        desired = [(cid, index + 1) for index, cid in enumerate(order)]
+        new_pairs = rebuild_command_sort(desired, known, removed=removed)
+        try:
+            steps = build_key_sort_steps(
+                device_id=dev_lo, msg_hex=encode_command_sort_body(new_pairs).hex(), ack_timeout=5.0
+            )
+        except ValueError as exc:
+            self._log.warning("[DEVICE_SYNC] command order dev=0x%02X: could not build: %s", dev_lo, exc)
+            return False
+        self.reset_ack_queues()
+        result = run_create_sequence(self, steps)
+        if not result.success:
+            self._log.warning(
+                "[DEVICE_SYNC] command order %s dev=0x%02X",
+                "rejected" if result.rejected else "timed out",
+                dev_lo,
+            )
+            return False
+        self.record_written_key_sort(dev_lo, new_pairs)
+        bucket = self.state.command_metadata.setdefault(dev_lo, {})
+        for cmd, pos in new_pairs:
+            if cmd in bucket:
+                bucket[cmd] = {**(bucket.get(cmd) or {}), "sort_id": pos}
+        self._log.info("[DEVICE_SYNC] command order dev=0x%02X: %d entries written", dev_lo, len(new_pairs))
         return True
 
     def _sync_step_wifi_power_config(self, payload: Mapping[str, Any]) -> bool:

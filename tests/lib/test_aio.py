@@ -66,6 +66,7 @@ class FakeProxy:
             # Snapshot provenance mirrors (phase 3 W0).
             self.detail_fetched_at: dict[str, dict[int, str]] = {"device": {}, "activity": {}}
             self.generation = 0
+            self.device_key_sorts: dict[int, dict] = {}
 
         def get_activity_favorite_labels(self, act_lo):
             return list(self._p.favorite_labels.get(act_lo, []))
@@ -501,6 +502,19 @@ class FakeProxy:
         return True
 
     # -- test helpers ----------------------------------------------------
+    # The hub's stored command order, as fetch_device_key_sort answers it.
+    hub_key_sorts: dict[int, str] = {}
+    key_sort_fetches: list[int] = []
+
+    def fetch_device_key_sort(self, device_id, *, timeout=5.0):
+        lo = device_id & 0xFF
+        self.key_sort_fetches = [*self.key_sort_fetches, lo]
+        if lo not in self.hub_key_sorts:
+            return None
+        row = {"device_id": lo, "msg_hex": self.hub_key_sorts[lo]}
+        self.state.device_key_sorts[lo] = row
+        return dict(row)
+
     def make_commands_ready(self, lo, data) -> None:
         self._ready["commands"][lo] = data
 
@@ -653,6 +667,34 @@ def test_read_returns_cached_without_fetch() -> None:
         proxy = _wrap(fake)
         assert [c.to_dict() for c in await proxy.commands(5)] == [{"command_id": 0xC6, "label": "Power"}]
         assert fake.fetch_calls == []  # already cached: no hub fetch
+
+    asyncio.run(main())
+
+
+def test_command_order_reads_the_stored_order_once() -> None:
+    async def main():
+        fake = FakeProxy()
+        fake.make_commands_ready(5, {1: "Power", 2: "Mute", 3: "Input"})
+        fake.hub_key_sorts = {5: "03 01 01 02 02 ff"}
+        proxy = _wrap(fake)
+        # Input first, then Power; Mute was never positioned: it follows by id.
+        assert await proxy.command_order(5) == [3, 1, 2]
+        assert await proxy.command_order(5) == [3, 1, 2]
+        assert fake.key_sort_fetches == [5]  # read once, then from the cache
+
+    asyncio.run(main())
+
+
+def test_command_order_falls_back_to_id_order() -> None:
+    async def main():
+        fake = FakeProxy()
+        fake.make_commands_ready(5, {2: "Mute", 1: "Power"})
+        proxy = _wrap(fake)
+        assert await proxy.command_order(5) == [1, 2]  # the hub did not answer
+        fake.can_issue = False
+        fake.key_sort_fetches = []
+        assert await proxy.command_order(5) == [1, 2]
+        assert fake.key_sort_fetches == []  # no hub: nothing asked
 
     asyncio.run(main())
 

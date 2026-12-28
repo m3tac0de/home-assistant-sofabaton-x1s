@@ -1000,7 +1000,75 @@ export function deviceCommandItems(
     const label = String(row?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(commandId);
     items.push({ deviceId: normalizedDeviceId, commandId, label });
   }
-  return items.sort((left, right) => left.commandId - right.commandId);
+  // The order the remote shows (the device's stored order), not id order.
+  const rank = new Map(deviceCommandOrder(bundle, normalizedDeviceId).map((id, index) => [id, index]));
+  return items.sort((left, right) =>
+    (rank.get(left.commandId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.commandId) ?? Number.MAX_SAFE_INTEGER)
+    || left.commandId - right.commandId);
+}
+
+function keySortPairs(hex: string | null | undefined): Array<[number, number]> {
+  const clean = String(hex ?? "").replace(/[^0-9a-fA-F]/g, "");
+  const pairs: Array<[number, number]> = [];
+  for (let index = 0; index + 4 <= clean.length; index += 4) {
+    pairs.push([parseInt(clean.slice(index, index + 2), 16), parseInt(clean.slice(index + 2, index + 4), 16)]);
+  }
+  return pairs;
+}
+
+/**
+ * A device's command ids in the order the remote lists them: commands the
+ * stored order positions, by position, then every other command by id (a
+ * device that never had an order shows in id order). Ids the table names
+ * but the device does not hold are left out. Mirrors the library's
+ * `command_order_of`; positions 0x00 and 0xFF are "never positioned".
+ */
+export function deviceCommandOrder(bundle: BackupBundlePayload | null, deviceId: number): number[] {
+  const device = (bundle?.devices ?? []).find(
+    (entry) => Number(entry?.device?.device_id || 0) === Number(deviceId),
+  );
+  if (!device) return [];
+  const ids = [...new Set((device.commands ?? [])
+    .map((row) => Number(row?.command_id || 0))
+    .filter((id) => id > 0))];
+  const held = new Set(ids);
+  const positioned: number[] = [];
+  for (const [commandId] of keySortPairs(device.key_sort?.msg_hex)
+    .filter(([commandId, position]) => held.has(commandId) && position >= 1 && position <= 0xFE)
+    .sort((left, right) => left[1] - right[1])) {
+    if (!positioned.includes(commandId)) positioned.push(commandId);
+  }
+  const rest = ids.filter((id) => !positioned.includes(id)).sort((left, right) => left - right);
+  return [...positioned, ...rest];
+}
+
+/**
+ * Put a device's commands in `orderedIds` (first shown first): writes the
+ * device's stored order, which the device sync turns into one order write.
+ * Commands of the device missing from `orderedIds` follow by id, so none
+ * drops off the remote's device page.
+ */
+export function reorderBundleDeviceCommands(
+  bundle: BackupBundlePayload,
+  deviceId: number,
+  orderedIds: number[],
+): BackupBundlePayload {
+  const normalizedDeviceId = Number(deviceId);
+  const current = deviceCommandOrder(bundle, normalizedDeviceId);
+  if (!current.length) return bundle;
+  const held = new Set(current);
+  const wanted = orderedIds.map(Number).filter((id, index, all) => held.has(id) && all.indexOf(id) === index);
+  const order = [...wanted, ...current.filter((id) => !wanted.includes(id))];
+  const msgHex = order
+    .map((id, index) => [id, index + 1].map((byte) => byte.toString(16).padStart(2, "0")).join(" "))
+    .join(" ");
+  return {
+    ...bundle,
+    devices: (bundle.devices ?? []).map((entry) =>
+      Number(entry?.device?.device_id || 0) === normalizedDeviceId
+        ? { ...entry, key_sort: { device_id: normalizedDeviceId, msg_hex: msgHex } }
+        : entry),
+  };
 }
 
 /** `"device:command"` keys of an Activity's favorites (its device-command shortcuts). */

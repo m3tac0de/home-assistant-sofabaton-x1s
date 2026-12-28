@@ -27,6 +27,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
+from .device_create import rebuild_command_sort, sort_pairs_from_hex
 from .devices import validate_appearance
 from .entity_refs import iter_entity_references
 from .hub_versions import HUB_VERSION_X2
@@ -452,6 +453,23 @@ def build_device_sync_plan(
                 )
             )
 
+    # A reorder: the edited bundle's ``key_sort`` names a different order.
+    # One full-order write, after the adds (their ids are in the order) and
+    # merged with the delete-side rewrite when both happen.
+    order = desired_command_order(base_dev, edit_dev)
+    if order is not None:
+        removed = [_int(step.payload.get("command_id")) for step in deletes if step.kind == "command_delete"]
+        payload: dict[str, Any] = {"device_id": device_id, "order": order}
+        if removed:
+            payload["removed_command_ids"] = removed
+        step = SyncStep(
+            kind="command_sort_rewrite",
+            label=f"Updating the command order on device {device_id}…",
+            target_device_id=device_id,
+            payload=payload,
+        )
+        deletes = [s for s in deletes if s.kind != "command_sort_rewrite"] + [step]
+
     base_inputs = _input_entries(base_dev)
     edit_inputs = _input_entries(edit_dev)
     if edit_inputs is not None and _canonical(edit_inputs) != _canonical(base_inputs):
@@ -640,6 +658,43 @@ def _device_immutable_signature(
             ids = [cid for cid in ids if cid in command_id_filter]
         trimmed["commands"] = sorted(ids)
     return _canonical(trimmed)
+
+
+def _key_sort_pairs(device: Mapping[str, Any]) -> list[tuple[int, int]]:
+    """A device bundle entry's stored ``(command_id, position)`` pairs."""
+    row = device.get("key_sort")
+    msg_hex = row.get("msg_hex") if isinstance(row, Mapping) else ""
+    return sort_pairs_from_hex(str(msg_hex or ""))
+
+
+def command_order_of(device: Mapping[str, Any]) -> list[int]:
+    """A device's commands in display order, from its ``key_sort``.
+
+    Positioned commands first by position, then every other command of the
+    device by id (the hub shows a device with no stored order in id order);
+    ids the table names but the device does not hold are left out. The one
+    rule the add and delete paths already use (:func:`rebuild_command_sort`).
+    """
+    ids = [_int(cmd.get("command_id")) & 0xFF for cmd in device.get("commands") or []]
+    known = set(ids)
+    pairs = [(cmd, pos) for cmd, pos in _key_sort_pairs(device) if cmd in known]
+    return [cmd for cmd, _pos in rebuild_command_sort(pairs, ids)]
+
+
+def desired_command_order(
+    base_dev: Mapping[str, Any], edit_dev: Mapping[str, Any]
+) -> list[int] | None:
+    """The order the edit asks for, or ``None`` when it did not touch it.
+
+    Only an edited ``key_sort`` is a reorder: a command added or deleted with
+    the table left alone keeps the hub's own add and delete handling. The
+    tables compare as pair sets, so a re-encoded but equal table is no edit.
+    """
+    base_pairs = sorted(set(_key_sort_pairs(base_dev)))
+    edit_pairs = sorted(set(_key_sort_pairs(edit_dev)))
+    if edit_pairs == base_pairs:
+        return None
+    return command_order_of(edit_dev)
 
 
 def _plan_device_command_deletes(

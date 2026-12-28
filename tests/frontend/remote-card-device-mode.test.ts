@@ -228,7 +228,7 @@ test("enabled set fails open until a fetch has succeeded", async () => {
   assert.equal(store.isEnabled(179), true);
 });
 
-test("commands are filtered and alphabetically sorted", async () => {
+test("commands keep the remote's order (the backend's) and filter within it", async () => {
   const store = createStore(
     createHass({ state: deviceState(), keymapResponse: READY_KEYMAP }),
   );
@@ -237,9 +237,11 @@ test("commands are filtered and alphabetically sorted", async () => {
   store.setDevice(3);
   await flush();
 
+  // The backend lists them in the hub's stored order (command sort): no
+  // alphabetical re-sort on the card.
   assert.deepEqual(
     store.filteredCommands().map((command) => command.name),
-    ["Aux Input", "Mute", "Power"],
+    ["Mute", "Power", "Aux Input"],
   );
   store.setCommandFilter("po");
   assert.deepEqual(

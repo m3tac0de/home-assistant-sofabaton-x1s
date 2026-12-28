@@ -3945,7 +3945,7 @@ function customFavoritesSignature(items) {
 
 // remote-card/src/remote-card-shared.ts
 var CARD_NAME = "Sofabaton Virtual Remote";
-var CARD_VERSION = "0.3.0";
+var CARD_VERSION = "0.3.1";
 var LOG_ONCE_KEY = `__${CARD_NAME}_logged__`;
 var AUTOMATION_ASSIST_SESSION_KEY = "__sofabatonAutomationAssistSession__";
 var PREVIEW_ACTIVITY_CACHE_KEY = "__sofabatonPreviewActivityCache__";
@@ -4504,11 +4504,11 @@ var RemoteCardStore = class {
       this.onChange();
     }
   }
-  /** Commands for the current device, filtered and alphabetically sorted. */
+  /** Commands for the current device, in the remote's order, filtered. */
   filteredCommands() {
     const entry = this.deviceKeymapState();
     if (!entry || entry.status !== "ready") return [];
-    return this.filterAndSortCommands(entry.commands);
+    return this.filterCommands(entry.commands);
   }
   /**
    * Fetch one device's keymap from the backend cache projection. Single
@@ -5188,7 +5188,7 @@ var RemoteCardStore = class {
     const showDvr = dvrGroupEnabled(layoutConfig);
     const deviceModeAvailable = this.deviceModeAvailable() && deviceToggleEnabled(layoutConfig);
     const layoutKey = mode === "device" ? deviceLayoutKey(deviceId) : activityId;
-    const commands = keymapEntry?.status === "ready" ? this.filterAndSortCommands(keymapEntry.commands) : [];
+    const commands = keymapEntry?.status === "ready" ? this.filterCommands(keymapEntry.commands) : [];
     const deviceNotice = mode !== "device" ? "" : keymapEntry?.status === "cache_miss" ? this._backend?.kind === "server" ? str().card.deviceKeymapMissingServer : str().card.deviceKeymapMissing : keymapEntry?.status === "error" ? str().card.deviceKeymapError : "";
     return {
       remote,
@@ -5224,12 +5224,12 @@ var RemoteCardStore = class {
       noActivitiesMessage: mode === "device" ? deviceNotice : noActivitiesWarning(isUnavailable, activities.length, loadState)
     };
   }
-  filterAndSortCommands(commands) {
+  /** The device's commands in the order the backend gives them, which is
+   *  the order the physical remote lists them (command sort; the user can
+   *  change it in the device editor), narrowed by the filter box. */
+  filterCommands(commands) {
     const needle = this.commandFilter.trim().toLowerCase();
-    const filtered = needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : commands;
-    return [...filtered].sort(
-      (a4, b3) => a4.name.localeCompare(b3.name, void 0, { sensitivity: "base" })
-    );
+    return needle ? commands.filter((command) => command.name.toLowerCase().includes(needle)) : [...commands];
   }
 };
 
@@ -13977,6 +13977,7 @@ var TOOLS_CARD_STRINGS_EN = {
     addCommandTitle: "Add command",
     editPayloadTitle: "Edit payload",
     commandsLiveHelp: "Use the pencil to rename a command and the braces to fetch its payload from the hub and edit it. The bin removes a command with the next Sync.",
+    commandsReorderHint: "Drag a command by its handle to change the order your remote lists them in.",
     commandsBackupHelp: "Use the pencil to rename a command (names update everywhere it is referenced) and the braces to edit its payload.",
     newCommandChip: "new command",
     commandChip: "command",
@@ -18636,7 +18637,43 @@ function deviceCommandItems(bundle, deviceId) {
     const label = String(row?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(commandId);
     items.push({ deviceId: normalizedDeviceId, commandId, label });
   }
-  return items.sort((left, right) => left.commandId - right.commandId);
+  const rank = new Map(deviceCommandOrder(bundle, normalizedDeviceId).map((id, index) => [id, index]));
+  return items.sort((left, right) => (rank.get(left.commandId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.commandId) ?? Number.MAX_SAFE_INTEGER) || left.commandId - right.commandId);
+}
+function keySortPairs(hex) {
+  const clean = String(hex ?? "").replace(/[^0-9a-fA-F]/g, "");
+  const pairs = [];
+  for (let index = 0; index + 4 <= clean.length; index += 4) {
+    pairs.push([parseInt(clean.slice(index, index + 2), 16), parseInt(clean.slice(index + 2, index + 4), 16)]);
+  }
+  return pairs;
+}
+function deviceCommandOrder(bundle, deviceId) {
+  const device = (bundle?.devices ?? []).find(
+    (entry) => Number(entry?.device?.device_id || 0) === Number(deviceId)
+  );
+  if (!device) return [];
+  const ids = [...new Set((device.commands ?? []).map((row) => Number(row?.command_id || 0)).filter((id) => id > 0))];
+  const held = new Set(ids);
+  const positioned = [];
+  for (const [commandId] of keySortPairs(device.key_sort?.msg_hex).filter(([commandId2, position]) => held.has(commandId2) && position >= 1 && position <= 254).sort((left, right) => left[1] - right[1])) {
+    if (!positioned.includes(commandId)) positioned.push(commandId);
+  }
+  const rest = ids.filter((id) => !positioned.includes(id)).sort((left, right) => left - right);
+  return [...positioned, ...rest];
+}
+function reorderBundleDeviceCommands(bundle, deviceId, orderedIds) {
+  const normalizedDeviceId = Number(deviceId);
+  const current = deviceCommandOrder(bundle, normalizedDeviceId);
+  if (!current.length) return bundle;
+  const held = new Set(current);
+  const wanted = orderedIds.map(Number).filter((id, index, all) => held.has(id) && all.indexOf(id) === index);
+  const order = [...wanted, ...current.filter((id) => !wanted.includes(id))];
+  const msgHex = order.map((id, index) => [id, index + 1].map((byte) => byte.toString(16).padStart(2, "0")).join(" ")).join(" ");
+  return {
+    ...bundle,
+    devices: (bundle.devices ?? []).map((entry) => Number(entry?.device?.device_id || 0) === normalizedDeviceId ? { ...entry, key_sort: { device_id: normalizedDeviceId, msg_hex: msgHex } } : entry)
+  };
 }
 function activityFavoriteKeys(bundle, activityId) {
   const activity = (bundle?.activities ?? []).find((entry) => Number(entry?.device?.device_id || 0) === Number(activityId));
@@ -27035,6 +27072,8 @@ var S5 = {
   deleteSimpleBody: B3.deleteSimpleBody,
   deleteReplaceNote: B3.deleteReplaceNote,
   commandsLiveHelp: B3.commandsLiveHelp,
+  commandsReorderHint: B3.commandsReorderHint,
+  reorderHandleAria: B3.reorderHandleAria,
   addCommand: B3.addCommand,
   noDeviceCommands: B3.noDeviceCommands,
   commandChip: B3.commandChip,
@@ -27153,6 +27192,13 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
       () => Array.from(this.renderRoot.querySelectorAll("[data-step-index]")),
       () => this.requestUpdate(),
       (from, to) => this._moveStep(from, to - from),
+      () => this._stickyOffset()
+    );
+    /** A command drag in flight (command sort): the same pointer reorder on the commands list. */
+    this._commandSorter = new PointerReorder(
+      () => Array.from(this.renderRoot.querySelectorAll("[data-command-index]")),
+      () => this.requestUpdate(),
+      (from, to) => this._moveCommand(from, to - from),
       () => this._stickyOffset()
     );
     /** The payload dialog's inputs (the card's add / edit modes), or null when closed. */
@@ -27359,6 +27405,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._sorter.cancel();
+    this._commandSorter.cancel();
     window.removeEventListener("scroll", this._onWindowScroll);
     window.removeEventListener("wheel", this._onManualScroll);
     window.removeEventListener("touchstart", this._onManualScroll);
@@ -27377,6 +27424,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     this._stepEditor = null;
     this._stepDialog = null;
     this._sorter.cancel();
+    this._commandSorter.cancel();
     this._payloadDialog = null;
     this._payloadFetching = null;
     this._addCommandPreparing = false;
@@ -27639,6 +27687,17 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     const [moved] = order.splice(index, 1);
     order.splice(target, 0, moved);
     this._commit(reorderDeviceMacroSteps(this._working, this.deviceId, editor.buttonId, order));
+  }
+  /** Move a command in the order the remote lists them (command sort); Sync writes it. */
+  _moveCommand(index, delta) {
+    const deviceId = this.deviceId;
+    if (deviceId == null || !this._working) return;
+    const ids = deviceCommandItems(this._working, deviceId).map((item) => item.commandId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || index >= ids.length || target >= ids.length) return;
+    const [moved] = ids.splice(index, 1);
+    ids.splice(target, 0, moved);
+    this._commit(reorderBundleDeviceCommands(this._working, deviceId, ids));
   }
   // -- drag and drop on pointer events (the card uses ha-sortable) ------------------------------
   _dragStart(event, index) {
@@ -28070,16 +28129,26 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     const element = this._workingElement;
     const callback = this._isCallbackDevice;
     const nameOnly = this._hubOwned;
+    const canReorder = !callback && !nameOnly && items.length > 1;
+    const drag = this._commandSorter.state;
     const pendingAdd = (commandId) => Boolean((element?.commands ?? []).find((row) => Number(row?.command_id) === commandId)?.restore_data?.new);
     return b2`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
-          <div class="quick-access-head-main"><div class="quick-access-title">${S5.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S5.matterCommandsHelp : this._offline ? S5.commandsBackupHelp : S5.commandsLiveHelp}</div></div>
+          <div class="quick-access-head-main"><div class="quick-access-title">${S5.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S5.matterCommandsHelp : this._offline ? S5.commandsBackupHelp : S5.commandsLiveHelp} ${canReorder ? S5.commandsReorderHint : A}</div></div>
           ${callback || this._offline || nameOnly ? A : b2`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon4(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S5.addCommand}</span></button></div>`}
         </div>
         ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">
-              ${items.map((item) => b2`<div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
-                <div class="quick-access-row">
+              ${items.map((item, position) => b2`<div class="quick-access-sortable-item ${drag?.from === position ? "is-dragging" : drag ? "is-shifting" : ""}" data-kind="command" data-command-id=${item.commandId} data-command-index=${position} style=${this._commandSorter.transform(position) ? `transform: ${this._commandSorter.transform(position)}` : ""}>
+                <div class="quick-access-row ${canReorder ? "quick-access-row--step" : ""}">
+                  ${canReorder ? b2`<button class="quick-access-drag command-handle" type="button" aria-label=${S5.reorderHandleAria(item.label)} title=${S5.reorderHandleAria(item.label)}
+                        @mousedown=${(event) => event.preventDefault()}
+                        @pointerdown=${(event) => this._commandSorter.start(event, position)}
+                        @pointermove=${(event) => this._commandSorter.move(event)}
+                        @pointerup=${(event) => this._commandSorter.end(event)}
+                        @pointercancel=${(event) => this._commandSorter.cancel(event)}
+                        @keydown=${(event) => this._commandHandleKey(event, position, items.length)}
+                      >${icon4(mdiDragVerticalVariant)}</button>` : A}
                   <div class="quick-access-main">
                     <div class="quick-access-label-row"><div class="quick-access-label">${item.label}</div><div class="quick-access-chip">${pendingAdd(item.commandId) ? S5.newCommandChip : S5.commandChip}</div></div>
                     <div class="quick-access-meta">${S5.commandId} ${item.commandId}</div>
@@ -28094,6 +28163,18 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             </div></div>` : b2`<div class="quick-access-empty">${S5.noDeviceCommands}</div>`}
       </div>
     `;
+  }
+  /** The arrow keys on a command's handle move it; focus follows the row. */
+  _commandHandleKey(event, position, count) {
+    const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const target = position + delta;
+    if (target < 0 || target >= count) return;
+    this._moveCommand(position, delta);
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelectorAll("[data-command-index] .command-handle")[target]?.focus();
+    });
   }
   _renderBindingsSection(deviceId) {
     const items = deviceButtonBindingItems(this._working, deviceId);

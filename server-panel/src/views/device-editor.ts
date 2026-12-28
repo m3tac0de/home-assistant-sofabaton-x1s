@@ -64,6 +64,7 @@ import {
   deviceButtonBindingItems,
   deviceCommandItems,
   deviceIdleBehavior,
+  reorderBundleDeviceCommands,
   deviceIpAddress,
   deviceMacroKeepsTrailingWait,
   deviceMacroStepItems,
@@ -177,6 +178,8 @@ const S = {
   deleteSimpleBody: B.deleteSimpleBody,
   deleteReplaceNote: B.deleteReplaceNote,
   commandsLiveHelp: B.commandsLiveHelp,
+  commandsReorderHint: B.commandsReorderHint,
+  reorderHandleAria: B.reorderHandleAria,
   addCommand: B.addCommand,
   noDeviceCommands: B.noDeviceCommands,
   commandChip: B.commandChip,
@@ -352,6 +355,13 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     () => this._stickyOffset(),
   );
   private get _drag() { return this._sorter.state; }
+  /** A command drag in flight (command sort): the same pointer reorder on the commands list. */
+  private _commandSorter = new PointerReorder(
+    () => Array.from(this.renderRoot.querySelectorAll<HTMLElement>("[data-command-index]")),
+    () => this.requestUpdate(),
+    (from, to) => this._moveCommand(from, to - from),
+    () => this._stickyOffset(),
+  );
   /** The payload dialog's inputs (the card's add / edit modes), or null when closed. */
   private _payloadDialog: { mode: "add" | "edit"; commandId: number; snapshot: BackupCommandDecodedBlock | null; rawHex: string; fetchedHex: string } | null = null;
   private _payloadFetching: number | null = null;
@@ -400,6 +410,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._sorter.cancel();
+    this._commandSorter.cancel();
     window.removeEventListener("scroll", this._onWindowScroll);
     window.removeEventListener("wheel", this._onManualScroll);
     window.removeEventListener("touchstart", this._onManualScroll);
@@ -419,6 +430,7 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     this._stepEditor = null;
     this._stepDialog = null;
     this._sorter.cancel();
+    this._commandSorter.cancel();
     this._payloadDialog = null;
     this._payloadFetching = null;
     this._addCommandPreparing = false;
@@ -767,6 +779,18 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     const [moved] = order.splice(index, 1);
     order.splice(target, 0, moved);
     this._commit(reorderDeviceMacroSteps(this._working, this.deviceId, editor.buttonId, order));
+  }
+
+  /** Move a command in the order the remote lists them (command sort); Sync writes it. */
+  private _moveCommand(index: number, delta: number): void {
+    const deviceId = this.deviceId;
+    if (deviceId == null || !this._working) return;
+    const ids = deviceCommandItems(this._working, deviceId).map((item) => item.commandId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || index >= ids.length || target >= ids.length) return;
+    const [moved] = ids.splice(index, 1);
+    ids.splice(target, 0, moved);
+    this._commit(reorderBundleDeviceCommands(this._working, deviceId, ids));
   }
 
   // -- drag and drop on pointer events (the card uses ha-sortable) ------------------------------
@@ -1345,19 +1369,33 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
     const callback = this._isCallbackDevice;
     // The hub's own Matter buttons: a name is all a user may change.
     const nameOnly = this._hubOwned;
+    // Command sort: any device with two or more commands, except the hub's
+    // own Matter device and a server-managed callback device.
+    const canReorder = !callback && !nameOnly && items.length > 1;
+    const drag = this._commandSorter.state;
     const pendingAdd = (commandId: number) => Boolean((element?.commands ?? []).find((row) => Number(row?.command_id) === commandId)?.restore_data?.new);
     return html`
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
-          <div class="quick-access-head-main"><div class="quick-access-title">${S.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S.matterCommandsHelp : this._offline ? S.commandsBackupHelp : S.commandsLiveHelp}</div></div>
+          <div class="quick-access-head-main"><div class="quick-access-title">${S.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S.matterCommandsHelp : this._offline ? S.commandsBackupHelp : S.commandsLiveHelp} ${canReorder ? S.commandsReorderHint : nothing}</div></div>
           ${callback || this._offline || nameOnly
             ? nothing
             : html`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S.addCommand}</span></button></div>`}
         </div>
         ${items.length
           ? html`<div class="quick-access-list"><div class="quick-access-sortable-container">
-              ${items.map((item) => html`<div class="quick-access-sortable-item" data-kind="command" data-command-id=${item.commandId}>
-                <div class="quick-access-row">
+              ${items.map((item, position) => html`<div class="quick-access-sortable-item ${drag?.from === position ? "is-dragging" : drag ? "is-shifting" : ""}" data-kind="command" data-command-id=${item.commandId} data-command-index=${position} style=${this._commandSorter.transform(position) ? `transform: ${this._commandSorter.transform(position)}` : ""}>
+                <div class="quick-access-row ${canReorder ? "quick-access-row--step" : ""}">
+                  ${canReorder
+                    ? html`<button class="quick-access-drag command-handle" type="button" aria-label=${S.reorderHandleAria(item.label)} title=${S.reorderHandleAria(item.label)}
+                        @mousedown=${(event: MouseEvent) => event.preventDefault()}
+                        @pointerdown=${(event: PointerEvent) => this._commandSorter.start(event, position)}
+                        @pointermove=${(event: PointerEvent) => this._commandSorter.move(event)}
+                        @pointerup=${(event: PointerEvent) => this._commandSorter.end(event)}
+                        @pointercancel=${(event: PointerEvent) => this._commandSorter.cancel(event)}
+                        @keydown=${(event: KeyboardEvent) => this._commandHandleKey(event, position, items.length)}
+                      >${icon(mdiDragVerticalVariant)}</button>`
+                    : nothing}
                   <div class="quick-access-main">
                     <div class="quick-access-label-row"><div class="quick-access-label">${item.label}</div><div class="quick-access-chip">${pendingAdd(item.commandId) ? S.newCommandChip : S.commandChip}</div></div>
                     <div class="quick-access-meta">${S.commandId} ${item.commandId}</div>
@@ -1379,6 +1417,19 @@ export class SbPanelDeviceEditor extends SbPanelEntityEditor {
           : html`<div class="quick-access-empty">${S.noDeviceCommands}</div>`}
       </div>
     `;
+  }
+
+  /** The arrow keys on a command's handle move it; focus follows the row. */
+  private _commandHandleKey(event: KeyboardEvent, position: number, count: number): void {
+    const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const target = position + delta;
+    if (target < 0 || target >= count) return;
+    this._moveCommand(position, delta);
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelectorAll<HTMLElement>("[data-command-index] .command-handle")[target]?.focus();
+    });
   }
 
   private _renderBindingsSection(deviceId: number): TemplateResult {

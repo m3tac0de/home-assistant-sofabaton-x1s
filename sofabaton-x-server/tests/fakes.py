@@ -189,6 +189,12 @@ class FakeProxy:
         self._maybe_fail()
         return [Command(command_id=1, label="Power"), Command(command_id=2, label="Mute")]
 
+    command_orders: dict[int, list[int]] = {}
+
+    async def command_order(self, device_id: int) -> list[int]:
+        self._maybe_fail()
+        return list(self.command_orders.get(device_id, [1, 2]))
+
     async def buttons(self, entity_id: int) -> list[Button]:
         self._maybe_fail()
         return [

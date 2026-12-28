@@ -349,6 +349,7 @@ export const TOOLS_CARD_STRINGS_DE = {
     managedWifiRename: "Du kannst es hier weiterhin umbenennen; der neue Name bleibt mit deiner Wifi-Commands-Konfiguration synchronisiert.", detailPower: "Ein/Aus", detailNetwork: "Netzwerk", detailCommands: "Befehle", detailButtons: "Tasten",
     detailSectionsAria: "Detailbereiche", editBindingAria: "Belegung bearbeiten", editIpAria: "IP-Adresse bearbeiten", networkDescription: "Die IP-Adresse des Geräts befindet sich im Gerätedatensatz. Der Hub verwendet sie bei der Wiedergabe zur Adressierung des Geräts (Host-Header für Hue/Sonos, Basis-URL für Roku).",
     ipv4Description: "IPv4-Adresse in Punktnotation", addCommand: "Befehl hinzufügen", addCommandTitle: "Befehl hinzufügen", editPayloadTitle: "Nutzdaten bearbeiten",
+    commandsReorderHint: "Ziehe einen Befehl an seinem Griff, um die Reihenfolge zu ändern, in der deine Fernbedienung die Befehle anzeigt.",
     commandsLiveHelp: "Verwende den Stift, um einen Befehl umzubenennen, und die geschweiften Klammern, um seine Nutzdaten vom Hub abzurufen und zu bearbeiten. Der Papierkorb entfernt einen Befehl mit der nächsten Synchronisierung.",
     commandsBackupHelp: "Verwende den Stift, um einen Befehl umzubenennen (Namen werden überall aktualisiert, wo sie referenziert werden), und die geschweiften Klammern, um seine Nutzdaten zu bearbeiten.",
     newCommandChip: "neuer Befehl", commandChip: "Befehl", requiredStepChip: "erforderlich", buttonChip: "Taste", ipChip: "IP", thisItem: "dieses Element", noDeviceCommands: "Dieses Gerät hat derzeit keine Befehle.",

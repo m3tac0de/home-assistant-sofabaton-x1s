@@ -19,6 +19,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Optional, Sequence
 
+from .activity_sync import command_order_of
+from .device_create import encode_command_sort_body
 from .emitter_routing import EmitterRouting
 from .payloads import CommandPayload, CommandRecord, NetworkCommand
 from .protocol_const import (
@@ -53,6 +55,8 @@ __all__ = [
     "remove_favorite",
     "reorder_favorites",
     "rename_command",
+    "command_order",
+    "set_command_order",
     "set_idle_behavior",
     "set_command_payload",
     "add_command",
@@ -296,6 +300,39 @@ def rename_command(
             row["name"] = _clean_name(name, "a command")
             return edited
     raise KeyError(f"device {int(device_id) & 0xFF} has no command {want}")
+
+
+def command_order(bundle: dict[str, Any], device_id: int) -> list[int]:
+    """A device's command ids in the order the remote shows them.
+
+    Read from the device's stored order (``key_sort``): positioned commands
+    by position, then every other command by id. A device that never had an
+    order shows in id order.
+    """
+
+    return command_order_of(_find(bundle, "device", device_id))
+
+
+def set_command_order(
+    bundle: dict[str, Any], device_id: int, ordered: Sequence[int]
+) -> dict[str, Any]:
+    """Put a device's commands in ``ordered`` (command ids, first shown first).
+
+    Lists every command of the device exactly once. ``sync_device`` writes
+    the new order in one step; the remotes follow without a remote sync.
+    """
+
+    edited, device = _edit(bundle, "device", device_id)
+    ids = {int(row.get("command_id", -1)) & 0xFF for row in device.get("commands") or []}
+    wanted = [int(c) & 0xFF for c in ordered]
+    if len(set(wanted)) != len(wanted) or set(wanted) != ids:
+        raise ValueError("the order must list every command of the device exactly once")
+    pairs = [(cid, index + 1) for index, cid in enumerate(wanted)]
+    device["key_sort"] = {
+        "device_id": int(device_id) & 0xFF,
+        "msg_hex": encode_command_sort_body(pairs).hex(" "),
+    }
+    return edited
 
 
 def set_idle_behavior(bundle: dict[str, Any], device_id: int, mode: int) -> dict[str, Any]:

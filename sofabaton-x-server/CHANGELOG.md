@@ -6,6 +6,23 @@ Protocol-library changes are recorded in the
 
 ## Unreleased
 
+### Added
+
+- The control panel's device editor puts a device's commands in a new
+  order: drag a command by its handle, or use the arrow keys on it. Sync
+  writes the order in one step, and the remotes follow it without a remote
+  sync. Not offered on the X2's Matter device or a callback device this
+  server manages.
+
+### Changed
+
+- `GET /hubs/{hub_id}/devices/{device_id}/commands` lists a device's
+  commands in the order the remote shows them (the hub's stored order,
+  then the rest by id), no longer by id. The web remote's command list
+  follows it instead of sorting alphabetically (Virtual Remote card
+  0.3.1), and the control panel's device editor lists commands in that
+  order too. Needs the library's `command_order()`.
+
 ## 0.4.0 (2026-12-18)
 
 Changes since `sofabaton-x-server-v0.3.0`. Requires **sofabaton-x

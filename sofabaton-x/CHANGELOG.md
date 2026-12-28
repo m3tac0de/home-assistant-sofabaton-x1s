@@ -11,6 +11,21 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ## Unreleased
 
+### Added
+
+- Command order: `edits.command_order(bundle, device_id)` reads a device's
+  commands in the order the remote shows them, and
+  `edits.set_command_order(bundle, device_id, ordered)` puts them in a new
+  order for `sync_device`, which writes it in one step. The X1, X1S and X2
+  remotes show the new order without a remote sync, so none is sent. A
+  device with no stored order shows its commands by id. A failed order
+  write fails the sync (the order after a command delete stays
+  best-effort, as before).
+- `AsyncXProxy.command_order(device_id)`: a device's command ids in the
+  order the remote lists them. The stored order is read from the hub once
+  and kept with the cache; without one (or without an answer) the ids come
+  back in id order. `commands()` stays sorted by id.
+
 ### Fixed
 
 - Power commands added to a Wifi Device after it was created without any
@@ -18,8 +33,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   rows until its power is set up, and only the create path did that. The
   in-place power step now switches such a device from idle mode 4 ("no
   power key") to mode 1 (auto off) before writing the rows, as the create
-  does. A device that already has a power mode (1-3) keeps it. Seen on
-  the X1S.
+  does. A device that already has a power mode (1-3) keeps it. A device
+  that got its power commands before this fix is healed by its next
+  in-place sync: `ManagedWifiSnapshot.power_not_enabled` (baseline only)
+  flags power commands at idle mode 0 or 4, and the planner rewrites the
+  power rows. Seen and checked on the X1S.
 
 ## 0.2.9 (2026-12-18)
 

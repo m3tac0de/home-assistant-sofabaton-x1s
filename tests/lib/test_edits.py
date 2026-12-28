@@ -99,6 +99,7 @@ def test_helpers_never_mutate_the_input() -> None:
     edits.bind_button(base, 101, VOL_UP, 7, 3)
     edits.add_favorite(base, 101, 5, 1)
     edits.rename_command(base, 5, 1, "Standby")
+    edits.set_command_order(base, 5, [2, 1])
     assert base == before
 
 
@@ -222,6 +223,32 @@ def test_device_rename_command_rename_and_idle() -> None:
     assert _device_plan(base, idle, 5) == [("idle_behavior", {"device_id": 5, "mode": 2})]
     with pytest.raises(ValueError):
         edits.set_idle_behavior(base, 5, 300)
+
+
+def test_command_order_reads_the_stored_order() -> None:
+    base = _bundle()
+    # No stored order: id order, as the hub shows it.
+    assert edits.command_order(base, 5) == [1, 2]
+    device = next(d for d in base["devices"] if d["device"]["device_id"] == 5)
+    # Positioned first by position; an id the device does not hold is left out.
+    device["key_sort"] = {"device_id": 5, "msg_hex": "02 01 09 02"}
+    assert edits.command_order(base, 5) == [2, 1]
+
+
+def test_set_command_order_plans_one_order_write() -> None:
+    base = _bundle()
+    edited = edits.set_command_order(base, 5, [2, 1])
+    assert edits.command_order(edited, 5) == [2, 1]
+    assert _device_plan(base, edited, 5) == [
+        ("command_sort_rewrite", {"device_id": 5, "order": [2, 1]}),
+    ]
+    # Lists every command exactly once.
+    for bad in ([2], [2, 1, 1], [2, 1, 9]):
+        with pytest.raises(ValueError):
+            edits.set_command_order(base, 5, bad)
+    # The same order written back is no edit.
+    again = edits.set_command_order(edited, 5, [2, 1])
+    assert _device_plan(edited, again, 5) == []
 
 
 def test_edits_stay_in_scope_for_the_planner() -> None:
