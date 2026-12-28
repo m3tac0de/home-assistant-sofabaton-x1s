@@ -259,8 +259,14 @@ class SofabatonIpCommandsSensor(SensorEntity):
         device = self._display_command.get("entity_name") or "Unknown device"
         command = self._display_command.get("command_label") or "Unknown command"
         press_type = self._display_command.get("press_type") or "short"
-        # double and release come from the X2's Matter buttons only.
-        suffix = {"long": "/longpress", "double": "/doublepress", "release": "/release"}.get(press_type, "")
+        # double and release come from the X2's Matter buttons only; hold
+        # from the repeats of a held button on an upgraded HTTP Wifi Device.
+        suffix = {
+            "long": "/longpress",
+            "double": "/doublepress",
+            "release": "/release",
+            "hold": "/hold",
+        }.get(press_type, "")
         return f"{device}/{command}{suffix}"
 
     @property

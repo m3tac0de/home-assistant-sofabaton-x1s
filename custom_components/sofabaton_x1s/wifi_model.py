@@ -1,0 +1,665 @@
+"""Wifi Commands, new model: one hub record per command.
+
+Pure helpers, no Home Assistant imports. Plan:
+docs/internal/wifi-commands-redesign-plan.md (section 4).
+
+A store device record on the new model carries ``"model": 2`` and a
+``"wifi"`` sub-record. The legacy 10-slot fields (``commands``,
+``slot_count``, ``power_*_command_id``) stay in the record as the upgrade
+found them, so an older version still reads the device; fields that
+describe the hub device itself (``deployed_device_id``,
+``deployed_commands_hash`` = the hub's brand hash, transports, delivery,
+``device_name``, ``activity_labels``) are shared by both models.
+
+``wifi`` holds:
+
+* ``commands``: ``{"slot", "name", "action", "add_as_favorite",
+  "activities", "hard_button", "button_leg", "input_activity_id"}``. The
+  slot is the command's stable identity; its hub record id is slot + 1.
+* ``order``: slots in display order (command sort).
+* ``power_on_command_id`` / ``power_off_command_id``: command ids.
+* ``legacy_slot_count``: the 10-slot layout an upgraded device came from,
+  so the old ``/<i>/long`` callbacks of migrated long presses still map
+  to their slot (i + legacy_slot_count). None for devices created new.
+* ``deployed_slots``: the slots whose records are on the hub after the
+  last sync. A slot still listed there but no longer a command stays
+  blocked until its delete has synced (a new command must not inherit
+  the old record's references).
+* ``deployed_request_port``: the listener port the deployed callbacks
+  were built with (the in-place gate), kept apart from the legacy field
+  that the upgrade clears.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from copy import deepcopy
+from dataclasses import dataclass, field
+from typing import Any, Mapping, Sequence
+
+WIFI_MODEL_LEGACY = 1
+WIFI_MODEL = 2
+
+#: Commands a Wifi Device holds (a design choice, not a hub limit).
+MAX_WIFI_COMMANDS = 50
+#: Slots 0..99, hub record ids 1..100: the benched per-device ceiling.
+WIFI_SLOT_LIMIT = 100
+#: The hub's command label is 30 characters wide.
+HUB_LABEL_WIDTH = 30
+LEGACY_SLOT_COUNT = 10
+LEG_SHORT = "short"
+LEG_LONG = "long"
+WIFI_MODEL_HASH_VERSION = "w1"
+
+_DEFAULT_ACTION = {"action": "perform-action"}
+
+
+# ── normalisation ───────────────────────────────────────────────────
+
+
+def is_new_model(record: Mapping[str, Any] | None) -> bool:
+    """True when a store device record is on the new model."""
+
+    return (
+        isinstance(record, Mapping)
+        and record.get("model") == WIFI_MODEL
+        and isinstance(record.get("wifi"), Mapping)
+    )
+
+
+def normalize_action(action: Any) -> dict[str, Any]:
+    """An action dict; the default ``{"action": "perform-action"}`` means
+    no Action (the press only fires the Wifi Commands sensor)."""
+
+    if isinstance(action, Mapping):
+        return dict(action) if action.get("action") else {**action, **_DEFAULT_ACTION}
+    return dict(_DEFAULT_ACTION)
+
+
+def has_action(action: Any) -> bool:
+    return normalize_action(action) != _DEFAULT_ACTION
+
+
+def _slot_of(value: Any) -> int | None:
+    try:
+        slot = int(value)
+    except (TypeError, ValueError):
+        return None
+    return slot if 0 <= slot < WIFI_SLOT_LIMIT else None
+
+
+def normalize_command_id(value: Any) -> int | None:
+    """A command id (slot + 1) in 1..100, else None."""
+
+    try:
+        command_id = int(value)
+    except (TypeError, ValueError):
+        return None
+    return command_id if 1 <= command_id <= WIFI_SLOT_LIMIT else None
+
+
+def normalize_command_name(value: Any, *, fallback: str = "") -> str:
+    name = " ".join(str(value or "").split())[:HUB_LABEL_WIDTH].strip()
+    return name or fallback
+
+
+def normalize_wifi_command(raw: Any) -> dict[str, Any] | None:
+    """One command; None when it has no valid slot."""
+
+    if not isinstance(raw, Mapping):
+        return None
+    slot = _slot_of(raw.get("slot"))
+    if slot is None:
+        return None
+    hard_button = str(raw.get("hard_button") or "").strip()
+    add_as_favorite = bool(raw.get("add_as_favorite"))
+    activities: list[str] = []
+    # Activities only mean something for a favorite or a button
+    # (issue #258, same rule as the legacy slots).
+    if (add_as_favorite or hard_button) and isinstance(raw.get("activities"), list):
+        for activity in raw["activities"]:
+            text = str(activity).strip()
+            if text and text not in activities:
+                activities.append(text)
+    leg = str(raw.get("button_leg") or LEG_SHORT).strip().lower()
+    return {
+        "slot": slot,
+        "name": normalize_command_name(raw.get("name"), fallback=f"Command {slot + 1}"),
+        "action": normalize_action(raw.get("action")),
+        "add_as_favorite": add_as_favorite,
+        "activities": activities,
+        "hard_button": hard_button,
+        "button_leg": LEG_LONG if (leg == LEG_LONG and hard_button) else LEG_SHORT,
+        "input_activity_id": str(raw.get("input_activity_id") or "").strip(),
+    }
+
+
+def normalize_command_order(order: Any, commands: Sequence[Mapping[str, Any]]) -> list[int]:
+    """Slots in display order: the listed slots that still exist, then any
+    missing ones by slot."""
+
+    present = [int(command["slot"]) for command in commands]
+    present_set = set(present)
+    result: list[int] = []
+    if isinstance(order, list):
+        for value in order:
+            slot = _slot_of(value)
+            if slot is not None and slot in present_set and slot not in result:
+                result.append(slot)
+    result.extend(sorted(slot for slot in present_set if slot not in result))
+    return result
+
+
+def normalize_wifi_model(raw: Any) -> dict[str, Any]:
+    """The ``wifi`` sub-record, normalised."""
+
+    source = raw if isinstance(raw, Mapping) else {}
+    commands: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for item in source.get("commands") or []:
+        command = normalize_wifi_command(item)
+        if command is None or command["slot"] in seen:
+            continue
+        seen.add(command["slot"])
+        commands.append(command)
+        if len(commands) >= MAX_WIFI_COMMANDS:
+            break
+    commands.sort(key=lambda command: command["slot"])
+    command_ids = {command["slot"] + 1 for command in commands}
+
+    def _power(value: Any) -> int | None:
+        command_id = normalize_command_id(value)
+        return command_id if command_id in command_ids else None
+
+    legacy = source.get("legacy_slot_count")
+    deployed_slots = sorted(
+        {slot for slot in (_slot_of(v) for v in source.get("deployed_slots") or []) if slot is not None}
+    )
+    port = source.get("deployed_request_port")
+    return {
+        "commands": commands,
+        "order": normalize_command_order(source.get("order"), commands),
+        "power_on_command_id": _power(source.get("power_on_command_id")),
+        "power_off_command_id": _power(source.get("power_off_command_id")),
+        "legacy_slot_count": int(legacy) if isinstance(legacy, int) and 1 <= legacy <= 50 else None,
+        "deployed_slots": deployed_slots,
+        "deployed_request_port": int(port) if isinstance(port, int) else None,
+    }
+
+
+def ordered_commands(model: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The model's commands in display order."""
+
+    by_slot = {int(command["slot"]): command for command in model.get("commands") or []}
+    return [by_slot[slot] for slot in model.get("order") or [] if slot in by_slot]
+
+
+def blocked_slots(model: Mapping[str, Any]) -> set[int]:
+    """Slots whose record is still on the hub without a command: freed by a
+    removal that hasn't synced yet."""
+
+    current = {int(command["slot"]) for command in model.get("commands") or []}
+    return {int(slot) for slot in model.get("deployed_slots") or []} - current
+
+
+def allocate_slot(model: Mapping[str, Any]) -> int | None:
+    """The lowest free slot for a new command, or None at the limit."""
+
+    commands = model.get("commands") or []
+    if len(commands) >= MAX_WIFI_COMMANDS:
+        return None
+    taken = {int(command["slot"]) for command in commands} | blocked_slots(model)
+    return next((slot for slot in range(WIFI_SLOT_LIMIT) if slot not in taken), None)
+
+
+def compute_wifi_model_hash(
+    model: Mapping[str, Any],
+    *,
+    device_name: str,
+    roku_listen_port: int,
+) -> str:
+    """Digest of what a sync writes to the hub (Actions run in Home
+    Assistant and stay out of it). The port comes from
+    ``record_hash_listen_port`` (0 for MQTT)."""
+
+    commands = [
+        {
+            "slot": int(command["slot"]),
+            "name": str(command["name"]).strip(),
+            "favorite": bool(command.get("add_as_favorite")) and bool(command.get("activities")),
+            "button": str(command.get("hard_button") or ""),
+            "leg": str(command.get("button_leg") or LEG_SHORT),
+            "input": str(command.get("input_activity_id") or ""),
+            "activities": sorted(str(a) for a in command.get("activities") or []),
+        }
+        for command in sorted(model.get("commands") or [], key=lambda c: int(c["slot"]))
+    ]
+    payload = {
+        "hash_version": WIFI_MODEL_HASH_VERSION,
+        "device_name": str(device_name).strip(),
+        "roku_listen_port": int(roku_listen_port),
+        "power_on_command_id": model.get("power_on_command_id"),
+        "power_off_command_id": model.get("power_off_command_id"),
+        "commands": commands,
+        "order": list(model.get("order") or []),
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return digest[:15]
+
+
+def new_wifi_model() -> dict[str, Any]:
+    """The ``wifi`` sub-record of a device created on the new model."""
+
+    return normalize_wifi_model({})
+
+
+# ── the upgrade from the 10-slot layout ─────────────────────────────
+
+
+def _legacy_name(slot: Mapping[str, Any], idx: int) -> str:
+    return str(slot.get("name") or f"Command {idx + 1}").strip() or f"Command {idx + 1}"
+
+
+def legacy_twin_label(slot: Mapping[str, Any], idx: int) -> str:
+    """The long record's label as the legacy deploy writes it."""
+
+    return f"{_legacy_name(slot, idx)} Long Press"
+
+
+def legacy_slot_is_placed(slot: Mapping[str, Any]) -> bool:
+    """On the remote: a button (also bound on the device page without
+    activities), or a favorite in at least one activity."""
+
+    if str(slot.get("hard_button") or "").strip():
+        return True
+    return bool(slot.get("add_as_favorite")) and bool(slot.get("activities"))
+
+
+def legacy_slot_is_unused(
+    slot: Mapping[str, Any], idx: int, *, power_ids: set[int]
+) -> bool:
+    """Never set up: default name, no Action, not placed, no input, not a
+    power command."""
+
+    return (
+        _legacy_name(slot, idx).casefold() == f"command {idx + 1}"
+        and not has_action(slot.get("action"))
+        and not legacy_slot_is_placed(slot)
+        and not str(slot.get("input_activity_id") or "").strip()
+        and (idx + 1) not in power_ids
+    )
+
+
+def legacy_twin_is_unused(slot: Mapping[str, Any]) -> bool:
+    """A long record whose long press is off (an Action left behind from
+    an earlier setup doesn't count)."""
+
+    return not (
+        bool(slot.get("long_press_enabled")) and str(slot.get("hard_button") or "").strip()
+    )
+
+
+@dataclass
+class UpgradePlan:
+    """What upgrading one legacy Wifi Device does. Built first, shown as a
+    preview, applied only after the user confirms (plan 4.2)."""
+
+    device_key: str
+    device_name: str
+    deployed: bool
+    transport: str
+    #: The legacy state the plan was built from; apply refuses a stale plan.
+    source_fingerprint: str
+    commands: list[dict[str, Any]]
+    order: list[int]
+    power_on_command_id: int | None
+    power_off_command_id: int | None
+    legacy_slot_count: int
+    #: Entries the upgrade removes: ``{"command_id", "name", "kind"}``,
+    #: kind "command" or "long_press".
+    removed: list[dict[str, Any]] = field(default_factory=list)
+    #: Kept commands: ``{"command_id", "name", "kind", "reasons"}``;
+    #: reasons explain an entry kept only because something outside Wifi
+    #: Commands points at it (D5).
+    kept: list[dict[str, Any]] = field(default_factory=list)
+    #: How long presses show in the Wifi Commands sensor before and after.
+    sensor_changes: list[dict[str, Any]] = field(default_factory=list)
+    #: Long presses that keep working: ``{"hard_button", "activities", "name"}``.
+    long_presses: list[dict[str, Any]] = field(default_factory=list)
+    #: HTTP repeats a held button; after the upgrade the repeats report
+    #: press_type ``hold`` (Q7).
+    repeats_become_hold: bool = False
+
+    @property
+    def hub_deletes(self) -> list[int]:
+        """Record ids the upgrade's sync deletes (none when undeployed)."""
+
+        return [entry["command_id"] for entry in self.removed] if self.deployed else []
+
+    def as_preview(self) -> dict[str, Any]:
+        """JSON-ready preview for the card."""
+
+        return {
+            "device_key": self.device_key,
+            "device_name": self.device_name,
+            "deployed": self.deployed,
+            "transport": self.transport,
+            "source_fingerprint": self.source_fingerprint,
+            "removed": deepcopy(self.removed),
+            "kept": deepcopy(self.kept),
+            "sensor_changes": deepcopy(self.sensor_changes),
+            "long_presses": deepcopy(self.long_presses),
+            "repeats_become_hold": self.repeats_become_hold,
+            "command_count": len(self.commands),
+        }
+
+
+def legacy_fingerprint(record: Mapping[str, Any]) -> str:
+    """Digest of the legacy fields an upgrade plan is built from."""
+
+    payload = {
+        "device_name": record.get("device_name"),
+        "commands": record.get("commands"),
+        "slot_count": record.get("slot_count"),
+        "power_on_command_id": record.get("power_on_command_id"),
+        "power_off_command_id": record.get("power_off_command_id"),
+        "deployed_device_id": record.get("deployed_device_id"),
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    ).hexdigest()[:16]
+
+
+def plan_device_upgrade(
+    record: Mapping[str, Any],
+    *,
+    transport: str,
+    hub_order: Sequence[int] | None = None,
+    foreign_refs: Mapping[int, Sequence[Mapping[str, Any]]] | None = None,
+) -> UpgradePlan:
+    """Plan the upgrade of a normalised legacy user-device record.
+
+    ``transport`` is the device's effective transport ("http" / "mqtt").
+    ``hub_order`` is the hub's command display order (record ids), when
+    known. ``foreign_refs`` maps a record id to what outside Wifi Commands
+    points at it (a fresh hub read in the deploy layer); such an entry is
+    kept even when unused (D5).
+    """
+
+    if is_new_model(record):
+        raise ValueError("already_upgraded")
+    raw_commands = [slot for slot in record.get("commands") or [] if isinstance(slot, Mapping)]
+    try:
+        slot_count = int(record.get("slot_count") or LEGACY_SLOT_COUNT)
+    except (TypeError, ValueError):
+        slot_count = LEGACY_SLOT_COUNT
+    raw_commands = raw_commands[:slot_count]
+    device_name = str(record.get("device_name") or "").strip()
+    power_on = normalize_command_id(record.get("power_on_command_id"))
+    power_off = normalize_command_id(record.get("power_off_command_id"))
+    power_ids = {cid for cid in (power_on, power_off) if cid is not None}
+    refs = {int(k): list(v) for k, v in (foreign_refs or {}).items()}
+    deployed = isinstance(record.get("deployed_device_id"), int)
+
+    commands: list[dict[str, Any]] = []
+    removed: list[dict[str, Any]] = []
+    kept: list[dict[str, Any]] = []
+    sensor_changes: list[dict[str, Any]] = []
+    long_presses: list[dict[str, Any]] = []
+
+    def _keep(command: dict[str, Any], kind: str, reasons: list[Mapping[str, Any]]) -> None:
+        normalized = normalize_wifi_command(command)
+        if normalized is None:  # pragma: no cover - slots come from range()
+            return
+        commands.append(normalized)
+        kept.append({
+            "command_id": normalized["slot"] + 1,
+            "name": normalized["name"],
+            "kind": kind,
+            "reasons": [dict(reason) for reason in reasons],
+        })
+
+    for idx, slot in enumerate(raw_commands):
+        command_id = idx + 1
+        name = _legacy_name(slot, idx)
+        unused = legacy_slot_is_unused(slot, idx, power_ids=power_ids)
+        if unused and command_id not in refs:
+            removed.append({"command_id": command_id, "name": name, "kind": "command"})
+            continue
+        _keep(
+            {
+                "slot": idx,
+                "name": name,
+                "action": slot.get("action"),
+                "add_as_favorite": bool(slot.get("add_as_favorite")) and bool(slot.get("activities")),
+                "activities": slot.get("activities"),
+                "hard_button": slot.get("hard_button"),
+                "button_leg": LEG_SHORT,
+                "input_activity_id": slot.get("input_activity_id"),
+            },
+            "command",
+            refs.get(command_id, []) if unused else [],
+        )
+
+    for idx, slot in enumerate(raw_commands):
+        command_id = idx + 1 + slot_count
+        label = legacy_twin_label(slot, idx)
+        unused = legacy_twin_is_unused(slot)
+        if unused and command_id not in refs:
+            removed.append({"command_id": command_id, "name": label, "kind": "long_press"})
+            continue
+        on_long_press = not unused
+        _keep(
+            {
+                "slot": idx + slot_count,
+                "name": label,
+                "action": slot.get("long_press_action"),
+                "add_as_favorite": False,
+                "activities": slot.get("activities") if on_long_press else [],
+                "hard_button": slot.get("hard_button") if on_long_press else "",
+                "button_leg": LEG_LONG if on_long_press else LEG_SHORT,
+                "input_activity_id": "",
+            },
+            "long_press",
+            refs.get(command_id, []) if unused else [],
+        )
+        new_name = commands[-1]["name"]
+        sensor_changes.append({
+            "command_id": command_id,
+            "before_state": f"{device_name}/{_legacy_name(slot, idx)}/longpress",
+            "after_state": f"{device_name}/{new_name}" + ("/longpress" if on_long_press else ""),
+            "before_command": _legacy_name(slot, idx),
+            "after_command": new_name,
+            "before_press_type": LEG_LONG,
+            "after_press_type": LEG_LONG if on_long_press else LEG_SHORT,
+        })
+        if on_long_press:
+            long_presses.append({
+                "hard_button": str(slot.get("hard_button") or ""),
+                "activities": [str(a) for a in slot.get("activities") or []],
+                "name": new_name,
+            })
+
+    commands.sort(key=lambda command: command["slot"])
+    kept_ids = {command["slot"] + 1 for command in commands}
+    order_ids = [int(cid) for cid in hub_order or [] if int(cid) in kept_ids]
+    order = normalize_command_order([cid - 1 for cid in order_ids], commands)
+    return UpgradePlan(
+        device_key=str(record.get("device_key") or ""),
+        device_name=device_name,
+        deployed=deployed,
+        transport=transport,
+        source_fingerprint=legacy_fingerprint(record),
+        commands=commands,
+        order=order,
+        power_on_command_id=power_on if power_on in kept_ids else None,
+        power_off_command_id=power_off if power_off in kept_ids else None,
+        legacy_slot_count=slot_count,
+        removed=removed,
+        kept=sorted(kept, key=lambda entry: order.index(entry["command_id"] - 1)),
+        sensor_changes=sensor_changes,
+        long_presses=long_presses,
+        repeats_become_hold=transport == "http",
+    )
+
+
+def apply_device_upgrade(
+    record: Mapping[str, Any],
+    plan: UpgradePlan,
+    *,
+    deployed_commands_hash: str | None = None,
+) -> dict[str, Any]:
+    """The upgraded record. Call after the upgrade's sync succeeded (or
+    straight away for an undeployed device).
+
+    The legacy 10-slot fields stay as they were. The legacy deployed
+    snapshot and port are cleared so an older version reads the device as
+    out of step and takes its replace path, which writes the old layout
+    back (plan 4.2). ``deployed_commands_hash`` is the brand hash the sync
+    wrote; None keeps the record's value.
+    """
+
+    if is_new_model(record):
+        raise ValueError("already_upgraded")
+    if legacy_fingerprint(record) != plan.source_fingerprint:
+        raise ValueError("stale_plan")
+    upgraded = deepcopy(dict(record))
+    kept_slots = [command["slot"] for command in plan.commands]
+    port = record.get("deployed_request_port")
+    upgraded["model"] = WIFI_MODEL
+    upgraded["wifi"] = normalize_wifi_model({
+        "commands": plan.commands,
+        "order": plan.order,
+        "power_on_command_id": plan.power_on_command_id,
+        "power_off_command_id": plan.power_off_command_id,
+        "legacy_slot_count": plan.legacy_slot_count,
+        "deployed_slots": kept_slots if plan.deployed else [],
+        "deployed_request_port": port if isinstance(port, int) else None,
+    })
+    upgraded["deployed_commands"] = []
+    upgraded["deployed_request_port"] = None
+    if deployed_commands_hash is not None:
+        upgraded["deployed_commands_hash"] = str(deployed_commands_hash).strip()
+    return upgraded
+
+
+# ── presses (plan 4.4) ──────────────────────────────────────────────
+
+PRESS_SHORT = "short"
+PRESS_LONG = "long"
+PRESS_HOLD = "hold"
+#: While a button stays down the hub repeats its HTTP callback (bench_359,
+#: 2026-12-28): X1S first repeat after 0.50 s then every 0.13-0.19 s; X1
+#: 0.44 s then every 0.18-0.24 s; X2 0.24-0.41 s (no steady delay) then
+#: every 0.22-0.38 s. Natural double taps arrived 0.24 s apart (0.30 s
+#: once on the X2).
+#: A second call this long after the first is the hub's first repeat ...
+WIFI_HOLD_FIRST_REPEAT_S = (0.33, 0.7)
+#: ... and calls this close together are the repeat pace.
+WIFI_HOLD_REPEAT_S = 0.45
+
+
+def command_by_slot(model: Mapping[str, Any], slot: int | None) -> dict[str, Any] | None:
+    if slot is None:
+        return None
+    return next(
+        (dict(command) for command in model.get("commands") or [] if int(command["slot"]) == int(slot)),
+        None,
+    )
+
+
+def placement_press_type(command: Mapping[str, Any] | None) -> str:
+    """The hub sends the same callback whichever leg of a button reached
+    the record, so the press type comes from where the command is placed:
+    a command on a button's long press reports ``long`` (Q4)."""
+
+    if command and command.get("button_leg") == LEG_LONG and str(command.get("hard_button") or "").strip():
+        return PRESS_LONG
+    return PRESS_SHORT
+
+
+def slot_for_http_press(model: Mapping[str, Any], command_index: int, path_press_type: str) -> int | None:
+    """The slot an HTTP callback ``/<index>/<short|long>`` targets. New
+    records call back ``/<slot>/short``; a migrated long press keeps its
+    old ``/<i>/long`` callback, which maps to slot i + the legacy slot
+    count."""
+
+    if command_index < 0:
+        return None
+    if path_press_type == PRESS_LONG:
+        legacy = model.get("legacy_slot_count")
+        if not isinstance(legacy, int):
+            return None
+        command_index += legacy
+    return command_index if command_index < WIFI_SLOT_LIMIT else None
+
+
+def slot_for_mqtt_key(key_id: int) -> int | None:
+    """The X2 publishes the record id it ran; record id = slot + 1."""
+
+    slot = int(key_id) - 1
+    return slot if 0 <= slot < WIFI_SLOT_LIMIT else None
+
+
+class HoldTracker:
+    """Spots a held button in HTTP arrivals by the hub's repeat pattern
+    (Q7, Q8).
+
+    The first arrival is a press. The second is a hold when it lands where
+    the hub's first repeat lands (``first_repeat`` after the first); a
+    quicker one reads as another press, so a double tap reads as two
+    presses. A third call in a quick run (each within ``repeat`` of the
+    previous) is a hold: the X2 sometimes repeats with no delay, so its
+    hold reads press, press, hold, ... (a fast triple tap reads the same).
+    Once a hold runs, calls at the repeat pace keep it going. A call that
+    falls between the pace and the end of the first repeat window during a
+    hold reads as a press (it may be a new press), and the next call
+    resumes the hold if it comes at the repeat pace or where a first
+    repeat would land: one late repeat, for example while Home Assistant
+    is busy, then costs one call and not the rest of the hold.
+    """
+
+    _PRESS = "press"
+    _QUICK = "quick"
+    _HOLD = "hold"
+    _RESUME = "resume"
+
+    def __init__(
+        self,
+        first_repeat: tuple[float, float] = WIFI_HOLD_FIRST_REPEAT_S,
+        repeat: float = WIFI_HOLD_REPEAT_S,
+    ) -> None:
+        self._first_lo, self._first_hi = (float(first_repeat[0]), float(first_repeat[1]))
+        self._repeat = float(repeat)
+        self._state: dict[Any, tuple[float, str]] = {}
+
+    def observe(self, key: Any, now: float) -> bool:
+        """Record an arrival; True when it is part of a held button."""
+
+        hold = False
+        phase = self._PRESS
+        previous = self._state.get(key)
+        if previous is not None:
+            last, previous_phase = previous
+            gap = now - last
+            at_pace = 0 <= gap <= self._repeat
+            first_repeat = self._first_lo <= gap <= self._first_hi
+            if previous_phase == self._HOLD:
+                if at_pace:
+                    hold, phase = True, self._HOLD
+                elif first_repeat:
+                    phase = self._RESUME
+            elif previous_phase in (self._RESUME, self._QUICK):
+                if at_pace or first_repeat:
+                    hold, phase = True, self._HOLD
+            elif first_repeat:
+                hold, phase = True, self._HOLD
+            elif at_pace:
+                phase = self._QUICK
+        self._state[key] = (now, phase)
+        if len(self._state) > 256:
+            self._state = {k: v for k, v in self._state.items() if now - v[0] <= self._first_hi}
+        return hold

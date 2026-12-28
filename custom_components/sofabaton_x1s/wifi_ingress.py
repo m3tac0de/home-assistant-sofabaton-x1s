@@ -31,6 +31,7 @@ from .command_config import (
     WIFI_TRANSPORT_MQTT,
     wifi_device_requires_listener,
 )
+from . import wifi_model
 from .hub_identity import real_hub_mac
 
 #: How long after a delivery test's press arrived a repeat of it (a hub
@@ -96,6 +97,25 @@ class WifiIngressMixin:
                 ):
                     return
                 store = await async_get_command_config_store(self.hass)
+                new_device = (
+                    store.get_new_model_device(self.entry_id, hub_device_id=device_id)
+                    if device_id >= 0
+                    else None
+                )
+                if new_device is not None:
+                    await self._async_dispatch_new_model_press(
+                        device_id=device_id,
+                        device=new_device,
+                        slot=wifi_model.slot_for_http_press(
+                            new_device["wifi"], command_index, press_type
+                        ),
+                        transport=WIFI_TRANSPORT_HTTP,
+                        source_ip=source_ip,
+                        path=path,
+                        body=body,
+                        headers=headers,
+                    )
+                    return
                 deployed = store.get_deployed_wifi_commands(self.entry_id, hub_device_id=device_id)
                 if 0 <= command_index < len(deployed):
                     resolved_slot = deployed[command_index]
@@ -238,6 +258,92 @@ class WifiIngressMixin:
             )
         else:
             await self._async_maybe_run_configured_ip_action(command_label, press_type=press_type)
+
+    async def _async_dispatch_new_model_press(
+        self,
+        *,
+        device_id: int,
+        device: dict[str, Any],
+        slot: int | None,
+        transport: str,
+        source_ip: str = "",
+        path: str = "",
+        body: bytes = b"",
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        """A press on an upgraded Wifi Device (redesign plan 4.4).
+
+        The press type comes from the command's placement (``long`` on a
+        button's long press). Over HTTP the calls the hub repeats while a
+        button stays down report ``hold``, recognized by the hub's repeat
+        pattern (``wifi_model.HoldTracker``); the first arrival is reported
+        at once. The command's one Action runs on every arrival, repeats
+        included, as before.
+        """
+
+        command = wifi_model.command_by_slot(device.get("wifi") or {}, slot)
+        press_type = wifi_model.placement_press_type(command)
+        if (
+            transport == WIFI_TRANSPORT_HTTP
+            and command is not None
+            and press_type == wifi_model.PRESS_SHORT
+        ):
+            tracker = self.__dict__.setdefault("_wifi_hold_tracker", wifi_model.HoldTracker())
+            if tracker.observe((int(device_id), slot), time.monotonic()):
+                press_type = wifi_model.PRESS_HOLD
+        command_label = str(command["name"]) if command else ""
+        timestamp = datetime.now(timezone.utc)
+        record = {
+            "entity_id": device_id,
+            "entity_kind": "device",
+            "entity_name": (
+                self._get_cached_device_name(device_id)
+                or self.devices.get(device_id, {}).get("name")
+                or device.get("device_name")
+            ),
+            "command_id": command_label,
+            # The slot: stable for a command, unlike its place in the list.
+            "command_index": slot,
+            "command_label": command_label,
+            "button_label": command_label,
+            "press_type": press_type,
+            "timestamp": timestamp.timestamp(),
+            "iso_time": timestamp.isoformat(),
+            "source_ip": source_ip if transport == WIFI_TRANSPORT_HTTP else "",
+            "path": path,
+            "body": body.decode("utf-8", errors="ignore"),
+            "headers": headers or {},
+            "transport": transport,
+        }
+        self._log.info(
+            "[WIFI_%s] press device_id=%s slot=%s press=%s command=%s",
+            "MQTT" if transport == WIFI_TRANSPORT_MQTT else "HTTP",
+            device_id,
+            slot,
+            press_type,
+            command_label or "<unresolved>",
+        )
+        self._last_ip_command = record
+        async_dispatcher_send(self.hass, signal_ip_commands(self.entry_id))
+        if command is None:
+            self._log.warning(
+                "[WIFI_ACTION] press for hub device %s slot %s matches no command of %s; "
+                "no action runs. Syncing it in Wifi Commands repairs this",
+                device_id,
+                slot,
+                device.get("device_name") or device.get("device_key"),
+            )
+            return
+        try:
+            await self._async_execute_action_config(command.get("action") or {})
+        except Exception as err:  # pragma: no cover - service boundary
+            self._log.warning(
+                "[%s] Failed executing the action of Wifi command '%s': %s",
+                self.entry_id,
+                command_label,
+                err,
+            )
+        await self._async_note_wifi_delivery(device_id, record)
 
     async def _async_note_wifi_delivery(self, device_id: int, record: dict[str, Any]) -> None:
         """A real press proves the path works: a failed delivery test on
@@ -524,6 +630,22 @@ class WifiIngressMixin:
                 key_id,
             )
             return
+
+        if record_payload.get("model") == wifi_model.WIFI_MODEL:
+            new_device = store.get_new_model_device(self.entry_id, hub_device_id=device_id)
+            if new_device is not None:
+                slot = wifi_model.slot_for_mqtt_key(key_id)
+                if self._claim_wifi_probe(
+                    device_id, slot, "short", transport=WIFI_TRANSPORT_MQTT, source_ip=""
+                ):
+                    return
+                await self._async_dispatch_new_model_press(
+                    device_id=device_id,
+                    device=new_device,
+                    slot=slot,
+                    transport=WIFI_TRANSPORT_MQTT,
+                )
+                return
 
         deployed = store.get_deployed_wifi_commands(
             self.entry_id, hub_device_id=device_id

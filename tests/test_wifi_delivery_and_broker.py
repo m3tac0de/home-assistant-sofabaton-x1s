@@ -141,6 +141,9 @@ class _IngressStore:
     def __init__(self):
         self.marked: list[tuple] = []
 
+    def get_new_model_device(self, entry_id, *, hub_device_id):
+        return None
+
     def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
         return [{"name": "Lights On"}, {"name": "Lights Off"}] if hub_device_id == 9 else []
 
@@ -280,6 +283,9 @@ class _DeployStore:
         self.saved: list[dict] = []
         self.delivery: dict | None = None
         self.payload = payload or {}
+
+    def get_new_model_device(self, entry_id, *, hub_device_id):
+        return None
 
     def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
         return [{"name": "Command 1"}]

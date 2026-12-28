@@ -3106,3 +3106,57 @@ calls the card makes, on the X1S; no HA entry disabled.
   subscription does not survive it; subscribe right before the window you
   watch (the first run lost the press feed while the HA log showed the
   presses).
+
+## ◇ Validated: a Wifi command on a long press only, fired from the remote (X1 + X1S + X2, 2026-12-28)
+
+`scripts/hub-bench/bench_359_long_press_only_wifi.py` (steps `listen`,
+`setup`, `member`, `variants`, `cleanup`), for the Wifi Commands redesign
+(issue #343, plan Q6). A throwaway Wifi Device "Bench LP Only" (brand key
+`benchwifi`) in a throwaway activity of the same name, rows written with
+`command_to_button`, the remote synced, and each button pressed on the
+physical remote by Marcel while a listener on the bench machine logged the
+callbacks. HA entries disabled per hub and re-enabled after; both hubs back
+at baseline. Listener logs `out/bench359-<hub>-listener.txt`.
+
+- **An empty short leg on the device itself is not empty on the X1S.** A
+  row written with short leg (device = the Wifi Device, code 0, button id 0)
+  and a bound long leg is stored by the X1S with button id **1**, and a
+  short press fires command 1 (activity page and device page). The X1
+  stores button id 0 as written and its short press stays silent.
+- **Short leg device 0 is empty on both hubs.** A short leg of all zeros
+  (device 0, code 0, button id 0) is stored as written on the X1 and the
+  X1S; a short press calls nothing and a long press calls the long command
+  once (activity page and device page). A short leg pointing at the
+  activity itself (command 0) was silent too on the X1S. This is the form
+  for a long-press-only row: `command_to_button(owner, button, 0, 0,
+  long_press_device_id=..., long_press_command_id=...)` writes it today.
+- **Control rows.** A row with both legs calls its short command on a short
+  press and its long command once on a long press. A long press calls once,
+  with no repeat.
+- **HTTP repeat while a short-press-only button is held** (plain HTTP,
+  integration response shape, so key repeat and not delivery retry): X1S
+  first repeat after 0.50 s, then every 0.13-0.19 s (about 6.7/s; 21 calls
+  in 3.1 s); X1 first repeat after 0.44 s, then every 0.18-0.24 s (about
+  4.8/s; 14 calls in 2.7 s). A natural double tap arrived 0.24 s apart on
+  both hubs.
+- **Gaps in our code found by the bench.** The activity export
+  (`build_activity_button_rows`) drops a row whose short leg is device 0
+  even when its long leg is bound (the device-page export keeps it), and
+  restore writes long-press-only rows with the short leg on the device
+  (the form the X1S turns into command 1). Both belong to R3.
+- **X2 (sandbox, same evening).** A `J Bench LP` Wifi Device (HTTP) and
+  activity only, both deleted after; a structural backup before and a
+  compare after (outside the `J ` entities). Same read-back as the X1S:
+  the device-itself command-0 short leg is stored as button id 1 and a
+  short press calls command 1; the all-zero short leg is stored as
+  written. **Activity page:** the all-zero row's short press is silent and
+  its long press calls once; GREEN short + long call their own commands.
+  **Device page: the X2 ignores long-press legs.** Holding a key repeats its
+  short command (GREEN long press called "Green Short" three times; RED's
+  repeated command 1), and the all-zero row calls nothing from either
+  press. So on the X2 a long press works on activity pages only.
+- **X2 HTTP repeat timing** varies: first repeat after 0.357 / 0.240 /
+  0.239 / 0.409 s across four holds, then every 0.22-0.38 s; double taps
+  arrived 0.300 and 0.240 s apart. The X1 and X1S have a steady delay
+  before the first repeat; the X2 does not, so the second call of an X2
+  hold cannot be told from a double tap by timing.

@@ -257,6 +257,9 @@ def test_wifi_events_long_callback_aliases_the_event_action():
         def is_wifi_events_hub_device(self, entry_id, hub_device_id):
             return entry_id == "entry-id" and hub_device_id == 9
 
+        def get_new_model_device(self, entry_id, *, hub_device_id):
+            return None
+
         def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
             return [event_slot] if hub_device_id == 9 else []
 
@@ -313,6 +316,9 @@ def test_roku_http_post_resolves_slot_callback_from_migrated_single_device_store
         service_calls.append((domain, service, data, target, blocking))
 
     class _Store:
+        def get_new_model_device(self, entry_id, *, hub_device_id):
+            return None
+
         def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
             if entry_id != "entry-id":
                 return []
@@ -397,6 +403,9 @@ def test_roku_http_post_new_format_uses_cached_device_name_when_local_catalog_is
     hass = FakeHass(loop)
 
     class _Store:
+        def get_new_model_device(self, entry_id, *, hub_device_id):
+            return None
+
         def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
             if entry_id == "entry-id" and hub_device_id == 7:
                 return [{"name": "Edited Slot"}]
@@ -458,6 +467,9 @@ def test_roku_http_post_new_format_lazy_loads_command_store(monkeypatch):
     hass.data = {"sofabaton_x1s": {}}
 
     class _Store:
+        def get_new_model_device(self, entry_id, *, hub_device_id):
+            return None
+
         def get_deployed_wifi_commands(self, entry_id, *, hub_device_id=None, device_key=None):
             if entry_id == "entry-id" and hub_device_id == 8:
                 return [{"name": "Scene Lights"}]
@@ -663,6 +675,9 @@ class _FakeMqttStore:
 
     async def async_list_hub_devices(self, entry_id):
         return list(self.devices)
+
+    def get_new_model_device(self, entry_id, *, hub_device_id):
+        return None
 
     def get_deployed_wifi_commands(self, entry_id, hub_device_id=None):
         if hub_device_id == 11:

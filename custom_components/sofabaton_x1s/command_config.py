@@ -13,13 +13,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
+from . import wifi_model
 from .const import DEFAULT_ROKU_LISTEN_PORT, DOMAIN, SIGNAL_PANEL_STORE
 from .shared_stores import async_shared_store
 
 _LOGGER = logging.getLogger(__name__)
 
 COMMAND_CONFIG_STORE_VERSION = 1
-COMMAND_CONFIG_STORE_MINOR_VERSION = 3
+# 4: a device record can carry the new Wifi Commands model ("model": 2 and
+# "wifi", see wifi_model.py); older versions read such a record's legacy
+# fields and drop the rest on their next save.
+COMMAND_CONFIG_STORE_MINOR_VERSION = 4
 # Top-level store flag: the one-time requested_transport alignment ran.
 _TRANSPORTS_ALIGNED_KEY = "requested_transport_aligned"
 COMMAND_HASH_VERSION = "v5"
@@ -610,6 +614,12 @@ def _normalize_device_payload(
     )
     delivery = device.get("delivery")
     payload["delivery"] = dict(delivery) if isinstance(delivery, dict) else None
+    # The new Wifi Commands model (wifi_model.py). The legacy fields above
+    # stay as the upgrade found them; the Wifi Events record has its own
+    # upgrade and never carries this.
+    if wifi_model.is_new_model(device) and not is_wifi_events_device_key(payload["device_key"]):
+        payload["model"] = wifi_model.WIFI_MODEL
+        payload["wifi"] = wifi_model.normalize_wifi_model(device.get("wifi"))
     return payload
 
 
@@ -784,6 +794,49 @@ class CommandConfigStore:
         power_off_command_id = normalize_power_command_id(device.get("power_off_command_id"))
         device_name = str(device.get("device_name") or DEFAULT_WIFI_DEVICE_NAME).strip() or DEFAULT_WIFI_DEVICE_NAME
         hash_listen_port = record_hash_listen_port(device, roku_listen_port)
+        new_model = wifi_model.is_new_model(device) and not single_record
+        model_fields: dict[str, Any] = {
+            "model": wifi_model.WIFI_MODEL if new_model else wifi_model.WIFI_MODEL_LEGACY,
+            # A user device still on the 10-slot layout can be upgraded, one
+            # device at a time, by the user (redesign plan D3).
+            "upgrade_available": not new_model and not single_record,
+        }
+        if new_model:
+            model = wifi_model.normalize_wifi_model(device.get("wifi"))
+            model_fields["wifi"] = deepcopy(model)
+            model_fields["wifi_commands"] = deepcopy(wifi_model.ordered_commands(model))
+        payload = self._legacy_payload_for_device(
+            device,
+            device_key=device_key,
+            device_name=device_name,
+            slot_count=slot_count,
+            single_record=single_record,
+            commands=commands,
+            power_on_command_id=power_on_command_id,
+            power_off_command_id=power_off_command_id,
+            hash_listen_port=hash_listen_port,
+        )
+        payload.update(model_fields)
+        if new_model:
+            payload["commands_hash"] = wifi_model.compute_wifi_model_hash(
+                model, device_name=device_name, roku_listen_port=hash_listen_port
+            )
+            payload["configured_slot_count"] = len(model["commands"])
+        return payload
+
+    def _legacy_payload_for_device(
+        self,
+        device: dict[str, Any],
+        *,
+        device_key: str,
+        device_name: str,
+        slot_count: int,
+        single_record: bool,
+        commands: list[dict[str, Any]],
+        power_on_command_id: int | None,
+        power_off_command_id: int | None,
+        hash_listen_port: int,
+    ) -> dict[str, Any]:
         return {
             "device_key": device_key,
             "device_name": device_name,
@@ -875,7 +928,11 @@ class CommandConfigStore:
         device_name: str,
         *,
         roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
+        model: int = wifi_model.WIFI_MODEL_LEGACY,
     ) -> dict[str, Any]:
+        """Add a Wifi Device record. ``model`` 2 starts it on the new model
+        with no commands (the card switches to that with its new UI)."""
+
         devices = self._hub_device_records(entry_id)
         # The reserved Wifi Events record is cap-exempt: only user devices
         # count against the budget.
@@ -897,6 +954,9 @@ class CommandConfigStore:
             device_key=device_key,
             device_name=str(device_name or DEFAULT_WIFI_DEVICE_NAME).strip() or DEFAULT_WIFI_DEVICE_NAME,
         )
+        if model == wifi_model.WIFI_MODEL:
+            payload["model"] = wifi_model.WIFI_MODEL
+            payload["wifi"] = wifi_model.new_wifi_model()
         devices.append(payload)
         await self._save()
         return self._payload_for_device(payload, roku_listen_port=roku_listen_port)
@@ -942,6 +1002,65 @@ class CommandConfigStore:
         if changed:
             await self._save()
         return changed
+
+    def plan_device_upgrade(
+        self,
+        entry_id: str,
+        device_key: str,
+        *,
+        hub_order: list[int] | None = None,
+        foreign_refs: dict[int, list[dict[str, Any]]] | None = None,
+    ) -> wifi_model.UpgradePlan:
+        """Plan the upgrade of a legacy user Wifi Device (no store write).
+
+        ``hub_order`` is the hub's command display order and
+        ``foreign_refs`` what outside Wifi Commands points at a record; the
+        deploy layer reads both from the hub. Raises KeyError for an
+        unknown device and ValueError for the Wifi Events record or a
+        device already on the new model.
+        """
+
+        normalized_key = _normalize_device_key(device_key)
+        device = next(
+            (item for item in self._hub_device_records(entry_id) if item["device_key"] == normalized_key),
+            None,
+        )
+        if device is None:
+            raise KeyError(normalized_key)
+        if is_wifi_events_device_key(normalized_key):
+            raise ValueError("wifi_events_device")
+        transport = normalize_wifi_transport(
+            device.get("deployed_transport") or device.get("requested_transport")
+        )
+        return wifi_model.plan_device_upgrade(
+            device, transport=transport, hub_order=hub_order, foreign_refs=foreign_refs
+        )
+
+    async def async_apply_device_upgrade(
+        self,
+        entry_id: str,
+        device_key: str,
+        plan: wifi_model.UpgradePlan,
+        *,
+        deployed_commands_hash: str | None = None,
+        roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
+    ) -> dict[str, Any]:
+        """Write an upgraded record once the upgrade's sync is done (an
+        undeployed device needs none). Raises ValueError("stale_plan") when
+        the device changed since *plan* was built."""
+
+        devices = self._hub_device_records(entry_id)
+        normalized_key = _normalize_device_key(device_key)
+        for idx, device in enumerate(devices):
+            if device["device_key"] != normalized_key:
+                continue
+            upgraded = wifi_model.apply_device_upgrade(
+                device, plan, deployed_commands_hash=deployed_commands_hash
+            )
+            devices[idx] = upgraded
+            await self._save()
+            return self._payload_for_device(upgraded, roku_listen_port=roku_listen_port)
+        raise KeyError(normalized_key)
 
     async def async_delete_hub_device(self, entry_id: str, device_key: str) -> bool:
         devices = self._hub_device_records(entry_id)
@@ -1135,6 +1254,10 @@ class CommandConfigStore:
         existing = device.get("deployed_commands")
         if not deployed_commands_hash or (isinstance(existing, list) and existing):
             return False
+        if wifi_model.is_new_model(device):
+            # The upgrade emptied the legacy snapshot on purpose (an older
+            # version must take its replace path); never refill it.
+            return False
         deployed_port = device.get("deployed_request_port")
         payload = self._payload_for_device(
             device,
@@ -1183,6 +1306,32 @@ class CommandConfigStore:
                 if isinstance(result, list) and result:
                     return result
         return []
+
+    def get_new_model_device(
+        self,
+        entry_id: str,
+        *,
+        hub_device_id: int,
+    ) -> dict[str, Any] | None:
+        """The upgraded (new-model) record deployed as *hub_device_id*:
+        ``{"device_key", "device_name", "deployed_transport", "wifi"}``, or
+        None when that hub device is a legacy record, unknown, or claimed
+        twice. Presses on it resolve by slot (wifi_model, plan 4.4)."""
+
+        matches = [
+            device
+            for device in self._hub_device_records(entry_id)
+            if device.get("deployed_device_id") == hub_device_id
+        ]
+        if len(matches) != 1 or not wifi_model.is_new_model(matches[0]):
+            return None
+        device = matches[0]
+        return {
+            "device_key": device["device_key"],
+            "device_name": device.get("device_name"),
+            "deployed_transport": normalize_wifi_transport(device.get("deployed_transport")),
+            "wifi": wifi_model.normalize_wifi_model(device.get("wifi")),
+        }
 
     def get_live_wifi_command_slot(
         self,

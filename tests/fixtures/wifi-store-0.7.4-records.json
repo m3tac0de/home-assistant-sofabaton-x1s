@@ -1,0 +1,2307 @@
+{
+ "_comment": "0.7.4 command_config device records, shaped on a real store (names and entities anonymized). Used by tests/test_wifi_model_upgrade.py.",
+ "lights": {
+  "device_key": "1eddb9c0",
+  "device_name": "Lights",
+  "slot_count": 10,
+  "commands": [
+   {
+    "name": "Toggle light",
+    "add_as_favorite": true,
+    "hard_button": "a",
+    "long_press_enabled": true,
+    "input_activity_id": "",
+    "activities": [
+     "105",
+     "101",
+     "102",
+     "103",
+     "104"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.toggle",
+     "target": {
+      "entity_id": "light.den"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "select.select_next",
+     "target": {
+      "entity_id": "select.den_scene"
+     },
+     "data": {
+      "cycle": true
+     }
+    }
+   },
+   {
+    "name": "Dim",
+    "add_as_favorite": true,
+    "hard_button": "b",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103",
+     "104",
+     "105"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.decrease_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 15
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "light.decrease_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 40
+     }
+    }
+   },
+   {
+    "name": "Bright",
+    "add_as_favorite": true,
+    "hard_button": "c",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103",
+     "104",
+     "105"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.increase_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 15
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": null,
+  "power_off_command_id": null,
+  "activity_labels": {
+   "101": "Watch a movie",
+   "102": "Play Xbox",
+   "103": "Play Playstation 5",
+   "104": "Play Switch 2",
+   "105": "Play Steamdeck"
+  },
+  "deployed_device_id": 10,
+  "deployed_commands_hash": "964e7202f5784aa",
+  "deployed_request_port": 8060,
+  "requested_transport": "http",
+  "deployed_transport": "http",
+  "delivery": {
+   "status": "delivered",
+   "transport": "http"
+  },
+  "deployed_commands": [
+   {
+    "name": "Toggle light",
+    "add_as_favorite": true,
+    "hard_button": "a",
+    "long_press_enabled": true,
+    "input_activity_id": "",
+    "activities": [
+     "105",
+     "101",
+     "102",
+     "103",
+     "104"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.toggle",
+     "target": {
+      "entity_id": "light.den"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "select.select_next",
+     "target": {
+      "entity_id": "select.den_scene"
+     },
+     "data": {
+      "cycle": true
+     }
+    }
+   },
+   {
+    "name": "Dim",
+    "add_as_favorite": true,
+    "hard_button": "b",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103",
+     "104",
+     "105"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.decrease_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 15
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "light.decrease_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 40
+     }
+    }
+   },
+   {
+    "name": "Bright",
+    "add_as_favorite": true,
+    "hard_button": "c",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103",
+     "104",
+     "105"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.increase_brightness",
+     "target": {
+      "entity_id": "light.den"
+     },
+     "data": {
+      "step_pct": 15
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ]
+ },
+ "streaming": {
+  "device_key": "9de0b654",
+  "device_name": "Streaming",
+  "slot_count": 10,
+  "commands": [
+   {
+    "name": "Netflix",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Netflix"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Prime Video",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Prime Video"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Disney+",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Disney+"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "HBO Max",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "HBO Max"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "SkyShowtime",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "SkyShowtime"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": null,
+  "power_off_command_id": null,
+  "activity_labels": {
+   "101": "Watch a movie"
+  },
+  "deployed_device_id": 8,
+  "deployed_commands_hash": "5d1f0c9a27be3e4",
+  "deployed_request_port": null,
+  "requested_transport": "mqtt",
+  "deployed_transport": "mqtt",
+  "delivery": null,
+  "deployed_commands": [
+   {
+    "name": "Netflix",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Netflix"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Prime Video",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Prime Video"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Disney+",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "Disney+"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "HBO Max",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "HBO Max"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "SkyShowtime",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "media_player.select_source",
+     "target": {
+      "entity_id": "media_player.tv"
+     },
+     "data": {
+      "source": "SkyShowtime"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ]
+ },
+ "old_shape": {
+  "device_key": "147dff80",
+  "device_name": "Test Device",
+  "commands": [
+   {
+    "name": "Office lights",
+    "add_as_favorite": true,
+    "hard_button": "red",
+    "long_press_enabled": true,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.toggle",
+     "target": {
+      "entity_id": "light.office"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "persistent_notification.create",
+     "target": {},
+     "data": {
+      "message": "hello"
+     }
+    }
+   },
+   {
+    "name": "Command 2",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": null,
+  "power_off_command_id": null,
+  "deployed_device_id": 10,
+  "deployed_commands_hash": "979677b8320163a",
+  "deployed_commands": [
+   {
+    "name": "Office lights",
+    "add_as_favorite": true,
+    "hard_button": "red",
+    "long_press_enabled": true,
+    "input_activity_id": "",
+    "activities": [
+     "101",
+     "102",
+     "103"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.toggle",
+     "target": {
+      "entity_id": "light.office"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action",
+     "perform_action": "persistent_notification.create",
+     "target": {},
+     "data": {
+      "message": "hello"
+     }
+    }
+   },
+   {
+    "name": "Command 2",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ]
+ },
+ "receiver": {
+  "device_key": "4c2a9e10",
+  "device_name": "Receiver",
+  "slot_count": 10,
+  "commands": [
+   {
+    "name": "Movie",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "script.movie"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 2",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "101",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": 4,
+  "power_off_command_id": 5,
+  "activity_labels": {
+   "101": "Watch a movie"
+  },
+  "deployed_device_id": 6,
+  "deployed_commands_hash": "0a3b5c7d9e1f2a4",
+  "deployed_request_port": 8060,
+  "requested_transport": "http",
+  "deployed_transport": "http",
+  "delivery": null,
+  "deployed_commands": [
+   {
+    "name": "Movie",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "101"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "script.movie"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 2",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "101",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ]
+ },
+ "fresh": {
+  "device_key": "7f3e2d1c",
+  "device_name": "Fresh",
+  "slot_count": 10,
+  "commands": [
+   {
+    "name": "Lamp",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [
+     "102"
+    ],
+    "action": {
+     "action": "perform-action",
+     "perform_action": "light.toggle",
+     "target": {
+      "entity_id": "light.lamp"
+     }
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 2",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": null,
+  "power_off_command_id": null,
+  "activity_labels": {
+   "102": "Play Xbox"
+  },
+  "deployed_commands": [],
+  "deployed_device_id": null,
+  "deployed_commands_hash": "",
+  "deployed_request_port": null,
+  "requested_transport": "http",
+  "deployed_transport": null,
+  "delivery": null
+ },
+ "haevents": {
+  "device_key": "haevents",
+  "device_name": "Wifi Events",
+  "slot_count": 25,
+  "commands": [
+   {
+    "name": "Movie Night",
+    "add_as_favorite": false,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Lights Dim",
+    "add_as_favorite": false,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 11",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 12",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 13",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 14",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 15",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 16",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 17",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 18",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 19",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 20",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 21",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 22",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 23",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 24",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 25",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ],
+  "power_on_command_id": null,
+  "power_off_command_id": null,
+  "activity_labels": {},
+  "deployed_device_id": 2,
+  "deployed_commands_hash": "c1d2e3f4a5b6c7d",
+  "deployed_request_port": 8060,
+  "requested_transport": "http",
+  "deployed_transport": "http",
+  "delivery": null,
+  "deployed_commands": [
+   {
+    "name": "Movie Night",
+    "add_as_favorite": false,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Lights Dim",
+    "add_as_favorite": false,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 3",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 4",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 5",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 6",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 7",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 8",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 9",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 10",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 11",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 12",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 13",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 14",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 15",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 16",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 17",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 18",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 19",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 20",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 21",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 22",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 23",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 24",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   },
+   {
+    "name": "Command 25",
+    "add_as_favorite": true,
+    "hard_button": "",
+    "long_press_enabled": false,
+    "input_activity_id": "",
+    "activities": [],
+    "action": {
+     "action": "perform-action"
+    },
+    "long_press_action": {
+     "action": "perform-action"
+    }
+   }
+  ]
+ }
+}
