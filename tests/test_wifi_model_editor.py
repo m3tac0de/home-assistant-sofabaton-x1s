@@ -103,3 +103,45 @@ def test_the_ws_save_and_the_old_save_guard(monkeypatch) -> None:
     conn = _Conn()
     _run(integration._ws_set_command_model(None, conn, _msg(device_key="nope", commands=[])))
     assert conn.error[1] == "not_found"
+
+
+def test_sync_payload_counts_an_upgraded_devices_commands():
+    """R6 finding F-4: the sync payload counted commands from the legacy
+    slot fields, so a device on the new model read 0 commands in the list
+    and, once its in-memory sync progress was gone (a restart), counted as
+    needing a sync; a pending delivery switch did not mark it either."""
+
+    ws_wifi = importlib.import_module("custom_components.sofabaton_x1s.ws_wifi")
+
+    class Hub:
+        def __init__(self, progress):
+            self._progress = progress
+
+        def get_managed_command_hashes(self):
+            return ["hash1"]
+
+        def get_command_sync_progress(self, _key):
+            return dict(self._progress)
+
+        def wifi_mqtt_available(self):
+            return True
+
+    payload = {
+        "model": 2,
+        "wifi_commands": [{"slot": 0, "name": "A"}, {"slot": 1, "name": "B"}, {"slot": 3, "name": "C"}],
+        "commands": [{"name": f"Command {i + 1}"} for i in range(10)],
+        "commands_hash": "hash1",
+        "deployed_commands_hash": "hash1",
+        "deployed_device_id": 14,
+        "requested_transport": "http",
+        "deployed_transport": "http",
+    }
+    fresh = ws_wifi._build_wifi_device_sync_payload(Hub({}), payload, device_key="k")
+    assert fresh["configured_slot_count"] == 3
+    assert fresh["sync_needed"] is False
+    changed = ws_wifi._build_wifi_device_sync_payload(Hub({}), {**payload, "commands_hash": "hash2"}, device_key="k")
+    assert changed["sync_needed"] is True
+    switching = ws_wifi._build_wifi_device_sync_payload(Hub({}), {**payload, "requested_transport": "mqtt"}, device_key="k")
+    assert switching["sync_needed"] is True
+    emptied = ws_wifi._build_wifi_device_sync_payload(Hub({}), {**payload, "wifi_commands": []}, device_key="k")
+    assert (emptied["configured_slot_count"], emptied["sync_needed"]) == (0, True)

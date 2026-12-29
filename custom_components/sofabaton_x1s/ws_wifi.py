@@ -104,7 +104,12 @@ def _build_wifi_device_sync_payload(
     managed_hashes = hub.get_managed_command_hashes()
     progress = hub.get_command_sync_progress(device_key)
     progress_hash = str(progress.get("commands_hash") or "")
-    configured_slots = count_configured_command_slots(config_payload.get("commands"))
+    if int(config_payload.get("model") or 0) == wifi_model.WIFI_MODEL:
+        # One record per command: its commands are `wifi_commands`; the
+        # legacy slot fields stay as the upgrade found them (R6 finding F-4).
+        configured_slots = len(config_payload.get("wifi_commands") or [])
+    else:
+        configured_slots = count_configured_command_slots(config_payload.get("commands"))
     has_deployed_device = isinstance(deployed_device_id, int)
     sync_needed = (
         (configured_slots > 0 and bool(commands_hash) and commands_hash != deployed_commands_hash)
