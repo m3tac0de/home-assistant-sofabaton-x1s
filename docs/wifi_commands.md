@@ -27,33 +27,47 @@ Configuring Actions is optional. Every received Wifi Command and Wifi Event upda
 
 Wifi Commands are the command-centric path: start with a Home Assistant behavior, expose it as a command on a managed Wifi Device, and declare where it should appear or run. The integration batches the required changes across Sofabaton's devices and Activities.
 
-Each hub supports up to **5 user-managed Wifi Devices**, with **10 command slots** per device. The reserved Wifi Events device does not count toward this limit.
+Each hub supports up to **5 user-managed Wifi Devices**, with up to **50 commands** per device. The reserved Wifi Events device does not count toward this limit.
+
+The device limit is a design choice rather than a hub constraint. A Wifi Device added to an Activity joins that Activity's start and stop sequence with its own power and input commands, and several such devices in one Activity can overlap or contradict each other. A small number of devices keeps that manageable, and with up to 50 commands per device, one device per purpose covers most setups.
 
 ### Create and deploy a Wifi Device
 
 1. Open **Automation → Wifi Commands**, select **Add**, and name the device.
 2. On eligible X2 setups, choose **MQTT** or **HTTP** delivery. MQTT is preselected when available. See [delivery and network setup](#-delivery-and-network-setup).
-3. Open a slot, choose **Make Command**, and name the command.
-4. Assign it as needed: favorite, short or long physical-button press, device power on/off, or Activity-start input.
-5. Optionally configure separate short- and long-press Actions. You can also automate from `sensor.<hub>_wifi_commands`, with or without configured Actions.
-6. Finish configuring the device, then select **Sync to Hub** once.
+3. Add a command and give it a name of up to 30 characters. The remote and the Sofabaton app show this name, and the Wifi Commands sensor reports it when the command is pressed.
+4. Optionally give the command an Action, and choose where it appears on the remote; see [command options](#command-options).
+5. Optionally choose the commands the hub runs when it turns the device on and off, in the two lines at the top of the device page.
+6. Add the other commands, then select **Sync** once.
 
 The first deployment can take several minutes and blocks hub interactions. The integration then asks the physical remote to resynchronize, which can take a few more minutes. Later in-place updates are normally much faster.
 
-### Command slot options
+The device page lists the commands in the order the remote and the Sofabaton app show them. To move a command, drag it by its handle, or select the handle and use the up and down arrow keys. The next Sync writes the new order.
 
-| Option              | Effect                                                                                                                                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Favorite**        | Shows the command on the remote in selected Activities.                                                                                                                                                               |
-| **Physical button** | Binds it to one button in selected Activities. Long press creates a separate record and supports a separate optional Action. Assignments may also make the device a controller for groups such as Volume or Playback. |
-| **Power on/off**    | Runs one selected command when the device powers on and another when it powers off.                                                                                                                                   |
-| **Activity start**  | Uses one selected command as the device input during an Activity's startup sequence.                                                                                                                                  |
+### Command options
+
+| Option           | Effect                                                                                                                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Action**       | Optional. Runs in Home Assistant when the command is pressed. A command without an Action still updates the Wifi Commands sensor, so your automations can react to it.                                                                      |
+| **Favorite**     | Shows the command on the remote in the selected Activities.                                                                                                                                                                                  |
+| **Button**       | Binds the command to one physical button, on its short press or its long press, in the selected Activities. With no Activity selected, the button works on the device's own page on the remote. Assignments may also make the device a controller for groups such as Volume or Playback. |
+| **Activities**   | One list for the favorite and the button.                                                                                                                                                                                                    |
+| **Input**        | Under **Advanced**: uses the command as the device input during the selected Activity's startup sequence. One command per Activity.                                                                                                         |
+| **Power on/off** | On the device page: the command the hub runs when it turns the device on, and the one it runs when it turns the device off.                                                                                                                 |
+
+A command sits on one button at most; for a second button, create a second command. Within a device, a button holds one command per press in an Activity: choosing a button and press that another command already has in some of the same Activities moves it there, and the dialog names the command it replaces. Across Wifi Devices, a button in an Activity belongs to one device, whichever press each uses, so a command on another device gives up that button in the shared Activities.
+
+A long press sends the command once, however long the button is held. A button can run one command on its short press and another on its long press. The Wifi Commands sensor reports a command on a long press with `press_type` `long`, also when it is started from its favorite. On an X2, the remote's device page does not use long presses, so there a long press works in the selected Activities.
 
 A command cannot be both a power command and an Activity-start input. These two options are unavailable on X1 hubs; regular commands, favorites, physical buttons, long presses, and Actions still work.
 
+### Remove a command
+
+Select the × on a command to remove it. The confirmation lists what goes with the command, such as its favorite, its button press, the input it selects, or its place as a power command. The next Sync removes its record from the hub. If something set up outside Wifi Commands still points at the record, for example a favorite or a macro step added in the Sofabaton app, the record stays on the hub and the device page says why after the Sync.
+
 ### Actions
 
-Each command can have an optional short-press Action and, when long press is enabled, a separate long-press Action. Select the Action summary below a command slot to open Home Assistant's Action selector. Saving an Action-only change takes effect immediately and does not require **Sync to Hub**.
+Each command has one optional Action. Open the command to add, change or remove it in Home Assistant's Action selector. Saving an Action-only change takes effect immediately and does not require a **Sync**. To react differently to a long press, put a second command on the button's long press with its own Action.
 
 Use separate Wifi Devices for logical groups such as lighting scenes and audio presets, or when groups need different power/input behavior. Each device syncs independently.
 
@@ -62,11 +76,25 @@ Wifi Commands owns the managed device's commands, power/input settings, and butt
 - A device rename in **Hub → Devices → Edit** is copied back into Wifi Commands.
 - Extra references added elsewhere, such as favorites, button assignments, or Activity membership, survive normal in-place syncs.
 
+### Upgrade a Wifi Device from the 10-slot layout
+
+Wifi Devices created before version 0.7.5 use a layout with 10 command slots, each deployed as two hub records: one for the short press and one for the long press. They keep working as they are. Their device page shows the commands as they will look after an upgrade, read-only, with an **Upgrade** button; editing such a device starts with the upgrade.
+
+The upgrade is a one-time step per device. It reads the hub first and shows what changes, and you can cancel there:
+
+- Each slot becomes a command with the same name, Action, and placement.
+- A slot with long press turned on also becomes a second command, named `<name> Long Press`, on the same button's long press, with the slot's long-press Action.
+- Entries you didn't set up are removed from the hub: slots with their default name, no Action, and no placement, and long-press records whose long press is off. An entry that something outside Wifi Commands points at stays and becomes a regular command; the preview says why.
+- The Wifi Commands sensor reports a long press under the long-press command's own name. For example, `Living Room/Lights on/longpress` becomes `Living Room/Lights on Long Press/longpress`. `press_type` stays `long`, so only automations that match on the command name need updating.
+- On an HTTP device, the repeats the hub sends while a button is held report `press_type` `hold` instead of `short`; see [holding a button](#holding-a-button).
+
+For a device that is on the hub, the upgrade ends with a Sync that removes the unused records. If that Sync stops, the upgrade stands and the device asks for another Sync.
+
 ## ◇ Wifi Events
 
 A Wifi Event is the editor-native path: start from the place where something should happen, then add a named Home Assistant trigger there. Events can be used in Activity shortcuts, short- or long-press physical-button assignments, macros, startup and shutdown sequences, and Activity inputs. The editor batches the dependent Sofabaton changes when you sync.
 
-Each hub supports up to **25 Wifi Events** on X1, X1S, and X2.
+Each hub supports up to **100 Wifi Events** on X1, X1S, and X2. Wifi Events created before version 0.7.5 hold up to 25 until you upgrade them; see [upgrade Wifi Events](#upgrade-wifi-events).
 
 ### Create and deploy a Wifi Event
 
@@ -97,6 +125,16 @@ If **Automation → Events** says the Wifi Events device has changes waiting for
 
 If the shared device is deleted outside the integration, event names and Actions remain in Home Assistant. Either add a retained event to an Activity and sync to redeploy them all, or choose **remove this configuration from Home Assistant** while the hub device is absent.
 
+### Upgrade Wifi Events
+
+On a hub whose Wifi Events were created before version 0.7.5, the Wifi Events device holds 25 records, including placeholders for events that don't exist yet. The Wifi Events section of **Automation → Events** then offers a one-time upgrade. It shows what changes first, and you can cancel there:
+
+- The placeholder records, and any long-press records of the older two-record layout, are removed from the hub.
+- Existing events keep their records and ids, so the shortcuts, buttons, and macros that use them keep working.
+- Over HTTP, the repeats the hub sends while a button is held report `press_type` `hold` instead of `short`; see [holding a button](#holding-a-button).
+
+After the upgrade, the hub holds a record only for the events that exist, and you can create up to 100. A hub's first Wifi Event starts on this layout.
+
 ## ◇ Hub and Activity Events
 
 These triggers need no Wifi Device, callback listener, or hub sync. Configure them under **Automation → Events**.
@@ -124,16 +162,22 @@ An X2 linked to Matter offers 8 Matter buttons. When the hub is also added to Ho
 
 Every Wifi Command and Wifi Event activated from the physical remote, Sofabaton app, or virtual remote updates `sensor.<hub>_wifi_commands`, and so does every press of an X2's Matter button. This happens whether or not an Action is configured; a configured Action runs in addition to the sensor update.
 
-The state is `<device>/<command>` (or `<device>/<command>/longpress` for a long press on a Wifi Device command; a Wifi Event always reports `<device>/<event>`; a Matter button adds `/doublepress`, `/longpress` or `/release` for its other press types) and returns to `Waiting for button press` after about 0.3 seconds. Automations should trigger on a change away from the waiting, `unknown`, and `unavailable` states instead of one fixed command name.
+The state is `<device>/<command>`, with a suffix for the other press types: `/longpress` for a command on a long press, `/hold` for the repeats of a held button (see [holding a button](#holding-a-button)), and `/doublepress`, `/longpress` or `/release` for an X2's Matter button. A Wifi Event reports `<device>/<event>`, or `<device>/<event>/hold` for repeats after the [Wifi Events upgrade](#upgrade-wifi-events). The state returns to `Waiting for button press` after about 0.3 seconds. Automations should trigger on a change away from the waiting, `unknown`, and `unavailable` states instead of one fixed command name.
 
 | Attribute          | Meaning                                      |
 | ------------------ | -------------------------------------------- |
 | `received_command` | Command or event name                        |
 | `from_device`      | Wifi Device name; `Wifi Events` for an event |
-| `press_type`       | `short` or `long`; a Matter button also `double` or `release` |
+| `press_type`       | `short`, `long`, or `hold`; a Matter button also `double` or `release` |
 | `timestamp`        | ISO 8601 receipt time                        |
 | `source_ip`        | Hub IP for HTTP; empty for MQTT and Matter   |
 | `transport`        | `http`, `mqtt`, or `matter`                  |
+
+### Holding a button
+
+While a button stays down, the hub calls the HTTP listener about four times a second. On an upgraded or new Wifi Device, and on upgraded Wifi Events, the first call reports `press_type` `short` and the calls that follow while the button is held report `hold`. The integration tells these repeats from separate presses by their timing, so two quick presses can occasionally read as `short` followed by `hold`. The Action runs on each call, as before, so holding a volume command keeps repeating it.
+
+A command on a button's long press is sent once, so it reports `long` and is not followed by `hold`. Over MQTT, the hub delivers one activation per press, so `hold` does not occur. Wifi Devices and Wifi Events that are not upgraded report the repeats as `short`.
 
 ### Sensor automation example
 
@@ -181,7 +225,7 @@ Delivery affects how presses reach Home Assistant, not how their Actions are con
 | **Hub support**   | X1, X1S, X2                           | X2 only                                                            |
 | **Requires**      | An inbound listener on Home Assistant | Home Assistant's MQTT integration and a broker shared with the hub |
 | **Default port**  | TCP `8060` on Home Assistant          | Broker port, commonly TCP `1883`                                   |
-| **Hold behavior** | Repeats at about 4 presses/second     | Delivers once for the resolved short or long press                 |
+| **Hold behavior** | Repeats at about 4 presses/second; the repeats report `hold` on upgraded devices | Delivers once for the resolved short or long press |
 
 The choice is made when a Wifi Device is created and applied at its first deployment. On X2 it can be changed later, device by device; see [changing the delivery method](#changing-the-delivery-method). Nothing is ever migrated automatically.
 
@@ -217,7 +261,7 @@ Delivery over MQTT delivers one activation per press, even when a button is held
 | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Home Assistant Action only               | Applies immediately; no sync.                                                                |
 | Normal command, name, or assignment edit | Updates changed records in place and preserves device identity and external references.      |
-| No command slots remain                  | Removes the hub device but keeps the empty Home Assistant configuration for reuse.           |
+| No commands remain                       | Removes the hub device but keeps the empty Home Assistant configuration for reuse.           |
 | Delete in **Automation → Wifi Commands** | Removes both the hub device and saved configuration.                                         |
 | Delete through the Sofabaton app         | Keeps the saved configuration; sync it back to the hub or delete it in Wifi Commands.        |
 | Delivery method changed (X2)             | Replaces the hub device over the other method; references are moved to the new device first. |

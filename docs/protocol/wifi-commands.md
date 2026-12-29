@@ -148,6 +148,34 @@ Assistant by IP has a synthetic TXT `MAC`, so its records can carry
 either id depending on when they were written; the HA listener accepts
 both (issue #308).
 
+### One record per command (0.7.5)
+
+A Wifi Device created in 0.7.5, or upgraded from the 10-slot layout,
+holds one record per command at command id `slot + 1`, where `slot` is
+a stable hidden index (up to 50 commands, ids below 101). The Wifi
+Events device after its upgrade holds one record per event the same
+way (up to 100). Ids do not move when commands are added, removed or
+reordered; the display order is written with the command order request.
+
+- A long press is the long leg of the activity's binding row for that
+  button, pointing at the command's own record. A row with only a long
+  press has an all-zero short leg (device 0, code 0, button id 0). A
+  short leg on the device itself with command 0 is not empty on the
+  X1S: the hub stores it as command 1, which then fires on a short
+  press. Benched on X1 and X1S; on the X2 the all-zero form works on
+  activity pages, while the X2 remote's device page ignores long-press
+  legs.
+- HTTP callbacks use `/launch/<hub_action_id>/<device_id>/<slot>/short`.
+  A long-press record kept from the 10-slot layout still calls back on
+  `/<i>/long`, which maps to slot `i + 10` (slot `i` for Wifi Events,
+  whose old long record was an alias of the event).
+- Over MQTT, `key_id` is the command id, so `slot = key_id - 1`.
+- The press type is not in the callback. The integration derives it
+  from the placement: a command on a button's long press reports `long`.
+  Over HTTP, the hub repeats the call while a button is held (about
+  four times a second); the integration reports the repeats as `hold`
+  by their timing.
+
 ## ◇ Callback delivery and activity macros
 
 - One `REQ_ACTIVATE` on a WiFi/IP command delivers exactly one HTTP
@@ -194,7 +222,8 @@ is the hub's MAC as UPPERCASE bare hex (the lowercase topic stays
 silent), QoS 0, retain false. `key_id` is the command id of the record
 the hub executed; short vs. hold resolution happens hub-side against
 the binding and record tables, so a long press arrives as the
-long-record's command id (our layout: `short + slot_count`). There is
+long-record's command id (10-slot layout: `short + slot_count`; one
+record per command: the long-press command's own id). There is
 no press-type field. Only virtual MQTT device activations reach the
 broker; the hub does not mirror other key presses (no free ingress).
 

@@ -523,10 +523,10 @@ Wifi Commands guide.
 ## ◇ `sofabaton_x1s.sync_command_config`
 
 Deploys the saved Wifi Commands configuration to the hub.
-This recreates the managed Wifi Device with the current command-slot settings
-and applies all activity button mappings.
+This brings the managed Wifi Device on the hub in line with its saved commands
+and applies its activity favorites and button mappings.
 
-Normally triggered by the **Sync to hub** button in the Control Panel's
+Normally triggered by the **Sync** button in the Control Panel's
 Wifi Commands tab, but can also be called directly from automations or scripts.
 
 > This operation reconfigures the hub. It can take several minutes.
