@@ -298,10 +298,15 @@ class WifiDeployMixin:
         if len(matches) > 1:
             return [], True
 
-        if stored_devices is None and len(managed_devices) == 1:
-            return [managed_devices[0]], False
-
-        if stored_devices is not None and len(stored_devices) <= 1 and len(managed_devices) == 1:
+        # Last resort for a device deployed before brands carried a key
+        # (``m3-<hash>``): the hub's only managed device is taken as ours
+        # when Home Assistant holds at most one. A device whose brand names
+        # a key belongs to that key's record (another Wifi Device, the Wifi
+        # Events device, another Home Assistant): never adopt it, or the
+        # sync would carry its records over and delete it (R6 finding F-2).
+        if len(managed_devices) == 1 and managed_devices[0][1] is None and (
+            stored_devices is None or len(stored_devices) <= 1
+        ):
             return [managed_devices[0]], False
 
         return [], False
@@ -359,7 +364,10 @@ class WifiDeployMixin:
                     ]
                 )
 
-            if owner is None and len(stored_devices) == 1 and len(managed_devices) == 1:
+            # Only a device deployed before brands carried a key may pair
+            # with the only stored record; a keyed one belongs to its key
+            # (R6 finding F-2).
+            if owner is None and not managed_device_key and len(stored_devices) == 1 and len(managed_devices) == 1:
                 only_device_key = str(stored_devices[0].get("device_key") or "").strip()
                 if only_device_key and only_device_key not in assigned_keys:
                     owner = stored_devices[0]

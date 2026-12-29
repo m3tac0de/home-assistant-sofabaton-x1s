@@ -2240,6 +2240,101 @@ def test_wifi_events_device_rebinds_by_brand_after_restore():
         loop.close()
 
 
+def _bare_hub(loop):
+    asyncio.set_event_loop(loop)
+    return SofabatonHub(FakeHass(loop), "entry-id", "hub-name", "127.0.0.1", 1234, {}, 9999, 10000, True, False)
+
+
+def test_a_lone_device_with_another_key_is_never_adopted():
+    """R6 finding F-2: on an X1 whose Home Assistant store had no Wifi
+    Events record while the hub still held the Wifi Events device, a new
+    Wifi Device's first sync took that device as its own (the hub's only
+    managed device, the store's only record), carried its records over and
+    deleted it. A device whose brand names a key belongs to that key."""
+
+    loop = asyncio.new_event_loop()
+    hub = _bare_hub(loop)
+    try:
+        for brand in ("m3-haevents-722aed559f6ebcd", "m3-otherkey-abc123def4567"):
+            hub.devices = {12: {"name": "Elsewhere", "brand": brand}}
+            managed = hub._managed_wifi_devices()
+            for stored in (None, [], [{"device_key": "c1b7bdf1"}]):
+                matches, ambiguous = hub._match_managed_wifi_devices(
+                    managed_devices=managed,
+                    stored_devices=stored,
+                    device_key="c1b7bdf1",
+                    deployed_device_id=None,
+                    deployed_commands_hash="",
+                    commands_hash="ba2c31a20209182",
+                )
+                assert (matches, ambiguous) == ([], False), (brand, stored)
+    finally:
+        loop.close()
+
+
+def test_a_lone_device_from_before_brands_carried_a_key_is_still_adopted():
+    loop = asyncio.new_event_loop()
+    hub = _bare_hub(loop)
+    try:
+        hub.devices = {9: {"name": "Home Assistant", "brand": "m3-0123456789abcde"}}
+        managed = hub._managed_wifi_devices()
+        assert managed[0][1] is None
+        for stored in (None, [{"device_key": "default"}]):
+            matches, ambiguous = hub._match_managed_wifi_devices(
+                managed_devices=managed, stored_devices=stored, device_key="default",
+                deployed_device_id=None, deployed_commands_hash="", commands_hash="other",
+            )
+            assert (matches, ambiguous) == (managed, False)
+        # Two stored records: no guess.
+        matches, _ = hub._match_managed_wifi_devices(
+            managed_devices=managed, stored_devices=[{"device_key": "a"}, {"device_key": "b"}],
+            device_key="a", deployed_device_id=None, deployed_commands_hash="", commands_hash="other",
+        )
+        assert matches == []
+    finally:
+        loop.close()
+
+
+def test_reconcile_never_pairs_the_only_record_with_another_keys_device(monkeypatch):
+    """The startup reconcile has the same one-and-one fallback: a keyed
+    device of another record is not assigned to the only stored record;
+    a keyless one still is."""
+
+    assignments: list = []
+
+    class Store:
+        def __init__(self, devices):
+            self.devices = devices
+
+        async def async_list_hub_devices(self, _entry_id):
+            return self.devices
+
+        async def async_reconcile_deployed_wifi_devices(self, _entry_id, pairs):
+            assignments.append(list(pairs))
+            return False
+
+    loop = asyncio.new_event_loop()
+    hub = _bare_hub(loop)
+    try:
+        record = [{"device_key": "c1b7bdf1", "deployed_device_id": None, "deployed_commands_hash": "",
+                   "commands_hash": "ba2c31a20209182"}]
+
+        async def store_for(devices):
+            return Store(devices)
+
+        monkeypatch.setattr(wifi_deploy_module, "async_get_command_config_store",
+                            lambda _hass: store_for(record))
+        hub.devices = {12: {"name": "Wifi Events", "brand": "m3-haevents-722aed559f6ebcd"}}
+        loop.run_until_complete(hub._async_reconcile_deployed_wifi_device_ids())
+        assert assignments[-1] == []
+
+        hub.devices = {9: {"name": "Home Assistant", "brand": "m3-0123456789abcde"}}
+        loop.run_until_complete(hub._async_reconcile_deployed_wifi_device_ids())
+        assert assignments[-1] == [("c1b7bdf1", 9, "0123456789abcde")]
+    finally:
+        loop.close()
+
+
 def test_wifi_sync_repairs_x1_quick_access_order_per_known_activity():
     """The Wifi Commands sync ends with the X1 quick-access check for every
     activity it touched (the heal for tables an older restore left short)."""
