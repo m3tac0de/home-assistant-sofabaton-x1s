@@ -131,6 +131,8 @@ const DEFAULT_SCENARIOS = [
   "19",                   // Wifi Commands sync needed
   "21",                   // Inside a Wifi device: command grid
   "26",                   // Power-flagged + input slots
+  "wifi-model-full",      // Inside a Wifi Device with 50 commands
+  "wifi-command-dialog",  // The command dialog
   "29",                   // Firmware update available nag chip
   "30",                   // Unsupported firmware: backup blocked
   "dock-completion",      // Bottom dock: error completion line

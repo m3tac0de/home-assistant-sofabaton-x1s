@@ -469,3 +469,282 @@ def test_the_ws_commands_answer_with_the_preview_and_the_result(monkeypatch) -> 
     assert conn.result[1] == {"upgraded": True, "port": PORT}
     err = _call(integration._ws_upgrade_command_device, device_key="abc", source_fingerprint="old").error
     assert err[1] == "upgrade_changed"
+
+
+# ── Inputs belong to the activity editor ────────────────────────────
+
+
+def _on_hub(rig, *, inputs=(), selected=None, commands=None, stored_input=""):
+    """A deployed two-command device on the hub. ``inputs`` is its live input
+    list; ``selected`` maps an activity to the position it selects there."""
+
+    commands = commands or [
+        {"slot": 0, "name": "Lights on", "add_as_favorite": True, "activities": ["101"],
+         "input_activity_id": stored_input},
+        {"slot": 1, "name": "HDMI 1"},
+    ]
+    rig.set_model(commands, order=[c["slot"] for c in commands])
+    raw = rig.record()
+    wifi = raw["wifi"]
+    wifi.update(
+        deployed={k: deepcopy(wifi[k]) for k in ("commands", "order", "power_on_command_id", "power_off_command_id")},
+        deployed_slots=[c["slot"] for c in commands],
+        deployed_labels={str(c["slot"] + 1): c["name"] for c in commands},
+        deployed_request_port=PORT,
+    )
+    raw.update(deployed_device_id=10, deployed_commands_hash="old", deployed_transport="http")
+    rig.catalog[10] = {"brand": f"m3-{LIGHTS_KEY}-old", "name": raw["device_name"]}
+    rig.device_entries[10] = {
+        "device": {"device_id": 10, "name": raw["device_name"], "brand": f"m3-{LIGHTS_KEY}-old", "idle_behavior": 4},
+        "commands": [{"command_id": c["slot"] + 1, "command_label": c["name"]} for c in commands],
+        "input_record": {"entries": [{"command_id": cid, "input_index": n} for n, cid in enumerate(inputs)]},
+        "macros": [],
+        "button_bindings": [],
+    }
+    selected = selected or {}
+    for act in ACTS:
+        member = act == 101 or act in selected
+        rig.activity_entries[act] = {
+            "device": {"device_id": act},
+            "referenced_source_device_ids": [10, 99] if member else [99],
+            "favorite_slots": [{"button_id": 1, "device_id": 10, "command_id": 1}] if act == 101 else [],
+            "button_bindings": [],
+            "macros": [{"button_id": 0xC6, "steps": [
+                {"device_id": 10, "command_id": 0xC5, "duration": selected.get(act, 0)}
+            ]}] if member else [],
+        }
+
+
+INPUT_KINDS = {"wifi_input_config", "member_replay", "membership_remove"}
+
+
+def test_an_input_set_in_the_activity_editor_survives_a_sync(rig) -> None:
+    _on_hub(rig, inputs=(2,), selected={102: 1})
+    rig.record()["wifi"]["commands"].append(wifi_model.normalize_wifi_model(
+        {"commands": [{"slot": 2, "name": "New one"}]})["commands"][0])
+
+    result = rig.sync()
+
+    assert result["inplace"] is True
+    assert "command_add" in _kinds(rig.plans[0])
+    assert not INPUT_KINDS & set(_kinds(rig.plans[0]))
+
+
+def test_an_input_from_before_0_7_5_stays_on_the_hub(rig) -> None:
+    """The input a command still names in the store is not written, not
+    cleaned up, and does not make the device ask for a sync."""
+
+    _on_hub(rig, inputs=(1,), selected={103: 1}, stored_input="103")
+    before = wifi_model.compute_wifi_model_hash(rig.record()["wifi"], device_name="Lights", roku_listen_port=PORT)
+
+    result = rig.sync()
+
+    assert result["inplace"] is True
+    assert not INPUT_KINDS & set(_kinds(rig.plans[0]))
+    wifi = rig.record()["wifi"]
+    assert wifi["commands"][0]["input_activity_id"] == "103"
+    assert wifi_model.compute_wifi_model_hash(wifi, device_name="Lights", roku_listen_port=PORT) == before
+
+
+def test_a_stored_input_is_not_written_again(rig) -> None:
+    """Cleared or never set on the hub: the activity editor's word stands."""
+
+    _on_hub(rig, stored_input="103")
+
+    rig.sync()
+
+    assert not INPUT_KINDS & set(_kinds(rig.plans[0]))
+
+
+def test_a_removed_command_an_activity_selects_as_input_is_kept(rig) -> None:
+    _on_hub(rig, inputs=(2,), selected={102: 1})
+    rig.record()["wifi"]["commands"].pop()
+    rig.record()["wifi"]["order"] = [0]
+
+    result = rig.sync()
+
+    assert "command_delete" not in _kinds(rig.plans[0])
+    assert result["kept_records"] == [
+        {"command_id": 2, "name": "HDMI 1", "reasons": [{"kind": "input", "activity_id": 102}]}
+    ]
+
+
+def test_a_listed_input_no_activity_selects_goes_without_moving_the_others(rig) -> None:
+    _on_hub(
+        rig,
+        inputs=(2, 3),
+        selected={102: 2},
+        commands=[
+            {"slot": 0, "name": "Lights on", "add_as_favorite": True, "activities": ["101"]},
+            {"slot": 1, "name": "HDMI 1"},
+            {"slot": 2, "name": "HDMI 2"},
+        ],
+    )
+    wifi = rig.record()["wifi"]
+    wifi["commands"] = [c for c in wifi["commands"] if c["slot"] != 1]
+    wifi["order"] = [0, 2]
+
+    result = rig.sync()
+
+    assert [s.payload["command_id"] for s in rig.plans[0].steps if s.kind == "command_delete"] == [2]
+    assert not INPUT_KINDS & set(_kinds(rig.plans[0]))
+    assert result["kept_records"] == []
+
+
+def test_a_rebuild_brings_the_inputs(rig) -> None:
+    _on_hub(rig, inputs=(1, 2), selected={102: 2})
+    rig.device_entries[10]["commands"][0]["command_label"] = "Renamed in the app"
+
+    result = rig.sync()
+
+    assert result["wifi_device_id"] == NEW_ID
+    steps = [s for p in rig.plans for s in p.steps]
+    assert [s.payload["input_command_ids"] for s in steps if s.kind == "wifi_input_config"] == [[1, 2]]
+    joined = {s.payload["activity_id"]: s.payload["input_cmd_id"] for s in steps if s.kind == "member_replay"}
+    assert joined == {101: None, 102: 2}
+
+
+# A button's row on the hub holds a short and a long press, each with its own
+# device: the config takes one, the other may be another device's (bench_372).
+
+SPEAKER = 40
+VOL_UP, VOL_DOWN = ButtonName.VOL_UP, ButtonName.VOL_DOWN
+
+
+def _row(button, short=None, long=None) -> dict:
+    return {
+        "button_id": button,
+        "device_id": short[0] if short else 0,
+        "command_id": short[1] if short else 0,
+        "long_press_device_id": long[0] if long else 0,
+        "long_press_command_id": long[1] if long else 0,
+    }
+
+
+def _button_writes(plan, act_id=101) -> dict:
+    """button -> (short, long) as written; a cleared button is None."""
+
+    out = {}
+    for step in plan.steps:
+        p = step.payload
+        if p.get("activity_id") != act_id:
+            continue
+        if step.kind == "binding_delete":
+            out[p["button_id"]] = None
+        elif step.kind == "binding_write":
+            out[p["button_id"]] = (
+                (p["device_id"], p["command_id"]) if p["command_id"] else None,
+                (p["long_press_device_id"], p["long_press_command_id"]) if p["long_press_command_id"] else None,
+            )
+    return out
+
+
+def _bound(rig, commands, rows) -> None:
+    """A deployed Wifi Device 10 with *commands*, activity 101 with *rows*."""
+
+    _on_hub(rig, commands=commands)
+    rig.activity_entries[101]["button_bindings"] = rows
+    if 10 not in rig.activity_entries[101]["referenced_source_device_ids"]:
+        rig.activity_entries[101]["referenced_source_device_ids"].append(10)
+
+
+LONG_UP = {"slot": 0, "name": "Scene", "hard_button": "volup", "button_leg": "long", "activities": ["101"]}
+SHORT_DOWN = {"slot": 1, "name": "Dim", "hard_button": "voldn", "button_leg": "short", "activities": ["101"]}
+PLAIN = [{"slot": 0, "name": "Scene"}, {"slot": 1, "name": "Dim"}]
+SPEAKER_ROWS = [_row(VOL_UP, (SPEAKER, 1)), _row(VOL_DOWN, (SPEAKER, 2), (SPEAKER, 3))]
+
+
+def test_a_command_leaves_the_other_press_to_the_device_that_has_it(rig) -> None:
+    _bound(rig, PLAIN, SPEAKER_ROWS)
+    rig.record()["wifi"]["commands"] = wifi_model.normalize_wifi_model({"commands": [LONG_UP, SHORT_DOWN]})["commands"]
+
+    rig.sync()
+
+    assert _button_writes(rig.plans[0]) == {
+        VOL_UP: ((SPEAKER, 1), (10, 1)),
+        VOL_DOWN: ((10, 2), (SPEAKER, 3)),
+    }
+
+
+def test_a_shared_button_is_not_written_again(rig) -> None:
+    _bound(rig, [LONG_UP, SHORT_DOWN], [_row(VOL_UP, (SPEAKER, 1), (10, 1)), _row(VOL_DOWN, (10, 2), (SPEAKER, 3))])
+    rig.record()["wifi"]["commands"][0]["name"] = "Scene 2"
+
+    rig.sync()
+
+    assert "command_rename" in _kinds(rig.plans[0])
+    assert _button_writes(rig.plans[0]) == {}
+
+
+def test_a_command_taken_off_a_shared_button_hands_it_back(rig) -> None:
+    fav = {"slot": 2, "name": "Fav", "add_as_favorite": True, "activities": ["101"]}
+    _bound(
+        rig, [LONG_UP, SHORT_DOWN, fav],
+        [_row(VOL_UP, (SPEAKER, 1), (10, 1)), _row(VOL_DOWN, (10, 2), (SPEAKER, 3)), _row(ButtonName.MUTE, (SPEAKER, 4))],
+    )
+    rig.record()["wifi"]["commands"] = wifi_model.normalize_wifi_model({"commands": [*PLAIN, fav]})["commands"]
+
+    rig.sync()
+
+    assert _button_writes(rig.plans[0]) == {VOL_UP: ((SPEAKER, 1), None), VOL_DOWN: (None, (SPEAKER, 3))}
+
+
+def test_leaving_an_activity_hands_its_shared_buttons_back_first(rig) -> None:
+    _bound(rig, [LONG_UP, SHORT_DOWN], [_row(VOL_UP, (SPEAKER, 1), (10, 1)), _row(VOL_DOWN, (10, 2))])
+    rig.record()["wifi"]["commands"] = wifi_model.normalize_wifi_model({"commands": PLAIN})["commands"]
+
+    rig.sync()
+
+    plan = rig.plans[0]
+    assert _button_writes(plan) == {VOL_UP: ((SPEAKER, 1), None)}
+    kinds = _kinds(plan)
+    assert kinds.index("binding_write") < kinds.index("membership_remove")
+
+
+def test_a_press_set_in_the_activity_editor_stays_next_to_the_configs(rig) -> None:
+    # Command 2 was put on a short press by hand; the config wants the long one.
+    _bound(rig, PLAIN, [_row(VOL_UP, (10, 2))])
+    rig.record()["wifi"]["commands"] = wifi_model.normalize_wifi_model({"commands": [LONG_UP, PLAIN[1]]})["commands"]
+
+    rig.sync()
+
+    assert _button_writes(rig.plans[0]) == {VOL_UP: ((10, 2), (10, 1))}
+
+
+def test_a_first_deploy_reads_the_buttons_it_shares(rig) -> None:
+    rig.set_model([LONG_UP, SHORT_DOWN])
+    rig.record().update(deployed_device_id=None, deployed_commands_hash="")
+    rig.activity_entries = {101: {"device": {"device_id": 101}, "referenced_source_device_ids": [SPEAKER],
+                                  "favorite_slots": [], "macros": [], "button_bindings": SPEAKER_ROWS}}
+
+    rig.sync()
+
+    writes: dict = {}
+    for plan in rig.plans:
+        writes.update(_button_writes(plan))
+    assert writes == {VOL_UP: ((SPEAKER, 1), (NEW_ID, 1)), VOL_DOWN: ((NEW_ID, 2), (SPEAKER, 3))}
+
+
+def test_a_first_deploy_without_an_answer_creates_nothing(rig, monkeypatch) -> None:
+    rig.set_model([LONG_UP])
+    rig.record().update(deployed_device_id=None, deployed_commands_hash="")
+    monkeypatch.setattr(rig.hub._proxy, "backup_activity", lambda act, **_k: None)
+
+    with pytest.raises(wifi_deploy_module.WifiSyncError):
+        rig.sync()
+
+    assert "create" not in rig.calls
+
+
+def test_a_rebuild_keeps_the_shared_buttons(rig) -> None:
+    _bound(rig, [LONG_UP, SHORT_DOWN], [_row(VOL_UP, (SPEAKER, 1), (10, 1)), _row(VOL_DOWN, (10, 2), (SPEAKER, 3))])
+    rig.device_entries[10]["commands"][0]["command_label"] = "Changed elsewhere"
+
+    rig.sync()
+
+    assert "create" in rig.calls
+    writes: dict = {}
+    for plan in rig.plans:
+        writes.update(_button_writes(plan))
+    assert writes[VOL_UP] == ((SPEAKER, 1), (NEW_ID, 1))
+    assert writes.get(VOL_DOWN) in (None, ((NEW_ID, 2), (SPEAKER, 3)))

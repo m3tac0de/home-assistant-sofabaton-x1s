@@ -1303,6 +1303,114 @@
       wifi: { power_on_command_id: 1, power_off_command_id: null },
       ...WIFI_SYNC_IDLE,
     };
+    // What Home Assistant calls the Actions the scenarios use; a script goes
+    // by the name in `hass.services`.
+    const SERVICE_NAMES = {
+      "light.toggle": "Toggle light",
+      "light.turn_on": "Turn on light",
+      "light.turn_off": "Turn off light",
+      "scene.turn_on": "Activate scene",
+      "cover.open_cover": "Open cover",
+      "cover.close_cover": "Close cover",
+      "cover.set_cover_position": "Set cover position",
+      "climate.set_temperature": "Set thermostat target temperature",
+      "fan.turn_on": "Turn on fan",
+      "fan.turn_off": "Turn off fan",
+      "switch.toggle": "Toggle switch",
+      "media_player.play_media": "Play specified media",
+      "media_player.media_pause": "Pause media",
+      "media_player.join": "Join media players",
+      "media_player.unjoin": "Unjoin media player",
+      "media_player.select_source": "Select media player source",
+      "vacuum.start": "Start vacuum cleaner",
+      "script.show_front_door": "Show the front door",
+      "script.show_garden": "Show the garden",
+      "script.announce_dinner": "Announce dinner",
+      "script.kids_bedtime": "Kids bedtime",
+      "script.good_night": "Good night",
+    };
+    // A Wifi Device at its limit: name | Action | targets (; between, ! = gone
+    // from Home Assistant) | placement: f = favorite in, b = button in
+    // (! = long press), i = input for.
+    const FULL_ACTIVITIES = { g: "103", m: "101", l: "102" };
+    const entityId = (service, name) => `${service.split(".")[0]}.${name.toLowerCase().replace(/ /g, "_")}`;
+    const WIFI_FULL_STATES = {};
+    const WIFI_FULL_COMMANDS = `House On|||p:on
+House Off|||p:off
+Lights Bright|scene.turn_on|Living room bright|b:red:gl
+Lights Dim|scene.turn_on|Living room dim|b:red!:gl
+Movie Night|scene.turn_on|Cinema|f:m
+Reading Light|light.toggle|Reading lamp
+Floor Lamp|light.toggle|Floor lamp|b:green:gl
+TV Backlight|light.toggle|TV light strip|f:gm
+Backlight Blue|light.turn_on|TV light strip
+Backlight Warm White|light.turn_on|TV light strip
+Kitchen Lights|light.toggle|Kitchen spots;Kitchen counter strip;Cooker hood
+Dining Table Lights|light.toggle|Dining table pendant
+Hallway Lights|light.toggle|Hallway ceiling
+Upstairs Lights Off|light.turn_off|Upstairs
+Garden Lights|light.toggle|Garden path;Garden wall
+Driveway Lights|light.toggle|!light.driveway_old
+All Lights Off|light.turn_off|Ground floor;Upstairs|b:blue!:gml
+Curtains Open|cover.open_cover|Living room curtains
+Curtains Close|cover.close_cover|Living room curtains|b:blue:gml
+Blinds Half|cover.set_cover_position|Kitchen blinds
+Blinds Up|cover.open_cover|Kitchen blinds
+Blinds Down|cover.close_cover|Kitchen blinds
+Projector Screen Down|cover.close_cover|Projector screen
+Projector Screen Up|cover.open_cover|Projector screen
+Garage Door||
+Warmer|climate.set_temperature|Living room thermostat
+Cooler|climate.set_temperature|Living room thermostat
+Fan On|fan.turn_on|Ceiling fan
+Fan Off|fan.turn_off|Ceiling fan
+Fireplace|switch.toggle|Electric fireplace|b:yellow!:gl
+Popcorn Machine|switch.toggle|Counter socket
+Coffee Machine|switch.toggle|Coffee machine socket
+Jazz Playlist|media_player.play_media|Living room speaker|f:l
+Dinner Playlist|media_player.play_media|Living room speaker|f:l
+Party Playlist|media_player.play_media|Living room speaker;Kitchen speaker|f:l
+Radio 2|media_player.play_media|Kitchen speaker
+Kitchen Join|media_player.join|Living room speaker
+Kitchen Unjoin|media_player.unjoin|Kitchen speaker
+Music Through Living Room|media_player.select_source|AV receiver|i:l
+Console Lighting|scene.turn_on|Gaming|i:g
+Front Door Camera|script.show_front_door||f:m
+Garden Camera|script.show_garden|
+Doorbell Mute||
+Announce Dinner Is Ready|script.announce_dinner|
+Kids Bedtime Routine|script.kids_bedtime|
+Pause Every Speaker Downstairs|media_player.media_pause|Living room speaker;Kitchen speaker;Hallway speaker|b:yellow:gl
+Vacuum The Living Room Now|vacuum.start|Robot vacuum
+Good Night|script.good_night|
+Leaving Home||
+Guest Mode||`.split("\n").map((line, slot) => {
+      const [name, service, targets, ...placements] = line.split("|");
+      const command = { slot, name, action: { action: "perform-action" }, add_as_favorite: false, activities: [], hard_button: "", button_leg: "short", input_activity_id: "" };
+      if (service) {
+        const ids = (targets || "").split(";").filter(Boolean).map((target) => {
+          if (target.startsWith("!")) return target.slice(1);
+          const id = entityId(service, target);
+          WIFI_FULL_STATES[id] = { state: "on", attributes: { friendly_name: target } };
+          return id;
+        });
+        command.action = { action: "perform-action", perform_action: service, ...(ids.length ? { target: { entity_id: ids } } : {}) };
+      }
+      for (const [kind, what, where] of placements.filter(Boolean).map((item) => item.split(":"))) {
+        const activities = [...(where ?? what)].map((key) => FULL_ACTIVITIES[key]);
+        if (kind === "f") Object.assign(command, { add_as_favorite: true, activities });
+        if (kind === "b") Object.assign(command, { hard_button: what.replace("!", ""), button_leg: what.endsWith("!") ? "long" : "short", activities });
+        if (kind === "i") command.input_activity_id = FULL_ACTIVITIES[what];
+      }
+      return command;
+    });
+    const WIFI_DEVICE_FULL = {
+      device_key: "dev-full", device_name: "Whole House",
+      configured_slot_count: 50, deployed_device_id: 4, model: 2,
+      upgrade_available: false, wifi_commands: WIFI_FULL_COMMANDS,
+      wifi: { power_on_command_id: 1, power_off_command_id: 2 },
+      ...WIFI_SYNC_IDLE,
+    };
     const WIFI_DEVICE_OLD = {
       device_key: "dev-old", device_name: "Living Room Remote",
       configured_slot_count: 5, deployed_device_id: 3, model: 1,
@@ -1605,6 +1713,11 @@
       };
       return {
         states:     scenario.states ?? {},
+        // Home Assistant's lookup: the Actions' names come with the
+        // "services" category, everything else reads as missing.
+        localize: () => "",
+        loadBackendTranslation: async (category) => (key) =>
+          (category === "services" && SERVICE_NAMES[key.replace(/^component\.(.+)\.services\.(.+)\.name$/, "$1.$2")]) || "",
         locale: { language: currentLanguage },
         language: currentLanguage,
         themes: harnessHassThemes(),
@@ -3608,6 +3721,21 @@
         },
       },
       {
+        id: "wifi-model-full", group: "WiFi Commands",
+        label: "Inside a Wifi Device with 50 commands: search, filters, Reorder mode, docked power",
+        states: { ...STATES_CONNECTED, ...WIFI_FULL_STATES },
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_FULL, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-full": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Whole House");
+        },
+      },
+      {
         id: "wifi-command-dialog", group: "WiFi Commands",
         label: "The command dialog: a long press next to a short press, with a takeover (redesign R4d)",
         states: STATES_CONNECTED,
@@ -3625,6 +3753,27 @@
           // the short press, Netflix Long Press gives up Watch TV.
           tab._openCommandDialog(3);
           tab._patchCommandDialog({ hard_button: "red", button_leg: "long", activities: ["101"] });
+          await tab.updateComplete;
+        },
+      },
+      {
+        id: "wifi-button-picker", group: "WiFi Commands",
+        label: "The button picker: a soundbar on Volume up's short press, its long press free",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_MODEL, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-new": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+          const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+          tab._openCommandDialog(3);
+          tab._patchCommandDialog({ activities: ["101"] });
+          await tab._loadButtonBundle();
+          tab._commandButtonDraft = { button: "volup", leg: "short" };
           await tab.updateComplete;
         },
       },

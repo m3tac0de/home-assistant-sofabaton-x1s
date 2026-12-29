@@ -922,6 +922,9 @@ var cardStyles = [secondaryTabStyles, i`
      Named on purpose: if some future host renders these elements outside the
      card, the queries simply never match and the roomy layout is used. */
   :host {
+    /* What a full-window dialog leaves free at the top: the notch, or the
+       bar of a page around the card (the sidebar panel sets the inset). */
+    --sb-dialog-top: max(var(--sb-dialog-inset-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))), 8px);
     display: block;
     container-name: sofabaton-card;
     container-type: inline-size;
@@ -1507,7 +1510,7 @@ var cardStyles = [secondaryTabStyles, i`
      keeps the pseudo-element under the dialog's own content. Same pattern in
      the tab stylesheets that declare their own .dialog. */
   /* Add Activity dialog. */
-  .cache-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
+  .cache-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
   .cache-dialog {
     width: min(420px, calc(100vw - 36px));
     display: flex; flex-direction: column; gap: 12px;
@@ -1616,8 +1619,8 @@ var cardStyles = [secondaryTabStyles, i`
   /* The small modal dialog, as the backup editor draws it
      (backup-tab-styles.ts): hosts that render inside the card's own shadow
      root (the Settings tab's hub rename) get the same rules here. */
-  .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
-  .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px); display: flex; flex-direction: column; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
+  .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px, 100%); display: flex; flex-direction: column; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
   .dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--sb-dialog-backdrop-filter, none); backdrop-filter: var(--sb-dialog-backdrop-filter, none); }
   .dialog.small { width: min(500px, calc(100vw - 36px)); }
   .dialog-header, .dialog-footer { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
@@ -1653,8 +1656,8 @@ var cardStyles = [secondaryTabStyles, i`
   .dialog-btn-primary { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
   .dialog-btn:disabled, .dialog-close:disabled { opacity: 0.45; cursor: default; }
   @container sofabaton-card (max-width: 480px) {
-    .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
-    .dialog, .dialog.small { width: min(100vw, 100%); max-height: calc(100vh - max(env(safe-area-inset-top), 8px)); border-radius: calc(var(--ha-card-border-radius, 12px) * 1.8) calc(var(--ha-card-border-radius, 12px) * 1.8) 0 0; }
+    .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
+    .dialog, .dialog.small { width: min(100vw, 100%); max-height: 100%; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.8) calc(var(--ha-card-border-radius, 12px) * 1.8) 0 0; }
     .dialog-footer { flex-direction: column; align-items: stretch; }
     .dialog-footer-actions { width: 100%; }
     .dialog-footer-actions .dialog-btn { flex: 1 1 0; }
@@ -2426,14 +2429,14 @@ var appearanceToggleStyles = i`
 var BLACK = { r: 0, g: 0, b: 0, a: 1 };
 var WHITE = { r: 255, g: 255, b: 255, a: 1 };
 function parseCssColor(value) {
-  const text = String(value ?? "").trim();
-  let match = text.match(/^rgba?\(([^)]+)\)$/i);
+  const text2 = String(value ?? "").trim();
+  let match = text2.match(/^rgba?\(([^)]+)\)$/i);
   if (match) {
     const parts = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
     if (parts.length < 3 || parts.some((n4) => Number.isNaN(n4))) return null;
     return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
   }
-  match = text.match(/^color\(srgb\s+([^)]+)\)$/i);
+  match = text2.match(/^color\(srgb\s+([^)]+)\)$/i);
   if (match) {
     const parts = match[1].split(/[\s/]+/).filter(Boolean).map(Number);
     if (parts.length < 3 || parts.some((n4) => Number.isNaN(n4))) return null;
@@ -2463,7 +2466,7 @@ function formatRgb({ r: r4, g: g2, b: b3 }) {
   const clamp = (v2) => Math.max(0, Math.min(255, Math.round(v2)));
   return `rgb(${clamp(r4)}, ${clamp(g2)}, ${clamp(b3)})`;
 }
-function resolveThemePolarity(text, surface) {
+function resolveThemePolarity(text2, surface) {
   const base = surface ?? { r: 255, g: 255, b: 255, a: 0 };
   const overBlack = compositeOver(base, BLACK);
   const overWhite = compositeOver(base, WHITE);
@@ -2471,7 +2474,7 @@ function resolveThemePolarity(text, surface) {
   if (base.a >= 0.9) {
     scheme = relativeLuminance(overWhite) < 0.4 ? "dark" : "light";
   } else {
-    scheme = contrastRatio(text, overBlack) > contrastRatio(text, overWhite) ? "dark" : "light";
+    scheme = contrastRatio(text2, overBlack) > contrastRatio(text2, overWhite) ? "dark" : "light";
   }
   const popup = scheme === "dark" ? overBlack : overWhite;
   return {
@@ -2484,10 +2487,10 @@ function applyThemePolarity(host, probe) {
   const view = probe.ownerDocument?.defaultView;
   if (!view?.getComputedStyle) return false;
   const computed = view.getComputedStyle(probe);
-  const text = parseCssColor(computed.color);
-  if (!text) return false;
+  const text2 = parseCssColor(computed.color);
+  if (!text2) return false;
   const surface = parseCssColor(computed.backgroundColor);
-  const polarity = resolveThemePolarity(text, surface);
+  const polarity = resolveThemePolarity(text2, surface);
   const style = host.style;
   let changed = false;
   const set = (name, value) => {
@@ -3235,7 +3238,7 @@ var TOOLS_CARD_STRINGS_EN = {
     matterButtonNameTaken: "Another Matter button already has this name.",
     managedWifiTitle: "Managed by Wifi Commands",
     managedWifiIntro: "This device was deployed from the Wifi Commands tab.",
-    managedWifiBody: "Its commands, power, input, and button assignments are configured there \u2014 editing them here would be overwritten on the next sync.",
+    managedWifiBody: "Its commands, power, and button assignments are configured there \u2014 editing them here would be overwritten on the next sync.",
     managedWifiRename: "You can still rename it here; the new name stays in sync with your Wifi Commands configuration.",
     detailPower: "On/Off",
     detailNetwork: "Network",
@@ -3595,7 +3598,6 @@ var TOOLS_CARD_STRINGS_EN = {
     chipLongPress: (button) => `${button} long press`,
     chipInActivity: (name) => `in ${name}`,
     chipInActivities: (count) => `in ${count} activities`,
-    chipInput: (name) => `Input for ${name}`,
     upgradeDialogTitle: (name) => `Upgrade ${name}`,
     upgradeEventsTitle: "Upgrade Wifi Events",
     upgradeDialogIntro: "The upgrade moves this device to the new layout. Check what changes before you continue.",
@@ -3612,6 +3614,7 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeReasonButton: (button, activity) => `the ${button} button in ${activity}`,
     upgradeReasonLongPress: (button, activity) => `a long press of ${button} in ${activity}`,
     upgradeReasonMacro: (activity) => `a macro step in ${activity}`,
+    upgradeReasonInput: (activity) => `the input for ${activity}`,
     upgradeReasonDevicePage: (button) => `${button} on the device's own page`,
     upgradeSensorTitle: "Wifi Commands sensor",
     upgradeSensorLongPress: "A long press keeps press_type long. received_command now carries the long-press command's own name; automations that match on the name need updating.",
@@ -3622,17 +3625,35 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeDone: "Wifi Device upgraded",
     upgradeSyncStopped: (reason) => `The device is upgraded, but its sync stopped: ${reason}`,
     commandsHeading: "Commands",
-    reorderHint: "Drag a command by its handle to change its place on the remote.",
     addCommand: "Add command",
+    commandsOfCapacity: (count, capacity) => `${count} of ${capacity}`,
+    reorderCommands: "Reorder",
+    reorderModeHint: "Drag, or use the arrows",
+    searchCommands: "Search commands",
+    clearSearch: "Clear search",
+    filterAria: "Show",
+    filterAll: "All",
+    filterUnplaced: "Not placed",
+    sensorOnly: "Sensor only",
+    targetNotFound: (name) => name ? `${name} not found` : "target not found",
+    noCommandMatches: (query) => `No command matches \u201C${query}\u201D.`,
+    noCommandsHere: "No commands here.",
+    showAllCommands: "Show all commands",
+    moveToTop: "Move to top",
+    moveToBottom: "Move to bottom",
+    movedToTop: (name) => `${name} moved to the top`,
+    movedToBottom: (name) => `${name} moved to the bottom`,
+    commandRemoved: (name) => `${name} removed`,
+    commandActionTitle: (name) => `Action for ${name}`,
+    newCommandActionTitle: "Action for this command",
+    done: "Done",
     commandLimitReached: "A Wifi Device holds up to 50 commands.",
     emptyCommandsText: "A command is a name your remote can send. Pressing it fires the Wifi Commands sensor, and it can run an Action.",
     emptyCommandsButton: "Add the first command",
-    removeCommandAria: (name) => `Remove ${name}`,
     removeCommandTitle: (name) => `Remove ${name}?`,
     removeCommandIntro: "These go with it:",
     removeGoesFavorite: (activities) => `its favorite in ${activities}`,
     removeGoesButton: (press, activities) => `${press} in ${activities}`,
-    removeGoesInput: (activity) => `the input for ${activity}`,
     removeGoesPowerOn: "turning the device on",
     removeGoesPowerOff: "turning the device off",
     removeCommandHubNote: "The hub loses it with the next Sync.",
@@ -3649,6 +3670,23 @@ var TOOLS_CARD_STRINGS_EN = {
     onRemoteTitle: "On the remote",
     buttonField: "Button",
     noButton: "No button",
+    pickButton: "Pick a button on the remote",
+    pressWasFree: "This press was free.",
+    buttonPickerTitle: "Button on the remote",
+    buttonPickerHint: "Tap a button to see what it does now.",
+    buttonPickerDot: (activities) => `Both presses in use in ${activities}`,
+    buttonPickerUnknown: "Only Wifi commands are shown. Home Assistant has no copy of the hub's other buttons in these activities.",
+    buttonKeyFull: (button) => `${button}, both presses in use`,
+    useButton: "Use this button",
+    pressNow: (what) => `Now: ${what}`,
+    pressReplaces: (what) => `Replaces ${what}`,
+    pressFree: "Free",
+    buttonUseMacro: "a macro",
+    buttonUseOnDevice: (command, device) => `${command} on ${device}`,
+    buttonUseIn: (what, activities) => `${what} in ${activities}`,
+    placedFavorite: "Favorite in these activities",
+    placedButton: (press) => `${press} in these activities`,
+    placedFavoriteAndButton: (press) => `Favorite and ${press} in these activities`,
     pressLegLabel: "Press",
     noActionHint: "No Action. A press fires the Wifi Commands sensor, so automations can react to it.",
     addAction: "Add an Action",
@@ -3715,7 +3753,7 @@ var TOOLS_CARD_STRINGS_EN = {
     devicePowerOffLabel: "When the hub turns this device OFF",
     devicePowerNothing: "Nothing",
     devicePowerHint: "Runs as part of this device's power sequence in your activities. Synced to the hub.",
-    devicePowerPerform: (commandName) => `perform ${commandName}`,
+    devicePowerPerform: (commandName2) => `perform ${commandName2}`,
     hubEventsTitle: "Hub Events",
     hubEventsSubtitle: "Perform a Home Assistant Action when the hub changes state. These run in Home Assistant only and are never synced to the hub.",
     hubEventPowerOff: "When the hub is switched OFF",
@@ -4223,10 +4261,10 @@ var ControlPanelApi = class {
    * Render a foreign IR code (Unfolded Circle HEX) through the backend's
    * protocol library. Hub-independent: no entry id, nothing is sent.
    */
-  convertIrPayload(text, format = "uc_hex") {
+  convertIrPayload(text2, format = "uc_hex") {
     return this.hass.callWS({
       type: "sofabaton_x1s/ir_payload/convert",
-      text,
+      text: text2,
       format
     });
   }
@@ -4480,14 +4518,15 @@ var ControlPanelApi = class {
   /** Save the commands of an upgraded Wifi Device in display order (a
    *  command without a slot gets one) and its power ids; answers with the
    *  device's payload (Wifi Commands redesign R4c). */
-  setWifiCommandModel(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId) {
+  setWifiCommandModel(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId, restoredSlots = []) {
     return this.hass.callWS({
       type: "sofabaton_x1s/command_config/set_model",
       entry_id: hubEntryId,
       device_key: deviceKey,
       commands,
       power_on_command_id: powerOnCommandId ?? void 0,
-      power_off_command_id: powerOffCommandId ?? void 0
+      power_off_command_id: powerOffCommandId ?? void 0,
+      restored_slots: restoredSlots.length ? restoredSlots : void 0
     });
   }
   /** Set the desired delivery method of a Wifi Device record (the reserved
@@ -4732,53 +4771,53 @@ function backendErrorCode(value) {
   return error.error && error.error !== value ? backendErrorCode(error.error) : null;
 }
 function localizeWifiSyncFailure(value) {
-  const S6 = TOOLS_CARD_STRINGS.wifiCommands;
+  const S8 = TOOLS_CARD_STRINGS.wifiCommands;
   const code = typeof value === "string" ? value : backendErrorCode(value);
   switch (code) {
     case "sync_in_progress":
-      return S6.syncFailedAnotherSync;
+      return S8.syncFailedAnotherSync;
     case "busy":
-      return S6.syncFailedHubBusy;
+      return S8.syncFailedHubBusy;
     case "port_in_use":
-      return S6.syncFailedPortInUse;
+      return S8.syncFailedPortInUse;
     case "activities_changed":
-      return S6.syncFailedActivitiesChanged;
+      return S8.syncFailedActivitiesChanged;
     case "hub_no_answer":
-      return S6.syncFailedHubNoAnswer;
+      return S8.syncFailedHubNoAnswer;
     case "device_ambiguous":
-      return S6.syncFailedDeviceAmbiguous;
+      return S8.syncFailedDeviceAmbiguous;
     case "invalid_power_command":
-      return S6.syncFailedPowerCommand;
+      return S8.syncFailedPowerCommand;
     case "delete_failed":
-      return S6.syncFailedDelete;
+      return S8.syncFailedDelete;
     case "create_failed":
-      return S6.syncFailedCreate;
+      return S8.syncFailedCreate;
     case "readback_failed":
-      return S6.syncFailedReadback;
+      return S8.syncFailedReadback;
     case "attach_failed":
-      return S6.syncFailedAttach;
+      return S8.syncFailedAttach;
     case "retarget_failed":
-      return S6.syncFailedRetarget;
+      return S8.syncFailedRetarget;
     case "writes_refused":
-      return S6.syncFailedWritesRefused;
+      return S8.syncFailedWritesRefused;
     case "inplace_failed":
-      return S6.syncFailedRejected;
+      return S8.syncFailedRejected;
     case "redeploy_needed":
-      return S6.syncFailedRedeployNeeded;
+      return S8.syncFailedRedeployNeeded;
     case "mqtt_not_connected":
-      return S6.syncFailedMqttNotConnected;
+      return S8.syncFailedMqttNotConnected;
     case "hub_mqtt_not_connected":
-      return S6.syncFailedHubMqttNotConnected;
+      return S8.syncFailedHubMqttNotConnected;
     case "not_found":
-      return S6.syncFailedNotFound;
+      return S8.syncFailedNotFound;
     case "remote_syncing":
-      return S6.syncFailedRemoteSyncing;
+      return S8.syncFailedRemoteSyncing;
     case "upgrade_changed":
-      return S6.syncFailedUpgradeChanged;
+      return S8.syncFailedUpgradeChanged;
     case "already_upgraded":
-      return S6.syncFailedAlreadyUpgraded;
+      return S8.syncFailedAlreadyUpgraded;
     default:
-      return S6.syncFailedGeneric;
+      return S8.syncFailedGeneric;
   }
 }
 function localizeBackendError(value, surface) {
@@ -4836,31 +4875,31 @@ function localizeBackendError(value, surface) {
     if (code2 === "unsupported_class") return TOOLS_CARD_STRINGS.errors.deviceTypeUnsupported;
     return TOOLS_CARD_STRINGS.errors.deviceCreateFailed;
   }
-  const S6 = TOOLS_CARD_STRINGS.backup;
-  if (surface === "ir_emissions") return S6.learnHaUnavailable;
+  const S8 = TOOLS_CARD_STRINGS.backup;
+  if (surface === "ir_emissions") return S8.learnHaUnavailable;
   if (surface === "ir_convert") {
     const code2 = backendErrorCode(value);
-    if (code2 === "uc_hex_invalid") return S6.ucHexInvalid;
+    if (code2 === "uc_hex_invalid") return S8.ucHexInvalid;
     if (code2 === "uc_hex_unsupported_protocol" || code2 === "uc_hex_unsupported_bits") {
-      return S6.ucHexUnsupported(conversionDetail(value) ?? S6.ucHexUnknownProtocol);
+      return S8.ucHexUnsupported(conversionDetail(value) ?? S8.ucHexUnknownProtocol);
     }
-    if (code2 === "uc_hex_unrepresentable") return S6.ucHexUnrepresentable;
-    if (code2 === "unavailable") return S6.ucHexUnavailable;
-    return S6.ucHexFailed;
+    if (code2 === "uc_hex_unrepresentable") return S8.ucHexUnrepresentable;
+    if (code2 === "unavailable") return S8.ucHexUnavailable;
+    return S8.ucHexFailed;
   }
   const event = value && typeof value === "object" ? value : null;
   const state = String(event?.state || "").trim().toLowerCase();
   const code = backendErrorCode(value);
-  if (code === "rf_unsupported") return S6.learnRfUnsupported;
-  if (code === "rf_learn_refused") return S6.learnRfRefused;
-  if (code === "rf_learn_failed") return S6.learnRfFailed;
+  if (code === "rf_unsupported") return S8.learnRfUnsupported;
+  if (code === "rf_learn_refused") return S8.learnRfRefused;
+  if (code === "rf_learn_failed") return S8.learnRfFailed;
   if (state === "refused" || code === "ir_learn_refused" || code === "unavailable" || code === "busy") {
-    return S6.learnHubRefused;
+    return S8.learnHubRefused;
   }
   if (code === "ir_learn_no_payload" || code === "no_payload") {
-    return S6.learnHubNoPayload;
+    return S8.learnHubNoPayload;
   }
-  return S6.learnHubFailed;
+  return S8.learnHubFailed;
 }
 function progressStep(progress) {
   const total = positiveInteger(progress.total_steps);
@@ -4944,59 +4983,59 @@ function normalizeOperation(value) {
   return null;
 }
 function localizeBackendOperationLabel(operationValue) {
-  const S6 = TOOLS_CARD_STRINGS.backendState;
+  const S8 = TOOLS_CARD_STRINGS.backendState;
   switch (normalizeOperation(operationValue)) {
     case "backup_export":
-      return S6.operationBackup;
+      return S8.operationBackup;
     case "backup_restore":
-      return S6.operationRestore;
+      return S8.operationRestore;
     case "cache_refresh":
-      return S6.operationCacheRefresh;
+      return S8.operationCacheRefresh;
     case "entity_sync":
-      return S6.operationEntitySync;
+      return S8.operationEntitySync;
     case "wifi_deploy":
-      return S6.operationWifiDeploy;
+      return S8.operationWifiDeploy;
     case "hub_write":
-      return S6.operationHubWrite;
+      return S8.operationHubWrite;
     default:
       return TOOLS_CARD_STRINGS.availability.operationRunning;
   }
 }
 function localizeBackendProgress(progress, operationOverride) {
-  const S6 = TOOLS_CARD_STRINGS.backendState;
-  if (!progress) return S6.working;
+  const S8 = TOOLS_CARD_STRINGS.backendState;
+  if (!progress) return S8.working;
   const operation = operationOverride ?? normalizeOperation(progress.kind);
   const phase = String(progress.phase || "").trim().toLowerCase();
   const deviceId = positiveInteger(progress.current_device_id);
   const activityId = positiveInteger(progress.current_activity_id);
   switch (operation) {
     case "backup_export":
-      if (phase === "preparing") return S6.backupPreparing;
-      if (phase === "device" && deviceId) return S6.backupDevice(deviceId);
-      if (phase === "activity" && activityId) return S6.backupActivity(activityId);
-      if (phase === "finalizing" || phase === "completed" || phase === "complete") return S6.backupFinalizing;
+      if (phase === "preparing") return S8.backupPreparing;
+      if (phase === "device" && deviceId) return S8.backupDevice(deviceId);
+      if (phase === "activity" && activityId) return S8.backupActivity(activityId);
+      if (phase === "finalizing" || phase === "completed" || phase === "complete") return S8.backupFinalizing;
       break;
     case "backup_restore":
-      if (phase === "validation") return S6.restoreValidating;
-      if (phase === "erase") return S6.restoreErasing;
-      if (phase === "device" && deviceId) return S6.restoreDevice(deviceId);
-      if (phase === "activity" && activityId) return S6.restoreActivity(activityId);
-      if (phase === "hub") return S6.restoreHub;
-      if (phase === "cache_warm") return S6.restoreCache;
+      if (phase === "validation") return S8.restoreValidating;
+      if (phase === "erase") return S8.restoreErasing;
+      if (phase === "device" && deviceId) return S8.restoreDevice(deviceId);
+      if (phase === "activity" && activityId) return S8.restoreActivity(activityId);
+      if (phase === "hub") return S8.restoreHub;
+      if (phase === "cache_warm") return S8.restoreCache;
       break;
     case "cache_refresh":
-      if (phase === "preparing") return S6.cachePreparing;
-      if (phase === "device" && deviceId) return S6.cacheDevice(deviceId);
-      if (phase === "activity" && activityId) return S6.cacheActivity(activityId);
-      if (phase === "finalizing" || phase === "completed" || phase === "complete") return S6.cacheFinalizing;
+      if (phase === "preparing") return S8.cachePreparing;
+      if (phase === "device" && deviceId) return S8.cacheDevice(deviceId);
+      if (phase === "activity" && activityId) return S8.cacheActivity(activityId);
+      if (phase === "finalizing" || phase === "completed" || phase === "complete") return S8.cacheFinalizing;
       break;
     case "entity_sync": {
-      if (phase === "stale_check" || phase === "plan") return S6.entityChecking;
+      if (phase === "stale_check" || phase === "plan") return S8.entityChecking;
       if (phase === "writing") {
         const stepKey = ENTITY_SYNC_STEP_KINDS[String(progress.step_kind || "").trim().toLowerCase()];
-        const entry = stepKey ? S6[stepKey] : void 0;
+        const entry = stepKey ? S8[stepKey] : void 0;
         const stepLabel = typeof entry === "function" ? entry(positiveInteger(progress.step_device_id)) : entry;
-        const label = stepLabel || String(progress.message || "").trim() || S6.entityWriting;
+        const label = stepLabel || String(progress.message || "").trim() || S8.entityWriting;
         const total = positiveInteger(progress.total_steps);
         const rawCurrent = Number(progress.current_step ?? progress.completed_steps ?? NaN);
         if (total && Number.isFinite(rawCurrent)) {
@@ -5005,9 +5044,9 @@ function localizeBackendProgress(progress, operationOverride) {
         }
         return label;
       }
-      if (phase === "settling") return S6.entitySettling;
-      if (phase === "cache_refresh") return S6.entityRefreshing;
-      if (phase === "completed" || phase === "complete") return S6.entityComplete;
+      if (phase === "settling") return S8.entitySettling;
+      if (phase === "cache_refresh") return S8.entityRefreshing;
+      if (phase === "completed" || phase === "complete") return S8.entityComplete;
       break;
     }
     case "wifi_deploy": {
@@ -5017,14 +5056,14 @@ function localizeBackendProgress(progress, operationOverride) {
           const total = positiveInteger(progress.total_steps);
           const rawCurrent = Number(progress.current_step ?? progress.completed_steps ?? 0);
           if (total && Number.isFinite(rawCurrent) && rawCurrent >= 1) {
-            return `${S6[stage]} (${Math.min(total, Math.trunc(rawCurrent))}/${total})`;
+            return `${S8[stage]} (${Math.min(total, Math.trunc(rawCurrent))}/${total})`;
           }
         }
-        return S6[stage];
+        return S8[stage];
       }
       const stepKey = WIFI_INPLACE_STEP_KINDS[String(progress.step_kind || "").trim().toLowerCase()];
       if (stepKey) {
-        const entry = S6[stepKey];
+        const entry = S8[stepKey];
         const rawName = typeof progress.step_name === "string" ? progress.step_name.trim() : "";
         const label = typeof entry === "function" ? entry(rawName || null) : entry;
         const total = positiveInteger(progress.total_steps);
@@ -5036,12 +5075,12 @@ function localizeBackendProgress(progress, operationOverride) {
       }
       const message = String(progress.message || "").trim();
       if (message) return message;
-      return progressStep(progress) || S6.wifiSyncing;
+      return progressStep(progress) || S8.wifiSyncing;
     }
     default:
       break;
   }
-  return progressStep(progress) || S6.working;
+  return progressStep(progress) || S8.working;
 }
 
 // custom_components/sofabaton_x1s/www/src/shared/utils/control-panel-selectors.ts
@@ -5433,28 +5472,28 @@ function buttonYaml(entityId, item) {
   ].join("\n");
 }
 function buildHubClickNotification(entityId, item) {
-  const S6 = TOOLS_CARD_STRINGS.hubClick;
-  const contextKind = item.kind === "command" ? S6.contextDevice : S6.contextActivity;
+  const S8 = TOOLS_CARD_STRINGS.hubClick;
+  const contextKind = item.kind === "command" ? S8.contextDevice : S8.contextActivity;
   const message = [
     "---",
     "",
-    `**${contextKind}: ${item.contextLabel} | ${S6.kindLabels[item.kind]}: ${item.label}**`,
+    `**${contextKind}: ${item.contextLabel} | ${S8.kindLabels[item.kind]}: ${item.label}**`,
     "",
     "---",
-    `\u{1F4CB} **${S6.lovelaceHeading}**`,
+    `\u{1F4CB} **${S8.lovelaceHeading}**`,
     "",
-    `*${S6.lovelaceHint}*`,
+    `*${S8.lovelaceHint}*`,
     "```yaml",
     buttonYaml(entityId, item),
     "```",
-    `\u2699\uFE0F **${S6.actionHeading}**`,
+    `\u2699\uFE0F **${S8.actionHeading}**`,
     "",
-    `*${S6.actionHint}*`,
+    `*${S8.actionHint}*`,
     "```yaml",
     serviceYaml(entityId, item),
     "```"
   ].join("\n");
-  return { title: S6.notificationTitle, message };
+  return { title: S8.notificationTitle, message };
 }
 
 // custom_components/sofabaton_x1s/www/src/state/control-panel-store.ts
@@ -7216,8 +7255,8 @@ function renderSettingTile(params) {
 // custom_components/sofabaton_x1s/www/src/components/phrase-name.ts
 var NAME_SENTINEL = "\0";
 function phraseWithParts(phrase, ...parts) {
-  const text = phrase(...parts.map((_2, index) => `\0${index}\0`));
-  return b2`${text.split(/(\u0000\d+\u0000)/).map((part) => {
+  const text2 = phrase(...parts.map((_2, index) => `\0${index}\0`));
+  return b2`${text2.split(/(\u0000\d+\u0000)/).map((part) => {
     const match = /^\u0000(\d+)\u0000$/.exec(part);
     return match ? parts[Number(match[1])] : part;
   })}`;
@@ -7627,18 +7666,18 @@ var HubBrokerFormController = class {
     };
     this.submit = async () => {
       if (this._busy) return;
-      const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+      const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
       const host = this._host.trim();
       this._errorField = null;
       this._verdict = null;
       if (!/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(host) || host.split(".").some((part) => Number(part) > 255)) {
-        this._error = S6.brokerHostRequired;
+        this._error = S8.brokerHostRequired;
         this._errorField = "host";
         this.host.requestUpdate();
         return;
       }
       if (!Number.isInteger(this._port) || this._port < 1 || this._port > 65535) {
-        this._error = S6.brokerPortInvalid;
+        this._error = S8.brokerPortInvalid;
         this._errorField = "port";
         this.host.requestUpdate();
         return;
@@ -7666,15 +7705,15 @@ var HubBrokerFormController = class {
         const code = String(error?.code ?? "");
         this._verdict = code === "hub_no_answer" ? "no_answer" : null;
         const validation = {
-          broker_invalid_host: ["host", S6.brokerHostRequired],
-          broker_invalid_port: ["port", S6.brokerPortInvalid],
-          broker_username_too_long: [this._useHaLogin ? null : "username", S6.brokerUsernameTooLong],
-          broker_password_too_long: [this._useHaLogin ? null : "password", S6.brokerPasswordTooLong],
-          broker_credentials_too_long: [null, S6.brokerCredentialsTooLong]
+          broker_invalid_host: ["host", S8.brokerHostRequired],
+          broker_invalid_port: ["port", S8.brokerPortInvalid],
+          broker_username_too_long: [this._useHaLogin ? null : "username", S8.brokerUsernameTooLong],
+          broker_password_too_long: [this._useHaLogin ? null : "password", S8.brokerPasswordTooLong],
+          broker_credentials_too_long: [null, S8.brokerCredentialsTooLong]
         };
         const fieldError = validation[code];
         this._errorField = fieldError?.[0] ?? null;
-        this._error = code === "hub_no_answer" ? "" : fieldError?.[1] ?? S6.brokerFailed;
+        this._error = code === "hub_no_answer" ? "" : fieldError?.[1] ?? S8.brokerFailed;
       } finally {
         this._busy = false;
         this._password = "";
@@ -7774,7 +7813,7 @@ var HubBrokerFormController = class {
   }
   render() {
     if (!this.open) return A;
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const state = this.state;
     const tls = Boolean(state?.ha_broker?.tls) && Number(state?.ha_broker?.port) === this._port;
     const connected = this._verdict === "connected";
@@ -7782,17 +7821,17 @@ var HubBrokerFormController = class {
       <div class="modal-backdrop broker-backdrop" @click=${this.close}>
         <div class="dialog small broker-dialog" role="dialog" aria-modal="true" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${S6.brokerDialogTitle}</div>
+            <div class="dialog-title">${S8.brokerDialogTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} ?disabled=${this._busy} @click=${this.close}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
-            <div class="broker-warning" role="note">${S6.brokerReplaceWarning}</div>
-            <div class="dialog-field-helper">${S6.brokerIntro}</div>
+            <div class="broker-warning" role="note">${S8.brokerReplaceWarning}</div>
+            <div class="dialog-field-helper">${S8.brokerIntro}</div>
             <div class="broker-fields">
               ${this._textField({
       id: "sb-broker-host",
       className: "broker-host",
-      label: S6.brokerHostLabel,
+      label: S8.brokerHostLabel,
       value: this._host,
       onInput: (value) => {
         this._host = value;
@@ -7803,7 +7842,7 @@ var HubBrokerFormController = class {
               ${this._textField({
       id: "sb-broker-port",
       className: "broker-port",
-      label: S6.brokerPortLabel,
+      label: S8.brokerPortLabel,
       value: String(this._port),
       type: "number",
       onInput: (value) => {
@@ -7812,7 +7851,7 @@ var HubBrokerFormController = class {
       }
     })}
             </div>
-            ${tls ? b2`<div class="dialog-field-helper">${S6.brokerTlsWarning}</div>` : A}
+            ${tls ? b2`<div class="dialog-field-helper">${S8.brokerTlsWarning}</div>` : A}
             <div class="broker-login">
               ${state?.ha_login_available ? b2`
                     <label class="broker-login-option">
@@ -7821,7 +7860,7 @@ var HubBrokerFormController = class {
       this._useHaLogin = true;
       this.host.requestUpdate();
     }} />
-                      <span>${S6.brokerUseHaLogin(state.ha_username)}</span>
+                      <span>${S8.brokerUseHaLogin(state.ha_username)}</span>
                     </label>
                     <label class="broker-login-option">
                       <input type="radio" name="sb-broker-login" .checked=${!this._useHaLogin} ?disabled=${this._busy}
@@ -7829,13 +7868,13 @@ var HubBrokerFormController = class {
       this._useHaLogin = false;
       this.host.requestUpdate();
     }} />
-                      <span>${S6.brokerUseSeparateLogin}</span>
+                      <span>${S8.brokerUseSeparateLogin}</span>
                     </label>
                   ` : A}
               ${this._useHaLogin ? A : b2`
                     ${this._textField({
       id: "sb-broker-username",
-      label: S6.brokerUsernameLabel,
+      label: S8.brokerUsernameLabel,
       value: this._username,
       onInput: (value) => {
         this._username = value;
@@ -7843,7 +7882,7 @@ var HubBrokerFormController = class {
     })}
                     ${this._textField({
       id: "sb-broker-password",
-      label: S6.brokerPasswordLabel,
+      label: S8.brokerPasswordLabel,
       value: this._password,
       type: "password",
       onInput: (value) => {
@@ -7851,20 +7890,20 @@ var HubBrokerFormController = class {
       }
     })}
                   `}
-              <div class="dialog-field-helper">${S6.brokerLoginNote}</div>
+              <div class="dialog-field-helper">${S8.brokerLoginNote}</div>
             </div>
-            ${this._busy ? b2`<div class="broker-result">${S6.brokerConnecting}</div>` : A}
-            ${connected ? b2`<div class="broker-result ok" role="status">${S6.brokerConnectedResult}</div>` : A}
-            ${this._verdict === "failed" ? b2`<div class="broker-result bad" role="alert">${S6.brokerFailed}</div>` : A}
-            ${this._verdict === "no_answer" ? b2`<div class="broker-result bad" role="alert">${S6.brokerNoAnswer}</div>` : A}
+            ${this._busy ? b2`<div class="broker-result">${S8.brokerConnecting}</div>` : A}
+            ${connected ? b2`<div class="broker-result ok" role="status">${S8.brokerConnectedResult}</div>` : A}
+            ${this._verdict === "failed" ? b2`<div class="broker-result bad" role="alert">${S8.brokerFailed}</div>` : A}
+            ${this._verdict === "no_answer" ? b2`<div class="broker-result bad" role="alert">${S8.brokerNoAnswer}</div>` : A}
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note" role="alert">${this._errorField ? "" : this._error}</div>
             <div class="dialog-footer-actions">
-              ${connected ? b2`<button class="dialog-btn dialog-btn-primary broker-done" @click=${this._finish}>${S6.brokerDone}</button>` : b2`
-                    ${this._onUseHttp ? b2`<button class="dialog-btn broker-use-http" ?disabled=${this._busy} @click=${this._useHttp}>${S6.useHttpInstead}</button>` : b2`<button class="dialog-btn" ?disabled=${this._busy} @click=${this.close}>${TOOLS_CARD_STRINGS.common.cancel}</button>`}
+              ${connected ? b2`<button class="dialog-btn dialog-btn-primary broker-done" @click=${this._finish}>${S8.brokerDone}</button>` : b2`
+                    ${this._onUseHttp ? b2`<button class="dialog-btn broker-use-http" ?disabled=${this._busy} @click=${this._useHttp}>${S8.useHttpInstead}</button>` : b2`<button class="dialog-btn" ?disabled=${this._busy} @click=${this.close}>${TOOLS_CARD_STRINGS.common.cancel}</button>`}
                     <button class="dialog-btn dialog-btn-primary broker-connect" ?disabled=${this._busy} @click=${this.submit}>
-                      ${this._verdict ? S6.brokerTryAgain : S6.brokerConnect}
+                      ${this._verdict ? S8.brokerTryAgain : S8.brokerConnect}
                     </button>
                   `}
             </div>
@@ -7875,12 +7914,12 @@ var HubBrokerFormController = class {
   }
   /** The Settings tab line: the link state and Set up / Change. */
   renderSettingDescription() {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const state = this.state;
-    if (this.loading && !state) return S6.brokerLoading;
-    if (!state) return S6.brokerUnknown;
-    const hub = state.hub_connected === true ? S6.brokerConnected : state.hub_connected === false ? S6.brokerNotConnected : S6.brokerUnknown;
-    const ha = state.ha_connected === false ? S6.brokerHaNotConnected : state.ha_broker?.host ? S6.brokerHa(`${state.ha_broker.host}:${state.ha_broker.port}`) : "";
+    if (this.loading && !state) return S8.brokerLoading;
+    if (!state) return S8.brokerUnknown;
+    const hub = state.hub_connected === true ? S8.brokerConnected : state.hub_connected === false ? S8.brokerNotConnected : S8.brokerUnknown;
+    const ha = state.ha_connected === false ? S8.brokerHaNotConnected : state.ha_broker?.host ? S8.brokerHa(`${state.ha_broker.host}:${state.ha_broker.port}`) : "";
     return [hub, ha].filter(Boolean).join(" ");
   }
 };
@@ -7910,14 +7949,14 @@ var listenerPortsFormStyles = i`
   .ports-saving { font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
 `;
 function fieldText(key, defaults) {
-  const S6 = TOOLS_CARD_STRINGS.settings;
+  const S8 = TOOLS_CARD_STRINGS.settings;
   switch (key) {
     case "hub_listen_base":
-      return { label: S6.portsHubLabel, helper: S6.portsHubHelper(defaults.hub_listen_base) };
+      return { label: S8.portsHubLabel, helper: S8.portsHubHelper(defaults.hub_listen_base) };
     case "proxy_udp_port":
-      return { label: S6.portsAppLabel, helper: S6.portsAppHelper(defaults.proxy_udp_port) };
+      return { label: S8.portsAppLabel, helper: S8.portsAppHelper(defaults.proxy_udp_port) };
     default:
-      return { label: S6.portsWifiLabel, helper: S6.portsWifiHelper(defaults.roku_listen_port) };
+      return { label: S8.portsWifiLabel, helper: S8.portsWifiHelper(defaults.roku_listen_port) };
   }
 }
 var ListenerPortsFormController = class {
@@ -7959,20 +7998,20 @@ var ListenerPortsFormController = class {
       } finally {
         this._busy = false;
       }
-      const S6 = TOOLS_CARD_STRINGS.settings;
+      const S8 = TOOLS_CARD_STRINGS.settings;
       if (outcome.kind === "saved") {
         this.open = false;
       } else if (outcome.kind === "in_use") {
         const errors = {};
         for (const key of FIELDS) {
-          if (key in outcome.inUse) errors[key] = S6.portsInUse(ports[key], outcome.inUse[key] ?? null);
+          if (key in outcome.inUse) errors[key] = S8.portsInUse(ports[key], outcome.inUse[key] ?? null);
         }
         this._fieldErrors = errors;
-        if (!Object.keys(errors).length) this._error = S6.portsFailed;
+        if (!Object.keys(errors).length) this._error = S8.portsFailed;
       } else if (outcome.code === "same_port") {
-        this._fieldErrors = { [this._sameTcpPortField(ports)]: S6.portsSamePort };
+        this._fieldErrors = { [this._sameTcpPortField(ports)]: S8.portsSamePort };
       } else {
-        this._error = outcome.code === "busy" ? S6.portsBusy : S6.portsFailed;
+        this._error = outcome.code === "busy" ? S8.portsBusy : S8.portsFailed;
       }
       this.host.requestUpdate();
     };
@@ -8002,17 +8041,17 @@ var ListenerPortsFormController = class {
   }
   /** The typed ports, or null with every bad field marked. */
   _parse() {
-    const S6 = TOOLS_CARD_STRINGS.settings;
+    const S8 = TOOLS_CARD_STRINGS.settings;
     const errors = {};
     const ports = { ...this._current };
     for (const key of FIELDS) {
-      const text = this._values[key].trim();
-      const port = Number(text);
-      if (!/^\d+$/.test(text) || port < 1 || port > 65535) errors[key] = S6.portsInvalid;
+      const text2 = this._values[key].trim();
+      const port = Number(text2);
+      if (!/^\d+$/.test(text2) || port < 1 || port > 65535) errors[key] = S8.portsInvalid;
       else ports[key] = port;
     }
     if (!errors.hub_listen_base && !errors.roku_listen_port && ports.hub_listen_base === ports.roku_listen_port) {
-      errors[this._sameTcpPortField(ports)] = S6.portsSamePort;
+      errors[this._sameTcpPortField(ports)] = S8.portsSamePort;
     }
     this._fieldErrors = errors;
     return Object.keys(errors).length ? null : ports;
@@ -8060,28 +8099,28 @@ var ListenerPortsFormController = class {
   }
   render() {
     if (!this.open) return A;
-    const S6 = TOOLS_CARD_STRINGS.settings;
+    const S8 = TOOLS_CARD_STRINGS.settings;
     return b2`
       <div class="modal-backdrop ports-backdrop" @click=${this.close}>
         <div class="dialog small ports-dialog" role="dialog" aria-modal="true" aria-labelledby="sb-ports-title" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title" id="sb-ports-title">${S6.portsDialogTitle}</div>
+            <div class="dialog-title" id="sb-ports-title">${S8.portsDialogTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} ?disabled=${this._busy} @click=${this.close}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
             <div class="dialog-field-helper">
-              ${S6.portsIntro}
-              <a class="ports-docs-link" href=${DOC_URLS.networkingPorts} target="_blank" rel="noreferrer noopener">${S6.portsDocsLink}</a>
+              ${S8.portsIntro}
+              <a class="ports-docs-link" href=${DOC_URLS.networkingPorts} target="_blank" rel="noreferrer noopener">${S8.portsDocsLink}</a>
             </div>
             <div class="ports-fields">${FIELDS.map((key) => this._field(key))}</div>
-            ${this._busy ? b2`<div class="ports-saving" role="status">${S6.portsSavingNote}</div>` : A}
+            ${this._busy ? b2`<div class="ports-saving" role="status">${S8.portsSavingNote}</div>` : A}
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note" role="alert">${this._error}</div>
             <div class="dialog-footer-actions">
               <button class="dialog-btn" ?disabled=${this._busy} @click=${this.close}>${TOOLS_CARD_STRINGS.common.cancel}</button>
               <button class="dialog-btn dialog-btn-primary ports-save" ?disabled=${this._busy} @click=${this.submit}>
-                ${this._busy ? S6.portsSaving : S6.portsSave}
+                ${this._busy ? S8.portsSaving : S8.portsSave}
               </button>
             </div>
           </div>
@@ -8825,11 +8864,11 @@ function loadIrEmitterLastRead(hass, entryId) {
   return load;
 }
 function irEmitterReadError(code) {
-  const S6 = TOOLS_CARD_STRINGS.irEmitters;
-  if (code === "busy" || code === "sync_in_progress") return S6.readBusy;
-  if (code === "unavailable") return S6.readUnavailable;
-  if (code === "no_answer") return S6.readNoAnswer;
-  return S6.readFailed;
+  const S8 = TOOLS_CARD_STRINGS.irEmitters;
+  if (code === "busy" || code === "sync_in_progress") return S8.readBusy;
+  if (code === "unavailable") return S8.readUnavailable;
+  if (code === "no_answer") return S8.readNoAnswer;
+  return S8.readFailed;
 }
 var IrEmitterPillController = class {
   constructor(host) {
@@ -9008,8 +9047,8 @@ function hubSupportsPowerInput(hubVersion) {
 var SIDEBAR_PANEL_NAME_MAX = 30;
 var CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]+/g;
 function sanitizeSidebarPanelName(value) {
-  const text = String(value ?? "").replace(/[\t\n\r]/g, " ").replace(CONTROL_CHARS, "");
-  return Array.from(text).slice(0, SIDEBAR_PANEL_NAME_MAX).join("");
+  const text2 = String(value ?? "").replace(/[\t\n\r]/g, " ").replace(CONTROL_CHARS, "");
+  return Array.from(text2).slice(0, SIDEBAR_PANEL_NAME_MAX).join("");
 }
 function normalizeSidebarPanelName(value) {
   return sanitizeSidebarPanelName(value).replace(/\s+/g, " ").trim();
@@ -9185,7 +9224,7 @@ function renderCacheTab(params) {
   const devices = hubDevices(params.hub);
   const selectedSection = params.selectedSection;
   const locked = params.hubCommandBusy || params.selectedHubProxyConnected || params.reorderMode;
-  const S6 = TOOLS_CARD_STRINGS.cache;
+  const S8 = TOOLS_CARD_STRINGS.cache;
   const activityReorder = params.reorderMode && params.reorderKind === "activity";
   const deviceReorder = params.reorderMode && params.reorderKind === "device";
   const workingOrder = (rows) => [
@@ -9234,13 +9273,13 @@ function renderCacheTab(params) {
         @click=${params.onSyncReorder}
       >
         <ha-icon icon="mdi:upload-outline"></ha-icon>
-        <span>${params.reorderSyncing ? S6.reorderSyncing : S6.reorderSync}</span>
+        <span>${params.reorderSyncing ? S8.reorderSyncing : S8.reorderSync}</span>
       </button>
       <button
         class="cache-footer-btn"
         ?disabled=${params.reorderSyncing}
         @click=${params.onCancelReorder}
-      >${S6.reorderCancel}</button>
+      >${S8.reorderCancel}</button>
     </div>
   `;
   const changeOrderButton = (kind, rowCount) => b2`
@@ -9250,12 +9289,12 @@ function renderCacheTab(params) {
       @click=${() => params.onStartReorder(kind)}
     >
       <ha-icon icon="mdi:swap-vertical"></ha-icon>
-      <span>${S6.changeOrder}</span>
+      <span>${S8.changeOrder}</span>
     </button>
   `;
   const activitiesFooter = b2`
     <div class="cache-list-footer">
-      ${activityReorder ? reorderActions(S6.reorderHint) : b2`
+      ${activityReorder ? reorderActions(S8.reorderHint) : b2`
             <div class="cache-footer-actions">
               ${changeOrderButton("activity", activities.length)}
               <button
@@ -9264,7 +9303,7 @@ function renderCacheTab(params) {
                 @click=${params.onOpenAddActivity}
               >
                 <ha-icon icon="mdi:plus"></ha-icon>
-                <span>${S6.addActivity}</span>
+                <span>${S8.addActivity}</span>
               </button>
             </div>
           `}
@@ -9272,7 +9311,7 @@ function renderCacheTab(params) {
   `;
   const devicesFooter = b2`
     <div class="cache-list-footer">
-      ${deviceReorder ? reorderActions(S6.reorderDevicesHint) : b2`
+      ${deviceReorder ? reorderActions(S8.reorderDevicesHint) : b2`
             <div class="cache-footer-actions">
               ${changeOrderButton("device", devices.length)}
               ${params.addDeviceClasses.length > 0 ? b2`
@@ -9282,7 +9321,7 @@ function renderCacheTab(params) {
                       @click=${params.onOpenAddDevice}
                     >
                       <ha-icon icon="mdi:plus"></ha-icon>
-                      <span>${S6.addDevice}</span>
+                      <span>${S8.addDevice}</span>
                     </button>
                   ` : null}
             </div>
@@ -9311,14 +9350,14 @@ function renderCacheTab(params) {
   const addActivityDialog = params.addActivityOpen ? b2`
         <div class="cache-modal-backdrop" @click=${params.addActivityBusy ? null : params.onCloseAddActivity}>
           <div class="cache-dialog" @click=${(event) => event.stopPropagation()}>
-            <div class="cache-dialog-title">${S6.addActivityTitle}</div>
-            <div class="cache-dialog-text">${S6.addActivityBody}</div>
+            <div class="cache-dialog-title">${S8.addActivityTitle}</div>
+            <div class="cache-dialog-text">${S8.addActivityBody}</div>
             ${params.addActivityError ? b2`<div class="cache-footer-error">${params.addActivityError}</div>` : null}
             <input
               class="cache-dialog-input"
               type="text"
               maxlength="30"
-              placeholder=${S6.addActivityPlaceholder}
+              placeholder=${S8.addActivityPlaceholder}
               ?disabled=${params.addActivityBusy}
               @input=${sanitizeNameInput}
               @keydown=${(event) => {
@@ -9333,12 +9372,12 @@ function renderCacheTab(params) {
                 class="cache-footer-btn"
                 ?disabled=${params.addActivityBusy}
                 @click=${params.onCloseAddActivity}
-              >${S6.addActivityCancel}</button>
+              >${S8.addActivityCancel}</button>
               <button
                 class="cache-footer-btn cache-footer-btn--primary"
                 ?disabled=${params.addActivityBusy}
                 @click=${confirmAddActivity}
-              >${params.addActivityBusy ? S6.addActivityCreating : S6.addActivityConfirm}</button>
+              >${params.addActivityBusy ? S8.addActivityCreating : S8.addActivityConfirm}</button>
             </div>
           </div>
         </div>
@@ -9351,20 +9390,20 @@ function renderCacheTab(params) {
     const deviceClass = String(select?.value || params.addDeviceClass || params.addDeviceClasses[0] || "");
     if (name && deviceClass) params.onConfirmAddDevice(name, deviceClass);
   };
-  const classLabel = (deviceClass) => S6.deviceClassLabels[deviceClass] ?? deviceClass;
+  const classLabel = (deviceClass) => S8.deviceClassLabels[deviceClass] ?? deviceClass;
   const wifiHintClasses = /* @__PURE__ */ new Set(["wifi_ip", "wifi_mqtt"]);
   const selectedDeviceClass = params.addDeviceClasses.includes(params.addDeviceClass) ? params.addDeviceClass : params.addDeviceClasses[0] ?? "";
   const addDeviceDialog = params.addDeviceOpen ? b2`
         <div class="cache-modal-backdrop" @click=${params.addDeviceBusy ? null : params.onCloseAddDevice}>
           <div class="cache-dialog" @click=${(event) => event.stopPropagation()}>
-            <div class="cache-dialog-title">${S6.addDeviceTitle}</div>
-            <div class="cache-dialog-text">${S6.addDeviceBody}</div>
+            <div class="cache-dialog-title">${S8.addDeviceTitle}</div>
+            <div class="cache-dialog-text">${S8.addDeviceBody}</div>
             ${params.addDeviceError ? b2`<div class="cache-footer-error">${localizeBackendError(params.addDeviceError, "device_create")}</div>` : null}
             <input
               class="cache-dialog-input"
               type="text"
               maxlength="30"
-              placeholder=${S6.addDevicePlaceholder}
+              placeholder=${S8.addDevicePlaceholder}
               ?disabled=${params.addDeviceBusy}
               @input=${sanitizeNameInput}
               @keydown=${(event) => {
@@ -9374,7 +9413,7 @@ function renderCacheTab(params) {
   }}
             />
             <label class="cache-dialog-field">
-              <span class="cache-dialog-label">${S6.addDeviceClass}</span>
+              <span class="cache-dialog-label">${S8.addDeviceClass}</span>
               <select
                 class="cache-dialog-input cache-dialog-select"
                 ?disabled=${params.addDeviceBusy}
@@ -9385,19 +9424,19 @@ function renderCacheTab(params) {
   )}
               </select>
             </label>
-            ${wifiHintClasses.has(selectedDeviceClass) ? b2`<div class="cache-dialog-hint cache-dialog-text">${S6.addDeviceWifiHint}</div>` : null}
+            ${wifiHintClasses.has(selectedDeviceClass) ? b2`<div class="cache-dialog-hint cache-dialog-text">${S8.addDeviceWifiHint}</div>` : null}
             ${appearancePicker(params.addDeviceBusy)}
             <div class="cache-dialog-actions">
               <button
                 class="cache-footer-btn"
                 ?disabled=${params.addDeviceBusy}
                 @click=${params.onCloseAddDevice}
-              >${S6.addDeviceCancel}</button>
+              >${S8.addDeviceCancel}</button>
               <button
                 class="cache-footer-btn cache-footer-btn--primary"
                 ?disabled=${params.addDeviceBusy}
                 @click=${confirmAddDevice}
-              >${params.addDeviceBusy ? S6.addDeviceCreating : S6.addDeviceConfirm}</button>
+              >${params.addDeviceBusy ? S8.addDeviceCreating : S8.addDeviceConfirm}</button>
             </div>
           </div>
         </div>
@@ -10718,8 +10757,8 @@ var backupTabStyles = i`
     @container sofabaton-card (max-width: 360px) {
       .field-pair { grid-template-columns: minmax(0, 1fr); }
     }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
-    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px); display: flex; flex-direction: column; border-radius: var(--backup-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
+    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px, 100%); display: flex; flex-direction: column; border-radius: var(--backup-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
     .dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--sb-dialog-backdrop-filter, none); backdrop-filter: var(--sb-dialog-backdrop-filter, none); }
     .dialog.small { width: min(500px, calc(100vw - 36px)); }
     .dialog.medium { width: min(640px, calc(100vw - 36px)); }
@@ -11202,10 +11241,10 @@ var backupTabStyles = i`
         min-width: max-content;
         padding-inline: 12px;
       }
-      .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
+      .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
       .dialog, .dialog.small {
         width: min(100vw, 100%);
-        max-height: calc(100vh - max(env(safe-area-inset-top), 8px));
+        max-height: 100%;
         border-radius: var(--backup-radius-xl) var(--backup-radius-xl) 0 0;
       }
       .dialog-footer {
@@ -11427,97 +11466,97 @@ var CONTENT_TYPE_SUGGESTIONS = [
   "text/xml"
 ];
 function decodedClassFormSpecs() {
-  const S6 = TOOLS_CARD_STRINGS.decodedPayload;
+  const S8 = TOOLS_CARD_STRINGS.decodedPayload;
   return {
     wifi_ip: {
-      title: S6.httpTitle,
-      subtitle: S6.httpSubtitle,
+      title: S8.httpTitle,
+      subtitle: S8.httpSubtitle,
       fields: [
-        { key: "host", label: S6.hostIpv4, placeholder: "192.168.2.77" },
+        { key: "host", label: S8.hostIpv4, placeholder: "192.168.2.77" },
         {
           key: "port",
-          label: S6.port,
+          label: S8.port,
           numeric: true,
           narrow: true,
           placeholder: (drafts) => wifiIpDefaultPort(drafts.scheme)
         },
         {
           key: "method",
-          label: S6.httpMethod,
+          label: S8.httpMethod,
           narrow: true,
           placeholder: "GET",
           // The methods a URL record can hold; request text takes any.
           suggestions: WIFI_IP_URL_METHODS
         },
-        { key: "path", label: S6.path, placeholder: "/" },
+        { key: "path", label: S8.path, placeholder: "/" },
         {
           key: "header",
-          label: S6.extraHeaders,
+          label: S8.extraHeaders,
           multiline: true,
           crlfOnWire: true,
           rows: 2,
           placeholder: "X-Api-Key: 123",
-          helper: S6.extraHeadersHelper
+          helper: S8.extraHeadersHelper
         },
         {
           key: "content_type",
-          label: S6.contentType,
+          label: S8.contentType,
           placeholder: "application/json",
           suggestions: CONTENT_TYPE_SUGGESTIONS
         },
-        { key: "body", label: S6.body, multiline: true, rows: 5 }
+        { key: "body", label: S8.body, multiline: true, rows: 5 }
       ]
     },
     wifi_roku: {
-      title: S6.rokuTitle,
+      title: S8.rokuTitle,
       fields: [
-        { key: "path", label: S6.ecpPath, helper: S6.ecpPathExample }
+        { key: "path", label: S8.ecpPath, helper: S8.ecpPathExample }
       ]
     },
     wifi_hue: {
-      title: S6.hueTitle,
-      subtitle: S6.bodyBlockSubtitle,
+      title: S8.hueTitle,
+      subtitle: S8.bodyBlockSubtitle,
       fields: [
-        { key: "path", label: S6.urlPath },
+        { key: "path", label: S8.urlPath },
         {
           key: "body_block",
-          label: S6.bodyBlock,
+          label: S8.bodyBlock,
           multiline: true,
           escapedDisplay: true,
-          helper: S6.bodyBlockHelper
+          helper: S8.bodyBlockHelper
         }
       ]
     },
     wifi_sonos: {
-      title: S6.sonosTitle,
-      subtitle: S6.bodyBlockSubtitle,
+      title: S8.sonosTitle,
+      subtitle: S8.bodyBlockSubtitle,
       fields: [
-        { key: "path", label: S6.urlPath },
+        { key: "path", label: S8.urlPath },
         {
           key: "body_block",
-          label: S6.bodyBlock,
+          label: S8.bodyBlock,
           multiline: true,
           escapedDisplay: true,
-          helper: S6.bodyBlockHelper
+          helper: S8.bodyBlockHelper
         }
       ]
     },
     wifi_mqtt: {
-      title: S6.mqttTitle,
-      subtitle: S6.mqttSubtitle,
+      title: S8.mqttTitle,
+      subtitle: S8.mqttSubtitle,
       fields: [
-        { key: "device_id", label: S6.mqttDeviceId, numeric: true, readonly: true },
-        { key: "command_id", label: S6.mqttCommandId, numeric: true, readonly: true }
+        { key: "device_id", label: S8.mqttDeviceId, numeric: true, readonly: true },
+        { key: "command_id", label: S8.mqttCommandId, numeric: true, readonly: true }
       ]
     },
     ir: {
-      title: S6.irTitle,
-      subtitle: S6.irSubtitle,
+      title: S8.irTitle,
+      subtitle: S8.irSubtitle,
       fields: [
         {
           key: "descriptor",
-          label: S6.descriptor,
-          helper: S6.descriptorExample
+          label: S8.descriptor,
+          helper: S8.descriptorExample
         }
       ]
     }
@@ -11544,11 +11583,11 @@ var DECODED_CLASS_FORM_SPECS = new Proxy(
 function decodedFormFields(className, isX2) {
   const fields = DECODED_CLASS_FORM_SPECS[className]?.fields ?? [];
   if (className !== "wifi_ip" || !isX2) return fields;
-  const S6 = TOOLS_CARD_STRINGS.decodedPayload;
+  const S8 = TOOLS_CARD_STRINGS.decodedPayload;
   return [
-    { key: "scheme", label: S6.protocol, options: WIFI_IP_SCHEMES, narrow: true },
+    { key: "scheme", label: S8.protocol, options: WIFI_IP_SCHEMES, narrow: true },
     ...fields.map(
-      (field) => field.key === "host" ? { ...field, label: S6.host, helper: S6.hostOrNameExample } : field
+      (field) => field.key === "host" ? { ...field, label: S8.host, helper: S8.hostOrNameExample } : field
     )
   ];
 }
@@ -11569,21 +11608,21 @@ function decodedFieldPlaceholder(field, drafts) {
   return typeof field.placeholder === "function" ? field.placeholder(drafts) : field.placeholder ?? "";
 }
 function wifiIpFormErrorText(error) {
-  const S6 = TOOLS_CARD_STRINGS.decodedPayload;
+  const S8 = TOOLS_CARD_STRINGS.decodedPayload;
   if (!(error instanceof WifiIpFormError)) return error instanceof Error ? error.message : String(error);
   switch (error.code) {
     case "host_required":
-      return S6.hostRequired;
+      return S8.hostRequired;
     case "host_invalid":
-      return S6.hostInvalid;
+      return S8.hostInvalid;
     case "host_needs_ipv4":
-      return S6.hostNeedsIpv4;
+      return S8.hostNeedsIpv4;
     case "port_invalid":
-      return S6.portInvalid;
+      return S8.portInvalid;
     case "method_unsupported":
-      return S6.urlMethodUnsupported;
+      return S8.urlMethodUnsupported;
     case "header_line_invalid":
-      return S6.headerLineInvalid;
+      return S8.headerLineInvalid;
   }
 }
 function normalizeDecodableClass(value) {
@@ -12127,18 +12166,18 @@ function setBundleDeviceExtras(bundle, deviceId, extras) {
   };
 }
 function isManagedWifiBrand(brand) {
-  const text = String(brand ?? "").trim();
+  const text2 = String(brand ?? "").trim();
   for (const prefix of ["m3-", "m3tac0de-"]) {
-    if (text.startsWith(prefix) && text.slice(prefix.length).trim()) return true;
+    if (text2.startsWith(prefix) && text2.slice(prefix.length).trim()) return true;
   }
   return false;
 }
 var WIFI_EVENTS_DEVICE_KEY = "haevents";
 function managedWifiDeviceKey(brand) {
-  const text = String(brand ?? "").trim();
+  const text2 = String(brand ?? "").trim();
   for (const prefix of ["m3-", "m3tac0de-"]) {
-    if (!text.startsWith(prefix)) continue;
-    const suffix = text.slice(prefix.length);
+    if (!text2.startsWith(prefix)) continue;
+    const suffix = text2.slice(prefix.length);
     const key = suffix.includes("-") ? suffix.slice(0, suffix.indexOf("-")) : "";
     const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
     return normalized || null;
@@ -12146,8 +12185,8 @@ function managedWifiDeviceKey(brand) {
   return null;
 }
 function isWifiEventsBrand(brand) {
-  const text = String(brand ?? "").trim();
-  return text.startsWith("m3-haevents-") && Boolean(text.slice("m3-haevents-".length).trim());
+  const text2 = String(brand ?? "").trim();
+  return text2.startsWith("m3-haevents-") && Boolean(text2.slice("m3-haevents-".length).trim());
 }
 function deviceIpAddress(bundle, deviceId) {
   if (!bundle) return null;
@@ -13441,57 +13480,57 @@ function reorderActivityMacroSteps(bundle, activityId, buttonId, orderedIndices)
   });
 }
 function sharedButtonCatalog() {
-  const S6 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
+  const S8 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
   return [
-    { code: 174, name: S6.up, group: S6.navigation },
-    { code: 178, name: S6.down, group: S6.navigation },
-    { code: 175, name: S6.left, group: S6.navigation },
-    { code: 177, name: S6.right, group: S6.navigation },
-    { code: 176, name: S6.ok, group: S6.navigation },
-    { code: 180, name: S6.home, group: S6.navigation },
-    { code: 179, name: S6.back, group: S6.navigation },
-    { code: 181, name: S6.menu, group: S6.navigation },
-    { code: 182, name: S6.volumeUp, group: S6.volumeChannel },
-    { code: 185, name: S6.volumeDown, group: S6.volumeChannel },
-    { code: 184, name: S6.mute, group: S6.volumeChannel },
-    { code: 183, name: S6.channelUp, group: S6.volumeChannel },
-    { code: 186, name: S6.channelDown, group: S6.volumeChannel },
-    { code: 187, name: S6.rewind, group: S6.transport },
-    { code: 188, name: S6.pause, group: S6.transport },
-    { code: 189, name: S6.forward, group: S6.transport },
-    { code: 190, name: S6.red, group: S6.colour },
-    { code: 191, name: S6.green, group: S6.colour },
-    { code: 192, name: S6.yellow, group: S6.colour },
-    { code: 193, name: S6.blue, group: S6.colour }
+    { code: 174, name: S8.up, group: S8.navigation },
+    { code: 178, name: S8.down, group: S8.navigation },
+    { code: 175, name: S8.left, group: S8.navigation },
+    { code: 177, name: S8.right, group: S8.navigation },
+    { code: 176, name: S8.ok, group: S8.navigation },
+    { code: 180, name: S8.home, group: S8.navigation },
+    { code: 179, name: S8.back, group: S8.navigation },
+    { code: 181, name: S8.menu, group: S8.navigation },
+    { code: 182, name: S8.volumeUp, group: S8.volumeChannel },
+    { code: 185, name: S8.volumeDown, group: S8.volumeChannel },
+    { code: 184, name: S8.mute, group: S8.volumeChannel },
+    { code: 183, name: S8.channelUp, group: S8.volumeChannel },
+    { code: 186, name: S8.channelDown, group: S8.volumeChannel },
+    { code: 187, name: S8.rewind, group: S8.transport },
+    { code: 188, name: S8.pause, group: S8.transport },
+    { code: 189, name: S8.forward, group: S8.transport },
+    { code: 190, name: S8.red, group: S8.colour },
+    { code: 191, name: S8.green, group: S8.colour },
+    { code: 192, name: S8.yellow, group: S8.colour },
+    { code: 193, name: S8.blue, group: S8.colour }
   ];
 }
 function x2ExtraButtonCatalog() {
-  const S6 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
+  const S8 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
   return [
-    { code: 153, name: "A", group: S6.extra },
-    { code: 152, name: "B", group: S6.extra },
-    { code: 151, name: "C", group: S6.extra },
-    { code: 154, name: S6.exit, group: S6.extra },
-    { code: 155, name: S6.dvr, group: S6.extra },
-    { code: 156, name: S6.play, group: S6.extra },
-    { code: 157, name: S6.guide, group: S6.extra }
+    { code: 153, name: "A", group: S8.extra },
+    { code: 152, name: "B", group: S8.extra },
+    { code: 151, name: "C", group: S8.extra },
+    { code: 154, name: S8.exit, group: S8.extra },
+    { code: 155, name: S8.dvr, group: S8.extra },
+    { code: 156, name: S8.play, group: S8.extra },
+    { code: 157, name: S8.guide, group: S8.extra }
   ];
 }
 function x2NumpadButtonCatalog() {
-  const S6 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
+  const S8 = TOOLS_CARD_STRINGS.backup.buttonCatalog;
   return [
-    { code: 169, name: S6.num1, group: S6.numpad },
-    { code: 168, name: S6.num2, group: S6.numpad },
-    { code: 167, name: S6.num3, group: S6.numpad },
-    { code: 166, name: S6.num4, group: S6.numpad },
-    { code: 165, name: S6.num5, group: S6.numpad },
-    { code: 164, name: S6.num6, group: S6.numpad },
-    { code: 163, name: S6.num7, group: S6.numpad },
-    { code: 162, name: S6.num8, group: S6.numpad },
-    { code: 161, name: S6.num9, group: S6.numpad },
-    { code: 159, name: S6.num0, group: S6.numpad },
-    { code: 160, name: S6.numDash, group: S6.numpad },
-    { code: 158, name: S6.numEnter, group: S6.numpad }
+    { code: 169, name: S8.num1, group: S8.numpad },
+    { code: 168, name: S8.num2, group: S8.numpad },
+    { code: 167, name: S8.num3, group: S8.numpad },
+    { code: 166, name: S8.num4, group: S8.numpad },
+    { code: 165, name: S8.num5, group: S8.numpad },
+    { code: 164, name: S8.num6, group: S8.numpad },
+    { code: 163, name: S8.num7, group: S8.numpad },
+    { code: 162, name: S8.num8, group: S8.numpad },
+    { code: 161, name: S8.num9, group: S8.numpad },
+    { code: 159, name: S8.num0, group: S8.numpad },
+    { code: 160, name: S8.numDash, group: S8.numpad },
+    { code: 158, name: S8.numEnter, group: S8.numpad }
   ];
 }
 function bundleButtonCatalog(bundle) {
@@ -13917,49 +13956,49 @@ function answersFrom(applied) {
   return Object.fromEntries(Object.entries(applied).map(([id, ip]) => [id, { ip }]));
 }
 function reasonText(outcome) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   switch (outcome) {
     case "unrenderable:unknown_protocol":
-      return S6.reasonUnknownProtocol;
+      return S8.reasonUnknownProtocol;
     case "drop:bluetooth":
     case "bluetooth_only":
-      return S6.reasonBluetooth;
+      return S8.reasonBluetooth;
     case "drop:rf":
-      return S6.reasonRadio;
+      return S8.reasonRadio;
     case "drop:unsupported_transport":
     case "unsupported_transport":
-      return S6.reasonNotIr;
+      return S8.reasonNotIr;
     case "malformed:keycode":
     case "malformed:raw":
-      return S6.reasonDamaged;
+      return S8.reasonDamaged;
     case "skip:no_rincon_id":
-      return S6.reasonSpeakerId;
+      return S8.reasonSpeakerId;
     case "skip:unknown_action":
-      return S6.reasonUnknownAction;
+      return S8.reasonUnknownAction;
     case "skip:no_code":
-      return S6.reasonNoCode;
+      return S8.reasonNoCode;
     case "over_limit":
-      return S6.reasonOverLimit;
+      return S8.reasonOverLimit;
     case "skip:needs_state":
-      return S6.reasonNeedsState;
+      return S8.reasonNeedsState;
     case "skip:no_off":
-      return S6.reasonNoOff;
+      return S8.reasonNoOff;
     case "skip:no_command":
-      return S6.reasonNoInput;
+      return S8.reasonNoInput;
     case "skip:command_missing":
-      return S6.reasonMissingInput;
+      return S8.reasonMissingInput;
     case "skip:command_not_imported":
-      return S6.reasonSkippedInput;
+      return S8.reasonSkippedInput;
     case "skip:shared_command":
-      return S6.reasonSharedInput;
+      return S8.reasonSharedInput;
     case "no_importable_commands":
-      return S6.reasonNoCommands;
+      return S8.reasonNoCommands;
     case "skip:cycle":
-      return S6.reasonCycle;
+      return S8.reasonCycle;
     case "skip:navigated":
-      return S6.reasonNavigated;
+      return S8.reasonNavigated;
     default:
-      return S6.reasonOther;
+      return S8.reasonOther;
   }
 }
 function notImportedGroups(commands) {
@@ -14005,7 +14044,7 @@ function joinList(items) {
 var RESTORE_ACCEPT = ".json,.tar,.tgz,.gz,application/json,application/x-tar,application/gzip";
 var RESTORE_EXTENSIONS = { sofabaton: ".json", harmony: ".tar \xB7 .tar.gz \xB7 .json" };
 async function readPickedBackup(file) {
-  const S6 = TOOLS_CARD_STRINGS;
+  const S8 = TOOLS_CARD_STRINGS;
   const head = new Uint8Array(await file.slice(0, 262).arrayBuffer());
   const gzip = head[0] === 31 && head[1] === 139;
   const tar = String.fromCharCode(...head.slice(257, 262)) === "ustar";
@@ -14014,59 +14053,59 @@ async function readPickedBackup(file) {
   try {
     document2 = JSON.parse(await file.text());
   } catch {
-    throw new Error(S6.harmony.unknownFile);
+    throw new Error(S8.harmony.unknownFile);
   }
-  if (!document2 || typeof document2 !== "object" || Array.isArray(document2)) throw new Error(S6.harmony.unknownFile);
+  if (!document2 || typeof document2 !== "object" || Array.isArray(document2)) throw new Error(S8.harmony.unknownFile);
   const fields = document2;
   if ("kind" in fields) return { kind: "sofabaton", document: document2 };
   if (String(fields.format ?? "").startsWith("harmony-owner-bundle-v") || "DevicesWithFeatures" in fields) return { kind: "harmony" };
-  if (Array.isArray(fields.devices)) throw new Error(S6.harmony.unsupportedFormat);
-  throw new Error(S6.harmony.unknownFile);
+  if (Array.isArray(fields.devices)) throw new Error(S8.harmony.unsupportedFormat);
+  throw new Error(S8.harmony.unknownFile);
 }
 function errorMessage(error, fallback) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   switch (errorCode(error)) {
     case "upload_unavailable":
-      return S6.uploadUnavailable;
+      return S8.uploadUnavailable;
     case "too_large":
-      return S6.tooLarge;
+      return S8.tooLarge;
     case "unsupported_format":
-      return S6.unsupportedFormat;
+      return S8.unsupportedFormat;
     case "unrecognized_format":
-      return S6.unrecognized;
+      return S8.unrecognized;
     case "invalid_json":
-      return S6.invalidJson;
+      return S8.invalidJson;
     case "corrupt_archive":
-      return S6.damagedBackup;
+      return S8.damagedBackup;
     case "no_device_list":
-      return S6.noDeviceList;
+      return S8.noDeviceList;
     case "expired":
-      return S6.expired;
+      return S8.expired;
     case "access_denied":
     case "unauthorized":
-      return S6.accessDenied;
+      return S8.accessDenied;
     case "hub_model_unknown":
     case "not_found":
-      return S6.modelUnknown;
+      return S8.modelUnknown;
     default:
       return fallback;
   }
 }
 function deviceSummary(device) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const counts = commandCounts(device);
-  if (!counts.imported) return S6.noCommands;
+  if (!counts.imported) return S8.noCommands;
   const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported").length;
-  return [S6.commandsSummary(counts.imported, counts.total), inputs ? S6.inputsSummary(inputs) : "", device.ip ?? ""].filter(Boolean).join(" \xB7 ");
+  return [S8.commandsSummary(counts.imported, counts.total), inputs ? S8.inputsSummary(inputs) : "", device.ip ?? ""].filter(Boolean).join(" \xB7 ");
 }
 function deviceDetails(device, result) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const payload = result.bundle.devices.find((item) => item.device?.device_id === device.source_device_id);
-  const keys = (payload?.button_bindings ?? []).map((binding) => S6.assignment(buttonName2(Number(binding.button_id)), binding.command_name ?? ""));
+  const keys = (payload?.button_bindings ?? []).map((binding) => S8.assignment(buttonName2(Number(binding.button_id)), binding.command_name ?? ""));
   const inputs = (device.inputs ?? []).filter((i7) => i7.outcome === "imported").map((i7) => i7.name || i7.harmony_name);
-  const skipped = (device.inputs ?? []).filter((i7) => i7.outcome !== "imported").map((i7) => S6.inputSkipped(i7.harmony_name, reasonText(i7.outcome)));
+  const skipped = (device.inputs ?? []).filter((i7) => i7.outcome !== "imported").map((i7) => S8.inputSkipped(i7.harmony_name, reasonText(i7.outcome)));
   const power = device.power;
-  const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled : power.style === "none" ? S6.noPower : power.imported ? S6.powerImported : S6.powerNotImported;
+  const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled : power.style === "none" ? S8.noPower : power.imported ? S8.powerImported : S8.powerNotImported;
   return { keys, inputs, skipped, powerText };
 }
 var HarmonyImportController = class {
@@ -14243,11 +14282,11 @@ var HarmonyImportController = class {
         this.expire();
       } else if (id && this.result && this.matchesDestination(this.result)) {
         const need = this.result.account.needs.find((item) => item.id === id);
-        const S6 = TOOLS_CARD_STRINGS.harmony;
-        this.note(id, need ? S6.applyFailed(need.device) : S6.convertFailed);
+        const S8 = TOOLS_CARD_STRINGS.harmony;
+        this.note(id, need ? S8.applyFailed(need.device) : S8.convertFailed);
       } else {
-        const S6 = TOOLS_CARD_STRINGS.harmony;
-        this.error = this.result && this.targetModel && !this.matchesDestination(this.result) ? S6.modelFailed(this.targetModel, this.result.hub_version) : errorMessage(error, S6.convertFailed);
+        const S8 = TOOLS_CARD_STRINGS.harmony;
+        this.error = this.result && this.targetModel && !this.matchesDestination(this.result) ? S8.modelFailed(this.targetModel, this.result.hub_version) : errorMessage(error, S8.convertFailed);
         if (!this.result) this.step = "choose";
       }
     } finally {
@@ -14262,8 +14301,8 @@ var HarmonyImportController = class {
     this.note(id, "");
     this.changed();
   }
-  note(id, text) {
-    this.notes = { ...this.notes, [id]: text };
+  note(id, text2) {
+    this.notes = { ...this.notes, [id]: text2 };
   }
   /** Apply the typed address of need ``id``. */
   async use(id) {
@@ -14289,7 +14328,7 @@ var HarmonyImportController = class {
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
   async find(id) {
     if (!this.backend || !this.session) return;
-    const S6 = TOOLS_CARD_STRINGS.harmony;
+    const S8 = TOOLS_CARD_STRINGS.harmony;
     const session = this.session;
     const generation = this.generation;
     this.note(id, "");
@@ -14299,7 +14338,7 @@ var HarmonyImportController = class {
     try {
       match = (await this.backend.discover(session, id)).match;
       if (generation !== this.generation) return;
-      this.note(id, match ? S6.foundAt(match) : S6.notFound);
+      this.note(id, match ? S8.foundAt(match) : S8.notFound);
       if (match) this.addresses = { ...this.addresses, [id]: match };
     } catch (error) {
       if (generation !== this.generation) return;
@@ -14308,7 +14347,7 @@ var HarmonyImportController = class {
         this.changed();
         return;
       }
-      this.note(id, S6.discoveryFailed);
+      this.note(id, S8.discoveryFailed);
     } finally {
       if (generation === this.generation) {
         this.finding = null;
@@ -14401,25 +14440,25 @@ var harmonyRestoreStyles = i`
   }
 `;
 function renderRestoreFiles() {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   return b2`
     <div class="selection-card restore-files">
       <div class="selection-list">
-        <div class="selection-group-header">${S6.filesTitle}</div>
+        <div class="selection-group-header">${S8.filesTitle}</div>
         <div class="selection-row">
           <span class="restore-row-icon"><ha-icon icon="mdi:remote"></ha-icon></span>
           <span class="selection-main">
-            <span class="selection-label">${S6.sofabatonFile}</span>
-            <span class="selection-sub">${S6.sofabatonFileHelp}</span>
+            <span class="selection-label">${S8.sofabatonFile}</span>
+            <span class="selection-sub">${S8.sofabatonFileHelp}</span>
             <span class="restore-extensions">${RESTORE_EXTENSIONS.sofabaton}</span>
           </span>
         </div>
         <div class="selection-row">
           <span class="restore-row-icon"><ha-icon icon="mdi:import"></ha-icon></span>
           <span class="selection-main">
-            <span class="selection-label">${S6.harmonyFile}<span class="beta-badge">${S6.beta}</span></span>
-            <span class="selection-sub">${S6.harmonyFileHelp}</span>
-            <span class="selection-sub">${S6.privacy}</span>
+            <span class="selection-label">${S8.harmonyFile}<span class="beta-badge">${S8.beta}</span></span>
+            <span class="selection-sub">${S8.harmonyFileHelp}</span>
+            <span class="selection-sub">${S8.privacy}</span>
             <span class="restore-extensions">${RESTORE_EXTENSIONS.harmony}</span>
           </span>
         </div>
@@ -14431,20 +14470,20 @@ function renderHarmonyReading(message) {
   return b2`<div class="selection-card restore-reading" role="status"><ha-icon icon="mdi:loading"></ha-icon><span>${message}</span></div>`;
 }
 function renderNeed(c4, row, host) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const { index, need } = row;
   const locked = host.locked || c4.locked;
   const typed = !!c4.addresses[need.id]?.trim();
-  const note = c4.notes[need.id] || (typed && !c4.locked ? S6.pendingIp : "");
+  const note = c4.notes[need.id] || (typed && !c4.locked ? S8.pendingIp : "");
   if (!c4.addressOpen(row)) {
     return b2`
       <div class="selection-row harmony-need">
         <span class="restore-row-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>
         <span class="selection-main">
           <span class="selection-label">${need.device}</span>
-          <span class="selection-sub">${S6.leftOut}</span>
+          <span class="selection-sub">${S8.leftOut}</span>
         </span>
-        <button class="secondary-btn" type="button" aria-label=${`${S6.addAddress}: ${need.device}`} ?disabled=${locked} @click=${() => c4.toggleDetails(index)}>${S6.addAddress}</button>
+        <button class="secondary-btn" type="button" aria-label=${`${S8.addAddress}: ${need.device}`} ?disabled=${locked} @click=${() => c4.toggleDetails(index)}>${S8.addAddress}</button>
       </div>
     `;
   }
@@ -14453,18 +14492,18 @@ function renderNeed(c4, row, host) {
       <span class="restore-row-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>
       <div class="selection-main">
         <span class="selection-label">${need.device}</span>
-        <span class="selection-sub" role="status">${note || (need.ssdp_target ? S6.needIp : S6.manualIp)}</span>
+        <span class="selection-sub" role="status">${note || (need.ssdp_target ? S8.needIp : S8.manualIp)}</span>
         <div class="harmony-address">
           <input class="decoded-field-input" type="text" autocomplete="off" spellcheck="false" ?disabled=${locked}
-            aria-label=${`${S6.ipLabel}: ${need.device}`} placeholder=${S6.ipLabel} .value=${c4.addresses[need.id] ?? ""}
+            aria-label=${`${S8.ipLabel}: ${need.device}`} placeholder=${S8.ipLabel} .value=${c4.addresses[need.id] ?? ""}
             @input=${(event) => c4.setAddress(need.id, event.target.value)}
             @keydown=${(event) => {
     if (event.key === "Enter") void c4.use(need.id);
   }} />
-          <button class="secondary-btn" type="button" ?disabled=${locked || !typed} @click=${() => void c4.use(need.id)}>${S6.useAddress}</button>
+          <button class="secondary-btn" type="button" ?disabled=${locked || !typed} @click=${() => void c4.use(need.id)}>${S8.useAddress}</button>
           ${need.ssdp_target ? b2`
             <button class="secondary-btn" type="button" ?disabled=${locked} @click=${() => void c4.find(need.id)}>
-              <ha-icon icon="mdi:magnify"></ha-icon>${c4.finding === need.id ? S6.finding : S6.findOnNetwork}
+              <ha-icon icon="mdi:magnify"></ha-icon>${c4.finding === need.id ? S8.finding : S8.findOnNetwork}
             </button>` : A}
         </div>
       </div>
@@ -14472,22 +14511,22 @@ function renderNeed(c4, row, host) {
   `;
 }
 function renderFacts(c4, { index, device }, result, host) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const groups = notImportedGroups(device.commands);
   const { keys, inputs, skipped, powerText } = deviceDetails(device, result);
   return b2`
     <dl class="harmony-facts" id=${`harmony-facts-${index}`}>
-      ${device.ip ? b2`<dt>${S6.ipLabel}</dt><dd>${device.ip}
-        ${c4.hasAddress(index) ? b2`<button class="backup-link-btn" type="button" ?disabled=${host.locked || c4.locked} @click=${() => void c4.changeAddress(index)}>${S6.changeAddress}</button>` : A}</dd>` : A}
-      ${groups.length ? b2`<dt>${S6.notImported}</dt><dd>${groups.map((group) => b2`<div>${joinList(group.names)}<span class="harmony-why">${group.reason}</span></div>`)}</dd>` : A}
-      ${powerText ? b2`<dt>${S6.power}</dt><dd>${powerText}</dd>` : A}
-      ${inputs.length || skipped.length ? b2`<dt>${S6.inputs}</dt><dd>${joinList(inputs)}${skipped.map((line) => b2`<span class="harmony-why">${line}</span>`)}</dd>` : A}
-      ${keys.length ? b2`<dt>${S6.buttons}</dt><dd class="harmony-chips">${keys.map((key) => b2`<span class="harmony-chip">${key}</span>`)}</dd>` : A}
+      ${device.ip ? b2`<dt>${S8.ipLabel}</dt><dd>${device.ip}
+        ${c4.hasAddress(index) ? b2`<button class="backup-link-btn" type="button" ?disabled=${host.locked || c4.locked} @click=${() => void c4.changeAddress(index)}>${S8.changeAddress}</button>` : A}</dd>` : A}
+      ${groups.length ? b2`<dt>${S8.notImported}</dt><dd>${groups.map((group) => b2`<div>${joinList(group.names)}<span class="harmony-why">${group.reason}</span></div>`)}</dd>` : A}
+      ${powerText ? b2`<dt>${S8.power}</dt><dd>${powerText}</dd>` : A}
+      ${inputs.length || skipped.length ? b2`<dt>${S8.inputs}</dt><dd>${joinList(inputs)}${skipped.map((line) => b2`<span class="harmony-why">${line}</span>`)}</dd>` : A}
+      ${keys.length ? b2`<dt>${S8.buttons}</dt><dd class="harmony-chips">${keys.map((key) => b2`<span class="harmony-chip">${key}</span>`)}</dd>` : A}
     </dl>
   `;
 }
 function renderReady(c4, row, result, host, checked) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const name = row.device.name || row.device.harmony_name;
   const open = c4.opened.has(row.index);
   return b2`
@@ -14499,7 +14538,7 @@ function renderReady(c4, row, result, host, checked) {
         <span class="selection-label">${name}</span>
         <span class="selection-sub harmony-sub ${commandCounts(row.device).imported ? "" : "is-error"}">${deviceSummary(row.device)}</span>
       </span>
-      <button class="harmony-expand" type="button" aria-expanded=${open ? "true" : "false"} aria-controls=${`harmony-facts-${row.index}`} aria-label=${S6.detailsFor(name)}
+      <button class="harmony-expand" type="button" aria-expanded=${open ? "true" : "false"} aria-controls=${`harmony-facts-${row.index}`} aria-label=${S8.detailsFor(name)}
         @click=${(event) => {
     event.stopPropagation();
     c4.toggleDetails(row.index);
@@ -14509,14 +14548,14 @@ function renderReady(c4, row, result, host, checked) {
   `;
 }
 function renderHarmonyRows(c4, result, host) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   const { needs, ready, skipped } = harmonyRows(result.account);
   const selected = c4.selectedIds;
   const header = (title, count) => b2`<div class="selection-group-header">${title}<span class="group-count">(${count})</span></div>`;
   return b2`
-    ${needs.length && !c4.error ? b2`${header(S6.needsGroup, needs.length)}${needs.map((row) => renderNeed(c4, row, host))}` : A}
-    ${ready.length ? b2`${header(TOOLS_CARD_STRINGS.backup.devices, ready.length)}${ready.map((row) => renderReady(c4, row, result, host, selected.includes(row.id)))}` : b2`<div class="selection-empty">${!result.account.devices.length ? S6.empty : needs.length ? S6.setupFirst : S6.noneSupported}</div>`}
-    ${skipped.length ? b2`${header(S6.skippedGroup, skipped.length)}${skipped.map(({ device }) => b2`
+    ${needs.length && !c4.error ? b2`${header(S8.needsGroup, needs.length)}${needs.map((row) => renderNeed(c4, row, host))}` : A}
+    ${ready.length ? b2`${header(TOOLS_CARD_STRINGS.backup.devices, ready.length)}${ready.map((row) => renderReady(c4, row, result, host, selected.includes(row.id)))}` : b2`<div class="selection-empty">${!result.account.devices.length ? S8.empty : needs.length ? S8.setupFirst : S8.noneSupported}</div>`}
+    ${skipped.length ? b2`${header(S8.skippedGroup, skipped.length)}${skipped.map(({ device }) => b2`
       <div class="selection-row is-static harmony-skipped">
         <span class="restore-row-icon"><ha-icon icon="mdi:minus-circle-outline"></ha-icon></span>
         <span class="selection-main">
@@ -14527,20 +14566,20 @@ function renderHarmonyRows(c4, result, host) {
     ${result.account.devices.length ? b2`
       <div class="selection-row is-static harmony-report">
         <span class="selection-main">
-          <span class="selection-label">${S6.reportTitle}</span>
-          <span class="selection-sub" role="status">${c4.copied ? b2`<strong>${S6.reportCopied}</strong> ` : A}${S6.reportPrivacy}</span>
+          <span class="selection-label">${S8.reportTitle}</span>
+          <span class="selection-sub" role="status">${c4.copied ? b2`<strong>${S8.reportCopied}</strong> ` : A}${S8.reportPrivacy}</span>
         </span>
-        <button class="secondary-btn" type="button" @click=${() => void c4.copyReport()}>${S6.copyReport}</button>
-        ${c4.copyFailed ? b2`<span class="selection-sub" role="alert">${S6.copyFailed}</span>
-          <textarea class="decoded-field-input" readonly aria-label=${S6.copyReport} .value=${c4.reportText} @focus=${(e5) => e5.target.select()}></textarea>` : A}
+        <button class="secondary-btn" type="button" @click=${() => void c4.copyReport()}>${S8.copyReport}</button>
+        ${c4.copyFailed ? b2`<span class="selection-sub" role="alert">${S8.copyFailed}</span>
+          <textarea class="decoded-field-input" readonly aria-label=${S8.copyReport} .value=${c4.reportText} @focus=${(e5) => e5.target.select()}></textarea>` : A}
       </div>` : A}
   `;
 }
 function renderHarmonyNote(c4) {
-  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const S8 = TOOLS_CARD_STRINGS.harmony;
   if (!c4.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
   const blocked = c4.locked ? null : c4.unapplied;
-  return blocked ? b2`<div class="restore-note is-blocked"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><strong>${blocked.device}</strong> · ${S6.pendingIp}</span></div>` : b2`<div class="restore-note"><ha-icon icon="mdi:information-outline"></ha-icon><span>${S6.fromHarmony}</span></div>`;
+  return blocked ? b2`<div class="restore-note is-blocked"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><strong>${blocked.device}</strong> · ${S8.pendingIp}</span></div>` : b2`<div class="restore-note"><ha-icon icon="mdi:information-outline"></ha-icon><span>${S8.fromHarmony}</span></div>`;
 }
 
 // custom_components/sofabaton_x1s/www/src/tabs/activity-editor.ts
@@ -14819,13 +14858,13 @@ var addButtonStyles = i`
 
 // custom_components/sofabaton_x1s/www/src/shared/utils/wifi-delivery.ts
 function deployedTransport(value) {
-  const text = String(value ?? "").trim().toLowerCase();
-  return text === "http" || text === "mqtt" ? text : null;
+  const text2 = String(value ?? "").trim().toLowerCase();
+  return text2 === "http" || text2 === "mqtt" ? text2 : null;
 }
 function targetHostPort(target) {
-  const text = String(target ?? "").trim();
-  const match = /^[a-z]+:\/\/([^/?#]+)/i.exec(text);
-  return match ? match[1] : text;
+  const text2 = String(target ?? "").trim();
+  const match = /^[a-z]+:\/\/([^/?#]+)/i.exec(text2);
+  return match ? match[1] : text2;
 }
 function targetPort(target) {
   const hostPort = targetHostPort(target);
@@ -14837,18 +14876,18 @@ function deliveryFailed(delivery) {
   return status === "not_delivered" || status === "not_sent";
 }
 function deliveryPathText(info) {
-  const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+  const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
   const transport = deployedTransport(info.transport);
-  if (transport === "mqtt") return S6.pathMqtt(info.target);
-  if (transport === "http") return S6.pathListener(info.target);
+  if (transport === "mqtt") return S8.pathMqtt(info.target);
+  if (transport === "http") return S8.pathListener(info.target);
   return "";
 }
 function deliveryAllowText(info) {
-  const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+  const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
   const transport = deployedTransport(info.transport);
   const hubIp = String(info.hub_ip ?? "").trim() || "?";
-  if (transport === "mqtt") return S6.allowMqtt(info.target);
-  if (transport === "http") return S6.allowListener(hubIp, targetPort(info.target) || "8060");
+  if (transport === "mqtt") return S8.allowMqtt(info.target);
+  if (transport === "http") return S8.allowListener(hubIp, targetPort(info.target) || "8060");
   return "";
 }
 function deliveryDocUrl(transport) {
@@ -15025,18 +15064,18 @@ var DeliveryPillController = class {
     this.test = async () => {
       const device = this._device;
       const api = this.api();
-      const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+      const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
       if (!device || !api || !device.onHub || this.busy || device.locked) return;
       this.busy = true;
       this.error = "";
       this.lastTest = null;
       this.host.requestUpdate();
-      device.onBusy?.(true, S6.testing);
+      device.onBusy?.(true, S8.testing);
       try {
         this.lastTest = await api.testWifiDelivery(device.hubEntryId, device.deviceKey);
       } catch (error) {
         const code = String(error?.code ?? "");
-        this.error = code === "busy" || code === "sync_in_progress" || code === "not_found" ? localizeWifiSyncFailure(error) : S6.testFailed;
+        this.error = code === "busy" || code === "sync_in_progress" || code === "not_found" ? localizeWifiSyncFailure(error) : S8.testFailed;
       } finally {
         this.busy = false;
         device.onBusy?.(false, null);
@@ -15208,7 +15247,7 @@ var DeliveryPillController = class {
   }
   renderPill(device) {
     this._follow(device);
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const W = TOOLS_CARD_STRINGS.wifiCommands;
     const shown = device.pending ?? device.transport;
     const warn = this.attention(device);
@@ -15220,7 +15259,7 @@ var DeliveryPillController = class {
           type="button"
           aria-haspopup="dialog"
           aria-expanded=${this.open ? "true" : "false"}
-          aria-label=${warn ? `${S6.pillLabel(name)}. ${S6.pillAttention}` : S6.pillLabel(name)}
+          aria-label=${warn ? `${S8.pillLabel(name)}. ${S8.pillAttention}` : S8.pillLabel(name)}
           title=${device.pending ? W.transportPillPreviewTitle : W.transportPillDeployedTitle}
           @click=${this._toggle}
         >
@@ -15237,7 +15276,7 @@ var DeliveryPillController = class {
                 @click=${this.close}
                 @wheel=${(event) => event.preventDefault()}
               ></button>
-              <div class="delivery-pop" role="dialog" aria-label=${S6.title} style=${this._menuStyle}>
+              <div class="delivery-pop" role="dialog" aria-label=${S8.title} style=${this._menuStyle}>
                 ${this._renderMain(device)}
                 ${device.canSwitch ? this._renderMethod(device) : A}
               </div>
@@ -15246,7 +15285,7 @@ var DeliveryPillController = class {
     `;
   }
   _renderMain(device) {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const problem = this._brokerProblem(device);
     const pathless = device.onHub && this.info !== null && deployedTransport(this.info.transport) === null;
     const canTest = device.onHub && !pathless;
@@ -15255,13 +15294,13 @@ var DeliveryPillController = class {
     return b2`
       <div class="delivery-main">
         <div class="delivery-head">
-          <span class="delivery-title">${S6.title}</span>
+          <span class="delivery-title">${S8.title}</span>
           <button
             class="delivery-btn delivery-test-btn"
             type="button"
             ?disabled=${!canTest || device.locked || this.busy}
             @click=${this.test}
-          >${this.busy ? S6.testing : untested ? S6.test : S6.testAgain}</button>
+          >${this.busy ? S8.testing : untested ? S8.test : S8.testAgain}</button>
         </div>
         ${path ? b2`<p class="delivery-path">${path}</p>` : A}
         ${problem ? this._renderBrokerProblem(problem) : A}
@@ -15284,10 +15323,10 @@ var DeliveryPillController = class {
   }
   /** The test result; brief under a broker problem, which already says why. */
   _renderStatus(device, pathless, brief) {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
-    if (this.busy) return this._status("mdi:loading", "idle", S6.testing);
-    if (!device.onHub) return this._status("mdi:information-outline", "idle", S6.notOnHub, S6.notOnHubHint);
-    if (pathless) return this._status("mdi:information-outline", "idle", S6.needsSync);
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
+    if (this.busy) return this._status("mdi:loading", "idle", S8.testing);
+    if (!device.onHub) return this._status("mdi:information-outline", "idle", S8.notOnHub, S8.notOnHubHint);
+    if (pathless) return this._status("mdi:information-outline", "idle", S8.needsSync);
     if (device.onHub && !this.info && !this.lastTest) return A;
     const delivery = this._delivery();
     const status = String(delivery?.status ?? "");
@@ -15296,49 +15335,49 @@ var DeliveryPillController = class {
       return this._status(
         "mdi:alert-outline",
         "warn",
-        S6.notDelivered,
+        S8.notDelivered,
         deliveryAllowText(info),
-        b2`<span class="delivery-actions"><a href=${deliveryDocUrl(info.transport)} target="_blank" rel="noreferrer">${S6.networkingGuide}</a></span>`,
+        b2`<span class="delivery-actions"><a href=${deliveryDocUrl(info.transport)} target="_blank" rel="noreferrer">${S8.networkingGuide}</a></span>`,
         brief
       );
     }
-    if (status === "not_sent") return this._status("mdi:alert-outline", "warn", S6.notSent, "", A, brief);
+    if (status === "not_sent") return this._status("mdi:alert-outline", "warn", S8.notSent, "", A, brief);
     if (status === "delivered") {
       const seconds = formatLatency(delivery?.latency_s);
       return this._status(
         "mdi:check-circle",
         "ok",
-        delivery?.via === "press" ? S6.pressReceived : S6.delivered(seconds),
+        delivery?.via === "press" ? S8.pressReceived : S8.delivered(seconds),
         formatCheckedAgo(delivery?.checked_at)
       );
     }
-    return this._status("mdi:help-circle-outline", "idle", S6.notTested, S6.notTestedHint);
+    return this._status("mdi:help-circle-outline", "idle", S8.notTested, S8.notTestedHint);
   }
   _renderBrokerProblem(problem) {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const broker = this.broker.state?.ha_broker;
-    const guide = b2`<a href=${deliveryDocUrl("mqtt")} target="_blank" rel="noreferrer">${S6.networkingGuide}</a>`;
+    const guide = b2`<a href=${deliveryDocUrl("mqtt")} target="_blank" rel="noreferrer">${S8.networkingGuide}</a>`;
     if (problem === "ha") {
-      return this._status("mdi:alert-outline", "warn", S6.brokerHaNotConnected, S6.brokerHaFix, b2`<span class="delivery-actions">${guide}</span>`);
+      return this._status("mdi:alert-outline", "warn", S8.brokerHaNotConnected, S8.brokerHaFix, b2`<span class="delivery-actions">${guide}</span>`);
     }
     return this._status(
       "mdi:alert-outline",
       "warn",
-      S6.brokerNotConnected,
-      broker?.host ? S6.brokerHa(`${broker.host}:${broker.port}`) : "",
+      S8.brokerNotConnected,
+      broker?.host ? S8.brokerHa(`${broker.host}:${broker.port}`) : "",
       b2`<span class="delivery-actions">
-        <button class="delivery-btn primary delivery-broker-setup" type="button" @click=${() => this._setUpBroker(false)}>${S6.brokerSetUp}</button>
+        <button class="delivery-btn primary delivery-broker-setup" type="button" @click=${() => this._setUpBroker(false)}>${S8.brokerSetUp}</button>
         ${guide}
       </span>`
     );
   }
   _renderMethod(device) {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     const W = TOOLS_CARD_STRINGS.wifiCommands;
     const shown = device.pending ?? device.transport;
     const mqttOffered = device.mqttAvailable || device.transport === "mqtt";
     const option = (transport) => {
-      const tag = !device.onHub ? "" : transport === device.transport ? S6.onHubTag : device.pending === transport ? S6.afterSyncTag : "";
+      const tag = !device.onHub ? "" : transport === device.transport ? S8.onHubTag : device.pending === transport ? S8.afterSyncTag : "";
       return b2`
         <button
           type="button"
@@ -15360,46 +15399,46 @@ var DeliveryPillController = class {
           ${option("http")}${option("mqtt")}
         </div>
         <p class="delivery-hint">${shown === "mqtt" ? W.transportMqttHint : W.transportHttpHint}</p>
-        ${mqttOffered ? A : b2`<p class="delivery-hint">${S6.mqttNeedsIntegration}</p>`}
+        ${mqttOffered ? A : b2`<p class="delivery-hint">${S8.mqttNeedsIntegration}</p>`}
         ${this._renderPickCheck()}
         ${device.pending && device.onHub ? b2`
               <div class="delivery-pending">
                 <ha-icon icon="mdi:swap-horizontal"></ha-icon>
-                <span>${S6.switchPending(transportName(device.pending), transportName(device.transport))}</span>
+                <span>${S8.switchPending(transportName(device.pending), transportName(device.transport))}</span>
                 <button class="delivery-link-btn delivery-undo" type="button" ?disabled=${device.locked} @click=${() => {
       void this.pick(device.transport);
-    }}>${S6.undo}</button>
+    }}>${S8.undo}</button>
               </div>
             ` : A}
-        ${device.onHub ? A : b2`<p class="delivery-hint">${S6.firstSyncMethod}</p>`}
+        ${device.onHub ? A : b2`<p class="delivery-hint">${S8.firstSyncMethod}</p>`}
       </div>
     `;
   }
   /** Picking MQTT: the broker check, and what to do when an end is down. */
   _renderPickCheck() {
-    const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
+    const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
     if (this.picking === "checking") {
-      return b2`<div class="delivery-check"><span class="delivery-check-line"><ha-icon class="delivery-spin" icon="mdi:loading"></ha-icon><span>${S6.mqttChecking}</span></span></div>`;
+      return b2`<div class="delivery-check"><span class="delivery-check-line"><ha-icon class="delivery-spin" icon="mdi:loading"></ha-icon><span>${S8.mqttChecking}</span></span></div>`;
     }
     if (this.picking !== "blocked") return A;
     const keepHttp = b2`<button class="delivery-btn delivery-use-http" type="button" @click=${() => {
       this.picking = null;
       this.host.requestUpdate();
-    }}>${S6.useHttpInstead}</button>`;
+    }}>${S8.useHttpInstead}</button>`;
     if (this.broker.state?.ha_connected === false) {
       return b2`
         <div class="delivery-check problem" role="alert">
-          <span class="delivery-check-line"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S6.mqttHaNotConnected}</span></span>
+          <span class="delivery-check-line"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S8.mqttHaNotConnected}</span></span>
           <span class="delivery-actions end">${keepHttp}</span>
         </div>
       `;
     }
     return b2`
       <div class="delivery-check problem" role="alert">
-        <span class="delivery-check-line"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S6.mqttHubNotConnected}</span></span>
+        <span class="delivery-check-line"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S8.mqttHubNotConnected}</span></span>
         <span class="delivery-actions end">
           ${keepHttp}
-          <button class="delivery-btn primary delivery-pick-setup" type="button" @click=${() => this._setUpBroker(true)}>${S6.setUpNow}</button>
+          <button class="delivery-btn primary delivery-pick-setup" type="button" @click=${() => this._setUpBroker(true)}>${S8.setUpNow}</button>
         </span>
       </div>
     `;
@@ -15740,8 +15779,8 @@ var IrLearnController = class {
   // ── Rendering ─────────────────────────────────────────────────────
   renderEntryButton() {
     if (!this.host._learnAvailable()) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
-    const aria = this.rfBand() != null ? S6.learnRfAria : S6.learnAria;
+    const S8 = TOOLS_CARD_STRINGS.backup;
+    const aria = this.rfBand() != null ? S8.learnRfAria : S8.learnAria;
     return b2`
       <button
         class="payload-learn-btn"
@@ -15751,7 +15790,7 @@ var IrLearnController = class {
         @click=${() => void this.enter()}
       >
         <ha-icon icon="mdi:import"></ha-icon>
-        <span>${S6.learn}</span>
+        <span>${S8.learn}</span>
       </button>
     `;
   }
@@ -15768,14 +15807,14 @@ var IrLearnController = class {
     }
   }
   renderMenu() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     return b2`
       <div class="learn-panel" data-learn-view="menu">
         <button class="learn-option" type="button" @click=${() => void this.startHubLearn()}>
           <ha-icon icon="mdi:remote"></ha-icon>
           <span class="learn-option-body">
-            <span class="learn-option-title">${S6.learnFromHub}</span>
-            <span class="learn-option-desc">${S6.learnFromHubDescription}</span>
+            <span class="learn-option-title">${S8.learnFromHub}</span>
+            <span class="learn-option-desc">${S8.learnFromHubDescription}</span>
           </span>
           <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
         </button>
@@ -15783,17 +15822,17 @@ var IrLearnController = class {
               <button class="learn-option" type="button" @click=${() => this.openInbox()}>
                 <ha-icon icon="mdi:home-assistant"></ha-icon>
                 <span class="learn-option-body">
-                  <span class="learn-option-title">${S6.learnFromHa}</span>
-                  <span class="learn-option-desc">${S6.learnFromHaDescription}</span>
+                  <span class="learn-option-title">${S8.learnFromHa}</span>
+                  <span class="learn-option-desc">${S8.learnFromHaDescription}</span>
                 </span>
                 <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
               </button>
-            ` : this.haAvailable === null ? b2`<div class="learn-checking">${S6.learnHaChecking}</div>` : A}
+            ` : this.haAvailable === null ? b2`<div class="learn-checking">${S8.learnHaChecking}</div>` : A}
       </div>
     `;
   }
   renderHub() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const state = this.hubState;
     const event = this.hubEvent;
     let icon = "mdi:remote";
@@ -15802,25 +15841,25 @@ var IrLearnController = class {
     switch (state) {
       case "arming":
         icon = "mdi:progress-clock";
-        title = S6.learnHubArming;
+        title = S8.learnHubArming;
         break;
       case "listening": {
         const band = this.rfBand();
-        title = band != null ? S6.learnRfListening(band) : S6.learnHubListening;
-        detail = S6.learnHubCountdown(this.formatCountdown(this.secondsLeft));
+        title = band != null ? S8.learnRfListening(band) : S8.learnHubListening;
+        detail = S8.learnHubCountdown(this.formatCountdown(this.secondsLeft));
         break;
       }
       case "timed_out":
         icon = "mdi:timer-off-outline";
-        title = S6.learnHubTimedOut;
+        title = S8.learnHubTimedOut;
         break;
       case "interrupted":
         icon = "mdi:alert-circle-outline";
-        title = S6.learnHubInterrupted(String(event?.interrupted_by || "?"));
+        title = S8.learnHubInterrupted(String(event?.interrupted_by || "?"));
         break;
       case "cancelled":
         icon = "mdi:cancel";
-        title = S6.learnHubCancelled;
+        title = S8.learnHubCancelled;
         break;
       case "refused":
         icon = "mdi:alert-circle-outline";
@@ -15831,7 +15870,7 @@ var IrLearnController = class {
         title = localizeBackendError(event, "ir_learn");
         break;
       default:
-        title = S6.learnHubListening;
+        title = S8.learnHubListening;
     }
     return b2`
       <div class="learn-panel" data-learn-view="hub">
@@ -15846,7 +15885,7 @@ var IrLearnController = class {
     `;
   }
   renderInbox() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const chips = this.consumers.map((consumer) => ({
       name: consumer.title || consumer.domain,
       entity_id: consumer.entities.map((entity) => entity.entity_id).join(", ") || consumer.domain
@@ -15854,10 +15893,10 @@ var IrLearnController = class {
     const emissions = [...this.emissions].reverse();
     return b2`
       <div class="learn-panel" data-learn-view="ha">
-        <div class="learn-inbox-help">${S6.learnHaHelper}</div>
+        <div class="learn-inbox-help">${S8.learnHaHelper}</div>
         ${chips.length ? b2`
               <div class="learn-consumers">
-                <span class="learn-consumers-label">${S6.learnHaConsumers}</span>
+                <span class="learn-consumers-label">${S8.learnHaConsumers}</span>
                 <div class="learn-chips">
                   ${chips.map((chip) => b2`<span class="learn-chip" title=${chip.entity_id}>${chip.name}</span>`)}
                 </div>
@@ -15873,7 +15912,7 @@ var IrLearnController = class {
           ${emissions.length ? emissions.map((rec) => this.renderInboxRow(rec)) : b2`
                 <div class="learn-inbox-empty">
                   <ha-icon icon="mdi:tray-arrow-down"></ha-icon>
-                  <span>${S6.learnHaEmpty}</span>
+                  <span>${S8.learnHaEmpty}</span>
                 </div>
               `}
         </div>
@@ -15881,10 +15920,10 @@ var IrLearnController = class {
     `;
   }
   renderInboxRow(rec) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const isNew = this.emissionIsNew(rec);
     const meta = [this.timeAgo(rec.when)];
-    if (Number(rec.count) > 1) meta.push(S6.learnHaSentCount(Number(rec.count)));
+    if (Number(rec.count) > 1) meta.push(S8.learnHaSentCount(Number(rec.count)));
     if (Number(rec.carrier_hz) > 0) meta.push(`${formatCarrierKhz(Number(rec.carrier_hz))} kHz`);
     return b2`
       <button
@@ -15897,26 +15936,26 @@ var IrLearnController = class {
           <span class="learn-inbox-label">${this.emissionDisplayName(rec)}</span>
           <span class="learn-inbox-meta">${meta.filter(Boolean).join(" \xB7 ")}</span>
         </span>
-        ${isNew ? b2`<span class="learn-badge">${S6.learnHaNew}</span>` : A}
-        <span class="learn-inbox-use">${S6.learnHaUse}</span>
+        ${isNew ? b2`<span class="learn-badge">${S8.learnHaNew}</span>` : A}
+        <span class="learn-inbox-use">${S8.learnHaUse}</span>
       </button>
     `;
   }
   renderFooterActions() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     if (this.view === "menu") {
-      return b2`<button class="dialog-btn" @click=${() => this.exit()}>${S6.learnBack}</button>`;
+      return b2`<button class="dialog-btn" @click=${() => this.exit()}>${S8.learnBack}</button>`;
     }
     if (this.view === "hub") {
       const terminal = this.hubLearnIsTerminal();
       return b2`
-        ${terminal ? b2`<button class="dialog-btn dialog-btn-primary" @click=${() => void this.startHubLearn()}>${S6.learnTryAgain}</button>` : A}
+        ${terminal ? b2`<button class="dialog-btn dialog-btn-primary" @click=${() => void this.startHubLearn()}>${S8.learnTryAgain}</button>` : A}
         <button class="dialog-btn" @click=${() => this.backToMenu()}>
-          ${terminal ? S6.learnBack : TOOLS_CARD_STRINGS.common.cancel}
+          ${terminal ? S8.learnBack : TOOLS_CARD_STRINGS.common.cancel}
         </button>
       `;
     }
-    return b2`<button class="dialog-btn" @click=${() => this.backToMenu()}>${S6.learnBack}</button>`;
+    return b2`<button class="dialog-btn" @click=${() => this.backToMenu()}>${S8.learnBack}</button>`;
   }
   // ── Logic ─────────────────────────────────────────────────────────
   /**
@@ -16082,7 +16121,7 @@ var IrLearnController = class {
     }
   }
   handleHubLearnEvent(event) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     this.hubEvent = event;
     this.hubState = event.state;
     if (event.state === "listening") {
@@ -16101,12 +16140,12 @@ var IrLearnController = class {
     }
     const band = this.rfBand();
     if (band != null) {
-      this.host._adoptLearnedPayload(hex, S6.learnRfLearned(Number(event.band) || band));
+      this.host._adoptLearnedPayload(hex, S8.learnRfLearned(Number(event.band) || band));
       return;
     }
     const timings = Number(event.duration_count) || 0;
     const carrier = Number(event.carrier_hz) || 0;
-    const note = timings && carrier ? S6.learnHubLearned(timings, formatCarrierKhz(carrier)) : S6.learnHubLearnedRaw;
+    const note = timings && carrier ? S8.learnHubLearned(timings, formatCarrierKhz(carrier)) : S8.learnHubLearnedRaw;
     this.host._adoptLearnedPayload(hex, note);
   }
   useEmission(rec) {
@@ -16161,15 +16200,15 @@ var IrLearnController = class {
     return `${minutes}:${rest < 10 ? "0" : ""}${rest}`;
   }
   timeAgo(when) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const ts = Date.parse(String(when ?? ""));
     if (!Number.isFinite(ts)) return "";
     const secs = Math.max(0, Math.round((this.now - ts) / 1e3));
-    if (secs < 5) return S6.learnJustNow;
-    if (secs < 60) return S6.learnSecondsAgo(secs);
+    if (secs < 5) return S8.learnJustNow;
+    if (secs < 60) return S8.learnSecondsAgo(secs);
     const mins = Math.round(secs / 60);
-    if (mins < 60) return S6.learnMinutesAgo(mins);
-    return S6.learnHoursAgo(Math.round(mins / 60));
+    if (mins < 60) return S8.learnMinutesAgo(mins);
+    return S8.learnHoursAgo(Math.round(mins / 60));
   }
 };
 
@@ -16191,8 +16230,8 @@ function roundHalfEven(value) {
   if (diff < 0.5) return floor;
   return floor % 2 === 0 ? floor : floor + 1;
 }
-function parseProntoHex(text) {
-  const tokens = text.trim().split(/\s+/).filter((t4) => t4.length > 0);
+function parseProntoHex(text2) {
+  const tokens = text2.trim().split(/\s+/).filter((t4) => t4.length > 0);
   const words = tokens.map((token) => {
     const value = /^(?:0[xX])?[0-9a-fA-F]+$/.test(token) ? parseInt(token.replace(/^0[xX]/, ""), 16) : NaN;
     if (!Number.isInteger(value)) throw new IrFormatError("ir-format/not-hex");
@@ -16302,11 +16341,11 @@ function buildSofabatonBlob(signal) {
   return bytes.map((b3) => b3.toString(16).padStart(2, "0")).join("");
 }
 var UC_HEX_RE = /^\s*([A-Za-z_0-9]+)\s*;\s*(?:0[xX])?([0-9A-Fa-f]+)\s*;\s*(\d+)\s*;\s*(\d+)\s*$/;
-function isUcHexCode(text) {
-  return UC_HEX_RE.test(text);
+function isUcHexCode(text2) {
+  return UC_HEX_RE.test(text2);
 }
-function unwrapUcCodesetRow(text) {
-  const trimmed = text.trim();
+function unwrapUcCodesetRow(text2) {
+  const trimmed = text2.trim();
   if (!trimmed.includes(",")) return null;
   const cells = [];
   let current = "";
@@ -16337,8 +16376,8 @@ function unwrapUcCodesetRow(text) {
   const name = formatIndex > 0 ? values.slice(0, formatIndex).join(",").trim() : "";
   return { name: name || null, format, code };
 }
-function resolveUcPaste(text) {
-  const row = unwrapUcCodesetRow(text);
+function resolveUcPaste(text2) {
+  const row = unwrapUcCodesetRow(text2);
   if (row) {
     if (row.format === "HEX" && isUcHexCode(row.code)) {
       return { name: row.name, kind: "uc_hex", code: row.code.trim() };
@@ -16348,11 +16387,11 @@ function resolveUcPaste(text) {
     }
     return null;
   }
-  if (isUcHexCode(text)) return { name: null, kind: "uc_hex", code: text.trim() };
+  if (isUcHexCode(text2)) return { name: null, kind: "uc_hex", code: text2.trim() };
   return null;
 }
-function detectIrPayloadFormat(text) {
-  const trimmed = text.trim();
+function detectIrPayloadFormat(text2) {
+  const trimmed = text2.trim();
   if (trimmed.length === 0) return "unknown";
   if (/^P:/i.test(trimmed)) return "descriptor";
   if (isUcHexCode(trimmed)) return "uc_hex";
@@ -16486,31 +16525,31 @@ var PayloadDialogController = class {
     this._addPreparing = false;
     this.handleProntoInput = (event) => {
       const input = event.currentTarget;
-      const text = input.value;
+      const text2 = input.value;
       this.error = "";
-      if (this.tryForeignPaste(text)) return;
+      if (this.tryForeignPaste(text2)) return;
       this.conversionSeq += 1;
       this.converting = false;
-      const detected = detectIrPayloadFormat(text);
+      const detected = detectIrPayloadFormat(text2);
       if (detected === "descriptor") {
         if (bundleIsX2(this.host.bundle)) {
-          this.morphToDescriptor(text);
+          this.morphToDescriptor(text2);
           return;
         }
-        this.prontoDraft = text;
+        this.prontoDraft = text2;
         this.formatError = TOOLS_CARD_STRINGS.backup.descriptorX2Only;
         return;
       }
       if (detected === "sofabaton") {
         try {
-          parseSofabatonBlob(text);
-          this.morphToHex(text, "sofabaton");
+          parseSofabatonBlob(text2);
+          this.morphToHex(text2, "sofabaton");
           return;
         } catch {
         }
       }
-      this.prontoDraft = text;
-      this.applyProntoDraft(text);
+      this.prontoDraft = text2;
+      this.applyProntoDraft(text2);
     };
     this.handleNameInput = (event) => {
       const input = event.currentTarget;
@@ -16521,32 +16560,32 @@ var PayloadDialogController = class {
     };
     this.handleRawInput = (event) => {
       const input = event.currentTarget;
-      const text = input.value;
+      const text2 = input.value;
       this.error = "";
       if (this.liveDeviceIsIr()) {
-        if (this.tryForeignPaste(text)) return;
+        if (this.tryForeignPaste(text2)) return;
         this.conversionSeq += 1;
         this.converting = false;
-        const detected = detectIrPayloadFormat(text);
+        const detected = detectIrPayloadFormat(text2);
         if (detected === "pronto") {
-          this.morphToHex(text, "pronto");
+          this.morphToHex(text2, "pronto");
           return;
         }
         if (detected === "descriptor") {
           if (bundleIsX2(this.host.bundle)) {
-            this.morphToDescriptor(text);
+            this.morphToDescriptor(text2);
             return;
           }
-          this.rawDraft = text;
+          this.rawDraft = text2;
           this.formatError = TOOLS_CARD_STRINGS.backup.descriptorX2Only;
           return;
         }
-        this.rawDraft = text;
+        this.rawDraft = text2;
         this.formatError = "";
         this.syncProntoFromRaw();
         return;
       }
-      this.rawDraft = text;
+      this.rawDraft = text2;
     };
     this.handleDecodedFieldInput = (event, fieldKey) => {
       const input = event.currentTarget;
@@ -16939,7 +16978,7 @@ var PayloadDialogController = class {
    * `P:` payload morphs the dialog into descriptor mode (X2 only).
    */
   renderIrHexForm() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const tab = this.prontoAvailable ? this.hexTab : "sofabaton";
     const prontoActive = tab === "pronto";
     return b2`
@@ -16950,15 +16989,15 @@ var PayloadDialogController = class {
             role="tab"
             aria-selected=${prontoActive ? "true" : "false"}
             ?disabled=${!this.prontoAvailable}
-            title=${this.prontoAvailable ? "" : S6.prontoUnavailable}
+            title=${this.prontoAvailable ? "" : S8.prontoUnavailable}
             @click=${() => this.selectHexTab("pronto")}
-          >${S6.prontoHexTab}</button>
+          >${S8.prontoHexTab}</button>
           <button
             class="payload-format-tab ${prontoActive ? "" : "active"}"
             role="tab"
             aria-selected=${prontoActive ? "false" : "true"}
             @click=${() => this.selectHexTab("sofabaton")}
-          >${S6.sofabatonHexTab}</button>
+          >${S8.sofabatonHexTab}</button>
           ${this.host._learn.renderEntryButton()}
         </div>
         <label class="decoded-field">
@@ -16971,7 +17010,7 @@ var PayloadDialogController = class {
             @change=${prontoActive ? this.handleProntoInput : this.handleRawInput}
           ></textarea>
           <span class="decoded-field-helper ${this.formatError ? "payload-format-error" : ""}">
-            ${this.formatError || (this.converting ? S6.ucHexConverting : "") || (prontoActive ? S6.prontoHexHelper : S6.payloadHexHelper)}
+            ${this.formatError || (this.converting ? S8.ucHexConverting : "") || (prontoActive ? S8.prontoHexHelper : S8.payloadHexHelper)}
           </span>
         </label>
       </div>
@@ -17003,28 +17042,28 @@ var PayloadDialogController = class {
     }
   }
   /** Morph the open dialog to descriptor mode from pasted `P:` text. */
-  morphToDescriptor(text) {
+  morphToDescriptor(text2) {
     this.decodedSnapshot = {
       className: "ir",
       fields: { descriptor: "" },
       trailerHex: "",
       edited: false
     };
-    this.decodedDrafts = { descriptor: text.trim() };
+    this.decodedDrafts = { descriptor: text2.trim() };
     this.formatError = "";
   }
   /** Morph the open dialog from descriptor mode to the hex tabs. */
-  morphToHex(text, format) {
+  morphToHex(text2, format) {
     this.decodedSnapshot = null;
     this.decodedDrafts = {};
     this.formatError = "";
     if (format === "pronto") {
       this.hexTab = "pronto";
-      this.prontoDraft = text.trim();
-      this.applyProntoDraft(text.trim());
+      this.prontoDraft = text2.trim();
+      this.applyProntoDraft(text2.trim());
     } else {
       this.hexTab = "sofabaton";
-      this.rawDraft = text.trim();
+      this.rawDraft = text2.trim();
       this.syncProntoFromRaw();
     }
   }
@@ -17035,8 +17074,8 @@ var PayloadDialogController = class {
    * and returns both hex projections. Returns false when the text is not a
    * UC paste so the caller continues with its own handling.
    */
-  tryForeignPaste(text) {
-    const paste = resolveUcPaste(text);
+  tryForeignPaste(text2) {
+    const paste = resolveUcPaste(text2);
     if (!paste) return false;
     if (paste.name && this.addMode && !this.nameDraft.trim()) {
       this.nameDraft = sanitizeBundleName(this.host.bundle, paste.name);
@@ -17074,13 +17113,13 @@ var PayloadDialogController = class {
     }
   }
   /** Parse a pronto draft and write the sofabaton bytes through. */
-  applyProntoDraft(text) {
-    if (!text.trim()) {
+  applyProntoDraft(text2) {
+    if (!text2.trim()) {
       this.formatError = "";
       return;
     }
     try {
-      const signal = parseProntoHex(text);
+      const signal = parseProntoHex(text2);
       this.rawDraft = formatHexForDisplay(buildSofabatonBlob(signal));
       this.prontoAvailable = true;
       this.formatError = "";
@@ -17627,7 +17666,7 @@ var WifiEventTargets = class {
     return first ? { mode: "existing", slot: first.slot_index, name: "" } : { mode: "new", slot: null, name: "" };
   }
   renderTargetFields(params) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const events = this.deployed(params.hidden);
     const sel = params.sel;
     const allowNew = params.allowNew !== false;
@@ -17636,22 +17675,22 @@ var WifiEventTargets = class {
             ${this.host._binding.renderPicker({
       // The macro target's picker: both can be created on the spot, so both read alike.
       id: `${params.idPrefix}-wifi-event`,
-      label: S6.wifiEventTargetLabel,
+      label: S8.wifiEventTargetLabel,
       value: sel.mode === "new" ? "__new__" : String(sel.slot ?? ""),
       current: {
-        label: sel.mode === "new" ? S6.wifiEventTargetCreateNew : events.find((item) => item.slot_index === sel.slot)?.name ?? ""
+        label: sel.mode === "new" ? S8.wifiEventTargetCreateNew : events.find((item) => item.slot_index === sel.slot)?.name ?? ""
       },
-      newLabel: allowNew ? S6.wifiEventTargetCreateNew : null,
+      newLabel: allowNew ? S8.wifiEventTargetCreateNew : null,
       groups: [{ options: events.map((item) => ({ value: String(item.slot_index), label: item.name })) }],
       onPick: (value) => params.onSelChange(
         value === "__new__" ? { mode: "new", slot: null, name: sel.name } : { mode: "existing", slot: Number(value), name: sel.name }
       )
     })}
-            ${allowNew ? A : b2`<div class="decoded-field-helper">${S6.bindingOneNewNote}</div>`}
-          ` : params.hidden ? A : b2`<div class="quick-access-empty">${S6.wifiEventNoneYet}</div>`}
+            ${allowNew ? A : b2`<div class="decoded-field-helper">${S8.bindingOneNewNote}</div>`}
+          ` : params.hidden ? A : b2`<div class="quick-access-empty">${S8.wifiEventNoneYet}</div>`}
       ${sel.mode === "new" ? b2`
             <div class="decoded-field">
-              <label class="decoded-field-label" for=${`${params.idPrefix}-wifi-event-name`}>${S6.wifiEventNameLabel}</label>
+              <label class="decoded-field-label" for=${`${params.idPrefix}-wifi-event-name`}>${S8.wifiEventNameLabel}</label>
               <input
                 id=${`${params.idPrefix}-wifi-event-name`}
                 class="decoded-field-input"
@@ -17665,10 +17704,10 @@ var WifiEventTargets = class {
       params.onSelChange({ ...sel, name });
     }}
               />
-              <div class="decoded-field-helper">${S6.wifiEventNameHelper}</div>
+              <div class="decoded-field-helper">${S8.wifiEventNameHelper}</div>
             </div>
           ` : A}
-      ${this.busy ? b2`<div class="decoded-field-helper">${S6.wifiEventDeploying}</div>` : A}
+      ${this.busy ? b2`<div class="decoded-field-helper">${S8.wifiEventDeploying}</div>` : A}
     `;
   }
   /**
@@ -17681,11 +17720,11 @@ var WifiEventTargets = class {
    * deploy; the Sync flow rewrites it. Throws a user-facing Error on failure.
    */
   async resolveRef(sel) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
-    if (!this.host.wifiEvents || !this.host.bundle) throw new Error(S6.bindingIncomplete);
+    const S8 = TOOLS_CARD_STRINGS.backup;
+    if (!this.host.wifiEvents || !this.host.bundle) throw new Error(S8.bindingIncomplete);
     if (sel.mode === "existing") {
       const event = this.deployed().find((item) => item.slot_index === sel.slot);
-      if (!event || event.device_id == null) throw new Error(S6.bindingIncomplete);
+      if (!event || event.device_id == null) throw new Error(S8.bindingIncomplete);
       const grafted = await this.host.wifiEvents.ensureGrafted();
       return {
         deviceId: event.device_id,
@@ -17696,13 +17735,13 @@ var WifiEventTargets = class {
       };
     }
     const name = sel.name.trim();
-    if (!name) throw new Error(S6.wifiEventNameRequired);
+    if (!name) throw new Error(S8.wifiEventNameRequired);
     this.busy = true;
     try {
       const created = await this.host.wifiEvents.create(name);
       const event = created.event;
       this.list = null;
-      if (event.device_id == null) throw new Error(S6.wifiEventCreateFailed);
+      if (event.device_id == null) throw new Error(S8.wifiEventCreateFailed);
       return {
         deviceId: event.device_id,
         commandId: event.command_id,
@@ -18418,25 +18457,25 @@ var BindingDialogController = class {
    *  then the other activities' macros to copy, each row with a chip naming
    *  its activity. */
   renderMacroSelect(params) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const copyable = this.host._copyableMacros();
     const copied = params.mode === "copy" ? copyable.find((macro) => macro.activityId === params.sourceId && macro.buttonId === params.macroId) : void 0;
     const copyIcon = "mdi:content-copy";
     return this.renderPicker({
       id: params.id,
-      label: S6.macroTargetLabel,
+      label: S8.macroTargetLabel,
       value: copied ? macroCopyValue(copied.activityId, copied.buttonId) : params.mode === "new" ? "__new__" : String(params.macroId ?? ""),
       current: copied ? { label: copied.name, icon: copyIcon, chip: copied.activityName } : {
-        label: params.mode === "new" ? S6.macroTargetCreateNew : params.own.find((macro) => macro.value === params.macroId)?.label ?? ""
+        label: params.mode === "new" ? S8.macroTargetCreateNew : params.own.find((macro) => macro.value === params.macroId)?.label ?? ""
       },
-      newLabel: params.allowNew ? S6.macroTargetCreateNew : null,
+      newLabel: params.allowNew ? S8.macroTargetCreateNew : null,
       groups: [
         {
-          heading: copyable.length ? S6.macroTargetOwnGroup : void 0,
+          heading: copyable.length ? S8.macroTargetOwnGroup : void 0,
           options: params.own.map((macro) => ({ value: String(macro.value), label: macro.label }))
         },
         {
-          heading: S6.macroTargetCopyGroup,
+          heading: S8.macroTargetCopyGroup,
           options: copyable.map((macro) => ({
             value: macroCopyValue(macro.activityId, macro.buttonId),
             label: macro.name,
@@ -18445,12 +18484,12 @@ var BindingDialogController = class {
           }))
         }
       ],
-      helper: copied ? S6.macroTargetCopyNote(copied.commandStepCount, copied.activityName) : void 0,
+      helper: copied ? S8.macroTargetCopyNote(copied.commandStepCount, copied.activityName) : void 0,
       onPick: params.onPick
     });
   }
   renderMacroTargetFields(params) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const macros = this.host._macroOptions();
     return b2`
       ${macros.length || this.host._copyableMacros().length ? b2`
@@ -18463,11 +18502,11 @@ var BindingDialogController = class {
       allowNew: params.allowNew,
       onPick: params.onMacroChange
     })}
-            ${params.allowNew ? A : b2`<div class="decoded-field-helper">${S6.bindingOneNewNote}</div>`}
-          ` : b2`<div class="quick-access-empty">${S6.macroTargetNoExisting}</div>`}
+            ${params.allowNew ? A : b2`<div class="decoded-field-helper">${S8.bindingOneNewNote}</div>`}
+          ` : b2`<div class="quick-access-empty">${S8.macroTargetNoExisting}</div>`}
       ${params.mode === "new" ? b2`
             <div class="decoded-field">
-              <label class="decoded-field-label" for=${`${params.idPrefix}-macro-name`}>${S6.addShortcutActionName}</label>
+              <label class="decoded-field-label" for=${`${params.idPrefix}-macro-name`}>${S8.addShortcutActionName}</label>
               <input
                 id=${`${params.idPrefix}-macro-name`}
                 class="decoded-field-input"
@@ -18475,14 +18514,14 @@ var BindingDialogController = class {
                 .value=${params.name}
                 @input=${params.onNameInput}
               />
-              <div class="decoded-field-helper">${S6.addShortcutActionHelper}</div>
+              <div class="decoded-field-helper">${S8.addShortcutActionHelper}</div>
             </div>
           ` : A}
     `;
   }
   render() {
     if (!this.open || !this.host.bundle || this.host.entityId == null) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const scope = this.scope;
     const entityId = Number(this.host.entityId);
     const isEdit = this.editButtonId != null;
@@ -18499,25 +18538,25 @@ var BindingDialogController = class {
     const primaryNew = this.primaryCreatesNew();
     const longPressNew = this.longPressCreatesNew();
     const canSave = this.buttonId != null && (scope === "device" ? this.commandId != null : targetKind === "command" ? this.deviceId != null && this.commandId != null : targetKind === "wifi_event" ? wifiSelReady(this.host._events.primary) : true) && !(isActivity && this.longPressEnabled && lpTargetKind === "wifi_event" && !wifiSelReady(this.host._events.longPress)) && !(primaryNew && longPressNew);
-    const title = isEdit ? S6.bindingDialogEditTitle(buttonName2(Number(this.buttonId))) : S6.bindingDialogAddTitle;
-    const kindLabel = (kind) => kind === "action" ? S6.shortcutKindAction : kind === "wifi_event" ? S6.shortcutKindWifiEvent : S6.shortcutKindCommand;
+    const title = isEdit ? S8.bindingDialogEditTitle(buttonName2(Number(this.buttonId))) : S8.bindingDialogAddTitle;
+    const kindLabel = (kind) => kind === "action" ? S8.shortcutKindAction : kind === "wifi_event" ? S8.shortcutKindWifiEvent : S8.shortcutKindCommand;
     const commandFields = b2`
       <div class=${scope === "activity" ? "field-pair" : ""}>
         ${scope === "activity" ? this.host._renderBindingSelect({
       id: "sb-binding-device",
-      label: S6.bindingTargetDevice,
+      label: S8.bindingTargetDevice,
       value: this.deviceId,
       options: commandDeviceOptions,
       onChange: this.handleDeviceChange,
-      emptyText: S6.bindingNoDevices
+      emptyText: S8.bindingNoDevices
     }) : A}
         ${this.host._renderBindingSelect({
       id: "sb-binding-command",
-      label: S6.bindingCommand,
+      label: S8.bindingCommand,
       value: this.commandId,
       options: commandOptions,
       onChange: this.handleCommandChange,
-      emptyText: S6.bindingNoCommands
+      emptyText: S8.bindingNoCommands
     })}
       </div>
     `;
@@ -18535,19 +18574,19 @@ var BindingDialogController = class {
       <div class=${scope === "activity" ? "field-pair" : ""}>
         ${scope === "activity" ? this.host._renderBindingSelect({
       id: "sb-binding-lp-device",
-      label: S6.bindingTargetDevice,
+      label: S8.bindingTargetDevice,
       value: this.lpDeviceId,
       options: commandDeviceOptions,
       onChange: this.handleLpDeviceChange,
-      emptyText: S6.bindingNoDevices
+      emptyText: S8.bindingNoDevices
     }) : A}
         ${this.host._renderBindingSelect({
       id: "sb-binding-lp-command",
-      label: S6.bindingCommand,
+      label: S8.bindingCommand,
       value: this.lpCommandId,
       options: lpCommandOptions,
       onChange: this.handleLpCommandChange,
-      emptyText: S6.bindingNoCommands
+      emptyText: S8.bindingNoCommands
     })}
       </div>
     `;
@@ -18561,7 +18600,7 @@ var BindingDialogController = class {
       onNameInput: this.handleLpActionNameInput,
       allowNew: !primaryNew
     });
-    const kindSegments = (id, value, kinds, onChange) => isActivity ? renderKindSegments({ id, ariaLabel: S6.addShortcutKindLabel, value, options: kinds.map((kind) => ({ value: kind, label: kindLabel(kind) })), onChange }) : A;
+    const kindSegments = (id, value, kinds, onChange) => isActivity ? renderKindSegments({ id, ariaLabel: S8.addShortcutKindLabel, value, options: kinds.map((kind) => ({ value: kind, label: kindLabel(kind) })), onChange }) : A;
     return b2`
       <div class="modal-backdrop" @click=${this.close}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
@@ -18569,7 +18608,7 @@ var BindingDialogController = class {
             <div class="dialog-title">${title}</div>
             ${isEdit ? A : b2`
                   <div class="dialog-header-extra">
-                    <select id="sb-binding-button" class="decoded-field-input dialog-header-select" aria-label=${S6.bindingButton} @change=${this.handleButtonChange}>
+                    <select id="sb-binding-button" class="decoded-field-input dialog-header-select" aria-label=${S8.bindingButton} @change=${this.handleButtonChange}>
                       ${unbound.map((entry) => b2`
                         <option value=${entry.code} ?selected=${entry.code === this.buttonId}>${entry.name}</option>
                       `)}
@@ -18580,7 +18619,7 @@ var BindingDialogController = class {
           </div>
           <div class="dialog-body">
             <section class="press-card" data-press="short" role="group" aria-labelledby="sb-binding-short-press-label">
-              <div class="press-card-head"><ha-icon icon="mdi:gesture-tap"></ha-icon><span class="press-card-title" id="sb-binding-short-press-label">${S6.bindingShortPress}</span></div>
+              <div class="press-card-head"><ha-icon icon="mdi:gesture-tap"></ha-icon><span class="press-card-title" id="sb-binding-short-press-label">${S8.bindingShortPress}</span></div>
               ${kindSegments("sb-binding-kind", targetKind, this.legKinds(longPressNew), this.handleTargetKindChange)}
               ${targetKind === "command" ? commandFields : targetKind === "wifi_event" ? this.host._events.renderTargetFields({
       idPrefix: "sb-binding",
@@ -18594,9 +18633,9 @@ var BindingDialogController = class {
             </section>
             <section class="press-card" data-press="long" role="group" aria-labelledby="sb-binding-long-press-label">
               <div class="press-card-head">
-                <ha-icon icon="mdi:gesture-tap-hold"></ha-icon><span class="press-card-title" id="sb-binding-long-press-label">${S6.bindingLongPress}</span>
+                <ha-icon icon="mdi:gesture-tap-hold"></ha-icon><span class="press-card-title" id="sb-binding-long-press-label">${S8.bindingLongPress}</span>
                 <ha-switch
-                  aria-label=${S6.bindingEnableLongPress}
+                  aria-label=${S8.bindingEnableLongPress}
                   .checked=${this.longPressEnabled}
                   @change=${this.handleLongPressToggle}
                 ></ha-switch>
@@ -18618,9 +18657,9 @@ var BindingDialogController = class {
           <div class="dialog-footer">
             <div class="dialog-footer-note">${this.error}</div>
             <div class="dialog-footer-actions">
-              <button class="dialog-btn" @click=${this.close}>${S6.bindingCancel}</button>
+              <button class="dialog-btn" @click=${this.close}>${S8.bindingCancel}</button>
               <button class="dialog-btn dialog-btn-primary" @click=${this.apply} ?disabled=${!canSave}>
-                ${isEdit ? S6.bindingSave : S6.bindingAdd}
+                ${isEdit ? S8.bindingSave : S8.bindingAdd}
               </button>
             </div>
           </div>
@@ -19702,9 +19741,9 @@ var SofabatonEditDetailView = class extends i4 {
     return b2`<span class="edit-unsaved-chip" title=${TOOLS_CARD_STRINGS.backup.unsavedTooltip}>${TOOLS_CARD_STRINGS.backup.unsaved}</span>`;
   }
   _renderLiveSyncButton() {
-    const S6 = TOOLS_CARD_STRINGS.wifiCommands;
+    const S8 = TOOLS_CARD_STRINGS.wifiCommands;
     const dirty = this.dirty;
-    const label = dirty ? S6.actionButtonSyncToHub : S6.actionButtonUpToDate;
+    const label = dirty ? S8.actionButtonSyncToHub : S8.actionButtonUpToDate;
     const classes = `detail-sync-btn${dirty ? " sync-btn-primary" : " detail-sync-btn--state-ok"}`;
     return b2`<button class=${classes} title=${label} aria-label=${label} ?disabled=${!dirty} @click=${dirty ? this._requestSync : null}>
       <ha-icon class="detail-sync-icon" icon=${dirty ? "mdi:sync" : "mdi:check"}></ha-icon><span class="detail-sync-label">${label}</span>
@@ -19726,8 +19765,8 @@ var SofabatonEditDetailView = class extends i4 {
       );
       return ownTile ? renderEntityTile(ownTile) : renderMatterGlyph();
     }
-    const S6 = TOOLS_CARD_STRINGS.backup;
-    const label = iconHubLine(this.bundle?.hub?.version) != null ? kind === "activity" ? S6.editActivity : S6.editDevice : S6.renameKind(kind);
+    const S8 = TOOLS_CARD_STRINGS.backup;
+    const label = iconHubLine(this.bundle?.hub?.version) != null ? kind === "activity" ? S8.editActivity : S8.editDevice : S8.renameKind(kind);
     const appearance = bundleEntityAppearance(this.bundle, kind, this.entityId);
     const tile = entityTile(this.bundle?.hub?.version, appearance.icon, appearance.colorId);
     if (tile) return renderDetailEntityTile(tile, { label, onClick: this._openDetailRenameDialog });
@@ -19748,14 +19787,14 @@ var SofabatonEditDetailView = class extends i4 {
     `;
   }
   _renderHubOwnedLockNotice() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     return b2`
       <div class="managed-wifi-lock">
         <div class="managed-wifi-lock-chip">
           ${renderMatterGlyph()}
-          <span>${S6.hubOwnedTitle}</span>
+          <span>${S8.hubOwnedTitle}</span>
         </div>
-        <p class="managed-wifi-lock-copy">${S6.hubOwnedIntro} ${S6.hubOwnedBody}</p>
+        <p class="managed-wifi-lock-copy">${S8.hubOwnedIntro} ${S8.hubOwnedBody}</p>
       </div>
     `;
   }
@@ -20021,17 +20060,17 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _renderButtonBindingsSection(kind) {
     if (this.entityId == null || !this.bundle) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const isActivity = kind === "activity";
     return b2`
       <div class="quick-access-section" data-edit-section="bindings">
         <div class="quick-access-head">
           <div class="quick-access-head-main">
             <div class="quick-access-title">
-              ${isActivity ? S6.activityRunningTitle : S6.buttonBindingsTitle}
+              ${isActivity ? S8.activityRunningTitle : S8.buttonBindingsTitle}
             </div>
             <div class="quick-access-sub">
-              ${isActivity ? S6.activityRunningSub : S6.buttonBindingsDeviceSub}
+              ${isActivity ? S8.activityRunningSub : S8.buttonBindingsDeviceSub}
             </div>
           </div>
           ${isActivity ? A : this._renderAddBindingButton(kind)}
@@ -20043,7 +20082,7 @@ var SofabatonEditDetailView = class extends i4 {
   // Sub-view for per-button customization — same navigation pattern as
   // the step editor (breadcrumbs + back), never an inline accordion.
   _renderActivityBindingsView() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     return b2`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -20058,7 +20097,7 @@ var SofabatonEditDetailView = class extends i4 {
       { label: this._entityKindCrumbLabel("activity"), onClick: this._requestClose },
       { label: this._selectedEditTitle(), onClick: this._closeBindingsView }
     ])}
-                  <div class="detail-title">${S6.bindingsViewTitle}</div>
+                  <div class="detail-title">${S8.bindingsViewTitle}</div>
                 </div>
                 ${this._renderDirtyChip()}
               </div>
@@ -20068,8 +20107,8 @@ var SofabatonEditDetailView = class extends i4 {
             <div class="quick-access-section">
               <div class="quick-access-head">
                 <div class="quick-access-head-main">
-                  <div class="quick-access-title">${S6.buttonBindingsTitle}</div>
-                  <div class="quick-access-sub">${S6.buttonBindingsActivitySub}</div>
+                  <div class="quick-access-title">${S8.buttonBindingsTitle}</div>
+                  <div class="quick-access-sub">${S8.buttonBindingsActivitySub}</div>
                 </div>
                 ${this._renderAddBindingButton("activity")}
               </div>
@@ -20091,7 +20130,7 @@ var SofabatonEditDetailView = class extends i4 {
       deviceId: device.id,
       label: device.label
     }));
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const bindingCount = activityButtonBindingItems(bundle, activityId).length;
     return renderActivityRolesBlock({
       roles: activityRoleAssignments(bundle, activityId),
@@ -20107,8 +20146,8 @@ var SofabatonEditDetailView = class extends i4 {
       },
       onAssign: this._handleRoleAssign,
       customize: {
-        label: S6.customizeButtonsToggle,
-        meta: bindingCount > 0 ? S6.bindingsConfiguredCount(bindingCount) : S6.bindingsNoneConfigured,
+        label: S8.customizeButtonsToggle,
+        meta: bindingCount > 0 ? S8.bindingsConfiguredCount(bindingCount) : S8.bindingsNoneConfigured,
         onOpen: () => {
           this._captureCurrentScrollPosition();
           this._bindingsView = true;
@@ -20124,22 +20163,22 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _renderRoleConfirmDialog() {
     if (!this._roleConfirm) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     return b2`
       <div class="modal-backdrop" @click=${this._closeRoleConfirm}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${S6.roleConfirmTitle}</div>
+            <div class="dialog-title">${S8.roleConfirmTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeRoleConfirm}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
-            <div class="backup-drawer-sub">${S6.roleConfirmBody}</div>
+            <div class="backup-drawer-sub">${S8.roleConfirmBody}</div>
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note"></div>
             <div class="dialog-footer-actions">
-              <button class="dialog-btn" @click=${this._closeRoleConfirm}>${S6.roleConfirmCancel}</button>
-              <button class="dialog-btn dialog-btn-danger" @click=${this._confirmRoleAssign}>${S6.roleConfirmReplace}</button>
+              <button class="dialog-btn" @click=${this._closeRoleConfirm}>${S8.roleConfirmCancel}</button>
+              <button class="dialog-btn dialog-btn-danger" @click=${this._confirmRoleAssign}>${S8.roleConfirmReplace}</button>
             </div>
           </div>
         </div>
@@ -20505,9 +20544,9 @@ var SofabatonEditDetailView = class extends i4 {
   // stored configuration.
   _renderEditDialogDelete() {
     if (this._editRenameDialogTarget?.kind !== "detail" || this._isManagedWifiLiveDevice() || this._isHubOwnedDevice()) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
-    const label = this._editRenameDialogTarget.entityKind === "activity" ? S6.deleteActivityAria : S6.deleteDeviceAria;
-    return b2`<button class="dialog-btn dialog-btn-danger dialog-footer-delete" aria-label=${label} title=${label} @click=${this._deleteFromEditDialog}>${S6.deleteConfirm}</button>`;
+    const S8 = TOOLS_CARD_STRINGS.backup;
+    const label = this._editRenameDialogTarget.entityKind === "activity" ? S8.deleteActivityAria : S8.deleteDeviceAria;
+    return b2`<button class="dialog-btn dialog-btn-danger dialog-footer-delete" aria-label=${label} title=${label} @click=${this._deleteFromEditDialog}>${S8.deleteConfirm}</button>`;
   }
   // Name first, the tile beside it; the picker opens on demand.
   _renderAppearanceEditor() {
@@ -20567,15 +20606,15 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _editRenameDialogLabel() {
     const target = this._editRenameDialogTarget;
-    const S6 = TOOLS_CARD_STRINGS.backup;
-    if (!target) return S6.rename;
+    const S8 = TOOLS_CARD_STRINGS.backup;
+    if (!target) return S8.rename;
     if (target.kind === "detail") {
-      return target.entityKind === "activity" ? S6.renameActivity : S6.renameDevice;
+      return target.entityKind === "activity" ? S8.renameActivity : S8.renameDevice;
     }
-    if (target.kind === "macro") return S6.renameMacro;
-    if (target.kind === "favorite") return S6.renameFavorite;
-    if (target.kind === "device_ip") return S6.editIpAria;
-    return S6.renameCommand;
+    if (target.kind === "macro") return S8.renameMacro;
+    if (target.kind === "favorite") return S8.renameFavorite;
+    if (target.kind === "device_ip") return S8.editIpAria;
+    return S8.renameCommand;
   }
   /** Per-target label & max length used by the dialog's primary text input. */
   _editRenameFieldLabel() {
@@ -20707,11 +20746,11 @@ var SofabatonEditDetailView = class extends i4 {
     if (!target || !this.bundle) return A;
     const impact = bundleDeleteImpact(this.bundle, target);
     const hasCascade = backupDeleteHasCascade(impact);
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const isLive = this.mode === "live";
     const isImmediate = isLive && (target.kind === "activity" || target.kind === "device");
-    const intro = isLive ? hasCascade ? S6.deleteCascadeIntroLive : S6.deleteSimpleBodyLive : hasCascade ? S6.deleteCascadeIntro : S6.deleteSimpleBody;
-    const note = isLive ? isImmediate ? S6.deleteImmediateNote : S6.deleteSyncNote : S6.deleteReplaceNote;
+    const intro = isLive ? hasCascade ? S8.deleteCascadeIntroLive : S8.deleteSimpleBodyLive : hasCascade ? S8.deleteCascadeIntro : S8.deleteSimpleBody;
+    const note = isLive ? isImmediate ? S8.deleteImmediateNote : S8.deleteSyncNote : S8.deleteReplaceNote;
     return b2`
       <div class="modal-backdrop" @click=${this._closeDeleteConfirm}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
@@ -20751,18 +20790,18 @@ var SofabatonEditDetailView = class extends i4 {
   }
   // ── Activity member devices (power-only membership, issue #263) ─────
   /**
-   * Devices offered by the "Add device" picker. In LIVE mode every
-   * managed Wifi Commands device (including the reserved Wifi Events
-   * device) is excluded: their activity membership is owned by the Wifi
-   * Commands deploy, and a manual add here would silently be undone by
-   * the next resync. The offline Backup editor keeps showing everything.
+   * Devices offered by the "Add device" picker. A Wifi Device is one of
+   * them: its Sync keeps an activity it was added to here, and the input
+   * set for it there. In LIVE mode the reserved Wifi Events device is left
+   * out: it joins an activity with the first of its events used there. The
+   * offline Backup editor keeps showing everything.
    */
   _addableMemberDevices() {
     if (!this.bundle || this.entityId == null) return [];
     const options = activityAddableDevices(this.bundle, Number(this.entityId)).filter((option) => !isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, option.id)));
     if (this.mode !== "live") return options;
     return options.filter(
-      (option) => !isManagedWifiBrand(bundleDeviceBrand(this.bundle, option.id))
+      (option) => !isWifiEventsBrand(bundleDeviceBrand(this.bundle, option.id))
     );
   }
   _openMemberRemoveConfirm(activityId, deviceId, deviceName) {
@@ -20775,19 +20814,19 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _renderAddMemberDialog() {
     if (!this._addMemberOpen || !this.bundle) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const options = this._addableMemberDevices();
     return b2`
       <div class="modal-backdrop" @click=${this._closeAddMemberDialog}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${S6.addMemberTitle}</div>
+            <div class="dialog-title">${S8.addMemberTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeAddMemberDialog}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
-            ${options.length === 0 ? b2`<div class="backup-drawer-sub">${S6.addMemberNoneLeft}</div>` : b2`
+            ${options.length === 0 ? b2`<div class="backup-drawer-sub">${S8.addMemberNoneLeft}</div>` : b2`
                   <div class="decoded-field">
-                    <label class="decoded-field-label" for="sb-add-member-device">${S6.addFavoriteDevice}</label>
+                    <label class="decoded-field-label" for="sb-add-member-device">${S8.addFavoriteDevice}</label>
                     <select
                       id="sb-add-member-device"
                       class="decoded-field-input"
@@ -20800,7 +20839,7 @@ var SofabatonEditDetailView = class extends i4 {
                         <option value=${device.id} ?selected=${device.id === this._addMemberDeviceId}>${device.label}</option>
                       `)}
                     </select>
-                    <div class="decoded-field-helper">${S6.addMemberHelper}</div>
+                    <div class="decoded-field-helper">${S8.addMemberHelper}</div>
                   </div>
                 `}
           </div>
@@ -20812,7 +20851,7 @@ var SofabatonEditDetailView = class extends i4 {
                 class="dialog-btn dialog-btn-primary"
                 ?disabled=${options.length === 0 || this._addMemberDeviceId == null}
                 @click=${this._applyAddMember}
-              >${S6.addMemberConfirm}</button>
+              >${S8.addMemberConfirm}</button>
             </div>
           </div>
         </div>
@@ -20823,7 +20862,7 @@ var SofabatonEditDetailView = class extends i4 {
   // of it this activity does not have yet (copyActivityShortcuts).
   _renderCopyShortcuts() {
     if (!this.bundle || this.entityId == null) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const activityId = Number(this.entityId);
     const sources = shortcutCopySources(this.bundle, activityId);
     if (sources.length === 0) return A;
@@ -20844,14 +20883,14 @@ var SofabatonEditDetailView = class extends i4 {
           id="sb-copy-shortcuts"
           class="quick-access-add-btn"
           type="button"
-          title=${S6.copyShortcutsHeading}
-          aria-label=${S6.copyShortcutsButton}
+          title=${S8.copyShortcutsHeading}
+          aria-label=${S8.copyShortcutsButton}
           aria-haspopup="listbox"
           aria-expanded=${open ? "true" : "false"}
           @click=${this._toggleShortcutCopyMenu}
         >
           <ha-icon icon="mdi:content-copy"></ha-icon>
-          <span>${S6.copyShortcutsButton}</span>
+          <span>${S8.copyShortcutsButton}</span>
         </button>
         ${open ? b2`
               <button
@@ -20862,8 +20901,8 @@ var SofabatonEditDetailView = class extends i4 {
                 @click=${this._closeShortcutCopyMenu}
                 @wheel=${(event) => event.preventDefault()}
               ></button>
-              <div class="macro-picker-menu" role="listbox" aria-label=${S6.copyShortcutsHeading} style=${this._shortcutCopyMenu ?? ""}>
-                <div class="macro-picker-group">${S6.copyShortcutsHeading}</div>
+              <div class="macro-picker-menu" role="listbox" aria-label=${S8.copyShortcutsHeading} style=${this._shortcutCopyMenu ?? ""}>
+                <div class="macro-picker-group">${S8.copyShortcutsHeading}</div>
                 ${sources.map((source) => b2`
                   <button
                     class="macro-picker-option"
@@ -20878,7 +20917,7 @@ var SofabatonEditDetailView = class extends i4 {
     }}
                   >
                     <span class="macro-picker-name">${source.activityName}</span>
-                    <span class="macro-picker-chip">${source.newCount === 0 ? S6.copyShortcutsNone : S6.copyShortcutsCount(source.newCount)}</span>
+                    <span class="macro-picker-chip">${source.newCount === 0 ? S8.copyShortcutsNone : S8.copyShortcutsCount(source.newCount)}</span>
                   </button>
                 `)}
               </div>
@@ -20888,15 +20927,15 @@ var SofabatonEditDetailView = class extends i4 {
   }
   _renderAddFavoriteDialog() {
     if (!this._addFavoriteOpen || !this.bundle) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const kind = this._addShortcutKind;
     const devices = this._shortcutDeviceOptions();
     const commands = this._shortcutCommandItems(this._addFavoriteDeviceId);
     const canAdd = kind === "command" ? this._addFavoriteDeviceId != null && this._addFavoriteCommandId != null : kind === "wifi_event" ? !this._events.busy && (this._events.primary.mode === "existing" ? this._events.primary.slot != null : this._events.primary.name.trim().length > 0) : true;
-    const commandFields = devices.length === 0 ? b2`<div class="backup-drawer-sub">${this._editableDeviceOptions().length === 0 ? S6.addFavoriteNoDevices : S6.addShortcutNoCommandsLeft}</div>` : b2`
+    const commandFields = devices.length === 0 ? b2`<div class="backup-drawer-sub">${this._editableDeviceOptions().length === 0 ? S8.addFavoriteNoDevices : S8.addShortcutNoCommandsLeft}</div>` : b2`
           <div class="field-pair">
             <div class="decoded-field">
-              <label class="decoded-field-label" for="sb-add-fav-device">${S6.addFavoriteDevice}</label>
+              <label class="decoded-field-label" for="sb-add-fav-device">${S8.addFavoriteDevice}</label>
               <select id="sb-add-fav-device" class="decoded-field-input" @change=${this._handleAddFavoriteDeviceChange}>
                 ${devices.map((device) => b2`
                   <option value=${device.id} ?selected=${device.id === this._addFavoriteDeviceId}>${device.label}</option>
@@ -20904,8 +20943,8 @@ var SofabatonEditDetailView = class extends i4 {
               </select>
             </div>
             <div class="decoded-field">
-              <label class="decoded-field-label" for="sb-add-fav-command">${S6.addFavoriteCommand}</label>
-              ${commands.length === 0 ? b2`<div class="quick-access-empty">${S6.addFavoriteNoCommands}</div>` : b2`
+              <label class="decoded-field-label" for="sb-add-fav-command">${S8.addFavoriteCommand}</label>
+              ${commands.length === 0 ? b2`<div class="quick-access-empty">${S8.addFavoriteNoCommands}</div>` : b2`
                     <select id="sb-add-fav-command" class="decoded-field-input" @change=${this._handleAddFavoriteCommandChange}>
                       ${commands.map((command) => b2`
                         <option value=${command.commandId} ?selected=${command.commandId === this._addFavoriteCommandId}>${command.label}</option>
@@ -20914,7 +20953,7 @@ var SofabatonEditDetailView = class extends i4 {
                   `}
             </div>
           </div>
-          <div class="decoded-field-helper">${S6.addShortcutCommandHelper}</div>
+          <div class="decoded-field-helper">${S8.addShortcutCommandHelper}</div>
         `;
     const actionFields = b2`
       ${this._copyableMacros().length ? this._binding.renderMacroSelect({
@@ -20931,7 +20970,7 @@ var SofabatonEditDetailView = class extends i4 {
     }) : A}
       ${this._addShortcutMacro.mode === "copy" ? A : b2`
             <div class="decoded-field">
-              <label class="decoded-field-label" for="sb-add-action-name">${S6.addShortcutActionName}</label>
+              <label class="decoded-field-label" for="sb-add-action-name">${S8.addShortcutActionName}</label>
               <input
                 id="sb-add-action-name"
                 class="decoded-field-input"
@@ -20941,7 +20980,7 @@ var SofabatonEditDetailView = class extends i4 {
       this._addShortcutActionName = event.target.value;
     }}
               />
-              <div class="decoded-field-helper">${S6.addShortcutActionHelper}</div>
+              <div class="decoded-field-helper">${S8.addShortcutActionHelper}</div>
             </div>
           `}
     `;
@@ -20949,18 +20988,18 @@ var SofabatonEditDetailView = class extends i4 {
       <div class="modal-backdrop" @click=${this._closeAddFavoriteDialog}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${S6.addShortcutTitle}</div>
+            <div class="dialog-title">${S8.addShortcutTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeAddFavoriteDialog}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
             ${renderKindSegments({
       id: "sb-add-shortcut-kind",
-      ariaLabel: S6.addShortcutKindLabel,
+      ariaLabel: S8.addShortcutKindLabel,
       value: kind,
       options: [
-        { value: "command", label: S6.shortcutKindCommand },
-        { value: "action", label: S6.shortcutKindAction },
-        ...this._events.available() ? [{ value: "wifi_event", label: S6.shortcutKindWifiEvent }] : []
+        { value: "command", label: S8.shortcutKindCommand },
+        { value: "action", label: S8.shortcutKindAction },
+        ...this._events.available() ? [{ value: "wifi_event", label: S8.shortcutKindWifiEvent }] : []
       ],
       onChange: (event) => {
         this._addShortcutKind = event.target.value;
@@ -20983,8 +21022,8 @@ var SofabatonEditDetailView = class extends i4 {
           <div class="dialog-footer">
             <div class="dialog-footer-note">${this._addFavoriteError}</div>
             <div class="dialog-footer-actions">
-              <button class="dialog-btn" @click=${this._closeAddFavoriteDialog}>${S6.addFavoriteCancel}</button>
-              <button class="dialog-btn dialog-btn-primary" @click=${this._applyAddShortcut} ?disabled=${!canAdd}>${S6.addFavoriteAdd}</button>
+              <button class="dialog-btn" @click=${this._closeAddFavoriteDialog}>${S8.addFavoriteCancel}</button>
+              <button class="dialog-btn dialog-btn-primary" @click=${this._applyAddShortcut} ?disabled=${!canAdd}>${S8.addFavoriteAdd}</button>
             </div>
           </div>
         </div>
@@ -21162,7 +21201,7 @@ var SofabatonEditDetailView = class extends i4 {
   // inert. Activities have no idle behavior, so they get only the sequences.
   _renderPowerSetupSection(scope, entityId) {
     if (this.entityId == null || !this.bundle) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const isDevice = scope === "device";
     const mode = isDevice ? deviceIdleBehavior(this.bundle, entityId) : null;
     const sequencesDisabled = isDevice && mode === IDLE_BEHAVIOR_DISABLED;
@@ -21170,21 +21209,21 @@ var SofabatonEditDetailView = class extends i4 {
       <div class="quick-access-section" data-edit-section="power">
         <div class="quick-access-head">
           <div class="quick-access-head-main">
-            <div class="quick-access-title">${S6.powerSetupTitle}</div>
+            <div class="quick-access-title">${S8.powerSetupTitle}</div>
             <div class="quick-access-sub">
-              ${isDevice ? S6.powerSetupDeviceSub : S6.powerSetupActivitySub}
+              ${isDevice ? S8.powerSetupDeviceSub : S8.powerSetupActivitySub}
             </div>
           </div>
         </div>
         ${isDevice ? this._renderPowerControlDropdown(entityId, mode) : A}
         <div class="quick-access-list">
-          ${sequencesDisabled ? b2`<div class="power-sequences-note">${S6.powerSequencesDisabledNote}</div>` : A}
+          ${sequencesDisabled ? b2`<div class="power-sequences-note">${S8.powerSequencesDisabledNote}</div>` : A}
           <div
             class="quick-access-sortable-container power-sequences"
             data-disabled=${sequencesDisabled ? "true" : "false"}
           >
-            ${this._renderPowerSetupRow(scope, entityId, 198, S6.powerOnLabel, sequencesDisabled)}
-            ${this._renderPowerSetupRow(scope, entityId, 199, S6.powerOffLabel, sequencesDisabled)}
+            ${this._renderPowerSetupRow(scope, entityId, 198, S8.powerOnLabel, sequencesDisabled)}
+            ${this._renderPowerSetupRow(scope, entityId, 199, S8.powerOffLabel, sequencesDisabled)}
           </div>
         </div>
         ${isDevice ? A : this._renderActivityMemberBlock(entityId)}
@@ -21200,14 +21239,14 @@ var SofabatonEditDetailView = class extends i4 {
    */
   _renderActivityMemberBlock(activityId) {
     if (!this.bundle) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const members = activityMemberViews(this.bundle, activityId);
     const names = members.map(
       (member) => member.inputOrdinal > 0 && member.inputCommandName ? `${member.deviceName} (${member.inputCommandName})` : member.deviceName
     ).join(", ");
     return b2`
       <div class="quick-access-sub power-members-summary" data-kind="member-summary">
-        ${members.length ? S6.memberSummary(names) : S6.memberSummaryEmpty}
+        ${members.length ? S8.memberSummary(names) : S8.memberSummaryEmpty}
       </div>
     `;
   }
@@ -21217,12 +21256,12 @@ var SofabatonEditDetailView = class extends i4 {
   // two-line dropdown. It lives in its own hub query, not the device
   // record, so it is captured/restored separately.
   _powerControlOptions() {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     return [
-      { mode: IDLE_BEHAVIOR_DISABLED, label: S6.powerControlDisabled, sub: S6.powerControlDisabledSub },
-      { mode: IDLE_BEHAVIOR_AUTO_OFF, label: S6.powerControlAutoOff, sub: S6.powerControlAutoOffSub },
-      { mode: IDLE_BEHAVIOR_STAY_ON, label: S6.powerControlStayOn, sub: S6.powerControlStayOnSub },
-      { mode: IDLE_BEHAVIOR_ALWAYS_ON, label: S6.powerControlAlwaysOn, sub: S6.powerControlAlwaysOnSub }
+      { mode: IDLE_BEHAVIOR_DISABLED, label: S8.powerControlDisabled, sub: S8.powerControlDisabledSub },
+      { mode: IDLE_BEHAVIOR_AUTO_OFF, label: S8.powerControlAutoOff, sub: S8.powerControlAutoOffSub },
+      { mode: IDLE_BEHAVIOR_STAY_ON, label: S8.powerControlStayOn, sub: S8.powerControlStayOnSub },
+      { mode: IDLE_BEHAVIOR_ALWAYS_ON, label: S8.powerControlAlwaysOn, sub: S8.powerControlAlwaysOnSub }
     ];
   }
   _selectPowerControl(deviceId, mode) {
@@ -21232,7 +21271,7 @@ var SofabatonEditDetailView = class extends i4 {
     this._commitEditBundleEdit(updateBundleDeviceIdleBehavior(this.bundle, deviceId, mode));
   }
   _renderPowerControlDropdown(deviceId, mode) {
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const options = this._powerControlOptions();
     const selected = options.find((opt) => opt.mode === mode) ?? null;
     const open = this._powerControlMenuOpen;
@@ -21246,8 +21285,8 @@ var SofabatonEditDetailView = class extends i4 {
           @click=${this._togglePowerControlMenu}
         >
           <span class="selection-main">
-            <span class="selection-label">${selected ? selected.label : S6.powerControlUnset}</span>
-            <span class="selection-sub">${selected ? selected.sub : S6.powerControlUnsetSub}</span>
+            <span class="selection-label">${selected ? selected.label : S8.powerControlUnset}</span>
+            <span class="selection-sub">${selected ? selected.sub : S8.powerControlUnsetSub}</span>
           </span>
           <span class="selection-chevron"><ha-icon icon="mdi:chevron-down"></ha-icon></span>
         </button>
@@ -21259,7 +21298,7 @@ var SofabatonEditDetailView = class extends i4 {
                 aria-hidden="true"
                 @click=${this._togglePowerControlMenu}
               ></button>
-              <div class="power-control-menu" role="listbox" aria-label=${S6.powerControlTitle}>
+              <div class="power-control-menu" role="listbox" aria-label=${S8.powerControlTitle}>
                 ${options.map((opt) => {
       const isSel = opt.mode === mode;
       return b2`
@@ -21342,11 +21381,11 @@ if (!customElements.get("sofabaton-edit-detail-view")) {
 
 // custom_components/sofabaton_x1s/www/src/tabs/backup-tab.ts
 function backupSectionItems() {
-  const S6 = TOOLS_CARD_STRINGS.backup;
+  const S8 = TOOLS_CARD_STRINGS.backup;
   return [
-    { id: "make", icon: "mdi:content-save-move-outline", label: S6.sectionMake },
-    { id: "edit", icon: "mdi:pencil-box-outline", label: S6.sectionEdit },
-    { id: "restore", icon: "mdi:database-import-outline", label: S6.sectionRestore }
+    { id: "make", icon: "mdi:content-save-move-outline", label: S8.sectionMake },
+    { id: "edit", icon: "mdi:pencil-box-outline", label: S8.sectionEdit },
+    { id: "restore", icon: "mdi:database-import-outline", label: S8.sectionRestore }
   ];
 }
 var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
@@ -21431,8 +21470,8 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
       if (!file) return;
       this._editError = null;
       try {
-        const text = await file.text();
-        const bundle = validateBackupBundle(JSON.parse(text));
+        const text2 = await file.text();
+        const bundle = validateBackupBundle(JSON.parse(text2));
         this._editBundle = bundle;
         this._editFilename = file.name;
         this._editBundleDirty = false;
@@ -21557,7 +21596,7 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     };
     // The offline editor still has Home Assistant, so foreign IR codes
     // (Unfolded Circle HEX) convert here exactly as in the live editor.
-    this._convertForeignPayload = (text, format) => this.api().convertIrPayload(text, format);
+    this._convertForeignPayload = (text2, format) => this.api().convertIrPayload(text2, format);
     this._resetBackupComposer = () => {
       this._backupError = null;
       this._backupProgress = null;
@@ -22702,6 +22741,98 @@ if (!customElements.get("sofabaton-backup-tab")) {
   customElements.define("sofabaton-backup-tab", SofabatonBackupTab);
 }
 
+// custom_components/sofabaton_x1s/www/src/shared/utils/action-description.ts
+var DOMAIN_ICONS = {
+  automation: "mdi:robot-outline",
+  button: "mdi:gesture-tap-button",
+  climate: "mdi:thermostat",
+  cover: "mdi:window-shutter",
+  fan: "mdi:fan",
+  homeassistant: "mdi:home-assistant",
+  humidifier: "mdi:air-humidifier",
+  input_boolean: "mdi:toggle-switch-outline",
+  input_button: "mdi:gesture-tap-button",
+  input_number: "mdi:ray-vertex",
+  input_select: "mdi:format-list-bulleted",
+  lawn_mower: "mdi:robot-mower-outline",
+  light: "mdi:lightbulb-outline",
+  lock: "mdi:lock-outline",
+  media_player: "mdi:speaker",
+  mqtt: "mdi:access-point-network",
+  notify: "mdi:bell-outline",
+  number: "mdi:ray-vertex",
+  remote: "mdi:remote",
+  rest_command: "mdi:swap-horizontal",
+  scene: "mdi:palette-outline",
+  script: "mdi:script-text-outline",
+  select: "mdi:format-list-bulleted",
+  siren: "mdi:bullhorn-outline",
+  switch: "mdi:toggle-switch-outline",
+  tts: "mdi:speaker-message",
+  vacuum: "mdi:robot-vacuum",
+  valve: "mdi:pipe-valve",
+  water_heater: "mdi:water-boiler"
+};
+var FALLBACK_ICON = "mdi:play-circle-outline";
+var isTemplate = (text2) => text2.includes("{{") || text2.includes("{%");
+function idList(value) {
+  if (Array.isArray(value)) return value.flatMap(idList);
+  if (typeof value !== "string") return [];
+  const parts = isTemplate(value) ? [value] : value.split(",");
+  return parts.map((part) => part.trim()).filter((part) => part && part !== "none");
+}
+var readable = (id) => {
+  const text2 = id.replace(/_/g, " ").trim();
+  return text2.charAt(0).toUpperCase() + text2.slice(1);
+};
+function actionTargets(action, hass) {
+  const target = action.target && typeof action.target === "object" ? action.target : {};
+  const data = action.data || action.service_data || {};
+  const ids = (key) => [...new Set([target[key], action[key], data[key]].flatMap(idList))];
+  const named = (id, name, known) => name ? { name, missing: false } : isTemplate(id) ? { name: id, missing: false } : { name: "", missing: known };
+  const states = hass?.states;
+  const entities = ids("entity_id").map((id) => {
+    if (isTemplate(id) || id === "all") return { name: id, missing: false };
+    const registered = hass?.entities?.[id];
+    const name = String(states?.[id]?.attributes?.friendly_name || registered?.name || "").trim();
+    return { name: name || id, missing: Boolean(states) && !states?.[id] && !registered };
+  });
+  const devices = ids("device_id").map((id) => {
+    const device = hass?.devices?.[id];
+    return named(id, device?.name_by_user || device?.name || (device ? id : ""), Boolean(hass?.devices));
+  });
+  const areas = ids("area_id").map((id) => named(id, hass?.areas?.[id]?.name, Boolean(hass?.areas)));
+  const floors = ids("floor_id").map((id) => named(id, hass?.floors?.[id]?.name, Boolean(hass?.floors)));
+  const labels = ids("label_id").map((id) => ({ name: readable(id), missing: false }));
+  return [...entities, ...devices, ...areas, ...floors, ...labels].filter((item) => item.name || item.missing);
+}
+function describeAction(action, hass, localize) {
+  if (!action || typeof action !== "object") return null;
+  const record = action;
+  const service = String(record.perform_action || record.service || "").trim();
+  if (!service) return null;
+  const at = service.indexOf(".");
+  const domain = at < 0 ? "" : service.slice(0, at);
+  const id = service.slice(at + 1);
+  const key = `component.${domain}.services.${id}.name`;
+  const name = domain && (localize?.(key) || hass?.localize?.(key)) || hass?.services?.[domain]?.[id]?.name || (domain === "script" ? hass?.states?.[service]?.attributes?.friendly_name : "") || readable(id);
+  return {
+    service,
+    name: String(name).trim() || service,
+    icon: DOMAIN_ICONS[domain] ?? FALLBACK_ICON,
+    targets: actionTargets(record, hass)
+  };
+}
+function actionSummary(action) {
+  const strings = TOOLS_CARD_STRINGS.wifiCommands;
+  if (!action) return { text: strings.sensorOnly, missing: false };
+  const shown = action.targets.find((target2) => target2.missing) ?? action.targets[0];
+  if (!shown) return { text: action.name, missing: false };
+  const target = shown.missing ? strings.targetNotFound(shown.name) : shown.name;
+  const more = action.targets.length - 1;
+  return { text: `${action.name} \xB7 ${target}${more > 0 ? ` +${more}` : ""}`, missing: shown.missing };
+}
+
 // custom_components/sofabaton_x1s/www/src/tabs/wifi-commands-state.ts
 function findRunningWifiDevice(devices, selectedDeviceKey, selectedSyncStatus, selectedDeviceName = "") {
   const runningDevice = devices.find((device) => String(device?.status || "") === "running");
@@ -22730,45 +22861,206 @@ function selectedDeviceOwnsPendingSync({
   return commandSyncRunning && String(commandSyncDeviceKey || "").trim() !== "" && String(selectedDeviceKey || "").trim() === String(commandSyncDeviceKey || "").trim();
 }
 
-// custom_components/sofabaton_x1s/www/src/tabs/wifi-model-view.ts
+// custom_components/sofabaton_x1s/www/src/tabs/wifi-button-picker.ts
 var S4 = () => TOOLS_CARD_STRINGS.wifiCommands;
+var PRESS_LEGS = ["short", "long"];
+function hubButtonUses(bundle, fromConfig, buttonForCode) {
+  const devices = new Map((bundle?.devices ?? []).map((entry) => [Number(entry?.device?.device_id), entry]));
+  const out = [];
+  for (const entry of bundle?.activities ?? []) {
+    const activityId = Number(entry?.device?.device_id);
+    const activity = String(activityId);
+    const add = (button, leg, deviceId, commandId) => {
+      if (!deviceId || !commandId || fromConfig({ deviceId, commandId, button, leg, activity })) return;
+      if (deviceId === activityId) {
+        const macro = (entry.macros ?? []).find((row) => Number(row?.button_id) === commandId);
+        out.push({ button, leg, activity, name: String(macro?.name || "").trim() || S4().buttonUseMacro, device: "", source: "hub" });
+        return;
+      }
+      const device = devices.get(deviceId);
+      const command = (device?.commands ?? []).find((row) => Number(row?.command_id) === commandId);
+      out.push({
+        button,
+        leg,
+        activity,
+        name: String(command?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(commandId),
+        device: String(device?.device?.name || "").trim(),
+        source: "hub"
+      });
+    };
+    for (const row of entry?.button_bindings ?? []) {
+      const button = buttonForCode(Number(row?.button_id));
+      if (!button) continue;
+      const deviceId = Number(row?.device_id) || 0;
+      add(button, "short", deviceId, Number(row?.command_id) || 0);
+      add(button, "long", Number(row?.long_press_device_id) || deviceId, Number(row?.long_press_command_id) || 0);
+    }
+  }
+  return out;
+}
+function configButtonUses(commands) {
+  return commands.filter((command) => command.hard_button).flatMap((command) => (command.both_legs ? PRESS_LEGS : [command.button_leg]).flatMap((leg) => command.activities.map((activity) => ({
+    button: command.hard_button,
+    leg,
+    activity: String(activity),
+    name: command.name,
+    device: command.device_name,
+    source: "config"
+  }))));
+}
+function buttonUsesKnown(bundle, activities) {
+  const have = new Set((bundle?.activities ?? []).filter((entry) => entry?.complete !== false).map((entry) => String(Number(entry?.device?.device_id))));
+  return Boolean(bundle) && activities.every((id) => have.has(id));
+}
+function usesOfPress(uses, button, leg, activities) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const use of uses) {
+    if (use.button !== button || use.leg !== leg || !activities.includes(use.activity)) continue;
+    const key = [use.source, use.device, use.name].join("\0");
+    const group = groups.get(key) ?? { name: use.name, device: use.device, source: use.source, activities: [] };
+    if (!group.activities.includes(use.activity)) group.activities.push(use.activity);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+function startingLeg(uses, button, activities, current) {
+  const taken = (leg) => usesOfPress(uses, button, leg, activities).length > 0;
+  if (taken("short") === taken("long")) return current;
+  return taken("short") ? "long" : "short";
+}
+function remoteKeyRows(isX2) {
+  return [
+    ["", "up", ""],
+    ["left", "ok", "right"],
+    ["", "down", ""],
+    ["back", "home", "menu"],
+    ...isX2 ? [["volup", "guide", "chup"], ["voldn", "mute", "chdn"], ["rew", "play", "fwd"], ["dvr", "pause", "exit"]] : [["volup", "mute", "chup"], ["voldn", "", "chdn"], ["rew", "pause", "fwd"]],
+    ["red", "green", "yellow", "blue"],
+    ...isX2 ? [["a", "b", "c"]] : []
+  ];
+}
+var LETTER_KEYS = /* @__PURE__ */ new Set(["ok", "dvr", "exit", "a", "b", "c"]);
+function describeButtonUse(use, activityName) {
+  const what = use.device ? S4().buttonUseOnDevice(use.name, use.device) : use.name;
+  return S4().buttonUseIn(what, use.activities.map(activityName).join(", "));
+}
+function renderButtonPickerDialog(state, view, ctx, handlers) {
+  const title = S4().buttonPickerTitle;
+  const names = view.activities.map((id) => ctx.activityName(id)).join(", ");
+  const legs = (button) => PRESS_LEGS.map((leg) => ({ leg, uses: usesOfPress(view.uses, button, leg, view.activities) }));
+  const isFull = (button) => legs(button).every((press2) => press2.uses.length > 0);
+  const rows = remoteKeyRows(view.isX2);
+  const anyFull = rows.flat().some((button) => button && isFull(button));
+  const key = (button) => {
+    if (!button) return b2`<span></span>`;
+    const label = ctx.buttonLabel(button);
+    const full = isFull(button);
+    const color = ctx.buttonColor(button);
+    return b2`<button class="wm-key ${state.button === button ? "on" : ""}" data-key=${button} title=${label}
+      aria-pressed=${String(state.button === button)} aria-label=${full ? S4().buttonKeyFull(label) : label}
+      @click=${() => handlers.onPick(button)}>
+      ${LETTER_KEYS.has(button) ? b2`<span class="wm-key-letter">${label}</span>` : b2`<ha-icon icon=${ctx.buttonIcon(button)} style=${color ? `color:${color}` : ""}></ha-icon>`}
+      ${full ? b2`<span class="wm-key-dot"></span>` : A}
+    </button>`;
+  };
+  const press = ({ leg, uses }) => {
+    const on = state.leg === leg;
+    const lines = uses.map((use) => describeButtonUse(use, (id) => ctx.activityName(id)));
+    return b2`<button class="wm-press ${on ? "on" : ""}" role="radio" aria-checked=${String(on)} data-leg=${leg} @click=${() => handlers.onLeg(leg)}>
+      <ha-icon icon=${on ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}></ha-icon>
+      <span class="wm-press-text">
+        <span>${leg === "long" ? S4().longPress : S4().shortPress}</span>
+        ${lines.length ? lines.map((line) => b2`<small class=${on ? "wm-press-replaces" : ""}>${on ? S4().pressReplaces(line) : S4().pressNow(line)}</small>`) : view.known ? b2`<small>${S4().pressFree}</small>` : A}
+      </span>
+    </button>`;
+  };
+  return b2`
+    <div class="modal-backdrop" @click=${handlers.onCancel}>
+      <div class="dialog wm-dialog wm-button-dialog" role="dialog" aria-label=${title} @click=${(event) => event.stopPropagation()}>
+        <div class="dialog-header">
+          <div class="dialog-title">${title}</div>
+          <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        <div class="dialog-body">
+          ${anyFull ? b2`<div class="wm-note"><span class="wm-key-dot wm-key-dot--inline"></span>${S4().buttonPickerDot(names)}</div>` : A}
+          <div class="wm-picker">
+          <div class="wm-keypad" dir="ltr" role="group" aria-label=${title}>
+            ${rows.map((row) => b2`<div class="wm-key-row ${row.length === 4 ? "wm-key-row--four" : ""}">${row.map(key)}</div>`)}
+          </div>
+          <div class="wm-picked">
+            ${state.button ? b2`<div class="wm-press-head">${ctx.buttonLabel(state.button)}</div>
+                <div class="wm-presses" role="radiogroup" aria-label=${S4().pressLegLabel}>${legs(state.button).map(press)}</div>` : b2`<div class="wm-note">${S4().buttonPickerHint}</div>`}
+            ${view.known ? A : b2`<div class="wm-info"><ha-icon icon="mdi:information-outline"></ha-icon><span>${S4().buttonPickerUnknown}</span></div>`}
+          </div>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-note">${view.hasButton ? b2`<button class="dialog-btn" @click=${handlers.onClear}>${S4().noButton}</button>` : A}</div>
+          <div class="dialog-footer-actions">
+            <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${!state.button} @click=${handlers.onDone}>${S4().useButton}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+var buttonPickerStyles = i`
+  /* Side by side where there is room, so the presses are in sight. */
+  .wm-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 22px; align-items: center; margin-top: 12px; }
+  .wm-keypad { display: grid; gap: 6px; width: 100%; max-width: 300px; justify-self: center; }
+  .wm-picked { min-width: 0; }
+  .wm-key-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .wm-key-row--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wm-key { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0; border: 1px solid var(--divider-color); border-radius: 10px; background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color); font: inherit; cursor: pointer; }
+  .wm-key:hover { border-color: var(--primary-color); }
+  .wm-key ha-icon { --mdc-icon-size: 20px; }
+  .wm-key-letter { font-weight: 700; }
+  .wm-key.on { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); }
+  .wm-key-dot { position: absolute; top: 5px; inset-inline-end: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--warning-color, #f59e0b); }
+  .wm-key-dot--inline { position: static; display: inline-block; margin-inline-end: 8px; }
+  .wm-press-head { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .wm-presses { display: grid; gap: 6px; }
+  .wm-press { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--divider-color); border-radius: 9px; background: none; color: var(--primary-text-color); font: inherit; text-align: start; cursor: pointer; }
+  .wm-press.on { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+  .wm-press ha-icon { --mdc-icon-size: 20px; flex: 0 0 auto; color: var(--secondary-text-color); }
+  .wm-press.on ha-icon { color: var(--primary-color); }
+  .wm-press-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+  .wm-press-text small { font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--secondary-text-color); }
+  .wm-press-text small.wm-press-replaces { color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
+  .wm-button-dialog .wm-info { margin-top: 12px; }
+`;
+
+// custom_components/sofabaton_x1s/www/src/tabs/wifi-model-view.ts
+var S5 = () => TOOLS_CARD_STRINGS.wifiCommands;
+function commandName(command) {
+  return String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
+}
 function activityScope(command, ctx) {
   const acts = (command.activities || []).filter((a3) => String(a3).trim());
   if (!acts.length) return "";
-  return acts.length === 1 ? S4().chipInActivity(ctx.activityName(String(acts[0]))) : S4().chipInActivities(acts.length);
+  return acts.length === 1 ? S5().chipInActivity(ctx.activityName(String(acts[0]))) : S5().chipInActivities(acts.length);
 }
 function renderPlacementChips(command, ctx) {
   const button = String(command.hard_button || "").trim();
   const favorite = Boolean(command.add_as_favorite) && (command.activities || []).length > 0;
   const scope = activityScope(command, ctx);
-  const input = String(command.input_activity_id || "").trim();
-  if (!favorite && !button && !input) return A;
+  if (!favorite && !button) return A;
   const long = command.button_leg === "long";
   const color = button ? ctx.buttonColor(button) : "";
   return b2`<div class="wm-chips">
-    ${favorite ? b2`<span class="wm-chip"><ha-icon class="wm-fav" icon="mdi:heart"></ha-icon>${S4().chipFavorite}</span>` : A}
+    ${favorite ? b2`<span class="wm-chip"><ha-icon class="wm-fav" icon="mdi:heart"></ha-icon>${S5().chipFavorite}</span>` : A}
     ${button ? b2`<span class="wm-chip">
-      <ha-icon icon=${long ? "mdi:timer-sand-full" : ctx.buttonIcon(button)} style=${color && !long ? `color:${color}` : ""}></ha-icon>${long ? S4().chipLongPress(ctx.buttonLabel(button)) : S4().chipShortPress(ctx.buttonLabel(button))}</span>` : A}
-    ${(favorite || button) && scope ? b2`<span class="wm-chip wm-chip--scope">${scope}</span>` : A}
-    ${input ? b2`<span class="wm-chip"><ha-icon icon="mdi:video-input-hdmi"></ha-icon>${S4().chipInput(ctx.activityName(input))}</span>` : A}
+      <ha-icon icon=${long ? "mdi:timer-sand-full" : ctx.buttonIcon(button)} style=${color && !long ? `color:${color}` : ""}></ha-icon>${long ? S5().chipLongPress(ctx.buttonLabel(button)) : S5().chipShortPress(ctx.buttonLabel(button))}</span>` : A}
+    ${scope ? b2`<span class="wm-chip wm-chip--scope">${scope}</span>` : A}
   </div>`;
 }
-function renderActionLine(command, ctx) {
-  const text = ctx.actionText(command.action);
-  return text ? b2`<code class="wm-action">› ${text}</code>` : b2`<span class="wm-action wm-action--sensor">${S4().firesSensor}</span>`;
-}
-function renderModelCommandCard(command, ctx, options = {}) {
-  const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
-  const body = b2`
-    <span class="wm-card-name">${name}</span>
+function renderModelCommandCard(command, ctx) {
+  const action = ctx.describeAction(command.action);
+  return b2`<div class="wm-card">
+    <span class="wm-card-name">${commandName(command)}</span>
     ${renderPlacementChips(command, ctx)}
-    ${renderActionLine(command, ctx)}
-  `;
-  return b2`<div class="wm-card ${options.onOpen ? "" : "wm-card--readonly"}">
-    ${options.leading ?? A}
-    ${options.onOpen ? b2`<button class="wm-card-body" @click=${options.onOpen}>${body}</button>` : b2`<div class="wm-card-body">${body}</div>`}
-    ${options.onRemove ? b2`<button class="wm-remove" title=${options.removeLabel || ""} aria-label=${options.removeLabel || ""} @click=${options.onRemove}><ha-icon icon="mdi:close"></ha-icon></button>` : A}
-    ${options.flashKey != null ? i6(options.flashKey, b2`<div class="wifi-ir-flash" aria-hidden="true"></div>`) : A}
+    ${action ? b2`<span class="wm-action">${actionSummary(action).text}</span>` : b2`<span class="wm-action wm-action--sensor">${S5().firesSensor}</span>`}
   </div>`;
 }
 function renderLegacyUpgradeBody(preview, ctx, state) {
@@ -22778,17 +23070,17 @@ function renderLegacyUpgradeBody(preview, ctx, state) {
     <div class="wm-upgrade-notice">
       <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon>
       <div class="wm-upgrade-notice-copy">
-        <div>${S4().upgradeNotice}</div>
+        <div>${S5().upgradeNotice}</div>
         <button class="wm-upgrade-btn" ?disabled=${state.disabled} @click=${state.onUpgrade}>
-          <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon><span>${S4().upgradeNoticeButton}</span>
+          <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon><span>${S5().upgradeNoticeButton}</span>
         </button>
       </div>
     </div>
-    <div class="wm-section-title">${S4().upgradeCommandsAfter}</div>
+    <div class="wm-section-title">${S5().upgradeCommandsAfter}</div>
     <div class="wm-list">${commands.map((command) => renderModelCommandCard(command, ctx))}</div>
-    ${removed.length ? b2`<button class="wm-link" @click=${state.onToggleUnused}>${state.showUnused ? S4().upgradeHideUnused : S4().upgradeShowUnused(removed.length)}</button>
+    ${removed.length ? b2`<button class="wm-link" @click=${state.onToggleUnused}>${state.showUnused ? S5().upgradeHideUnused : S5().upgradeShowUnused(removed.length)}</button>
         ${state.showUnused ? b2`<div class="wm-unused">
-              <div class="wm-note">${S4().upgradeUnusedNote}</div>
+              <div class="wm-note">${S5().upgradeUnusedNote}</div>
               <div class="wm-name-chips">${removed.map((entry) => b2`<span class="wm-name-chip">${entry.name}</span>`)}</div>
             </div>` : A}` : A}
   `;
@@ -22798,13 +23090,15 @@ function reasonText2(reason, ctx) {
   const button = reason.button_id != null ? ctx.buttonCodeLabel(Number(reason.button_id)) : "";
   switch (reason.kind) {
     case "favorite":
-      return S4().upgradeReasonFavorite(activity);
+      return S5().upgradeReasonFavorite(activity);
     case "button":
-      return reason.press === "long" ? S4().upgradeReasonLongPress(button, activity) : S4().upgradeReasonButton(button, activity);
+      return reason.press === "long" ? S5().upgradeReasonLongPress(button, activity) : S5().upgradeReasonButton(button, activity);
     case "macro":
-      return S4().upgradeReasonMacro(activity);
+      return S5().upgradeReasonMacro(activity);
+    case "input":
+      return S5().upgradeReasonInput(activity);
     case "device_page":
-      return S4().upgradeReasonDevicePage(button);
+      return S5().upgradeReasonDevicePage(button);
     default:
       return activity;
   }
@@ -22818,7 +23112,7 @@ function renderUpgradeDialog(state, ctx, handlers) {
   const kept = preview?.kept || [];
   const changes = preview?.sensor_changes || [];
   const longPresses = preview?.long_presses || [];
-  const title = events ? S4().upgradeEventsTitle : S4().upgradeDialogTitle(String(state.deviceName));
+  const title = events ? S5().upgradeEventsTitle : S5().upgradeDialogTitle(String(state.deviceName));
   return b2`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
       <div class="dialog wm-dialog" role="dialog" aria-label=${title} @click=${(event) => event.stopPropagation()}>
@@ -22827,36 +23121,36 @@ function renderUpgradeDialog(state, ctx, handlers) {
           <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="dialog-body">
-          <div class="dialog-text">${events ? S4().upgradeEventsIntro : S4().upgradeDialogIntro}</div>
-          ${state.loading ? b2`<div class="wm-note">${S4().upgradeReading}</div>` : state.error ? b2`<div class="wm-error" role="alert">${state.error}</div>` : preview ? b2`
+          <div class="dialog-text">${events ? S5().upgradeEventsIntro : S5().upgradeDialogIntro}</div>
+          ${state.loading ? b2`<div class="wm-note">${S5().upgradeReading}</div>` : state.error ? b2`<div class="wm-error" role="alert">${state.error}</div>` : preview ? b2`
                   <section class="wm-box">
-                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S4().upgradeRemovedTitle(removed.length)}</div>
-                    ${removed.length ? b2`<div class="wm-note">${events ? S4().upgradeRemovedNoteEvents : S4().upgradeRemovedNote}</div>
+                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S5().upgradeRemovedTitle(removed.length)}</div>
+                    ${removed.length ? b2`<div class="wm-note">${events ? S5().upgradeRemovedNoteEvents : S5().upgradeRemovedNote}</div>
                         <div class="wm-name-chips">
                           ${shownRemoved.map((entry) => b2`<span class="wm-name-chip">${entry.name}</span>`)}
-                          ${removed.length > shownRemoved.length ? b2`<button class="wm-link" @click=${handlers.onExpandRemoved}>${S4().upgradeRemovedMore(removed.length - shownRemoved.length)}</button>` : A}
-                        </div>` : b2`<div class="wm-note">${S4().upgradeRemovedNone}</div>`}
+                          ${removed.length > shownRemoved.length ? b2`<button class="wm-link" @click=${handlers.onExpandRemoved}>${S5().upgradeRemovedMore(removed.length - shownRemoved.length)}</button>` : A}
+                        </div>` : b2`<div class="wm-note">${S5().upgradeRemovedNone}</div>`}
                   </section>
                   <section class="wm-box">
-                    <div class="wm-box-title"><ha-icon icon="mdi:check"></ha-icon>${S4().upgradeKeptTitle(kept.length)}</div>
+                    <div class="wm-box-title"><ha-icon icon="mdi:check"></ha-icon>${S5().upgradeKeptTitle(kept.length)}</div>
                     <ul class="wm-kept">
                       ${kept.map((entry) => b2`<li>
                         <span>${entry.name}</span>
-                        ${entry.reasons?.length ? b2`<div class="wm-note">${S4().upgradeKeptBecause(entry.reasons.map((r4) => reasonText2(r4, ctx)).join(", "))}</div>` : A}
+                        ${entry.reasons?.length ? b2`<div class="wm-note">${S5().upgradeKeptBecause(entry.reasons.map((r4) => reasonText2(r4, ctx)).join(", "))}</div>` : A}
                       </li>`)}
                     </ul>
                   </section>
                   ${changes.length || preview.repeats_become_hold ? b2`<section class="wm-box">
-                        <div class="wm-box-title"><ha-icon icon="mdi:information-outline"></ha-icon>${S4().upgradeSensorTitle}</div>
+                        <div class="wm-box-title"><ha-icon icon="mdi:information-outline"></ha-icon>${S5().upgradeSensorTitle}</div>
                         ${changes.length ? b2`<div class="wm-states">${changes.map((change) => b2`
                               <div class="wm-state-before">${change.before_state}</div>
                               <div class="wm-state-after">${change.after_state}</div>`)}</div>
-                            <div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S4().upgradeSensorLongPress}</span></div>` : A}
-                        ${preview.repeats_become_hold ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S4().upgradeSensorHold}</span></div>` : A}
+                            <div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorLongPress}</span></div>` : A}
+                        ${preview.repeats_become_hold ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorHold}</span></div>` : A}
                       </section>` : A}
                   ${longPresses.length ? b2`<section class="wm-box">
-                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S4().upgradeRemoteTitle}</div>
-                        ${longPresses.map((entry) => b2`<div class="wm-note">${S4().upgradeRemoteLongPress(
+                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S5().upgradeRemoteTitle}</div>
+                        ${longPresses.map((entry) => b2`<div class="wm-note">${S5().upgradeRemoteLongPress(
     ctx.buttonLabel(entry.hard_button),
     entry.activities.map((a3) => ctx.activityName(String(a3))).join(", "),
     entry.name
@@ -22868,94 +23162,54 @@ function renderUpgradeDialog(state, ctx, handlers) {
           <div class="dialog-footer-note"></div>
           <div class="dialog-footer-actions">
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview} @click=${handlers.onConfirm}>${S4().upgradeAction}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview} @click=${handlers.onConfirm}>${S5().upgradeAction}</button>
           </div>
         </div>
       </div>
     </div>
   `;
 }
-function dragHandle(label, position, count, disabled, onMove) {
-  return b2`<div
-    class="wm-drag"
-    role="button"
-    tabindex=${disabled ? -1 : 0}
-    aria-label=${label}
-    aria-disabled=${String(disabled)}
-    @keydown=${(event) => {
-    const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-    if (!delta || disabled) return;
-    event.preventDefault();
-    const target = position + delta;
-    if (target < 0 || target >= count) return;
-    onMove(delta, event.currentTarget);
-  }}
-  ><ha-icon icon="mdi:drag-vertical-variant"></ha-icon></div>`;
-}
-function renderModelCommandList(commands, ctx, options) {
-  const count = commands.length;
-  const rows = commands.map((command, index) => {
-    const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
-    return b2`<div class="wm-sortable-item" data-slot=${command.slot}>${renderModelCommandCard(command, ctx, {
-      leading: count > 1 ? dragHandle(TOOLS_CARD_STRINGS.backup.reorderHandleAria(name), index, count, options.disabled, (delta, from) => options.onMove(index, delta, from)) : void 0,
-      onOpen: options.disabled ? void 0 : () => options.onOpen(command.slot),
-      onRemove: options.disabled ? void 0 : () => options.onRemove(command.slot),
-      removeLabel: S4().removeCommandAria(name),
-      flashKey: options.flash && options.flash.slot === command.slot ? options.flash.key : null
-    })}</div>`;
-  });
-  return b2`<div class="wm-list wm-list--edit">${options.sortable && count > 1 && !options.disabled ? b2`<ha-sortable draggable-selector=".wm-sortable-item" handle-selector=".wm-drag" animation="180" @item-moved=${options.onSort}>
-        <div class="wm-sortable-container">${rows}</div>
-      </ha-sortable>` : b2`<div class="wm-sortable-container">${rows}</div>`}</div>`;
-}
-function renderAddCommandRow(options) {
-  return options.atLimit ? b2`<div class="wm-note wm-limit">${S4().commandLimitReached}</div>` : b2`<button class="wm-add" ?disabled=${options.disabled} @click=${options.onAdd}>
-        <ha-icon icon="mdi:plus"></ha-icon><span>${S4().addCommand}</span>
-      </button>`;
-}
 function renderEmptyCommands(options) {
   return b2`<div class="wm-empty">
-    <div>${S4().emptyCommandsText}</div>
-    <button class="wm-add wm-add--first" ?disabled=${options.disabled} @click=${options.onAdd}>
-      <ha-icon icon="mdi:plus"></ha-icon><span>${S4().emptyCommandsButton}</span>
+    <div>${S5().emptyCommandsText}</div>
+    <button class="wm-add" ?disabled=${options.disabled} @click=${options.onAdd}>
+      <ha-icon icon="mdi:plus"></ha-icon><span>${S5().emptyCommandsButton}</span>
     </button>
   </div>`;
 }
 function removeConsequences(command, ctx, power) {
   const out = [];
   const acts = (command.activities || []).map((a3) => ctx.activityName(String(a3))).join(", ");
-  if (command.add_as_favorite && acts) out.push(S4().removeGoesFavorite(acts));
+  if (command.add_as_favorite && acts) out.push(S5().removeGoesFavorite(acts));
   const button = String(command.hard_button || "").trim();
   if (button && acts) {
-    const label = command.button_leg === "long" ? S4().chipLongPress(ctx.buttonLabel(button)) : S4().chipShortPress(ctx.buttonLabel(button));
-    out.push(S4().removeGoesButton(label, acts));
+    const label = command.button_leg === "long" ? S5().chipLongPress(ctx.buttonLabel(button)) : S5().chipShortPress(ctx.buttonLabel(button));
+    out.push(S5().removeGoesButton(label, acts));
   }
-  const input = String(command.input_activity_id || "").trim();
-  if (input) out.push(S4().removeGoesInput(ctx.activityName(input)));
-  if (power.on === command.slot + 1) out.push(S4().removeGoesPowerOn);
-  if (power.off === command.slot + 1) out.push(S4().removeGoesPowerOff);
+  if (power.on === command.slot + 1) out.push(S5().removeGoesPowerOn);
+  if (power.off === command.slot + 1) out.push(S5().removeGoesPowerOff);
   return out;
 }
 function renderRemoveCommandDialog(command, ctx, power, handlers) {
-  const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
+  const name = commandName(command);
   const goes = removeConsequences(command, ctx, power);
   return b2`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
-      <div class="dialog small" role="dialog" aria-label=${S4().removeCommandTitle(name)} @click=${(event) => event.stopPropagation()}>
+      <div class="dialog small" role="dialog" aria-label=${S5().removeCommandTitle(name)} @click=${(event) => event.stopPropagation()}>
         <div class="dialog-header">
-          <div class="dialog-title">${S4().removeCommandTitle(name)}</div>
+          <div class="dialog-title">${S5().removeCommandTitle(name)}</div>
           <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="dialog-body">
-          ${goes.length ? b2`<div class="dialog-text">${S4().removeCommandIntro}</div>
+          ${goes.length ? b2`<div class="dialog-text">${S5().removeCommandIntro}</div>
               <ul class="wm-kept">${goes.map((line) => b2`<li>${line}</li>`)}</ul>` : A}
-          <div class="wm-note">${S4().removeCommandHubNote}</div>
+          <div class="wm-note">${S5().removeCommandHubNote}</div>
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note"></div>
           <div class="dialog-footer-actions">
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onConfirm}>${S4().removeCommandAction}</button>
+            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onConfirm}>${S5().removeCommandAction}</button>
           </div>
         </div>
       </div>
@@ -22966,13 +23220,13 @@ function renderKeptNotice(kept, ctx, onDismiss) {
   return b2`<div class="wm-upgrade-notice wm-kept-notice" role="status">
     <ha-icon icon="mdi:information-outline"></ha-icon>
     <div class="wm-upgrade-notice-copy">
-      <div><strong>${S4().keptRecordsTitle}</strong></div>
-      <div class="wm-note">${S4().keptRecordsIntro}</div>
-      <ul class="wm-kept">${kept.map((entry) => b2`<li>${S4().keptRecordsItem(
+      <div><strong>${S5().keptRecordsTitle}</strong></div>
+      <div class="wm-note">${S5().keptRecordsIntro}</div>
+      <ul class="wm-kept">${kept.map((entry) => b2`<li>${S5().keptRecordsItem(
     entry.name,
     (entry.reasons || []).map((reason) => reasonText2(reason, ctx)).join(", ")
   )}</li>`)}</ul>
-      <button class="wm-link" @click=${onDismiss}>${S4().keptRecordsDismiss}</button>
+      <button class="wm-link" @click=${onDismiss}>${S5().keptRecordsDismiss}</button>
     </div>
   </div>`;
 }
@@ -22985,8 +23239,7 @@ function draftFromCommand(command) {
     add_as_favorite: Boolean(command?.add_as_favorite),
     activities: (command?.activities || []).map(String).filter(Boolean),
     hard_button: button,
-    button_leg: button && command?.button_leg === "long" ? "long" : "short",
-    input_activity_id: String(command?.input_activity_id || "").trim()
+    button_leg: button && command?.button_leg === "long" ? "long" : "short"
   };
 }
 function commandFromDraft(draft, original) {
@@ -22998,8 +23251,7 @@ function commandFromDraft(draft, original) {
     add_as_favorite: draft.add_as_favorite,
     activities: placed ? [...draft.activities] : [],
     hard_button: draft.hard_button,
-    button_leg: draft.hard_button ? draft.button_leg : "short",
-    input_activity_id: draft.input_activity_id
+    button_leg: draft.hard_button ? draft.button_leg : "short"
   };
   if (draft.slot != null) row.slot = draft.slot;
   else delete row.slot;
@@ -23010,9 +23262,9 @@ function takeoverOf(holder, activities, valid) {
   const takeover = buttonTakeover({ favorite: holder.add_as_favorite, activities: held }, activities);
   return takeover ? { holder, shared: takeover.shared, whole: takeover.whole, kept: held.filter((id) => !takeover.shared.includes(id)) } : null;
 }
-function otherDeviceTakeovers(holders, button, activities, valid) {
+function otherDeviceTakeovers(holders, button, leg, activities, valid) {
   if (!button || !activities.length) return [];
-  return holders.filter((holder) => holder.hard_button === button).map((holder) => takeoverOf(holder, activities, valid)).filter((t4) => t4 !== null);
+  return holders.filter((holder) => holder.hard_button === button && (leg === "both" || holder.both_legs || holder.button_leg === leg)).map((holder) => takeoverOf(holder, activities, valid)).filter((t4) => t4 !== null);
 }
 function ownHolder(command) {
   return {
@@ -23027,32 +23279,32 @@ function ownHolder(command) {
     activities: (command.activities || []).map(String)
   };
 }
-function draftConflicts(draft, own, others, valid) {
+function draftConflicts(draft, own, others, valid, hubUses = []) {
   const button = draft.hard_button;
   const acts = draft.activities;
   const peers = own.filter((command) => command.slot !== draft.slot).map(ownHolder);
   const sameDevice = button && acts.length ? peers.filter((holder) => holder.hard_button === button && holder.button_leg === draft.button_leg).map((holder) => takeoverOf(holder, acts, valid)).filter((t4) => t4 !== null) : [];
   const shortPress = button && draft.button_leg === "long" && acts.length ? peers.filter((holder) => holder.hard_button === button && holder.button_leg === "short").map((holder) => ({ name: holder.name, activities: holder.activities.filter((id) => acts.includes(id) && (!valid || valid.has(id))) })).filter((line) => line.activities.length > 0) : [];
-  const inputId = draft.input_activity_id;
-  const inputHolder = inputId ? own.find((command) => command.slot !== draft.slot && String(command.input_activity_id || "").trim() === inputId) : void 0;
   return {
     sameDevice,
-    otherDevices: otherDeviceTakeovers(others, button, acts, valid),
-    shortPress,
-    input: inputHolder ? { slot: inputHolder.slot, name: String(inputHolder.name || "") } : null
+    otherDevices: otherDeviceTakeovers(others, button, draft.button_leg, acts, valid),
+    shortPress: [
+      ...shortPress,
+      ...button && draft.button_leg === "long" ? usesOfPress(hubUses, button, "short", acts).map((use) => ({
+        name: use.device ? S5().buttonUseOnDevice(use.name, use.device) : use.name,
+        activities: use.activities
+      })) : []
+    ],
+    hub: button ? usesOfPress(hubUses, button, draft.button_leg, acts) : []
   };
 }
 function applyDraftToCommands(own, draft, conflicts) {
   const takeovers = new Map(conflicts.sameDevice.map((t4) => [t4.holder.index, t4]));
   const next = own.map((command) => {
     if (command.slot === draft.slot) return commandFromDraft(draft, command);
-    let row = command;
     const takeover = takeovers.get(command.slot);
-    if (takeover) {
-      row = takeover.whole ? { ...row, hard_button: "", button_leg: "short" } : { ...row, activities: [...takeover.kept] };
-    }
-    if (conflicts.input && conflicts.input.slot === command.slot) row = { ...row, input_activity_id: "" };
-    return row;
+    if (!takeover) return command;
+    return takeover.whole ? { ...command, hard_button: "", button_leg: "short" } : { ...command, activities: [...takeover.kept] };
   });
   if (draft.slot == null || !own.some((command) => command.slot === draft.slot)) next.push(commandFromDraft(draft));
   return next;
@@ -23065,42 +23317,93 @@ function placementNotes(draft, conflicts, ctx, options) {
   const button = draft.hard_button;
   const long = Boolean(button) && draft.button_leg === "long";
   const label = button ? ctx.buttonLabel(button) : "";
-  const press = long ? S4().chipLongPress(label) : S4().chipShortPress(label);
-  if (long) notes.push({ tone: "info", text: S4().longPressNote });
-  if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S4().longPressDevicePageNote });
-  if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S4().pickFavoriteActivities });
-  if (button && !draft.activities.length) notes.push({ tone: "info", text: S4().buttonDevicePageOnly });
+  const press = long ? S5().chipLongPress(label) : S5().chipShortPress(label);
+  if (long) notes.push({ tone: "info", text: S5().longPressNote });
+  if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S5().longPressDevicePageNote });
+  if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S5().pickFavoriteActivities });
+  if (button && !draft.activities.length) notes.push({ tone: "info", text: S5().buttonDevicePageOnly });
   for (const t4 of conflicts.sameDevice) {
     notes.push({
       tone: "warn",
-      text: t4.whole ? S4().replacesOnPress(t4.holder.name, press) : S4().replacesOnPressIn(t4.holder.name, press, joinNames(t4.shared, ctx))
+      text: t4.whole ? S5().replacesOnPress(t4.holder.name, press) : S5().replacesOnPressIn(t4.holder.name, press, joinNames(t4.shared, ctx))
     });
   }
   for (const t4 of conflicts.otherDevices) {
     notes.push({
       tone: "warn",
-      text: t4.whole ? S4().replacesFromDevice(t4.holder.name, t4.holder.device_name) : S4().replacesFromDeviceIn(t4.holder.name, t4.holder.device_name, t4.shared.map((id) => ctx.activityName(id)))
+      text: t4.whole ? S5().replacesFromDevice(t4.holder.name, t4.holder.device_name) : S5().replacesFromDeviceIn(t4.holder.name, t4.holder.device_name, t4.shared.map((id) => ctx.activityName(id)))
     });
   }
+  for (const use of conflicts.hub) {
+    notes.push({ tone: "warn", text: S5().pressReplaces(describeButtonUse(use, (id) => ctx.activityName(id))) });
+  }
   for (const line of conflicts.shortPress) {
-    notes.push({ tone: "info", text: S4().shortPressContext(label, joinNames(line.activities, ctx), line.name) });
+    notes.push({ tone: "info", text: S5().shortPressContext(label, joinNames(line.activities, ctx), line.name) });
   }
   return notes;
 }
+function renderActionField(state, ctx, onEdit) {
+  const action = ctx.describeAction(state.action);
+  const targets = (action?.targets ?? []).map((target) => target.missing ? S5().targetNotFound(target.name) : target.name).join(", ");
+  const missing = (action?.targets ?? []).some((target) => target.missing);
+  return b2`<button class="wm-action-field" @click=${onEdit}>
+    <ha-icon icon=${action?.icon ?? "mdi:plus"}></ha-icon>
+    <span class="wm-action-field-text">
+      <span>${action?.name ?? S5().addAction}</span>
+      ${action ? targets ? b2`<small class=${missing ? "wm-missing" : ""}>${targets}</small>` : A : b2`<small>${S5().noActionHint}</small>`}
+    </span>
+    <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
+  </button>`;
+}
+function renderButtonField(state, ctx, free, onEdit) {
+  const button = state.hard_button;
+  const color = button ? ctx.buttonColor(button) : "";
+  const label = button ? ctx.buttonLabel(button) : "";
+  return b2`<button class="wm-action-field wm-button-field" @click=${onEdit}>
+    <ha-icon icon=${button ? ctx.buttonIcon(button) : "mdi:gesture-tap-button"} style=${color ? `color:${color}` : ""}></ha-icon>
+    <span class="wm-action-field-text">
+      <span>${button ? state.button_leg === "long" ? S5().chipLongPress(label) : S5().chipShortPress(label) : S5().noButton}</span>
+      ${button ? free ? b2`<small>${S5().pressWasFree}</small>` : A : b2`<small>${S5().pickButton}</small>`}
+    </span>
+    <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
+  </button>`;
+}
+function placementLabel(draft, ctx) {
+  const label = draft.hard_button ? ctx.buttonLabel(draft.hard_button) : "";
+  const press = draft.button_leg === "long" ? S5().chipLongPress(label) : S5().chipShortPress(label);
+  if (!label) return S5().placedFavorite;
+  return draft.add_as_favorite ? S5().placedFavoriteAndButton(press) : S5().placedButton(press);
+}
+function renderCommandActionDialog(state, editor, handlers) {
+  const name = state.name.trim();
+  const title = name ? S5().commandActionTitle(name) : S5().newCommandActionTitle;
+  return b2`
+    <div class="modal-backdrop" @click=${handlers.onCancel}>
+      <div class="dialog wm-dialog wm-action-dialog" role="dialog" aria-label=${title} @click=${(event) => event.stopPropagation()}>
+        <div class="dialog-header">
+          <div class="dialog-title">${title}</div>
+          <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        <div class="dialog-body">${editor}</div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-note">${state.hasAction ? b2`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S5().removeAction}</button>` : A}</div>
+          <div class="dialog-footer-actions">
+            <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onDone}>${S5().done}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 function renderCommandDialog(state, ctx, view, fields, handlers) {
-  const title = state.mode === "add" ? S4().addCommandTitle : S4().editCommandTitle;
-  const hasAction = Boolean(ctx.actionText(state.action));
+  const title = state.mode === "add" ? S5().addCommandTitle : S5().editCommandTitle;
   const button = state.hard_button;
   const placed = state.add_as_favorite || Boolean(button);
   const selected = new Set(state.activities);
   const notes = placementNotes(state, view.conflicts, ctx, { devicePageLongPress: view.devicePageLongPress });
-  const leg = (value, icon, label) => b2`
-    <button class="wm-leg ${button && state.button_leg === value ? "on" : ""}" role="radio"
-      aria-checked=${String(Boolean(button) && state.button_leg === value)} ?disabled=${!button}
-      @click=${() => handlers.onLeg(value)}><ha-icon icon=${icon}></ha-icon>${label}</button>`;
-  const inputLine = view.conflicts.input ? S4().activityInputReplaces(view.conflicts.input.name, ctx.activityName(state.input_activity_id)) : S4().activityInputHint;
   return b2`
-    <div class="modal-backdrop" @click=${handlers.onCancel}>
+    <div class="modal-backdrop ${view.covered ? "modal-backdrop--covered" : ""}" @click=${handlers.onCancel}>
       <div class="dialog wm-dialog" role="dialog" aria-label=${title} @click=${(event) => event.stopPropagation()}>
         <div class="dialog-header">
           <div class="dialog-title">${title}</div>
@@ -23109,44 +23412,36 @@ function renderCommandDialog(state, ctx, view, fields, handlers) {
         <div class="dialog-body">
           <section class="wm-box">
             ${fields.nameField}
-            <div class="wm-note">${S4().commandNameHint}</div>
+            <div class="wm-note">${S5().commandNameHint}</div>
           </section>
           <section class="wm-box wm-action-box">
-            <div class="wm-box-title"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${S4().action}</div>
-            ${hasAction || state.actionOpen ? b2`${fields.actionField}
-                <button class="wm-text-btn wm-danger" @click=${handlers.onRemoveAction}>${S4().removeAction}</button>` : b2`<div class="wm-note">${S4().noActionHint}</div>
-                <button class="wm-add wm-add--first" @click=${handlers.onAddAction}><ha-icon icon="mdi:plus"></ha-icon>${S4().addAction}</button>`}
+            <div class="wm-box-title"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${S5().action}</div>
+            ${renderActionField(state, ctx, handlers.onEditAction)}
           </section>
           <section class="wm-box wm-remote-box">
-            <div class="wm-box-title"><ha-icon icon="mdi:remote"></ha-icon>${S4().onRemoteTitle}</div>
+            <div class="wm-box-title"><ha-icon icon="mdi:remote"></ha-icon>${S5().onRemoteTitle}</div>
             <div class="wm-toggle-row">
               <ha-icon class="wm-fav" icon="mdi:heart"></ha-icon>
-              <span>${S4().chipFavorite}</span>
-              <ha-switch .checked=${state.add_as_favorite} aria-label=${S4().chipFavorite} @change=${handlers.onToggleFavorite}></ha-switch>
+              <span>${S5().chipFavorite}</span>
+              <ha-switch .checked=${state.add_as_favorite} aria-label=${S5().chipFavorite} @change=${handlers.onToggleFavorite}></ha-switch>
             </div>
-            ${fields.buttonField}
-            <div class="wm-legs" role="radiogroup" aria-label=${S4().pressLegLabel}>
-              ${leg("short", "mdi:gesture-tap-button", S4().shortPress)}
-              ${leg("long", "mdi:timer-sand-full", S4().longPress)}
-            </div>
-            <div class="wm-field-label ${placed ? "" : "disabled"}">${S4().applyToActivities}</div>
-            <div class="wm-acts">
-              ${view.activities.length ? view.activities.map((activity) => b2`
-                  <button class="wm-act ${selected.has(activity.id) ? "on" : ""}" aria-pressed=${String(selected.has(activity.id))}
-                    ?disabled=${!placed} @click=${() => handlers.onToggleActivity(activity.id)}>${activity.name}</button>`) : b2`<div class="wm-note">${S4().noActivitiesForHub}</div>`}
-            </div>
+            <div class="wm-field-label">${S5().buttonField}</div>
+            ${renderButtonField(state, ctx, view.pressWasFree, handlers.onEditButton)}
+            ${placed ? b2`<div class="wm-field-label wm-placed-label">${placementLabel(state, ctx)}</div>
+                <div class="wm-acts">
+                  ${view.activities.length ? view.activities.map((activity) => b2`
+                      <button class="wm-act ${selected.has(activity.id) ? "on" : ""}" aria-pressed=${String(selected.has(activity.id))}
+                        @click=${() => handlers.onToggleActivity(activity.id)}>${activity.name}</button>`) : b2`<div class="wm-note">${S5().noActivitiesForHub}</div>`}
+                </div>` : A}
             ${notes.map((note) => b2`<div class=${note.tone === "warn" ? "wm-warn" : "wm-info"}>
               <ha-icon icon=${note.tone === "warn" ? "mdi:alert-outline" : "mdi:information-outline"}></ha-icon><span>${note.text}</span>
             </div>`)}
           </section>
-          ${view.showAdvanced ? b2`<button class="wm-adv ${state.advancedOpen ? "open" : ""}" aria-expanded=${String(state.advancedOpen)} @click=${handlers.onToggleAdvanced}>
-                <span>${S4().advanced}</span><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-              ${state.advancedOpen ? b2`<section class="wm-box">${fields.inputField}<div class="wm-note">${inputLine}</div></section>` : A}` : A}
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note">${state.error ? b2`<span class="wm-error" role="alert">${state.error}</span>` : A}</div>
           <div class="dialog-footer-actions">
-            ${handlers.onRemove ? b2`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S4().removeCommandAction}</button>` : A}
+            ${handlers.onRemove ? b2`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S5().removeCommandAction}</button>` : A}
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
             <button class="dialog-btn dialog-btn-primary" @click=${handlers.onSave}>${TOOLS_CARD_STRINGS.common.save}</button>
           </div>
@@ -23156,32 +23451,29 @@ function renderCommandDialog(state, ctx, view, fields, handlers) {
   `;
 }
 var wifiModelStyles = i`
-  .wm-sortable-container { display: grid; gap: 10px; }
-  .wm-drag { flex: 0 0 auto; display: flex; align-items: center; padding: 0 2px 0 8px; color: var(--secondary-text-color); cursor: grab; border-radius: 8px; }
-  .wm-drag:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-  .wm-drag[aria-disabled="true"] { cursor: default; opacity: 0.5; }
-  .wm-add { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding: 14px; border-radius: 14px; border: 1px dashed var(--divider-color); background: none; color: var(--primary-color); font: inherit; font-weight: 700; cursor: pointer; }
+  .wm-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-text-color); font: inherit; font-weight: 700; cursor: pointer; }
   .wm-add[disabled] { opacity: 0.5; cursor: default; }
-  .wm-add--first { width: auto; margin-top: 0; padding: 9px 18px; border-style: solid; border-radius: 999px; }
   .wm-empty { display: grid; gap: 12px; justify-items: start; padding: 18px; border-radius: 14px; border: 1px solid var(--divider-color); line-height: 1.45; }
-  .wm-limit { margin-top: 10px; }
   .wm-kept-notice { margin-bottom: 12px; border-color: var(--divider-color); background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
   .wm-kept-notice > ha-icon { color: var(--secondary-text-color); }
   .wm-danger, .dialog-footer-actions .dialog-btn.wm-danger { color: var(--error-color, #db4437); }
   .wm-list { display: grid; gap: 10px; }
-  .wm-card { position: relative; display: flex; align-items: stretch; gap: 6px; border: 1px solid var(--divider-color); border-radius: 14px; background: var(--ha-card-background, var(--card-background-color)); }
-  .wm-card--readonly { background: color-mix(in srgb, var(--secondary-background-color, #f3f3f3) 55%, transparent); }
-  .wm-card-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: default; }
-  button.wm-card-body { cursor: pointer; }
+  .wm-card { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 1px solid var(--divider-color); border-radius: 14px; background: color-mix(in srgb, var(--secondary-background-color, #f3f3f3) 55%, transparent); }
   .wm-card-name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
   .wm-chips { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--secondary-text-color); }
   .wm-chip { display: inline-flex; align-items: center; gap: 4px; }
   .wm-chip ha-icon { --mdc-icon-size: 16px; }
   .wm-fav { color: #e53935; }
-  .wm-action { font-family: var(--code-font-family, monospace); font-size: 13px; padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); overflow-wrap: anywhere; }
-  .wm-action--sensor { font-family: inherit; color: var(--secondary-text-color); background: none; border: 1px dashed var(--divider-color); }
-  .wm-remove { flex: 0 0 auto; align-self: flex-start; margin: 8px 8px 0 0; width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-  .wm-remove ha-icon { --mdc-icon-size: 18px; }
+  .wm-action { font-size: 13px; padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); overflow-wrap: anywhere; }
+  .wm-action--sensor { color: var(--secondary-text-color); background: none; border: 1px dashed var(--divider-color); }
+  .wm-action-field { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 9px 12px; border: 1px solid var(--divider-color); border-radius: 9px; background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color); font: inherit; text-align: start; cursor: pointer; }
+  .wm-action-field:hover { border-color: var(--primary-color); }
+  .wm-action-field ha-icon { --mdc-icon-size: 20px; flex: 0 0 auto; color: var(--secondary-text-color); }
+  .wm-action-field-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+  .wm-action-field-text small { font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--secondary-text-color); }
+  .wm-action-field-text small.wm-missing { color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
+  /* A dialog that opened the one in front keeps its fields and its place. */
+  .modal-backdrop--covered { visibility: hidden; }
   .wm-section-title { margin: 16px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
   .wm-upgrade-notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--warning-color, #f59e0b) 45%, var(--divider-color)); background: color-mix(in srgb, var(--warning-color, #f59e0b) 10%, transparent); line-height: 1.45; }
   .wm-upgrade-notice > ha-icon { color: var(--warning-color, #b58a00); flex: 0 0 auto; }
@@ -23201,38 +23493,296 @@ var wifiModelStyles = i`
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
   .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }
-  .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 75%, var(--primary-text-color)); }
+  .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
   .wm-warn ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
   .wm-info ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-toggle-row { display: flex; align-items: center; gap: 10px; }
   .wm-toggle-row > span { flex: 1 1 auto; font-weight: 600; }
   .wm-toggle-row ha-icon { --mdc-icon-size: 20px; }
-  .wm-legs { display: inline-flex; justify-self: start; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
-  .wm-leg { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer; }
-  .wm-leg + .wm-leg { border-inline-start: 1px solid var(--divider-color); }
-  .wm-leg ha-icon { --mdc-icon-size: 16px; }
-  .wm-leg.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-color); font-weight: 700; }
-  .wm-leg[disabled] { opacity: 0.45; cursor: default; }
   .wm-field-label { font-size: 13px; font-weight: 600; }
-  .wm-field-label.disabled { opacity: 0.5; }
+  .wm-placed-label { margin-top: 4px; }
   .wm-acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .wm-act { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer; }
   .wm-act.on { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); color: var(--primary-color); font-weight: 600; }
-  .wm-act[disabled] { opacity: 0.45; cursor: default; }
-  .wm-text-btn { justify-self: start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .wm-adv { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); font: inherit; font-weight: 600; cursor: pointer; }
-  .wm-adv ha-icon { transition: transform 0.15s ease; }
-  .wm-adv.open ha-icon { transform: rotate(180deg); }
   .wm-events-upgrade { margin: 10px 0; font-size: 13px; }
   .wm-events-upgrade .wm-upgrade-btn { font-size: 13px; }
   .upgrade-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--warning-color, #f59e0b) 55%, var(--divider-color)); background: color-mix(in srgb, var(--warning-color, #f59e0b) 14%, var(--ha-card-background, var(--card-background-color))); color: var(--primary-text-color); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .upgrade-pill[disabled] { opacity: 0.55; cursor: default; }
 `;
 
+// custom_components/sofabaton_x1s/www/src/tabs/wifi-command-list.ts
+var SEARCH_FROM = 11;
+var SENSOR_ICON = "mdi:access-point";
+var S6 = () => TOOLS_CARD_STRINGS.wifiCommands;
+var text = (value) => String(value || "").trim();
+function powerOf(command, power) {
+  return ["on", "off"].filter((kind) => power[kind] === command.slot + 1);
+}
+var powerLabel = (kind) => kind === "on" ? S6().devicePowerOnLabel : S6().devicePowerOffLabel;
+var isFavorite = (command) => Boolean(command.add_as_favorite) && (command.activities || []).length > 0;
+function activitiesText(command, ctx, all) {
+  const names = (command.activities || []).map(text).filter(Boolean).map((id) => ctx.activityName(id));
+  if (!names.length) return "";
+  return names.length > 2 && !all ? S6().chipInActivities(names.length) : S6().chipInActivity(names.join(", "));
+}
+function placementText(kind, command, ctx, all = true) {
+  const button = kind === "button" ? ctx.buttonLabel(text(command.hard_button)) : "";
+  const what = kind === "favorite" ? S6().chipFavorite : command.button_leg === "long" ? S6().chipLongPress(button) : S6().chipShortPress(button);
+  return [what, activitiesText(command, ctx, all)].filter(Boolean).join(" ");
+}
+function placementTexts(command, ctx, power) {
+  return [
+    ...powerOf(command, power).map(powerLabel),
+    ...text(command.hard_button) ? [placementText("button", command, ctx)] : [],
+    ...isFavorite(command) ? [placementText("favorite", command, ctx)] : []
+  ];
+}
+function commandMatchesFilter(command, filter, power) {
+  switch (filter) {
+    case "buttons":
+      return Boolean(text(command.hard_button));
+    case "favorites":
+      return isFavorite(command);
+    case "unplaced":
+      return !text(command.hard_button) && !isFavorite(command) && !powerOf(command, power).length;
+    default:
+      return true;
+  }
+}
+function commandMatchesQuery(command, query, ctx, power) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const action = ctx.describeAction(command.action);
+  const haystack = [
+    commandName(command),
+    ...action ? [action.name, action.service, ...action.targets.map((target) => target.name)] : [S6().sensorOnly],
+    ...placementTexts(command, ctx, power)
+  ].join(" ").toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+function marked(value, query) {
+  const wanted = query.trim().toLowerCase();
+  const at = wanted ? value.toLowerCase().indexOf(wanted) : -1;
+  if (at < 0) return value;
+  return b2`${value.slice(0, at)}<mark>${value.slice(at, at + wanted.length)}</mark>${value.slice(at + wanted.length)}`;
+}
+function placementMarks(command, ctx, power) {
+  const button = text(command.hard_button);
+  const color = button ? ctx.buttonColor(button) : "";
+  return b2`<span class="wm-marks">
+    ${powerOf(command, power).map((kind) => b2`<span title=${powerLabel(kind)}><ha-icon class="wm-power-${kind}" icon="mdi:power"></ha-icon></span>`)}
+    ${button ? b2`<span title=${placementText("button", command, ctx)}>${color ? b2`<i class="wm-dot" style=${`background:${color}`}></i>` : b2`<ha-icon icon=${ctx.buttonIcon(button)}></ha-icon>`}${command.button_leg === "long" ? b2`<ha-icon icon="mdi:timer-sand-full"></ha-icon>` : A}</span>` : A}
+    ${isFavorite(command) ? b2`<span title=${placementText("favorite", command, ctx)}><ha-icon class="wm-fav" icon="mdi:heart"></ha-icon></span>` : A}
+  </span>`;
+}
+var FILTER_PLACEMENT = { buttons: "button", favorites: "favorite" };
+function commandRow(command, view, onOpen) {
+  const { ctx, power, query, filter } = view;
+  const name = commandName(command);
+  const action = ctx.describeAction(command.action);
+  const summary = actionSummary(action);
+  const placement = filter in FILTER_PLACEMENT ? placementText(FILTER_PLACEMENT[filter], command, ctx, false) : "";
+  return b2`<li class="wm-item ${view.highlight === command.slot ? "wm-item--new" : ""}" data-slot=${command.slot}>
+    <button class="wm-row" ?disabled=${view.disabled} aria-label=${[name, summary.text, ...placementTexts(command, ctx, power)].join(", ")}
+      @click=${() => onOpen(command.slot)}>
+      <ha-icon class="wm-row-icon" icon=${action?.icon ?? SENSOR_ICON}></ha-icon>
+      <span class="wm-row-text">
+        <span class="wm-row-name">${marked(name, query)}</span>
+        <span class="wm-row-sub ${summary.missing && !placement ? "wm-missing" : ""}">${marked(placement || summary.text, query)}</span>
+      </span>
+      ${placementMarks(command, ctx, power)}
+    </button>
+    ${view.flash && view.flash.slot === command.slot ? i6(view.flash.key, b2`<div class="wifi-ir-flash" aria-hidden="true"></div>`) : A}
+  </li>`;
+}
+function renderCommandList(view, handlers) {
+  const { commands, ctx, power, query } = view;
+  const full = commands.length >= view.capacity;
+  const searchable = commands.length >= SEARCH_FROM;
+  const found = commands.filter((command) => commandMatchesQuery(command, query, ctx, power));
+  const filters = [
+    { id: "all", label: S6().filterAll, mark: A },
+    { id: "buttons", label: TOOLS_CARD_STRINGS.cache.buttons, mark: b2`<i class="wm-dot" style=${`background:${ctx.buttonColor("red")}`}></i>` },
+    { id: "favorites", label: TOOLS_CARD_STRINGS.cache.favorites, mark: b2`<ha-icon class="wm-fav" icon="mdi:heart"></ha-icon>` },
+    { id: "unplaced", label: S6().filterUnplaced, mark: A }
+  ];
+  const active = searchable ? filters.find((item) => item.id === view.filter) ?? filters[0] : filters[0];
+  const shown = found.filter((command) => commandMatchesFilter(command, active.id, power));
+  return b2`
+    <div class="wm-head">
+      <h3>${S6().commandsHeading}</h3>
+      <span class="wm-count ${full ? "wm-count--full" : ""}">${S6().commandsOfCapacity(commands.length, view.capacity)}</span>
+      <div class="wm-head-actions">${commands.length > 1 ? b2`<button class="wm-btn" ?disabled=${view.disabled} @click=${handlers.onReorder}><ha-icon icon="mdi:swap-vertical"></ha-icon><span>${S6().reorderCommands}</span></button>` : A}
+      <button class="wm-btn wm-btn--primary" aria-label=${S6().addCommand} title=${full ? S6().commandLimitReached : S6().addCommand}
+        aria-disabled=${String(full)} ?disabled=${view.disabled} @click=${handlers.onAdd}><ha-icon icon="mdi:plus"></ha-icon><span>${S6().addDeviceButton}</span></button></div>
+    </div>
+    ${searchable ? b2`<div class="wm-tools">
+          <div class="wm-search">
+            <ha-icon icon="mdi:magnify"></ha-icon>
+            <input type="search" autocomplete="off" placeholder=${S6().searchCommands} aria-label=${S6().searchCommands} .value=${query}
+              @input=${(event) => handlers.onQuery(event.currentTarget.value)}>
+            ${query ? b2`<button aria-label=${S6().clearSearch} title=${S6().clearSearch} @click=${(event) => {
+    const input = event.currentTarget.parentElement?.querySelector("input");
+    handlers.onQuery("");
+    input?.focus();
+  }}><ha-icon icon="mdi:close"></ha-icon></button>` : A}
+          </div>
+          <div class="wm-filters" role="group" aria-label=${S6().filterAria}>
+            ${filters.map((item) => b2`<button data-filter=${item.id} aria-pressed=${String(item.id === active.id)} @click=${() => handlers.onFilter(item.id)}>
+              ${item.mark}${item.label}${item.id === "all" ? A : b2`<span>${found.filter((command) => commandMatchesFilter(command, item.id, power)).length}</span>`}</button>`)}
+          </div>
+        </div>` : A}
+    ${shown.length ? b2`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, filter: active.id }, handlers.onOpen))}</ul>` : b2`<div class="wm-none">
+          <p role="status">${query.trim() ? S6().noCommandMatches(query.trim()) : S6().noCommandsHere}</p>
+          <button class="wm-btn" @click=${() => {
+    handlers.onQuery("");
+    handlers.onFilter("all");
+  }}>${S6().showAllCommands}</button>
+        </div>`}
+  `;
+}
+function renderCommandReorder(commands, options, handlers) {
+  const last = commands.length - 1;
+  const rows = commands.map((command, index) => {
+    const name = commandName(command);
+    const end = (where, icon, label, off) => b2`<button class="wm-to-end" ?disabled=${off}
+      aria-label=${`${name}: ${label}`} title=${label} @click=${() => handlers.onMoveToEnd(index, where)}><ha-icon icon=${icon}></ha-icon></button>`;
+    return b2`<div class="wm-item wm-sortable-item wm-move" data-slot=${command.slot}>
+      <div class="wm-drag" role="button" tabindex="0" aria-label=${TOOLS_CARD_STRINGS.backup.reorderHandleAria(name)}
+        @keydown=${(event) => {
+      const to = index + (event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0);
+      if (to === index) return;
+      event.preventDefault();
+      if (to >= 0 && to <= last) handlers.onMove(index, to, event.currentTarget);
+    }}><ha-icon icon="mdi:drag-vertical-variant"></ha-icon></div>
+      <span class="wm-move-number">${index + 1}</span>
+      <span class="wm-row-name">${name}</span>
+      ${end("top", "mdi:arrow-collapse-up", S6().moveToTop, index === 0)}
+      ${end("bottom", "mdi:arrow-collapse-down", S6().moveToBottom, index === last)}
+    </div>`;
+  });
+  return b2`
+    <div class="wm-tools wm-tools--reorder">
+      <span class="wm-count">${S6().reorderModeHint}</span>
+      <button class="wm-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+      <button class="wm-btn wm-btn--primary" ?disabled=${options.disabled} @click=${handlers.onDone}>${S6().done}</button>
+    </div>
+    ${options.sortable ? b2`<ha-sortable draggable-selector=".wm-sortable-item" handle-selector=".wm-drag" animation="180" @item-moved=${handlers.onSort}>
+          <div class="wm-rows">${rows}</div>
+        </ha-sortable>` : b2`<div class="wm-rows">${rows}</div>`}
+  `;
+}
+function renderPowerDock(names, options) {
+  return b2`<div class="wm-power-dock">${["on", "off"].map((kind) => b2`
+    <button data-power=${kind} ?disabled=${options.disabled} @click=${() => options.onPick(kind)}>
+      <ha-icon class="wm-power-${kind}" icon="mdi:power"></ha-icon>
+      <span>${powerLabel(kind)}, <b>${names[kind] ? S6().devicePowerPerform(names[kind]) : S6().hubEventDoNothing}</b>.</span>
+    </button>`)}</div>`;
+}
+function renderListNotice(notice) {
+  return b2`<div class="wm-notice-anchor" role="status">${notice ? b2`<div class="wm-notice"><span>${notice.text}</span>${notice.onUndo ? b2`<button @click=${notice.onUndo}>${TOOLS_CARD_STRINGS.irEmitters.undo}</button>` : A}</div>` : A}</div>`;
+}
+var wifiCommandListStyles = i`
+  .detail-scroll.detail-scroll--list { padding: 0 16px 16px; gap: 0; }
+  .wm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 8px; }
+  .wm-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .wm-head-actions { display: flex; gap: inherit; margin-inline-start: auto; }
+  .wm-count { flex: 1 1 0; min-width: max-content; font-size: 14px; color: var(--secondary-text-color); }
+  .wm-count--full { font-weight: 600; color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
+  .wm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 13px; border: 1px solid var(--divider-color); border-radius: var(--tools-radius-sm); background: none; color: var(--primary-text-color); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .wm-btn ha-icon { --mdc-icon-size: 18px; }
+  .wm-btn:hover { border-color: color-mix(in srgb, var(--primary-color) 55%, var(--divider-color)); }
+  .wm-btn--primary { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); }
+  .wm-btn[disabled], .wm-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+  .wm-tools { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 4px 16px 8px; border-bottom: 1px solid var(--divider-color); background: var(--sb-card-surface, var(--ha-card-background, var(--card-background-color))); }
+  .wm-tools--reorder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+  .wm-tools--reorder .wm-count { min-width: 0; }
+  .wm-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px 4px; border-radius: 10px; background: var(--sb-field-surface, var(--secondary-background-color)); color: var(--secondary-text-color); }
+  .wm-search:focus-within { box-shadow: inset 0 0 0 2px var(--primary-color); }
+  .wm-search ha-icon { --mdc-icon-size: 20px; flex: 0 0 auto; }
+  /* 16px: below that, an iPhone zooms the page in when the field gets the focus. */
+  .wm-search input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+  .wm-search input::placeholder { color: var(--secondary-text-color); opacity: 1; }
+  .wm-search input::-webkit-search-cancel-button { display: none; }
+  .wm-search button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  .wm-filters { display: flex; gap: 6px; padding-top: 8px; overflow-x: auto; scrollbar-width: none; }
+  .wm-filters::-webkit-scrollbar { display: none; }
+  .wm-filters button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 11px; border: 1px solid var(--divider-color); border-radius: 999px; background: none; color: var(--primary-text-color); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+  .wm-filters button > span { color: var(--secondary-text-color); }
+  .wm-filters ha-icon { --mdc-icon-size: 16px; }
+  .wm-filters [aria-pressed="true"] { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); font-weight: 600; }
+  /* A phone-width card: the words alone, so the pills fit beside the list's
+     scrollbar and the header stays on one line in the longer languages. */
+  @container sofabaton-card (max-width: 520px) {
+    .wm-head { gap: 6px; }
+    .wm-head .wm-btn { padding: 0 10px; }
+    .wm-head .wm-btn ha-icon { display: none; }
+    .wm-filters { gap: 4px; }
+    .wm-filters button { flex: 1 0 auto; padding: 0 6px; }
+    .wm-filters button > span, .wm-filters ha-icon, .wm-filters .wm-dot { display: none; }
+  }
+
+  .wm-rows { list-style: none; margin: 0; padding: 0; }
+  .wm-item { position: relative; border-bottom: 1px solid var(--divider-color); }
+  .wm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .wm-row:hover { background: var(--sb-overlay-hover, transparent); }
+  .wm-row:disabled { cursor: default; background: none; }
+  .wm-row:focus-visible, .wm-power-dock button:focus-visible, .wm-to-end:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .wm-row-icon { --mdc-icon-size: 20px; flex: 0 0 auto; color: var(--secondary-text-color); }
+  .wm-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .wm-row-name, .wm-row-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wm-row-name { font-size: 15px; font-weight: 500; line-height: 21px; }
+  .wm-row-sub { font-size: 13px; line-height: 18px; color: var(--secondary-text-color); }
+  .wm-missing { color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
+  .wm-row mark { border-radius: 3px; background: color-mix(in srgb, var(--warning-color, #f59e0b) 32%, transparent); color: inherit; }
+  .wm-marks { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; color: var(--secondary-text-color); }
+  .wm-marks > span { display: inline-flex; align-items: center; gap: 2px; }
+  .wm-marks ha-icon { --mdc-icon-size: 16px; }
+  .wm-dot { flex: 0 0 auto; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+  .wm-power-on { color: color-mix(in srgb, #2e9d4d 80%, var(--primary-text-color)); }
+  .wm-power-off { color: color-mix(in srgb, #d9363e 80%, var(--primary-text-color)); }
+  .wm-item--new { animation: wm-item-new 1.8s ease-out 1; }
+  @keyframes wm-item-new { 0%, 50% { background: color-mix(in srgb, var(--primary-color) 18%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .wm-item--new { animation: none; } }
+  .wm-none { display: grid; justify-items: center; gap: 12px; padding: 36px 10px; text-align: center; color: var(--secondary-text-color); }
+  .wm-none p { margin: 0; overflow-wrap: anywhere; }
+
+  .wm-move { display: flex; align-items: center; gap: 3px; background: var(--sb-card-surface, var(--ha-card-background, var(--card-background-color))); }
+  .wm-move .wm-row-name { flex: 1; }
+  .wm-drag { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 44px; color: var(--secondary-text-color); cursor: grab; touch-action: none; border-radius: 8px; }
+  .wm-drag:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .wm-move-number { flex: 0 0 auto; width: 22px; margin-inline-end: 7px; text-align: end; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
+  .wm-to-end { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 44px; padding: 0; border: 0; background: none; color: var(--primary-text-color); cursor: pointer; }
+  .wm-to-end:disabled { opacity: 0.25; cursor: default; }
+  .wm-to-end ha-icon { --mdc-icon-size: 20px; }
+
+  .wm-power-dock { flex: 0 0 auto; padding: 2px 16px; border-top: 1px solid var(--divider-color); background: var(--sb-field-surface, var(--secondary-background-color)); font-size: 13px; }
+  .wm-power-dock button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: var(--primary-text-color); font: inherit; line-height: 1.35; text-align: start; cursor: pointer; }
+  .wm-power-dock button:disabled { cursor: default; }
+  .wm-power-dock ha-icon { --mdc-icon-size: 16px; flex: 0 0 auto; }
+  /* One line where it fits; a long name or language takes a second. */
+  .wm-power-dock span { flex: 1; min-width: 0; padding: 3px 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .wm-power-dock b { font-weight: 600; font-style: italic; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .wm-power-dock button:disabled b { text-decoration: none; }
+  @container sofabaton-card (max-width: 380px) {
+    .wm-power-dock { padding-inline: 10px; font-size: 12px; }
+    .wm-power-dock button { gap: 6px; }
+  }
+  @container sofabaton-card (min-width: 700px) {
+    .wm-power-dock { display: flex; gap: 28px; font-size: 14px; }
+    .wm-power-dock button { flex: 1 1 0; min-height: 44px; }
+  }
+
+  .wm-notice-anchor { position: relative; flex: 0 0 auto; height: 0; z-index: 4; }
+  .wm-notice { position: absolute; inset-inline: 14px; bottom: 10px; display: flex; align-items: center; gap: 10px; width: fit-content; min-width: min(280px, 100%); max-width: 460px; margin-inline: auto; box-sizing: border-box; min-height: 46px; padding: 4px 6px 4px 14px; border-radius: 10px; background: var(--primary-text-color); color: var(--sb-scheme-ground, var(--card-background-color)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); font-size: 14px; }
+  .wm-notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .wm-notice button { min-height: 38px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+`;
+
 // custom_components/sofabaton_x1s/www/src/tabs/wifi-commands-tab.ts
 var SLOT_COUNT = 10;
-var INPUT_ICON = "mdi:video-input-hdmi";
 var ID = {
   UP: 174,
   DOWN: 178,
@@ -23321,12 +23871,15 @@ var HARD_BUTTON_ID_MAP = {
   b: ID.B,
   c: ID.C
 };
+function hardButtonForCode(code) {
+  return Object.keys(HARD_BUTTON_ID_MAP).find((name) => HARD_BUTTON_ID_MAP[name] === code) ?? "";
+}
 var X2_ONLY_HARD_BUTTON_IDS = /* @__PURE__ */ new Set([ID.C, ID.B, ID.A, ID.EXIT, ID.DVR, ID.PLAY, ID.GUIDE]);
 var DEFAULT_ACTION = { action: "perform-action" };
 var defaultCommandSlotName = (idx) => `Command ${idx + 1}`;
 function normalizeTransport(value) {
-  const text = String(value ?? "").trim().toLowerCase();
-  if (text === "mqtt" || text === "http") return text;
+  const text2 = String(value ?? "").trim().toLowerCase();
+  if (text2 === "mqtt" || text2 === "http") return text2;
   return null;
 }
 var MATTER_EVENT_ORDER = ["multi_press_1", "multi_press_2", "long_press", "long_release"];
@@ -23380,7 +23933,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._confirmClearSlot = null;
     this._commandSaveError = "";
     this._activeCommandActionTab = "short";
-    this._advancedOptionsOpen = false;
     this._commandEditorDrafts = {};
     this._shortSelectorVersion = 0;
     this._longSelectorVersion = 0;
@@ -23413,7 +23965,24 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._modelCapacity = 50;
     this._modelRemoveSlot = null;
     this._commandDialog = null;
+    // The command's Action while its own dialog is open; Done puts it in the
+    // command dialog's draft.
+    this._commandActionDraft = null;
+    this._commandButtonDraft = null;
+    this._buttonBundle = null;
     this._modelActionVersion = 0;
+    // The command list: its search and filter, the new order while reordering
+    // (slots), the word on what just happened and the row it is about.
+    this._commandQuery = "";
+    this._commandFilter = "all";
+    this._reorderSlots = null;
+    this._listNotice = null;
+    this._listNoticeTimer = null;
+    this._listHighlight = null;
+    this._powerQuery = "";
+    // Home Assistant's names for the Actions, per language.
+    this._serviceLocalize = null;
+    this._serviceLocalizeLanguage = null;
     this._keptRecordsByKey = {};
     this._haSortableReady = Boolean(customElements.get("ha-sortable"));
     // The hub's MQTT broker link (the create dialog's MQTT option) and the
@@ -23495,17 +24064,22 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         this._upgradeDialog = { ...this._upgradeDialog, loading: false, error: localizeWifiSyncFailure(error) };
       }
     };
-    this._handleModelSort = (event) => {
+    this._addCommand = () => {
+      if (this._modelCommands.length >= this._modelCapacity) {
+        this._setListNotice({ text: TOOLS_CARD_STRINGS.wifiCommands.commandLimitReached });
+        return;
+      }
+      this._openCommandDialog(null);
+    };
+    this._startReorder = () => {
+      if (this._hubCommandLocked()) return;
+      this._resetCommandList();
+      this._reorderSlots = this._modelCommands.map((command) => command.slot);
+    };
+    this._handleReorderSort = (event) => {
       event.stopPropagation();
       const detail = event.detail;
-      const oldIndex = Number(detail?.oldIndex);
-      const newIndex = Number(detail?.newIndex);
-      if (!Number.isFinite(oldIndex) || !Number.isFinite(newIndex) || oldIndex === newIndex) return;
-      const next = [...this._modelCommands];
-      if (oldIndex < 0 || newIndex < 0 || oldIndex >= next.length || newIndex >= next.length) return;
-      const [moved] = next.splice(oldIndex, 1);
-      next.splice(newIndex, 0, moved);
-      void this._saveModel(next);
+      this._moveInReorder(Number(detail?.oldIndex), Number(detail?.newIndex));
     };
     /** The upgrade preview, read fresh from the hub (its order, and what
      *  outside Wifi Commands points at a record). */
@@ -23688,13 +24262,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           if (slotIdx !== idx && slot.is_power_off) next[slotIdx] = this._cloneCommandSlot({ ...slot, is_power_off: false });
         });
       }
-      const inputActivityId = String(next[idx].input_activity_id || "").trim();
-      if (inputActivityId) {
-        next.forEach((slot, slotIdx) => {
-          if (slotIdx !== idx && String(slot.input_activity_id || "").trim() === inputActivityId)
-            next[slotIdx] = this._cloneCommandSlot({ ...slot, input_activity_id: "" });
-        });
-      }
       const hardButton = String(next[idx].hard_button || "").trim();
       if (hardButton) {
         const activities = next[idx].activities;
@@ -23703,7 +24270,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           const takeover = this._buttonTakeoverFrom(slot, hardButton, activities);
           if (takeover) next[slotIdx] = this._slotAfterTakeover(slot, takeover);
         });
-        if (!await this._takeButtonFromOtherDevices(hardButton, activities, String(this._selectedDeviceKey || ""))) {
+        const leg = next[idx].long_press_enabled ? "both" : "short";
+        if (!await this._takeButtonFromOtherDevices(hardButton, leg, activities, String(this._selectedDeviceKey || ""))) {
           this._commandSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
           return;
         }
@@ -23725,7 +24293,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         this._commandEditorDrafts = { ...this._commandEditorDrafts };
       }
       this._commandSaveError = "";
-      this._advancedOptionsOpen = false;
       this._activeCommandModal = null;
       this._activeCommandSlot = null;
     };
@@ -23816,6 +24383,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._clearPollTimer();
+    this._setListNotice(null);
     if (this._followTimer) {
       clearTimeout(this._followTimer);
       this._followTimer = null;
@@ -23831,7 +24399,11 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       this._hubEventFlashClearForReceivedAt = null;
     }
   }
+  willUpdate(changed) {
+    if (changed.has("_selectedDeviceKey") && this.hasUpdated) this._resetCommandList();
+  }
   updated(changed) {
+    if (changed.has("hass")) this._loadServiceNames();
     if (changed.has("hub")) this._deviceSessionRestoreTried = false;
     if (changed.has("hub") || changed.has("hass")) void this._ensureLoadedForCurrentHub();
     if (changed.has("changeKey") && changed.get("changeKey") !== void 0) this._scheduleFollow();
@@ -23940,6 +24512,9 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const externallyLocked = this._hubCommandLocked() && !this._selectedDeviceOwnsPendingSync();
     const legacy = Boolean(selectedDevice.upgrade_available);
     const newModel = Number(selectedDevice.model) === 2;
+    const showsCommands = !remoteUnavailable && !this._deviceEditRunning && !syncRunning && !this._commandConfigLoadFailed;
+    const commandList = showsCommands && newModel && this._modelCommands.length > 0;
+    const showsPower = showsCommands && this._supportsPowerInputConfig() && (!newModel || commandList && !this._reorderSlots && !this._commandQuery);
     return b2`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -23960,7 +24535,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
               </div>
             </div>
           </div>
-          <div class="detail-scroll">
+          <div class="detail-scroll ${commandList ? "detail-scroll--list" : ""}">
             ${remoteUnavailable ? A : this._deviceEditRunning ? renderOperationProgress({
       mode: "restore",
       title: TOOLS_CARD_STRINGS.activities.syncingTitle,
@@ -23976,7 +24551,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       }
     ) : b2`
                     ${this._commandsSaveError ? b2`<div class="section-subtitle wifi-events-stale" role="alert"><span class="wifi-events-stale-error">${this._commandsSaveError}</span></div>` : A}
-                    ${this._renderDevicePowerRows(legacy)}
                     ${legacy ? renderLegacyUpgradeBody(
       selectedDevice.upgrade_preview,
       this._modelViewContext(),
@@ -23996,6 +24570,11 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
                           </div>`}
                   `}
           </div>
+          ${renderListNotice(this._listNotice ? { text: this._listNotice.text, onUndo: this._hubCommandLocked() ? void 0 : this._listNotice.undo } : null)}
+          ${showsPower ? renderPowerDock(
+      { on: this._devicePowerCommandName("on"), off: this._devicePowerCommandName("off") },
+      { disabled: legacy || this._hubCommandLocked(), onPick: (kind) => this._openDevicePowerPicker(kind) }
+    ) : A}
         </div>
         ${this._renderDetailsModal()}
         ${this._renderActionModal()}
@@ -24006,6 +24585,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         ${this._delivery.renderDialogs()}
         ${this._renderUpgradeDialog()}
         ${this._renderModelCommandDialog()}
+        ${this._renderCommandActionDialog()}
+        ${this._renderCommandButtonDialog()}
         ${this._renderRemoveCommandDialog()}
       </div>
     `;
@@ -24086,30 +24667,168 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       delete next[key];
       this._keptRecordsByKey = next;
     }) : A}
-      ${commands.length ? b2`
-          <div class="wm-section-title">${TOOLS_CARD_STRINGS.wifiCommands.commandsHeading}</div>
-          ${commands.length > 1 ? b2`<div class="wm-note">${TOOLS_CARD_STRINGS.wifiCommands.reorderHint}</div>` : A}
-          ${renderModelCommandList(commands, ctx, {
-      sortable: this._haSortableReady,
-      disabled,
-      onOpen: (slot) => this._openCommandDialog(slot),
-      onRemove: (slot) => {
-        this._modelRemoveSlot = slot;
+      ${!commands.length ? renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) }) : this._reorderSlots ? renderCommandReorder(this._reorderedCommands(), { sortable: this._haSortableReady, disabled }, {
+      onMove: (from, to, handle) => this._moveInReorder(from, to, handle),
+      onMoveToEnd: (from, end) => this._moveToEnd(from, end),
+      onSort: this._handleReorderSort,
+      onCancel: () => {
+        this._reorderSlots = null;
+        this._setListNotice(null);
       },
-      onMove: (index, delta, from) => this._moveModelCommand(index, delta, from),
-      onSort: this._handleModelSort,
-      flash: this._modelPressFlash()
-    })}
-          ${renderAddCommandRow({
+      onDone: () => {
+        void this._saveReorder();
+      }
+    }) : renderCommandList({
+      commands,
+      ctx,
+      power: { on: this._modelPowerOn, off: this._modelPowerOff },
+      capacity: this._modelCapacity,
+      query: this._commandQuery,
+      filter: this._commandFilter,
       disabled,
-      atLimit: commands.length >= this._modelCapacity,
-      onAdd: () => this._openCommandDialog(null)
-    })}` : renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) })}
+      flash: this._modelPressFlash(),
+      highlight: this._listHighlight
+    }, {
+      onOpen: (slot) => this._openCommandDialog(slot),
+      onAdd: this._addCommand,
+      onReorder: this._startReorder,
+      onQuery: (query) => {
+        this._commandQuery = query;
+        this._showListFromTools();
+      },
+      onFilter: (filter) => {
+        this._commandFilter = filter;
+        this._showListFromTools();
+      }
+    })}
     `;
+  }
+  // ── The command list's own state ────────────────────────────────────
+  _resetCommandList() {
+    this._commandQuery = "";
+    this._commandFilter = "all";
+    this._reorderSlots = null;
+    this._listHighlight = null;
+    this._setListNotice(null);
+  }
+  /** Home Assistant's names for the Actions, once per language. Until they
+   *  are there (or on a Home Assistant without them) the ids read as words. */
+  _loadServiceNames() {
+    const hass = this.hass;
+    const language = String(hass?.locale?.language || hass?.language || "");
+    if (!hass?.loadBackendTranslation || this._serviceLocalizeLanguage === language) return;
+    this._serviceLocalizeLanguage = language;
+    void hass.loadBackendTranslation("services").then((localize) => {
+      if (this._serviceLocalizeLanguage === language) this._serviceLocalize = localize;
+    }).catch(() => void 0);
+  }
+  _setListNotice(notice) {
+    if (this._listNoticeTimer) clearTimeout(this._listNoticeTimer);
+    this._listNoticeTimer = notice ? setTimeout(() => {
+      this._listNoticeTimer = null;
+      this._listNotice = null;
+    }, 7e3) : null;
+    if (notice || this._listNotice) this._listNotice = notice;
+  }
+  /** A search or filter picked halfway down starts at the top of its results. */
+  _showListFromTools() {
+    void this.updateComplete.then(() => {
+      const scroll = this.renderRoot.querySelector(".detail-scroll");
+      const head = this.renderRoot.querySelector(".wm-head");
+      if (!scroll || !head) return;
+      const top = head.offsetTop - scroll.offsetTop + head.offsetHeight;
+      if (scroll.scrollTop > top) scroll.scrollTop = top;
+    });
+  }
+  /** Bring a new or returned command into view and light it up once. */
+  _pointOutCommand(slot) {
+    this._commandQuery = "";
+    this._commandFilter = "all";
+    this._listHighlight = slot;
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelector(`.wm-item[data-slot="${slot}"]`)?.scrollIntoView({ block: "center" });
+    });
+  }
+  /** The commands in the order being made. One that appeared meanwhile (saved
+   *  in another browser) goes last; one that is gone drops out. */
+  _reorderedCommands() {
+    const slots = this._reorderSlots ?? [];
+    const bySlot = new Map(this._modelCommands.map((command) => [command.slot, command]));
+    return [
+      ...slots.map((slot) => bySlot.get(slot)).filter((command) => Boolean(command)),
+      ...this._modelCommands.filter((command) => !slots.includes(command.slot))
+    ];
+  }
+  _moveInReorder(from, to, handle) {
+    const slots = this._reorderedCommands().map((command) => command.slot);
+    if (from === to || from < 0 || to < 0 || from >= slots.length || to >= slots.length) return;
+    slots.splice(to, 0, ...slots.splice(from, 1));
+    this._reorderSlots = slots;
+    if (!handle) return;
+    const list = handle.closest(".wm-rows");
+    void this.updateComplete.then(() => {
+      const next = list?.querySelectorAll(".wm-drag")[to];
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView({ block: "nearest" });
+    });
+  }
+  _moveToEnd(from, end) {
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
+    const commands = this._reorderedCommands();
+    if (!commands[from]) return;
+    const before = commands.map((command) => command.slot);
+    const name = commandName(commands[from]);
+    this._moveInReorder(from, end === "top" ? 0 : commands.length - 1);
+    this._setListNotice({
+      text: end === "top" ? strings.movedToTop(name) : strings.movedToBottom(name),
+      undo: () => {
+        this._setListNotice(null);
+        if (this._reorderSlots) this._reorderSlots = before;
+      }
+    });
+  }
+  async _saveReorder() {
+    const next = this._reorderedCommands();
+    this._setListNotice(null);
+    const changed = next.some((command, index) => command !== this._modelCommands[index]);
+    if (changed && !await this._saveModel(next)) return;
+    this._reorderSlots = null;
+  }
+  /** Remove a command, with a way back while the notice shows. Undo puts the
+   *  same command back in its slot: the hub still has its record. */
+  async _removeCommand(slot) {
+    const id = slot + 1;
+    const index = this._modelCommands.findIndex((item) => item.slot === slot);
+    if (index < 0) return;
+    const command = this._modelCommands[index];
+    const power = { on: this._modelPowerOn === id, off: this._modelPowerOff === id };
+    const saved = await this._saveModel(
+      this._modelCommands.filter((item) => item.slot !== slot),
+      power.on ? null : this._modelPowerOn,
+      power.off ? null : this._modelPowerOff
+    );
+    if (!saved) return;
+    this._setListNotice({
+      text: TOOLS_CARD_STRINGS.wifiCommands.commandRemoved(commandName(command)),
+      undo: () => {
+        this._setListNotice(null);
+        const next = [...this._modelCommands];
+        next.splice(Math.min(index, next.length), 0, command);
+        void this._saveModel(
+          next,
+          power.on && this._modelPowerOn == null ? id : this._modelPowerOn,
+          power.off && this._modelPowerOff == null ? id : this._modelPowerOff,
+          [slot]
+        ).then((ok) => {
+          if (ok) this._pointOutCommand(slot);
+        });
+      }
+    });
   }
   /** Save an upgraded device's commands (display order) and power; the
    *  backend gives a new command its slot. */
-  async _saveModel(commands, powerOn = this._modelPowerOn, powerOff = this._modelPowerOff) {
+  async _saveModel(commands, powerOn = this._modelPowerOn, powerOff = this._modelPowerOff, restoredSlots = []) {
+    this._setListNotice(null);
     const hubEntryId = String(this.hub?.entry_id || "").trim();
     const deviceKey = String(this._selectedDeviceKey || "").trim();
     this._commandsSaveError = "";
@@ -24122,7 +24841,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._modelPowerOn = powerOn;
     this._modelPowerOff = powerOff;
     try {
-      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff);
+      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots);
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) this._applyModelPayload(payload);
     } catch (_error) {
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) {
@@ -24137,18 +24856,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     await this._loadCommandSyncProgress(true);
     return true;
   }
-  _moveModelCommand(index, delta, from) {
-    const next = [...this._modelCommands];
-    const target = index + delta;
-    if (index < 0 || target < 0 || index >= next.length || target >= next.length) return;
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    const list = from?.closest(".wm-list");
-    void this._saveModel(next);
-    void this.updateComplete.then(() => {
-      list?.querySelectorAll(".wm-drag")[target]?.focus();
-    });
-  }
   _renderRemoveCommandDialog() {
     const slot = this._modelRemoveSlot;
     if (slot == null) return A;
@@ -24161,12 +24868,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       onConfirm: () => {
         this._modelRemoveSlot = null;
         this._commandDialog = null;
-        const id = slot + 1;
-        void this._saveModel(
-          this._modelCommands.filter((item) => item.slot !== slot),
-          this._modelPowerOn === id ? null : this._modelPowerOn,
-          this._modelPowerOff === id ? null : this._modelPowerOff
-        );
+        void this._removeCommand(slot);
       }
     });
   }
@@ -24177,11 +24879,19 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._commandDialog = {
       ...draft,
       mode: command ? "edit" : "add",
-      error: "",
-      actionOpen: false,
-      advancedOpen: Boolean(draft.input_activity_id)
+      error: ""
     };
-    this._modelActionVersion += 1;
+    this._commandActionDraft = null;
+    this._commandButtonDraft = null;
+    void this._loadButtonBundle();
+  }
+  /** The integration's copy of the hub, for what the buttons do now. It is
+   *  read from Home Assistant; the hub is not asked. */
+  async _loadButtonBundle() {
+    const entryId = String(this.hub?.entry_id || "").trim();
+    if (!entryId) return;
+    const bundle = await this._captureStructuralBundle(entryId);
+    if (entryId === String(this.hub?.entry_id || "").trim()) this._buttonBundle = { entryId, bundle };
   }
   _patchCommandDialog(patch) {
     if (this._commandDialog) this._commandDialog = { ...this._commandDialog, ...patch, error: "" };
@@ -24224,6 +24934,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
             name: String(slot?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(idx + 1),
             hard_button: String(slot?.hard_button || "").trim(),
             button_leg: "short",
+            both_legs: Boolean(slot?.long_press_enabled),
             add_as_favorite: Boolean(slot?.add_as_favorite),
             activities: Array.isArray(slot?.activities) ? slot.activities.map(String) : []
           });
@@ -24233,7 +24944,87 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     return out;
   }
   _modelDraftConflicts(draft) {
-    return draftConflicts(draft, this._modelCommands, this._otherDeviceButtonHolders(), this._validActivityIdSet());
+    return draftConflicts(draft, this._modelCommands, this._otherDeviceButtonHolders(), this._validActivityIdSet(), this._hubButtonUses());
+  }
+  _currentButtonBundle() {
+    const held = this._buttonBundle;
+    return held && held.entryId === String(this.hub?.entry_id || "").trim() ? held.bundle : null;
+  }
+  /** What the hub does on its buttons outside Wifi Commands' own config. */
+  _hubButtonUses() {
+    const bundle = this._currentButtonBundle();
+    if (!bundle) return [];
+    return hubButtonUses(bundle, this._pressesFromConfig(), hardButtonForCode);
+  }
+  /** Whether a Wifi Device's press on the hub is its config's: held by a
+   *  command now, or at the last Sync and gone with the next one. Any other
+   *  press of a Wifi Device was set elsewhere, and a Sync leaves it. */
+  _pressesFromConfig() {
+    const byDevice = /* @__PURE__ */ new Map();
+    for (const device of this._wifiDevices) {
+      const deviceId = this._deployedHubDeviceId(device);
+      if (deviceId == null || device.device_key === WIFI_EVENTS_DEVICE_KEY) continue;
+      const deployed = device.wifi?.deployed ?? null;
+      byDevice.set(deviceId, Number(device.model) !== 2 || deployed?.legacy_commands ? null : [
+        ...device.device_key === this._selectedDeviceKey ? this._modelCommands : device.wifi_commands || [],
+        ...Array.isArray(deployed?.commands) ? deployed.commands : []
+      ]);
+    }
+    return (press) => {
+      const commands = byDevice.get(press.deviceId);
+      if (commands === void 0) return false;
+      return commands === null || commands.some((command) => command.slot + 1 === press.commandId && String(command.hard_button || "") === press.button && (command.button_leg === "long" ? "long" : "short") === press.leg && (command.activities || []).map(String).includes(press.activity));
+    };
+  }
+  /** A press picked in this dialog that nothing has in its activities. */
+  _pressWasFree(dialog, conflicts) {
+    if (!dialog.hard_button || !dialog.activities.length || !buttonUsesKnown(this._currentButtonBundle(), dialog.activities)) return false;
+    const stored = this._modelCommands.find((command) => command.slot === dialog.slot);
+    if (stored && stored.hard_button === dialog.hard_button && (stored.button_leg === "long" ? "long" : "short") === dialog.button_leg) return false;
+    return !conflicts.sameDevice.length && !conflicts.otherDevices.length && !conflicts.hub.length;
+  }
+  _renderCommandButtonDialog() {
+    const dialog = this._commandDialog;
+    const draft = this._commandButtonDraft;
+    if (!dialog || !draft) return A;
+    const first = this._defaultEditorActivityId();
+    const activities = dialog.activities.length ? dialog.activities : first ? [first] : [];
+    const uses = [
+      ...configButtonUses([
+        ...this._modelCommands.filter((command) => command.slot !== dialog.slot).map(ownHolder),
+        ...this._otherDeviceButtonHolders()
+      ]),
+      ...this._hubButtonUses()
+    ];
+    const keep = (button, leg) => {
+      this._patchCommandDialog(this._withDefaultActivity({ hard_button: button, button_leg: button ? leg : "short" }));
+      this._commandButtonDraft = null;
+    };
+    return renderButtonPickerDialog(draft, {
+      isX2: this._hubVersion().includes("X2"),
+      activities,
+      uses,
+      known: buttonUsesKnown(this._currentButtonBundle(), activities),
+      hasButton: Boolean(dialog.hard_button)
+    }, this._modelViewContext(), {
+      onPick: (button) => {
+        this._commandButtonDraft = {
+          button,
+          leg: button === dialog.hard_button ? dialog.button_leg : startingLeg(uses, button, activities, "short")
+        };
+        void this.updateComplete.then(() => {
+          this.renderRoot?.querySelector?.(".wm-picked")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        });
+      },
+      onLeg: (leg) => {
+        this._commandButtonDraft = { ...draft, leg };
+      },
+      onCancel: () => {
+        this._commandButtonDraft = null;
+      },
+      onClear: () => keep("", "short"),
+      onDone: () => keep(draft.button, draft.leg)
+    });
   }
   /** Store the other devices' side of a button takeover: an upgraded device
    *  through its model, a 10-slot device through its slots. */
@@ -24295,69 +25086,64 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-textfield>` : b2`<ha-input id="sb-model-command-name" type="text" .label=${label} .maxlength=${30} .value=${dialog.name}
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-input>`;
   }
+  _openCommandAction() {
+    if (!this._commandDialog) return;
+    this._commandActionDraft = { action: this._normalizeCommandAction(this._commandDialog.action) };
+    this._modelActionVersion += 1;
+  }
   _handleModelActionChanged(nextValue) {
+    const draft = this._commandActionDraft;
+    if (!draft) return;
+    const action = this._normalizeCommandAction(nextValue);
+    this._commandActionDraft = { action };
+    if (this._commandActionRefreshKey(draft.action) !== this._commandActionRefreshKey(action)) this._modelActionVersion += 1;
+  }
+  /** Done with the Action: into the command's draft. One without an Action
+   *  picked is no Action. */
+  _keepCommandAction(action) {
+    const keep = action && this._describeAction(action) ? action : null;
+    this._patchCommandDialog({ action: keep });
+    this._commandActionDraft = null;
+  }
+  _renderCommandActionDialog() {
     const dialog = this._commandDialog;
-    if (!dialog) return;
-    const previous = this._normalizeCommandAction(dialog.action);
-    const normalized = this._normalizeCommandAction(nextValue);
-    this._patchCommandDialog({ action: normalized });
-    if (this._commandActionRefreshKey(previous) !== this._commandActionRefreshKey(normalized)) this._modelActionVersion += 1;
+    const draft = this._commandActionDraft;
+    if (!dialog || !draft) return A;
+    return renderCommandActionDialog(
+      { name: dialog.name, hasAction: Boolean(this._describeAction(dialog.action)) },
+      i6(this._modelActionVersion, b2`
+        <ha-selector
+          data-hide-action-type="1"
+          .hass=${this.hass}
+          .selector=${{ ui_action: {} }}
+          .label=${TOOLS_CARD_STRINGS.wifiCommands.action}
+          .value=${draft.action}
+          @value-changed=${(event) => this._handleModelActionChanged(event.detail?.value)}
+        ></ha-selector>
+      `),
+      {
+        onCancel: () => {
+          this._commandActionDraft = null;
+        },
+        onDone: () => this._keepCommandAction(this._commandActionDraft?.action ?? null),
+        onRemove: () => this._keepCommandAction(null)
+      }
+    );
   }
   _renderModelCommandDialog() {
     const dialog = this._commandDialog;
     if (!dialog) return A;
-    const strings = TOOLS_CARD_STRINGS.wifiCommands;
     const activities = this._editorActivities().map((activity) => ({ id: String(activity.id), name: activity.name }));
-    const actionField = i6(this._modelActionVersion, b2`
-      <ha-selector
-        data-hide-action-type="1"
-        .hass=${this.hass}
-        .selector=${{ ui_action: {} }}
-        .label=${strings.action}
-        .value=${this._normalizeCommandAction(dialog.action)}
-        @value-changed=${(event) => this._handleModelActionChanged(event.detail?.value)}
-      ></ha-selector>
-    `);
-    const buttonField = b2`
-      <ha-selector
-        .hass=${this.hass}
-        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.noButton }, ...this._editorAvailableHardButtonOptions().map((option) => ({ value: option.value, label: option.label }))] } }}
-        .label=${strings.buttonField}
-        .value=${dialog.hard_button || "__none__"}
-        @value-changed=${(event) => {
-      const value = String(event.detail?.value ?? "__none__");
-      const button = value === "__none__" ? "" : value;
-      const current = this._commandDialog;
-      this._patchCommandDialog(this._withDefaultActivity({
-        hard_button: button,
-        button_leg: button ? current?.button_leg ?? "short" : "short"
-      }));
-    }}
-      ></ha-selector>
-    `;
-    const inputField = b2`
-      <ha-selector
-        .hass=${this.hass}
-        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.none }, ...activities.map((activity) => ({ value: activity.id, label: activity.name }))] } }}
-        .label=${strings.activityInputLabel}
-        .value=${dialog.input_activity_id || "__none__"}
-        @value-changed=${(event) => {
-      const value = String(event.detail?.value ?? "__none__");
-      this._patchCommandDialog({ input_activity_id: value === "__none__" ? "" : value });
-    }}
-      ></ha-selector>
-    `;
+    const conflicts = this._modelDraftConflicts(dialog);
     return renderCommandDialog(dialog, this._modelViewContext(), {
       activities,
-      conflicts: this._modelDraftConflicts(dialog),
-      showAdvanced: this._supportsPowerInputConfig(),
+      conflicts,
+      pressWasFree: this._pressWasFree(dialog, conflicts),
       // The X2's device page ignores long presses (bench_359).
-      devicePageLongPress: !this._hubVersion().includes("X2")
+      devicePageLongPress: !this._hubVersion().includes("X2"),
+      covered: this._commandActionDraft != null || this._commandButtonDraft != null || this._modelRemoveSlot != null
     }, {
-      nameField: this._renderModelCommandNameField(dialog),
-      actionField,
-      buttonField,
-      inputField
+      nameField: this._renderModelCommandNameField(dialog)
     }, {
       onCancel: () => {
         this._commandDialog = null;
@@ -24372,7 +25158,9 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         const current = this._commandDialog;
         if (current) this._patchCommandDialog(this._withDefaultActivity({ add_as_favorite: !current.add_as_favorite }));
       },
-      onLeg: (leg) => this._patchCommandDialog({ button_leg: leg }),
+      onEditButton: () => {
+        this._commandButtonDraft = { button: dialog.hard_button, leg: dialog.button_leg };
+      },
       onToggleActivity: (activityId) => {
         const current = this._commandDialog;
         if (!current) return;
@@ -24381,15 +25169,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         else chosen.add(activityId);
         this._patchCommandDialog({ activities: activities.map((activity) => activity.id).filter((id) => chosen.has(id)) });
       },
-      onAddAction: () => this._patchCommandDialog({ actionOpen: true }),
-      onRemoveAction: () => {
-        this._patchCommandDialog({ action: null, actionOpen: false });
-        this._modelActionVersion += 1;
-      },
-      onToggleAdvanced: () => {
-        const current = this._commandDialog;
-        if (current) this._commandDialog = { ...current, advancedOpen: !current.advancedOpen };
-      }
+      onEditAction: () => this._openCommandAction()
     });
   }
   async _saveCommandDialog() {
@@ -24402,7 +25182,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       return;
     }
     const draft = { ...draftFromCommand(null), ...dialog, name };
-    if (!this._supportsPowerInputConfig() && dialog.mode === "add") draft.input_activity_id = "";
     const conflicts = this._modelDraftConflicts(draft);
     if (!await this._applyOtherDeviceTakeovers(conflicts.otherDevices)) {
       if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
@@ -24410,8 +25189,12 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       return;
     }
     const next = applyDraftToCommands(this._modelCommands, draft, conflicts);
-    if (await this._saveModel(next)) this._commandDialog = null;
-    else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+    const known = new Set(this._modelCommands.map((command) => command.slot));
+    if (await this._saveModel(next)) {
+      this._commandDialog = null;
+      const added = dialog.mode === "add" ? this._modelCommands.find((command) => !known.has(command.slot)) : void 0;
+      if (added) this._pointOutCommand(added.slot);
+    } else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
   }
   /** A sync's kept records (D5), shown on the device's page. */
   _setKeptRecords(deviceKey, kept) {
@@ -24429,14 +25212,14 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       buttonIcon: (key) => this._commandSlotIcon(key),
       buttonColor: (key) => this._commandSlotIconColor(key),
       buttonCodeLabel: (code) => {
-        const key = Object.keys(HARD_BUTTON_ID_MAP).find((name) => HARD_BUTTON_ID_MAP[name] === code);
+        const key = hardButtonForCode(code);
         return key ? keyLabel(key) : `#${code}`;
       },
-      actionText: (action) => {
-        const details = this._commandActionDetails(action);
-        return details.service !== "perform-action" ? details.service : "";
-      }
+      describeAction: (action) => this._describeAction(action)
     };
+  }
+  _describeAction(action) {
+    return describeAction(action, this.hass, this._serviceLocalize);
   }
   _renderUpgradePill(disabled) {
     const label = TOOLS_CARD_STRINGS.wifiCommands.upgradeAction;
@@ -24502,14 +25285,14 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
   _renderEditDeviceDialog() {
     const dialog = this._editDeviceDialog;
     if (!dialog) return A;
-    const S6 = TOOLS_CARD_STRINGS.backup;
+    const S8 = TOOLS_CARD_STRINGS.backup;
     const appearance = dialog.cached && iconHubLine(dialog.hubVersion) != null;
     const nameField = this._renderEditDeviceNameField(dialog);
     return b2`
       <div class="modal-backdrop" @click=${this._closeEditDeviceDialog}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${appearance ? S6.editDevice : S6.renameDevice}</div>
+            <div class="dialog-title">${appearance ? S8.editDevice : S8.renameDevice}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeEditDeviceDialog}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
@@ -24740,7 +25523,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     if (this._devicePowerSelectorValue(kind) === (targetIdx >= 0 ? String(targetIdx + 1) : "__none__")) return;
     const next = this._commandsList().map((command, idx) => {
       if (idx === targetIdx) {
-        return this._cloneCommandSlot({ ...command, [flagKey]: true, input_activity_id: "" });
+        return this._cloneCommandSlot({ ...command, [flagKey]: true });
       }
       return command[flagKey] ? this._cloneCommandSlot({ ...command, [flagKey]: false }) : command;
     });
@@ -24752,46 +25535,15 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const option = this._configuredCommandOptions().find((item) => item.value === value);
     return option?.label || TOOLS_CARD_STRINGS.common.commandFallback(value);
   }
+  _openDevicePowerPicker(kind) {
+    this._powerQuery = "";
+    this._devicePowerPickerKind = kind;
+  }
   _devicePowerRowDefs() {
     return [
       { kind: "on", label: TOOLS_CARD_STRINGS.wifiCommands.devicePowerOnLabel },
       { kind: "off", label: TOOLS_CARD_STRINGS.wifiCommands.devicePowerOffLabel }
     ];
-  }
-  _renderDevicePowerRows(readonly = false) {
-    if (!this._supportsPowerInputConfig()) return A;
-    const disabled = readonly || this._hubCommandLocked();
-    return b2`
-      <ul class="hub-event-lines device-power-lines">
-        ${this._devicePowerRowDefs().map(({ kind, label }) => {
-      const commandName = this._devicePowerCommandName(kind);
-      const configured = Boolean(commandName);
-      return b2`
-            <li class="hub-event-line">
-              <span class="hub-event-icon ${kind === "on" ? "power-on" : "power-off"}"><ha-icon icon="mdi:power"></ha-icon></span>
-              <span class="hub-event-text">
-                ${label},
-                <button
-                  class="hub-event-action-link"
-                  ?disabled=${disabled}
-                  @click=${() => {
-        this._devicePowerPickerKind = kind;
-      }}
-                >
-                  ${configured ? TOOLS_CARD_STRINGS.wifiCommands.devicePowerPerform(commandName) : TOOLS_CARD_STRINGS.wifiCommands.hubEventDoNothing}</button>${configured && !readonly ? b2`<button
-                      class="hub-event-clear"
-                      title=${TOOLS_CARD_STRINGS.wifiCommands.hubEventClearTitle}
-                      ?disabled=${disabled}
-                      @click=${() => {
-        void this._setDevicePowerTarget(kind, -1);
-      }}
-                    ><ha-icon icon="mdi:close"></ha-icon></button>` : A}.
-              </span>
-            </li>
-          `;
-    })}
-      </ul>
-    `;
   }
   _renderDevicePowerPickerModal() {
     if (!this._supportsPowerInputConfig()) return A;
@@ -24800,10 +25552,14 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const row = this._devicePowerRowDefs().find((item) => item.kind === kind);
     if (!row) return A;
     const current = this._devicePowerSelectorValue(kind);
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
     const pick = async (targetIdx) => {
       this._devicePowerPickerKind = null;
       await this._setDevicePowerTarget(kind, targetIdx);
     };
+    const commands = this._configuredCommandOptions();
+    const wanted = this._powerQuery.trim().toLowerCase();
+    const shown = commands.filter((option) => option.label.toLowerCase().includes(wanted));
     return b2`
       <div class="modal-backdrop" @click=${this._closeDevicePowerPicker}>
         <div class="dialog small" @click=${(event) => event.stopPropagation()}>
@@ -24813,19 +25569,27 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           </div>
           <div class="dialog-body">
             <div class="dialog-note">${TOOLS_CARD_STRINGS.wifiCommands.devicePowerHint}</div>
+            ${commands.length >= SEARCH_FROM ? b2`<div class="wm-search">
+                  <ha-icon icon="mdi:magnify"></ha-icon>
+                  <input type="search" autocomplete="off" placeholder=${strings.searchCommands} aria-label=${strings.searchCommands} .value=${this._powerQuery}
+                    @input=${(event) => {
+      this._powerQuery = event.currentTarget.value;
+    }}>
+                </div>` : A}
             <div class="device-power-options">
-              <button class="device-power-option ${current === "__none__" ? "active" : ""}" @click=${() => {
+              ${wanted ? A : b2`<button class="device-power-option ${current === "__none__" ? "active" : ""}" @click=${() => {
       void pick(-1);
     }}>
-                ${TOOLS_CARD_STRINGS.wifiCommands.devicePowerNothing}
-              </button>
-              ${this._configuredCommandOptions().map((option) => b2`
+                <span>${strings.hubEventDoNothing}</span>
+              </button>`}
+              ${shown.map((option) => b2`
                 <button class="device-power-option ${current === option.value ? "active" : ""}" @click=${() => {
       void pick(Number(option.value) - 1);
     }}>
-                  ${option.label}
+                  <span>${strings.devicePowerPerform(option.label)}</span>
                 </button>
               `)}
+              ${wanted && !shown.length ? b2`<div class="wm-note" role="status">${strings.noCommandMatches(this._powerQuery.trim())}</div>` : A}
             </div>
           </div>
         </div>
@@ -25004,8 +25768,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
    *  device's panel names what to allow). */
   _announceDeployResult(delivery, successLabel, hubEntryId) {
     if (deliveryFailed(delivery)) {
-      const S6 = TOOLS_CARD_STRINGS.wifiDelivery;
-      this.showCompletion?.({ tone: "error", label: delivery?.status === "not_sent" ? S6.syncedNotTestedDock : S6.syncedNotDeliveredDock }, hubEntryId);
+      const S8 = TOOLS_CARD_STRINGS.wifiDelivery;
+      this.showCompletion?.({ tone: "error", label: delivery?.status === "not_sent" ? S8.syncedNotTestedDock : S8.syncedNotDeliveredDock }, hubEntryId);
       return;
     }
     this.showCompletion?.({ tone: "success", label: successLabel }, hubEntryId);
@@ -25753,7 +26517,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       <div class="slot-btn">
         <div class="slot-actions">
           ${this._supportsPowerInputConfig() && command.is_power_on && command.is_power_off ? b2`<span class="slot-flag power-both" title=${TOOLS_CARD_STRINGS.wifiCommands.powerBothCommand}><ha-icon icon="mdi:power"></ha-icon></span>` : this._supportsPowerInputConfig() && command.is_power_on ? b2`<span class="slot-flag power-on" title=${TOOLS_CARD_STRINGS.wifiCommands.powerOnCommand}><ha-icon icon="mdi:power"></ha-icon></span>` : this._supportsPowerInputConfig() && command.is_power_off ? b2`<span class="slot-flag power-off" title=${TOOLS_CARD_STRINGS.wifiCommands.powerOffCommand}><ha-icon icon="mdi:power"></ha-icon></span>` : A}
-          ${this._supportsPowerInputConfig() && this._hasInputActivity(command) ? b2`<span class="slot-flag" title=${this._inputFlagTitle(command)}><ha-icon icon=${INPUT_ICON}></ha-icon></span>` : A}
           <button class="slot-clear" aria-label=${TOOLS_CARD_STRINGS.wifiCommands.clearSlotTitle} title=${TOOLS_CARD_STRINGS.wifiCommands.clearSlotTitle} @click=${(event) => {
       event.stopPropagation();
       this._confirmClearSlot = idx;
@@ -25790,9 +26553,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const selectedActivities = new Set((draft.activities || []).map((id) => String(id)));
     const hasMappedButton = Boolean(String(draft.hard_button || "").trim());
     const activitySelectionEnabled = this._activitySelectionEnabled(draft);
-    const inputSelectionEnabled = this._hasInputActivity(draft);
-    const inputActivityValue = this._selectorValueForInputActivity(draft);
-    const hasActivities = activities.length > 0;
     return b2`
       <div class="modal-backdrop" @click=${this._closeOnBackdrop}>
         <div class="dialog" @click=${(event) => event.stopPropagation()}>
@@ -25846,51 +26606,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     }}
                       ></ha-input>
                     `}
-                ${this._supportsPowerInputConfig() ? b2`
-                <button
-                  class="advanced-toggle ${this._advancedOptionsOpen ? "expanded" : ""}"
-                  @click=${() => {
-      this._advancedOptionsOpen = !this._advancedOptionsOpen;
-    }}
-                  aria-expanded=${String(this._advancedOptionsOpen)}
-                >
-                  <span class="advanced-toggle-copy">
-                    <span>${TOOLS_CARD_STRINGS.wifiCommands.advanced}</span>
-                  </span>
-                  <ha-icon icon="mdi:chevron-down"></ha-icon>
-                </button>
-                ` : A}
-                ${this._advancedOptionsOpen && this._supportsPowerInputConfig() ? b2`
-                  <div class="advanced-panel">
-                    <button class="checkbox-row ${inputSelectionEnabled ? "active" : ""}" ?disabled=${!hasActivities} @click=${() => {
-      this._toggleInputActivityRow();
-    }}>
-                      <span class="checkbox-left">
-                        <span class="checkbox-icon input"><ha-icon icon=${INPUT_ICON}></ha-icon></span>
-                        <span class="checkbox-copy">
-                          <span>${TOOLS_CARD_STRINGS.wifiCommands.activityInput}</span>
-                          <span class="checkbox-subtext">${hasActivities ? this._inputActivityReplacementLabel() : TOOLS_CARD_STRINGS.wifiCommands.noActivitiesForHub}</span>
-                        </span>
-                      </span>
-                      <ha-switch
-                        .checked=${inputSelectionEnabled}
-                        .disabled=${!hasActivities}
-                        @click=${(event) => event.stopPropagation()}
-                        @change=${(event) => this._handleInputActivitySwitchChange(event)}
-                      ></ha-switch>
-                    </button>
-                    <div class="input-selector-wrap nested-control" ?disabled=${!inputSelectionEnabled}>
-                      <ha-selector
-                        .hass=${this.hass}
-                        .selector=${{ select: { mode: "dropdown", options: activities.map((activity) => ({ value: String(activity.id), label: activity.name })) } }}
-                        .label=${TOOLS_CARD_STRINGS.wifiCommands.activityInputLabel}
-                        .value=${inputActivityValue}
-                        .disabled=${!inputSelectionEnabled || !hasActivities}
-                        @value-changed=${(event) => this._handleInputActivityChanged(event)}
-                      ></ha-selector>
-                    </div>
-                  </div>
-                ` : A}
               </div>
               <div class="config-group">
                 <button class="checkbox-row ${draft.add_as_favorite ? "active" : ""}" @click=${() => {
@@ -26484,10 +27199,10 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const entityIds = normalized.target?.entity_id;
     const ids = Array.isArray(entityIds) ? entityIds.filter(Boolean) : entityIds ? [entityIds] : [];
     const suffix = (value) => {
-      const text = String(value || "").trim();
-      if (!text) return "";
-      const parts = text.split(".");
-      return (parts[parts.length - 1] || text).trim();
+      const text2 = String(value || "").trim();
+      if (!text2) return "";
+      const parts = text2.split(".");
+      return (parts[parts.length - 1] || text2).trim();
     };
     const actionSuffix = suffix(service);
     const entitySuffix = ids.length ? suffix(ids[0]) : "";
@@ -26572,9 +27287,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
   _activitySelectionEnabled(slot) {
     return Boolean(slot?.add_as_favorite) || Boolean(String(slot?.hard_button || "").trim());
   }
-  _hasInputActivity(slot) {
-    return Boolean(String(slot?.input_activity_id || "").trim());
-  }
   _defaultEditorActivityId() {
     const firstActivity = this._editorActivities()[0];
     return firstActivity ? String(firstActivity.id) : "";
@@ -26586,19 +27298,12 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     if (!fallbackActivity) return;
     this._updateActiveCommandDraft({ activities: [fallbackActivity] });
   }
-  _selectorValueForInputActivity(draft) {
-    return this._hasInputActivity(draft) ? String(draft.input_activity_id) : this._defaultEditorActivityId();
-  }
   _activityName(activityId) {
     const match = this._editorActivities().find((activity) => String(activity.id) === String(activityId));
     return match?.name || TOOLS_CARD_STRINGS.common.activityFallback(activityId);
   }
-  _inputFlagTitle(command) {
-    const activityId = String(command.input_activity_id || "").trim();
-    return activityId ? TOOLS_CARD_STRINGS.wifiCommands.inputFor(this._activityName(activityId)) : TOOLS_CARD_STRINGS.wifiCommands.inputCommand;
-  }
   _isUnconfiguredCommand(command) {
-    return !this._activitySelectionEnabled(command) && !command.is_power_on && !command.is_power_off && !this._hasInputActivity(command);
+    return !this._activitySelectionEnabled(command) && !command.is_power_on && !command.is_power_off;
   }
   _commandSlotMetaLabel(command) {
     const activityCount = Array.isArray(command.activities) ? command.activities.length : 0;
@@ -26614,11 +27319,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     if (powerInput && !assignmentEnabled && command.is_power_off) {
       return TOOLS_CARD_STRINGS.wifiCommands.powerOffCommand;
     }
-    if (powerInput && !assignmentEnabled && this._hasInputActivity(command)) {
-      return TOOLS_CARD_STRINGS.wifiCommands.inputFor(
-        this._activityName(command.input_activity_id)
-      );
-    }
     return TOOLS_CARD_STRINGS.wifiCommands.inActivities(activityCount);
   }
   _toggleFavoriteRow() {
@@ -26633,25 +27333,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._updateActiveCommandDraft({ add_as_favorite: checked });
     if (checked) this._ensureDefaultAssignedActivity();
     this._commandSaveError = "";
-  }
-  _inputActivityReplacementSlot(activityId) {
-    if (!Number.isInteger(this._activeCommandSlot) || !activityId) return null;
-    const activeIdx = Number(this._activeCommandSlot);
-    const commands = this._commandsList();
-    for (let idx = 0; idx < commands.length; idx += 1) {
-      if (idx === activeIdx) continue;
-      if (String(commands[idx].input_activity_id || "").trim() === activityId) return { index: idx, slot: commands[idx] };
-    }
-    return null;
-  }
-  _inputActivityReplacementLabel() {
-    const draft = this._activeCommandDraft();
-    const activityId = String(draft?.input_activity_id || "").trim();
-    if (!activityId) return TOOLS_CARD_STRINGS.wifiCommands.activityInputHint;
-    const replacement = this._inputActivityReplacementSlot(activityId);
-    if (!replacement) return TOOLS_CARD_STRINGS.wifiCommands.activityInputHint;
-    const name = String(replacement.slot.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(replacement.index + 1);
-    return TOOLS_CARD_STRINGS.wifiCommands.activityInputReplaces(name, this._activityName(activityId));
   }
   /** What saving a slot that binds `button` in `activities` takes from `slot`
    *  (buttonTakeover), with the activities it keeps the button in; null when
@@ -26685,7 +27366,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       if (!takeover) return;
       labels.push(takeover.whole ? strings.replacesOnButton(slotName(slot, idx)) : strings.replacesOnButtonIn(slotName(slot, idx), activityNames(takeover.shared)));
     });
-    for (const takeover of otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, draft.activities, this._validActivityIdSet())) {
+    const leg = draft.long_press_enabled ? "both" : "short";
+    for (const takeover of otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, draft.activities, this._validActivityIdSet())) {
       const { holder } = takeover;
       labels.push(takeover.whole ? strings.replacesFromDevice(holder.name, holder.device_name) : strings.replacesFromDeviceIn(holder.name, holder.device_name, activityNames(takeover.shared)));
     }
@@ -26755,7 +27437,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._activeCommandModal = "details";
     this._activeCommandSlot = Number(slotIndex);
     this._activeCommandActionTab = "short";
-    this._advancedOptionsOpen = false;
     this._commandSaveError = "";
     const draft = this._ensureCommandDraft(slotIndex);
     if (draft && this._activitySelectionEnabled(draft) && draft.activities.length === 0) this._ensureDefaultAssignedActivity();
@@ -26781,32 +27462,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._updateActiveCommandDraft({ activities: Array.from(current) });
     this._commandSaveError = "";
   }
-  _setInputActivityEnabled(enabled) {
-    const draft = this._activeCommandDraft();
-    if (!draft) return;
-    const fallbackActivity = this._defaultEditorActivityId();
-    this._updateActiveCommandDraft({
-      input_activity_id: enabled ? String(draft.input_activity_id || "").trim() || fallbackActivity : "",
-      is_power_on: enabled ? false : draft.is_power_on,
-      is_power_off: enabled ? false : draft.is_power_off
-    });
-    this._commandSaveError = "";
-  }
-  _toggleInputActivityRow() {
-    const draft = this._activeCommandDraft();
-    if (!draft || !this._editorActivities().length) return;
-    this._setInputActivityEnabled(!this._hasInputActivity(draft));
-  }
-  _handleInputActivitySwitchChange(event) {
-    const checked = Boolean(event.currentTarget.checked);
-    if (!this._editorActivities().length) return;
-    this._setInputActivityEnabled(checked);
-  }
-  _handleInputActivityChanged(event) {
-    const rawValue = event.detail?.value ?? event.currentTarget?.value ?? "";
-    this._updateActiveCommandDraft({ input_activity_id: String(rawValue ?? "") });
-    this._commandSaveError = "";
-  }
   async _clearSlot(idx) {
     const next = this._commandsList();
     next[idx] = this._commandSlotDefault(idx);
@@ -26817,10 +27472,10 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
    *  this save binds it in (buttonTakeover). False when one of them could not
    *  be stored: the caller must not assign the button then, or two devices
    *  would claim it in the same activity. */
-  async _takeButtonFromOtherDevices(buttonId, activities, currentDeviceKey) {
+  async _takeButtonFromOtherDevices(buttonId, leg, activities, currentDeviceKey) {
     if (!buttonId || !this.hass) return true;
     return this._applyOtherDeviceTakeovers(
-      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, activities, this._validActivityIdSet())
+      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, activities, this._validActivityIdSet())
     );
   }
   _deviceStatusLabel(device) {
@@ -27090,7 +27745,6 @@ _SofabatonWifiCommandsTab.properties = {
   _confirmClearSlot: { state: true },
   _commandSaveError: { state: true },
   _activeCommandActionTab: { state: true },
-  _advancedOptionsOpen: { state: true },
   _commandEditorDrafts: { state: true },
   _shortSelectorVersion: { state: true },
   _longSelectorVersion: { state: true },
@@ -27140,11 +27794,21 @@ _SofabatonWifiCommandsTab.properties = {
   _modelPowerOff: { state: true },
   _modelRemoveSlot: { state: true },
   _commandDialog: { state: true },
+  _commandActionDraft: { state: true },
+  _commandButtonDraft: { state: true },
+  _buttonBundle: { state: true },
+  _commandQuery: { state: true },
+  _commandFilter: { state: true },
+  _reorderSlots: { state: true },
+  _listNotice: { state: true },
+  _listHighlight: { state: true },
+  _powerQuery: { state: true },
+  _serviceLocalize: { state: true },
   _keptRecordsByKey: { state: true },
   _haSortableReady: { state: true },
   lastHubEvent: { attribute: false }
 };
-_SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, i`
+_SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, wifiCommandListStyles, buttonPickerStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, i`
     :host {
       display: flex;
       flex: 1;
@@ -27159,7 +27823,7 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
     .tab-panel--detail { padding: 0; }
     .list-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
     .list-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 16px; }
-    .detail-view { min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
+    .detail-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
     .sticky-header, .sticky-footer { position: sticky; z-index: 2; background: var(--ha-card-background, var(--card-background-color)); }
     .sticky-header { top: 0; border-bottom: 1px solid var(--divider-color); }
     .sticky-footer { bottom: 0; border-top: 1px solid var(--divider-color); padding: 0; }
@@ -27302,8 +27966,10 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
       opacity: 1;
     }
     .empty-state-card { border: 1px dashed var(--divider-color); border-radius: var(--tools-radius-md); padding: 18px; color: var(--secondary-text-color); line-height: 1.5; }
-    .device-power-lines { margin-bottom: 2px; }
     .device-power-options { display: grid; gap: 8px; }
+    /* The option repeats the sentence's own words, so it starts with a capital here. */
+    .device-power-option span { display: block; }
+    .device-power-option span::first-letter { text-transform: uppercase; }
     .device-power-option {
       border: 1px solid var(--divider-color);
       border-radius: var(--tools-radius-sm);
@@ -27403,7 +28069,6 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
       .hub-event-action-link { padding: 2px 0; text-underline-offset: 4px; }
       .hub-event-clear { width: 24px; height: 24px; margin-left: 6px; }
       .hub-event-clear ha-icon { --mdc-icon-size: 14px; }
-      .device-power-lines { padding: 2px 2px 0; }
     }
     .state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); }
     .state.error { color: var(--error-color, #db4437); }
@@ -27513,8 +28178,8 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
       padding: 0 10px;
       font-size: 13px;
     }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
-    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px); display: flex; flex-direction: column; border-radius: var(--tools-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
+    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px, 100%); display: flex; flex-direction: column; border-radius: var(--tools-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
     .dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--sb-dialog-backdrop-filter, none); backdrop-filter: var(--sb-dialog-backdrop-filter, none); }
     .dialog.small { width: min(500px, calc(100vw - 36px)); }
     .dialog-header, .dialog-footer { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
@@ -27595,12 +28260,6 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
     .dialog-footer-note { min-height: 18px; font-size: 13px; color: var(--error-color, #db4437); }
     .config-block { display: grid; gap: 14px; }
     .config-group { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--tools-radius-md); background: color-mix(in srgb, var(--ha-card-background, transparent) 92%, #000); }
-    .advanced-toggle { width: fit-content; border: 0; background: transparent; color: var(--secondary-text-color); padding: 0; display: inline-flex; align-items: center; gap: 6px; text-align: left; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
-    .advanced-toggle:hover { color: var(--primary-text-color); }
-    .advanced-toggle-copy { display: block; }
-    .advanced-toggle ha-icon { --mdc-icon-size: 18px; transition: transform 120ms ease; }
-    .advanced-toggle.expanded ha-icon { transform: rotate(180deg); }
-    .advanced-panel { display: grid; gap: 14px; padding-top: 2px; }
     .checkbox-row { width: 100%; box-sizing: border-box; border: 0; background: transparent; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 2px; font-size: 13px; cursor: pointer; color: inherit; text-align: left; }
     .checkbox-row[disabled] { cursor: default; opacity: 0.6; }
     .checkbox-row.active .checkbox-icon { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 20%, transparent); }
@@ -27608,16 +28267,13 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
     .checkbox-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
     .checkbox-icon { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--divider-color); background: color-mix(in srgb, var(--ha-card-background, transparent) 88%, #000); display: flex; align-items: center; justify-content: center; transition: background-color 120ms ease, border-color 120ms ease; }
     .checkbox-icon ha-icon { --mdc-icon-size: 16px; }
-    .checkbox-icon.input { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 18%, var(--ha-card-background, transparent)); }
     .checkbox-copy > span:first-child { font-size: 14px; line-height: 1.35; }
     .checkbox-subtext { min-height: 1.35em; font-size: 12px; line-height: 1.35; color: var(--secondary-text-color); white-space: normal; }
     .button-conflict-hint { font-size: 12px; line-height: 1.35; color: var(--warning-color, var(--secondary-text-color)); padding: 2px 0 4px; }
     .checkbox-row ha-switch { align-self: center; }
     .checkbox-row.nested-control { padding-left: 36px; }
-    .input-selector-wrap.nested-control { box-sizing: border-box; padding-left: 36px; }
     .activities-label, .warning-label, .action-helper { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
     .activities-label.disabled { opacity: 0.55; }
-    .input-selector-wrap[disabled] { opacity: 0.6; pointer-events: none; }
     .activity-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .activity-chip { border: 1px solid var(--divider-color); border-radius: 999px; background: color-mix(in srgb, var(--ha-card-background, transparent) 90%, #000); color: inherit; padding: 6px 12px; font: inherit; }
     .activity-chip.active, .action-tab.active { background: color-mix(in srgb, var(--primary-color) 20%, transparent); border-color: var(--primary-color); color: var(--primary-color); }
@@ -27668,7 +28324,7 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, operati
        a viewport media query — a wide screen should get the centered
        floating dialog even when the card itself is narrow. */
     @media (max-width: 640px) {
-      .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
+      .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
       .dialog, .dialog.small { width: 100%; max-height: 100%; border-radius: 0 0 var(--tools-radius-lg) var(--tools-radius-lg); }
       .dialog-footer { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
     }
@@ -27728,12 +28384,12 @@ var SofabatonRefreshCacheButton = class extends i4 {
     };
   }
   render() {
-    const S6 = TOOLS_CARD_STRINGS.cacheRefresh;
+    const S8 = TOOLS_CARD_STRINGS.cacheRefresh;
     return b2`
       <div class="wrap">
         <button ?disabled=${this._running || this.disabled || !this.entryId || !this.runRefresh} @click=${this._start}>
           <ha-icon class=${this._running ? "spin" : ""} icon="mdi:refresh"></ha-icon>
-          <span>${this._running ? S6.running : this.label || S6.label}</span>
+          <span>${this._running ? S8.running : this.label || S8.label}</span>
         </button>
         ${this._running && this._message ? b2`<div class="status">${this._message}</div>` : this._error ? b2`<div class="status error">${this._error}</div>` : A}
       </div>
@@ -27878,7 +28534,7 @@ function rebaseBundle(base, mine, theirs) {
 }
 
 // custom_components/sofabaton_x1s/www/src/tabs/activities-tab.ts
-var S5 = TOOLS_CARD_STRINGS.activities;
+var S7 = TOOLS_CARD_STRINGS.activities;
 var FOLLOW_SETTLE_MS = 600;
 var WIFI_EVENTS_DEVICE_KEY2 = "haevents";
 var SofabatonActivitiesTab = class extends i4 {
@@ -27990,7 +28646,7 @@ var SofabatonActivitiesTab = class extends i4 {
     };
     // Foreign IR codes (Unfolded Circle HEX) are rendered on the backend;
     // the view only detects the shape and shows the result.
-    this._convertForeignPayload = (text, format) => this.api().convertIrPayload(text, format);
+    this._convertForeignPayload = (text2, format) => this.api().convertIrPayload(text2, format);
     // ── Payload-editor learn mode (IR9) ─────────────────────────────────
     // Hub learn = one WS subscription per attempt (unsubscribe cancels the
     // hub window); the HA inbox = a subscription onto the emitter intercept
@@ -28457,7 +29113,7 @@ var SofabatonActivitiesTab = class extends i4 {
     );
     const deployed = state.record_needs_sync || hasPlaceholder && state.device_id == null;
     if (deployed) {
-      this._syncProgress = { message: S5.wifiEventsPhaseMessage };
+      this._syncProgress = { message: S7.wifiEventsPhaseMessage };
       try {
         state = await this.api().syncWifiEvents(entityId);
       } catch (error) {
@@ -28533,7 +29189,7 @@ var SofabatonActivitiesTab = class extends i4 {
   async _syncWifiEventsDevice() {
     const hubId = this._wifiEventsHubId();
     if (!hubId || this._entityId == null) return true;
-    this._syncProgress = { message: S5.wifiEventsPhaseMessage };
+    this._syncProgress = { message: S7.wifiEventsPhaseMessage };
     let state;
     try {
       state = await this.api().syncWifiEvents(hubId);
@@ -28769,13 +29425,13 @@ var SofabatonActivitiesTab = class extends i4 {
   // ── Render ─────────────────────────────────────────────────────────
   render() {
     if (this.loading) {
-      return b2`<div class="tab-panel"><div class="state">${S5.loading}</div></div>`;
+      return b2`<div class="tab-panel"><div class="state">${S7.loading}</div></div>`;
     }
     if (this.error) {
       return b2`<div class="tab-panel"><div class="state error">${this.error}</div></div>`;
     }
     if (!this.hub || !this.hass) {
-      return b2`<div class="tab-panel"><div class="state">${S5.selectHub}</div></div>`;
+      return b2`<div class="tab-panel"><div class="state">${S7.selectHub}</div></div>`;
     }
     if (this.blockedTitle && this.blockedMessage) {
       return this._renderGuard("mdi:lan-disconnect", this.blockedTitle, this.blockedMessage);
@@ -28818,24 +29474,24 @@ var SofabatonActivitiesTab = class extends i4 {
     if (this.hub?.firmware_unsupported) {
       return this._renderGuard(
         "mdi:chip",
-        S5.firmwareUnsupportedTitle,
-        S5.firmwareUnsupportedBody(
+        S7.firmwareUnsupportedTitle,
+        S7.firmwareUnsupportedBody(
           this.hub?.firmware_version ?? "?",
           this.hub?.firmware_min_supported ?? "?"
         )
       );
     }
     if (this.selectedHubProxyConnected) {
-      return this._renderGuard("mdi:cellphone-link", S5.appConnectedTitle, S5.appConnectedBody);
+      return this._renderGuard("mdi:cellphone-link", S7.appConnectedTitle, S7.appConnectedBody);
     }
     if (this._isProgressRunning(this.hub?.active_backup_operation ?? null)) {
-      return this._renderGuard("mdi:progress-clock", S5.operationRunningTitle, S5.operationRunningBody);
+      return this._renderGuard("mdi:progress-clock", S7.operationRunningTitle, S7.operationRunningBody);
     }
     return b2`
       <div class="tab-panel">
         <div class="guard-state">
           <div class="guard-icon"><ha-icon icon="mdi:database-arrow-down-outline"></ha-icon></div>
-          <div class="guard-sub">${S5.capturingFromCache(this.kind)}</div>
+          <div class="guard-sub">${S7.capturingFromCache(this.kind)}</div>
         </div>
       </div>
     `;
@@ -28846,11 +29502,11 @@ var SofabatonActivitiesTab = class extends i4 {
         <div class="tab-panel">
           <div class="capture-error">
             <div class="guard-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></div>
-            <div class="capture-error-title">${S5.captureFailedTitle}</div>
+            <div class="capture-error-title">${S7.captureFailedTitle}</div>
             <div class="guard-sub">${this._captureError}</div>
             <div class="action-row">
-              <button class="btn btn-primary" @click=${this._reloadFromHub}>${S5.retry}</button>
-              <button class="btn" @click=${() => this._resetToList()}>${S5.back}</button>
+              <button class="btn btn-primary" @click=${this._reloadFromHub}>${S7.retry}</button>
+              <button class="btn" @click=${() => this._resetToList()}>${S7.back}</button>
             </div>
           </div>
         </div>
@@ -28860,19 +29516,19 @@ var SofabatonActivitiesTab = class extends i4 {
       <div class="tab-panel">
         <div class="guard-state">
           <div class="guard-icon"><ha-icon icon="mdi:database-arrow-down-outline"></ha-icon></div>
-          <div class="guard-sub">${S5.capturingFromCache(this.kind)}</div>
+          <div class="guard-sub">${S7.capturingFromCache(this.kind)}</div>
         </div>
       </div>
     `;
   }
   _renderNeedsRefresh() {
-    const S6 = TOOLS_CARD_STRINGS.activities;
+    const S8 = TOOLS_CARD_STRINGS.activities;
     return b2`
       <div class="tab-panel">
         <div class="capture-error">
           <div class="guard-icon"><ha-icon icon="mdi:database-refresh-outline"></ha-icon></div>
-          <div class="capture-error-title">${S6.needsRefreshTitle}</div>
-          <div class="guard-sub">${S6.needsRefreshBody(this.kind)}</div>
+          <div class="capture-error-title">${S8.needsRefreshTitle}</div>
+          <div class="guard-sub">${S8.needsRefreshBody(this.kind)}</div>
           <div class="action-row">
             <sofabaton-refresh-cache-button
               .entryId=${this.hub?.entry_id ?? ""}
@@ -28881,7 +29537,7 @@ var SofabatonActivitiesTab = class extends i4 {
       if (this._entityId != null) void this._startCapture(this._entityId);
     }}
             ></sofabaton-refresh-cache-button>
-            <button class="btn" @click=${() => this._resetToList()}>${S6.back}</button>
+            <button class="btn" @click=${() => this._resetToList()}>${S8.back}</button>
           </div>
         </div>
       </div>
@@ -28891,7 +29547,7 @@ var SofabatonActivitiesTab = class extends i4 {
     return b2`
       <div class="editing-shell">
         ${this._deleteError ? this._renderDeleteErrorBanner() : A}
-        ${this._changedElsewhere ? b2`<div class="notice-banner changed-elsewhere-banner"><span class="notice-banner-text"><ha-icon icon="mdi:information-outline"></ha-icon> ${S5.changedElsewhere(this.kind)}</span></div>` : A}
+        ${this._changedElsewhere ? b2`<div class="notice-banner changed-elsewhere-banner"><span class="notice-banner-text"><ha-icon icon="mdi:information-outline"></ha-icon> ${S7.changedElsewhere(this.kind)}</span></div>` : A}
         <sofabaton-edit-detail-view
           .bundle=${this._working}
           .kind=${this.kind}
@@ -28918,20 +29574,20 @@ var SofabatonActivitiesTab = class extends i4 {
     `;
   }
   _renderSyncing() {
-    const S6 = TOOLS_CARD_STRINGS.activities;
+    const S8 = TOOLS_CARD_STRINGS.activities;
     const progress = this._syncProgress;
     const message = this._syncMessage ?? localizeBackendProgress(progress, "entity_sync");
     return b2`
       <div class="tab-panel">
-        ${renderOperationProgress({ mode: "restore", title: S6.syncingTitle, message })}
+        ${renderOperationProgress({ mode: "restore", title: S8.syncingTitle, message })}
       </div>
     `;
   }
   _renderDeleting() {
-    const S6 = TOOLS_CARD_STRINGS.activities;
+    const S8 = TOOLS_CARD_STRINGS.activities;
     return b2`
       <div class="tab-panel">
-        ${renderOperationProgress({ mode: "restore", title: S6.deletingTitle(this.kind), message: S6.deletingMessage(this.kind) })}
+        ${renderOperationProgress({ mode: "restore", title: S8.deletingTitle(this.kind), message: S8.deletingMessage(this.kind) })}
       </div>
     `;
   }
@@ -28946,22 +29602,22 @@ var SofabatonActivitiesTab = class extends i4 {
     `;
   }
   _renderSyncFailed() {
-    const S6 = TOOLS_CARD_STRINGS.activities;
+    const S8 = TOOLS_CARD_STRINGS.activities;
     const isStale = this._syncFailedAt === "stale_check";
     return b2`
       <div class="tab-panel">
         <div class="capture-error">
           <div class="guard-icon"><ha-icon icon=${isStale ? "mdi:sync-alert" : "mdi:alert-circle-outline"}></ha-icon></div>
-          <div class="capture-error-title">${isStale ? S6.syncStaleTitle(this.kind) : S6.syncFailedTitle}</div>
+          <div class="capture-error-title">${isStale ? S8.syncStaleTitle(this.kind) : S8.syncFailedTitle}</div>
           <div class="guard-sub">
-            ${isStale ? S6.syncStaleBody(this.kind) : this._syncError || S6.syncFailedStep(String(this._syncFailedAt || ""))}
+            ${isStale ? S8.syncStaleBody(this.kind) : this._syncError || S8.syncFailedStep(String(this._syncFailedAt || ""))}
           </div>
           <div class="action-row">
-            ${isStale ? A : b2`<button class="btn btn-primary" @click=${this._retrySync}>${S6.syncRetry}</button>`}
+            ${isStale ? A : b2`<button class="btn btn-primary" @click=${this._retrySync}>${S8.syncRetry}</button>`}
             <sofabaton-refresh-cache-button
               .entryId=${this.hub?.entry_id ?? ""}
               .runRefresh=${this.startRefreshAll ?? null}
-              .label=${S6.syncReload}
+              .label=${S8.syncReload}
               @refreshed=${() => {
       if (this._entityId != null) void this._startCapture(this._entityId);
     }}
@@ -28970,27 +29626,27 @@ var SofabatonActivitiesTab = class extends i4 {
       this._stage = "editing";
       this._syncError = null;
       this._syncFailedAt = null;
-    }}>${S6.syncKeepEditing}</button>
+    }}>${S8.syncKeepEditing}</button>
           </div>
         </div>
       </div>
     `;
   }
   _renderExitConfirmDialog() {
-    const S6 = TOOLS_CARD_STRINGS.activities;
+    const S8 = TOOLS_CARD_STRINGS.activities;
     return b2`
       <div class="modal-backdrop" @click=${this._closeExitConfirm}>
         <div class="dialog dialog--small" @click=${(event) => event.stopPropagation()}>
           <div class="dialog-header">
-            <div class="dialog-title">${S6.exitUnsyncedTitle}</div>
+            <div class="dialog-title">${S8.exitUnsyncedTitle}</div>
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeExitConfirm}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
-          <div class="dialog-body"><div class="dialog-text">${S6.exitUnsyncedBody(this.kind)}</div></div>
+          <div class="dialog-body"><div class="dialog-text">${S8.exitUnsyncedBody(this.kind)}</div></div>
           <div class="dialog-footer">
-            <button class="btn btn-danger" @click=${this._leaveWithoutSync}>${S6.exitWithoutSync}</button>
+            <button class="btn btn-danger" @click=${this._leaveWithoutSync}>${S8.exitWithoutSync}</button>
             <div class="dialog-footer-actions">
-              <button class="btn" @click=${this._closeExitConfirm}>${S6.discardConfirmCancel}</button>
-              <button class="btn btn-primary" @click=${this._syncAndLeave}>${S6.exitSyncNow}</button>
+              <button class="btn" @click=${this._closeExitConfirm}>${S8.discardConfirmCancel}</button>
+              <button class="btn btn-primary" @click=${this._syncAndLeave}>${S8.exitSyncNow}</button>
             </div>
           </div>
         </div>
@@ -29114,10 +29770,10 @@ SofabatonActivitiesTab.styles = [operationProgressStyles, i`
     .btn-danger { border-color: color-mix(in srgb, var(--error-color, #db4437) 55%, var(--divider-color)); color: var(--error-color, #db4437); }
     .btn-danger:hover { border-color: var(--error-color, #db4437); background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent); }
     /* Exit-confirm and delete dialogs (§4.4). */
-    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
     .dialog {
       width: min(640px, calc(100vw - 36px));
-      max-height: min(82vh, 820px);
+      max-height: min(82vh, 820px, 100%);
       display: flex;
       flex-direction: column;
       border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33);
@@ -29146,7 +29802,7 @@ SofabatonActivitiesTab.styles = [operationProgressStyles, i`
        whole window, so a narrow card on a wide screen should still get the
        centered floating dialog rather than the full-bleed phone sheet. */
     @media (max-width: 640px) {
-      .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
+      .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
       .dialog, .dialog--small { width: 100%; max-height: 100%; border-radius: 0; }
     }
   `];
@@ -29337,6 +29993,7 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
     // text colour and card surface. Read after every render.
     this._themeProbe = null;
     this._lastThemesRef = void 0;
+    this._lastLocalizeRef = void 0;
     this._userIsAdmin = null;
     this._handleEditorDirtyChanged = (event) => {
       const dirty = Boolean(event.detail?.dirty);
@@ -29386,7 +30043,10 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
     const themes = value?.themes;
     const themesChanged = themes !== this._lastThemesRef;
     this._lastThemesRef = themes;
-    if (languageChanged || themesChanged) this.requestUpdate();
+    const localizeChanged = value?.localize !== this._lastLocalizeRef;
+    this._lastLocalizeRef = value?.localize;
+    if (localizeChanged) this._snapshot = this._store.snapshot;
+    if (languageChanged || themesChanged || localizeChanged) this.requestUpdate();
   }
   /**
    * Native <select> popups and scrollbars follow `color-scheme`, which no

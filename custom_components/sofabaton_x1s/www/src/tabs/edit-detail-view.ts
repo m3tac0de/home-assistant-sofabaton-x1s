@@ -1848,11 +1848,11 @@ export class SofabatonEditDetailView extends LitElement {
   // ── Activity member devices (power-only membership, issue #263) ─────
 
   /**
-   * Devices offered by the "Add device" picker. In LIVE mode every
-   * managed Wifi Commands device (including the reserved Wifi Events
-   * device) is excluded: their activity membership is owned by the Wifi
-   * Commands deploy, and a manual add here would silently be undone by
-   * the next resync. The offline Backup editor keeps showing everything.
+   * Devices offered by the "Add device" picker. A Wifi Device is one of
+   * them: its Sync keeps an activity it was added to here, and the input
+   * set for it there. In LIVE mode the reserved Wifi Events device is left
+   * out: it joins an activity with the first of its events used there. The
+   * offline Backup editor keeps showing everything.
    */
   private _addableMemberDevices() {
     if (!this.bundle || this.entityId == null) return [];
@@ -1860,7 +1860,7 @@ export class SofabatonEditDetailView extends LitElement {
       .filter((option) => !isHubOwnedDeviceClass(bundleDeviceClass(this.bundle, option.id)));
     if (this.mode !== "live") return options;
     return options.filter(
-      (option) => !isManagedWifiBrand(bundleDeviceBrand(this.bundle, option.id)),
+      (option) => !isWifiEventsBrand(bundleDeviceBrand(this.bundle, option.id)),
     );
   }
 

@@ -11,6 +11,7 @@ import type {
   BackupProgressEvent,
   ControlPanelHubState,
   HassLike,
+  HassLocalize,
   HubEventFireEvent,
   WifiCommandSyncState,
   WifiDelivery,
@@ -26,6 +27,7 @@ import { ControlPanelApi } from "../shared/api/control-panel-api";
 import { entityForHub, remoteAttrsForHub } from "../shared/utils/control-panel-selectors";
 import { localizeBackendProgress, localizeWifiSyncFailure } from "../shared/utils/backend-state-localization";
 import { deliveryFailed } from "../shared/utils/wifi-delivery";
+import { describeAction } from "../shared/utils/action-description";
 import {
   findRunningWifiDevice,
   selectedDeviceOwnsPendingSync,
@@ -41,22 +43,33 @@ import { entityTile, entityTileStyles } from "../../../../../remote-card/src/ent
 import { renderMatterGlyph } from "../../../../../remote-card/src/entity-icons/matter-icon";
 import { bundleEntityAppearance, renameBundleDevice, setBundleEntityAppearance, WIFI_EVENTS_DEVICE_KEY } from "./backup-state";
 import {
+  renderCommandList,
+  renderCommandReorder,
+  renderListNotice,
+  renderPowerDock,
+  SEARCH_FROM,
+  wifiCommandListStyles,
+  type WifiCommandFilter,
+} from "./wifi-command-list";
+import {
   applyDraftToCommands,
+  commandName,
   draftConflicts,
   draftFromCommand,
   otherDeviceTakeovers,
-  renderAddCommandRow,
+  ownHolder,
+  renderCommandActionDialog,
   renderCommandDialog,
   renderEmptyCommands,
   renderKeptNotice,
   renderLegacyUpgradeBody,
-  renderModelCommandList,
   renderRemoveCommandDialog,
   renderUpgradeDialog,
   wifiModelStyles,
   type WifiButtonHolder,
   type WifiCommandDialogState,
   type WifiCommandDraft,
+  type WifiDraftConflicts,
   type WifiKeptRecord,
   type WifiModelCommand,
   type WifiModelViewContext,
@@ -64,9 +77,20 @@ import {
   type WifiUpgradeDialogState,
   type WifiUpgradePreview,
 } from "./wifi-model-view";
+import {
+  buttonPickerStyles,
+  buttonUsesKnown,
+  configButtonUses,
+  hubButtonUses,
+  renderButtonPickerDialog,
+  startingLeg,
+  type ButtonPickerState,
+  type ButtonUse,
+  type HubPress,
+  type PressLeg,
+} from "./wifi-button-picker";
 
 const SLOT_COUNT = 10;
-const INPUT_ICON = "mdi:video-input-hdmi";
 
 const ID = {
   UP: 174,
@@ -159,6 +183,11 @@ const HARD_BUTTON_ID_MAP: Record<string, number> = {
   b: ID.B,
   c: ID.C,
 };
+
+/** A hub key code -> "red"; "" for a key a command can't go on. */
+function hardButtonForCode(code: number): string {
+  return Object.keys(HARD_BUTTON_ID_MAP).find((name) => HARD_BUTTON_ID_MAP[name] === code) ?? "";
+}
 
 const X2_ONLY_HARD_BUTTON_IDS = new Set<number>([ID.C, ID.B, ID.A, ID.EXIT, ID.DVR, ID.PLAY, ID.GUIDE]);
 const DEFAULT_ACTION = { action: "perform-action" };
@@ -303,7 +332,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     _confirmClearSlot: { state: true },
     _commandSaveError: { state: true },
     _activeCommandActionTab: { state: true },
-    _advancedOptionsOpen: { state: true },
     _commandEditorDrafts: { state: true },
     _shortSelectorVersion: { state: true },
     _longSelectorVersion: { state: true },
@@ -353,12 +381,22 @@ class SofabatonWifiCommandsTab extends LitElement {
     _modelPowerOff: { state: true },
     _modelRemoveSlot: { state: true },
     _commandDialog: { state: true },
+    _commandActionDraft: { state: true },
+    _commandButtonDraft: { state: true },
+    _buttonBundle: { state: true },
+    _commandQuery: { state: true },
+    _commandFilter: { state: true },
+    _reorderSlots: { state: true },
+    _listNotice: { state: true },
+    _listHighlight: { state: true },
+    _powerQuery: { state: true },
+    _serviceLocalize: { state: true },
     _keptRecordsByKey: { state: true },
     _haSortableReady: { state: true },
     lastHubEvent: { attribute: false },
   };
 
-  static styles = [secondaryTabStyles, wifiModelStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, css`
+  static styles = [secondaryTabStyles, wifiModelStyles, wifiCommandListStyles, buttonPickerStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, css`
     :host {
       display: flex;
       flex: 1;
@@ -373,7 +411,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     .tab-panel--detail { padding: 0; }
     .list-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
     .list-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 16px; }
-    .detail-view { min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
+    .detail-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
     .sticky-header, .sticky-footer { position: sticky; z-index: 2; background: var(--ha-card-background, var(--card-background-color)); }
     .sticky-header { top: 0; border-bottom: 1px solid var(--divider-color); }
     .sticky-footer { bottom: 0; border-top: 1px solid var(--divider-color); padding: 0; }
@@ -516,8 +554,10 @@ class SofabatonWifiCommandsTab extends LitElement {
       opacity: 1;
     }
     .empty-state-card { border: 1px dashed var(--divider-color); border-radius: var(--tools-radius-md); padding: 18px; color: var(--secondary-text-color); line-height: 1.5; }
-    .device-power-lines { margin-bottom: 2px; }
     .device-power-options { display: grid; gap: 8px; }
+    /* The option repeats the sentence's own words, so it starts with a capital here. */
+    .device-power-option span { display: block; }
+    .device-power-option span::first-letter { text-transform: uppercase; }
     .device-power-option {
       border: 1px solid var(--divider-color);
       border-radius: var(--tools-radius-sm);
@@ -617,7 +657,6 @@ class SofabatonWifiCommandsTab extends LitElement {
       .hub-event-action-link { padding: 2px 0; text-underline-offset: 4px; }
       .hub-event-clear { width: 24px; height: 24px; margin-left: 6px; }
       .hub-event-clear ha-icon { --mdc-icon-size: 14px; }
-      .device-power-lines { padding: 2px 2px 0; }
     }
     .state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); }
     .state.error { color: var(--error-color, #db4437); }
@@ -727,8 +766,8 @@ class SofabatonWifiCommandsTab extends LitElement {
       padding: 0 10px;
       font-size: 13px;
     }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
-    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px); display: flex; flex-direction: column; border-radius: var(--tools-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
+    .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px, 100%); display: flex; flex-direction: column; border-radius: var(--tools-radius-lg); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
     .dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--sb-dialog-backdrop-filter, none); backdrop-filter: var(--sb-dialog-backdrop-filter, none); }
     .dialog.small { width: min(500px, calc(100vw - 36px)); }
     .dialog-header, .dialog-footer { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
@@ -809,12 +848,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     .dialog-footer-note { min-height: 18px; font-size: 13px; color: var(--error-color, #db4437); }
     .config-block { display: grid; gap: 14px; }
     .config-group { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--divider-color); border-radius: var(--tools-radius-md); background: color-mix(in srgb, var(--ha-card-background, transparent) 92%, #000); }
-    .advanced-toggle { width: fit-content; border: 0; background: transparent; color: var(--secondary-text-color); padding: 0; display: inline-flex; align-items: center; gap: 6px; text-align: left; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
-    .advanced-toggle:hover { color: var(--primary-text-color); }
-    .advanced-toggle-copy { display: block; }
-    .advanced-toggle ha-icon { --mdc-icon-size: 18px; transition: transform 120ms ease; }
-    .advanced-toggle.expanded ha-icon { transform: rotate(180deg); }
-    .advanced-panel { display: grid; gap: 14px; padding-top: 2px; }
     .checkbox-row { width: 100%; box-sizing: border-box; border: 0; background: transparent; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 2px; font-size: 13px; cursor: pointer; color: inherit; text-align: left; }
     .checkbox-row[disabled] { cursor: default; opacity: 0.6; }
     .checkbox-row.active .checkbox-icon { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 20%, transparent); }
@@ -822,16 +855,13 @@ class SofabatonWifiCommandsTab extends LitElement {
     .checkbox-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
     .checkbox-icon { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--divider-color); background: color-mix(in srgb, var(--ha-card-background, transparent) 88%, #000); display: flex; align-items: center; justify-content: center; transition: background-color 120ms ease, border-color 120ms ease; }
     .checkbox-icon ha-icon { --mdc-icon-size: 16px; }
-    .checkbox-icon.input { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 18%, var(--ha-card-background, transparent)); }
     .checkbox-copy > span:first-child { font-size: 14px; line-height: 1.35; }
     .checkbox-subtext { min-height: 1.35em; font-size: 12px; line-height: 1.35; color: var(--secondary-text-color); white-space: normal; }
     .button-conflict-hint { font-size: 12px; line-height: 1.35; color: var(--warning-color, var(--secondary-text-color)); padding: 2px 0 4px; }
     .checkbox-row ha-switch { align-self: center; }
     .checkbox-row.nested-control { padding-left: 36px; }
-    .input-selector-wrap.nested-control { box-sizing: border-box; padding-left: 36px; }
     .activities-label, .warning-label, .action-helper { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
     .activities-label.disabled { opacity: 0.55; }
-    .input-selector-wrap[disabled] { opacity: 0.6; pointer-events: none; }
     .activity-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .activity-chip { border: 1px solid var(--divider-color); border-radius: 999px; background: color-mix(in srgb, var(--ha-card-background, transparent) 90%, #000); color: inherit; padding: 6px 12px; font: inherit; }
     .activity-chip.active, .action-tab.active { background: color-mix(in srgb, var(--primary-color) 20%, transparent); border-color: var(--primary-color); color: var(--primary-color); }
@@ -882,7 +912,7 @@ class SofabatonWifiCommandsTab extends LitElement {
        a viewport media query — a wide screen should get the centered
        floating dialog even when the card itself is narrow. */
     @media (max-width: 640px) {
-      .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
+      .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
       .dialog, .dialog.small { width: 100%; max-height: 100%; border-radius: 0 0 var(--tools-radius-lg) var(--tools-radius-lg); }
       .dialog-footer { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
     }
@@ -938,7 +968,6 @@ class SofabatonWifiCommandsTab extends LitElement {
   private _confirmClearSlot: number | null = null;
   private _commandSaveError = "";
   private _activeCommandActionTab: PressType = "short";
-  private _advancedOptionsOpen = false;
   private _commandEditorDrafts: Record<number, WifiCommandSlot> = {};
   private _shortSelectorVersion = 0;
   private _longSelectorVersion = 0;
@@ -971,7 +1000,24 @@ class SofabatonWifiCommandsTab extends LitElement {
   private _modelCapacity = 50;
   private _modelRemoveSlot: number | null = null;
   private _commandDialog: WifiCommandDialogState | null = null;
+  // The command's Action while its own dialog is open; Done puts it in the
+  // command dialog's draft.
+  private _commandActionDraft: { action: WifiCommandAction } | null = null;
+  private _commandButtonDraft: ButtonPickerState | null = null;
+  private _buttonBundle: { entryId: string; bundle: BackupBundlePayload | null } | null = null;
   private _modelActionVersion = 0;
+  // The command list: its search and filter, the new order while reordering
+  // (slots), the word on what just happened and the row it is about.
+  private _commandQuery = "";
+  private _commandFilter: WifiCommandFilter = "all";
+  private _reorderSlots: number[] | null = null;
+  private _listNotice: { text: string; undo?: () => void } | null = null;
+  private _listNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private _listHighlight: number | null = null;
+  private _powerQuery = "";
+  // Home Assistant's names for the Actions, per language.
+  private _serviceLocalize: HassLocalize | null = null;
+  private _serviceLocalizeLanguage: string | null = null;
   private _keptRecordsByKey: Record<string, WifiKeptRecord[]> = {};
   private _haSortableReady = Boolean(customElements.get("ha-sortable"));
   // The hub's MQTT broker link (the create dialog's MQTT option) and the
@@ -1043,6 +1089,7 @@ class SofabatonWifiCommandsTab extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._clearPollTimer();
+    this._setListNotice(null);
     if (this._followTimer) {
       clearTimeout(this._followTimer);
       this._followTimer = null;
@@ -1059,7 +1106,12 @@ class SofabatonWifiCommandsTab extends LitElement {
     }
   }
 
+  protected willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("_selectedDeviceKey") && this.hasUpdated) this._resetCommandList();
+  }
+
   protected updated(changed: Map<string, unknown>) {
+    if (changed.has("hass")) this._loadServiceNames();
     if (changed.has("hub")) this._deviceSessionRestoreTried = false;
     if (changed.has("hub") || changed.has("hass")) void this._ensureLoadedForCurrentHub();
     if (changed.has("changeKey") && changed.get("changeKey") !== undefined) this._scheduleFollow();
@@ -1203,6 +1255,11 @@ class SofabatonWifiCommandsTab extends LitElement {
     // commands (made editable in R4c).
     const legacy = Boolean(selectedDevice.upgrade_available);
     const newModel = Number(selectedDevice.model) === 2;
+    const showsCommands = !remoteUnavailable && !this._deviceEditRunning && !syncRunning && !this._commandConfigLoadFailed;
+    const commandList = showsCommands && newModel && this._modelCommands.length > 0;
+    // The sentences on power make room while the user looks for a command or moves one.
+    const showsPower = showsCommands && this._supportsPowerInputConfig()
+      && (!newModel || (commandList && !this._reorderSlots && !this._commandQuery));
     return html`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -1225,7 +1282,7 @@ class SofabatonWifiCommandsTab extends LitElement {
               </div>
             </div>
           </div>
-          <div class="detail-scroll">
+          <div class="detail-scroll ${commandList ? "detail-scroll--list" : ""}">
             ${remoteUnavailable
               ? nothing
               : this._deviceEditRunning
@@ -1249,7 +1306,6 @@ class SofabatonWifiCommandsTab extends LitElement {
                     ${this._commandsSaveError
                       ? html`<div class="section-subtitle wifi-events-stale" role="alert"><span class="wifi-events-stale-error">${this._commandsSaveError}</span></div>`
                       : nothing}
-                    ${this._renderDevicePowerRows(legacy)}
                     ${legacy
                       ? renderLegacyUpgradeBody(
                           selectedDevice.upgrade_preview as WifiUpgradePreview | null | undefined,
@@ -1271,6 +1327,15 @@ class SofabatonWifiCommandsTab extends LitElement {
                           </div>`}
                   `}
           </div>
+          ${renderListNotice(this._listNotice
+            ? { text: this._listNotice.text, onUndo: this._hubCommandLocked() ? undefined : this._listNotice.undo }
+            : null)}
+          ${showsPower
+            ? renderPowerDock(
+                { on: this._devicePowerCommandName("on"), off: this._devicePowerCommandName("off") },
+                { disabled: legacy || this._hubCommandLocked(), onPick: (kind) => this._openDevicePowerPicker(kind) },
+              )
+            : nothing}
         </div>
         ${this._renderDetailsModal()}
         ${this._renderActionModal()}
@@ -1281,6 +1346,8 @@ class SofabatonWifiCommandsTab extends LitElement {
         ${this._delivery.renderDialogs()}
         ${this._renderUpgradeDialog()}
         ${this._renderModelCommandDialog()}
+        ${this._renderCommandActionDialog()}
+        ${this._renderCommandButtonDialog()}
         ${this._renderRemoveCommandDialog()}
       </div>
     `;
@@ -1385,26 +1452,184 @@ class SofabatonWifiCommandsTab extends LitElement {
             this._keptRecordsByKey = next;
           })
         : nothing}
-      ${commands.length
-        ? html`
-          <div class="wm-section-title">${TOOLS_CARD_STRINGS.wifiCommands.commandsHeading}</div>
-          ${commands.length > 1 ? html`<div class="wm-note">${TOOLS_CARD_STRINGS.wifiCommands.reorderHint}</div>` : nothing}
-          ${renderModelCommandList(commands, ctx, {
-            sortable: this._haSortableReady,
-            disabled,
-            onOpen: (slot) => this._openCommandDialog(slot),
-            onRemove: (slot) => { this._modelRemoveSlot = slot; },
-            onMove: (index, delta, from) => this._moveModelCommand(index, delta, from),
-            onSort: this._handleModelSort,
-            flash: this._modelPressFlash(),
-          })}
-          ${renderAddCommandRow({
-            disabled,
-            atLimit: commands.length >= this._modelCapacity,
-            onAdd: () => this._openCommandDialog(null),
-          })}`
-        : renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) })}
+      ${!commands.length
+        ? renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) })
+        : this._reorderSlots
+          ? renderCommandReorder(this._reorderedCommands(), { sortable: this._haSortableReady, disabled }, {
+              onMove: (from, to, handle) => this._moveInReorder(from, to, handle),
+              onMoveToEnd: (from, end) => this._moveToEnd(from, end),
+              onSort: this._handleReorderSort,
+              onCancel: () => { this._reorderSlots = null; this._setListNotice(null); },
+              onDone: () => { void this._saveReorder(); },
+            })
+          : renderCommandList({
+              commands,
+              ctx,
+              power: { on: this._modelPowerOn, off: this._modelPowerOff },
+              capacity: this._modelCapacity,
+              query: this._commandQuery,
+              filter: this._commandFilter,
+              disabled,
+              flash: this._modelPressFlash(),
+              highlight: this._listHighlight,
+            }, {
+              onOpen: (slot) => this._openCommandDialog(slot),
+              onAdd: this._addCommand,
+              onReorder: this._startReorder,
+              onQuery: (query) => { this._commandQuery = query; this._showListFromTools(); },
+              onFilter: (filter) => { this._commandFilter = filter; this._showListFromTools(); },
+            })}
     `;
+  }
+
+  // ── The command list's own state ────────────────────────────────────
+
+  private _resetCommandList() {
+    this._commandQuery = "";
+    this._commandFilter = "all";
+    this._reorderSlots = null;
+    this._listHighlight = null;
+    this._setListNotice(null);
+  }
+
+  /** Home Assistant's names for the Actions, once per language. Until they
+   *  are there (or on a Home Assistant without them) the ids read as words. */
+  private _loadServiceNames() {
+    const hass = this.hass;
+    const language = String(hass?.locale?.language || hass?.language || "");
+    if (!hass?.loadBackendTranslation || this._serviceLocalizeLanguage === language) return;
+    this._serviceLocalizeLanguage = language;
+    void hass.loadBackendTranslation("services").then((localize) => {
+      if (this._serviceLocalizeLanguage === language) this._serviceLocalize = localize;
+    }).catch(() => undefined);
+  }
+
+  private _setListNotice(notice: { text: string; undo?: () => void } | null) {
+    if (this._listNoticeTimer) clearTimeout(this._listNoticeTimer);
+    this._listNoticeTimer = notice
+      ? setTimeout(() => { this._listNoticeTimer = null; this._listNotice = null; }, 7000)
+      : null;
+    if (notice || this._listNotice) this._listNotice = notice;
+  }
+
+  /** A search or filter picked halfway down starts at the top of its results. */
+  private _showListFromTools() {
+    void this.updateComplete.then(() => {
+      const scroll = this.renderRoot.querySelector<HTMLElement>(".detail-scroll");
+      const head = this.renderRoot.querySelector<HTMLElement>(".wm-head");
+      if (!scroll || !head) return;
+      const top = head.offsetTop - scroll.offsetTop + head.offsetHeight;
+      if (scroll.scrollTop > top) scroll.scrollTop = top;
+    });
+  }
+
+  /** Bring a new or returned command into view and light it up once. */
+  private _pointOutCommand(slot: number) {
+    this._commandQuery = "";
+    this._commandFilter = "all";
+    this._listHighlight = slot;
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelector<HTMLElement>(`.wm-item[data-slot="${slot}"]`)?.scrollIntoView({ block: "center" });
+    });
+  }
+
+  private _addCommand = () => {
+    if (this._modelCommands.length >= this._modelCapacity) {
+      this._setListNotice({ text: TOOLS_CARD_STRINGS.wifiCommands.commandLimitReached });
+      return;
+    }
+    this._openCommandDialog(null);
+  };
+
+  private _startReorder = () => {
+    if (this._hubCommandLocked()) return;
+    this._resetCommandList();
+    this._reorderSlots = this._modelCommands.map((command) => command.slot);
+  };
+
+  /** The commands in the order being made. One that appeared meanwhile (saved
+   *  in another browser) goes last; one that is gone drops out. */
+  private _reorderedCommands(): WifiModelCommand[] {
+    const slots = this._reorderSlots ?? [];
+    const bySlot = new Map(this._modelCommands.map((command) => [command.slot, command]));
+    return [
+      ...slots.map((slot) => bySlot.get(slot)).filter((command): command is WifiModelCommand => Boolean(command)),
+      ...this._modelCommands.filter((command) => !slots.includes(command.slot)),
+    ];
+  }
+
+  private _moveInReorder(from: number, to: number, handle?: HTMLElement) {
+    const slots = this._reorderedCommands().map((command) => command.slot);
+    if (from === to || from < 0 || to < 0 || from >= slots.length || to >= slots.length) return;
+    slots.splice(to, 0, ...slots.splice(from, 1));
+    this._reorderSlots = slots;
+    if (!handle) return;
+    const list = handle.closest(".wm-rows");
+    void this.updateComplete.then(() => {
+      const next = list?.querySelectorAll<HTMLElement>(".wm-drag")[to];
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  private _moveToEnd(from: number, end: "top" | "bottom") {
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
+    const commands = this._reorderedCommands();
+    if (!commands[from]) return;
+    const before = commands.map((command) => command.slot);
+    const name = commandName(commands[from]);
+    this._moveInReorder(from, end === "top" ? 0 : commands.length - 1);
+    this._setListNotice({
+      text: end === "top" ? strings.movedToTop(name) : strings.movedToBottom(name),
+      undo: () => {
+        this._setListNotice(null);
+        if (this._reorderSlots) this._reorderSlots = before;
+      },
+    });
+  }
+
+  private _handleReorderSort = (event: Event) => {
+    event.stopPropagation();
+    const detail = (event as CustomEvent<{ oldIndex?: number; newIndex?: number }>).detail;
+    this._moveInReorder(Number(detail?.oldIndex), Number(detail?.newIndex));
+  };
+
+  private async _saveReorder() {
+    const next = this._reorderedCommands();
+    this._setListNotice(null);
+    const changed = next.some((command, index) => command !== this._modelCommands[index]);
+    if (changed && !(await this._saveModel(next))) return;
+    this._reorderSlots = null;
+  }
+
+  /** Remove a command, with a way back while the notice shows. Undo puts the
+   *  same command back in its slot: the hub still has its record. */
+  private async _removeCommand(slot: number) {
+    const id = slot + 1;
+    const index = this._modelCommands.findIndex((item) => item.slot === slot);
+    if (index < 0) return;
+    const command = this._modelCommands[index];
+    const power = { on: this._modelPowerOn === id, off: this._modelPowerOff === id };
+    const saved = await this._saveModel(
+      this._modelCommands.filter((item) => item.slot !== slot),
+      power.on ? null : this._modelPowerOn,
+      power.off ? null : this._modelPowerOff,
+    );
+    if (!saved) return;
+    this._setListNotice({
+      text: TOOLS_CARD_STRINGS.wifiCommands.commandRemoved(commandName(command)),
+      undo: () => {
+        this._setListNotice(null);
+        const next = [...this._modelCommands];
+        next.splice(Math.min(index, next.length), 0, command);
+        void this._saveModel(
+          next,
+          power.on && this._modelPowerOn == null ? id : this._modelPowerOn,
+          power.off && this._modelPowerOff == null ? id : this._modelPowerOff,
+          [slot],
+        ).then((ok) => { if (ok) this._pointOutCommand(slot); });
+      },
+    });
   }
 
   /** Save an upgraded device's commands (display order) and power; the
@@ -1413,7 +1638,10 @@ class SofabatonWifiCommandsTab extends LitElement {
     commands: WifiModelCommand[],
     powerOn: number | null = this._modelPowerOn,
     powerOff: number | null = this._modelPowerOff,
+    restoredSlots: number[] = [],
   ): Promise<boolean> {
+    // An undo still on screen would put back a command into another list than it left.
+    this._setListNotice(null);
     const hubEntryId = String(this.hub?.entry_id || "").trim();
     const deviceKey = String(this._selectedDeviceKey || "").trim();
     this._commandsSaveError = "";
@@ -1426,7 +1654,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._modelPowerOn = powerOn;
     this._modelPowerOff = powerOff;
     try {
-      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff);
+      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots);
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) this._applyModelPayload(payload);
     } catch (_error) {
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) {
@@ -1442,32 +1670,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     return true;
   }
 
-  private _moveModelCommand(index: number, delta: -1 | 1, from?: HTMLElement) {
-    const next = [...this._modelCommands];
-    const target = index + delta;
-    if (index < 0 || target < 0 || index >= next.length || target >= next.length) return;
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    const list = from?.closest(".wm-list");
-    void this._saveModel(next);
-    void this.updateComplete.then(() => {
-      list?.querySelectorAll<HTMLElement>(".wm-drag")[target]?.focus();
-    });
-  }
-
-  private _handleModelSort = (event: Event) => {
-    event.stopPropagation();
-    const detail = (event as CustomEvent<{ oldIndex?: number; newIndex?: number }>).detail;
-    const oldIndex = Number(detail?.oldIndex);
-    const newIndex = Number(detail?.newIndex);
-    if (!Number.isFinite(oldIndex) || !Number.isFinite(newIndex) || oldIndex === newIndex) return;
-    const next = [...this._modelCommands];
-    if (oldIndex < 0 || newIndex < 0 || oldIndex >= next.length || newIndex >= next.length) return;
-    const [moved] = next.splice(oldIndex, 1);
-    next.splice(newIndex, 0, moved);
-    void this._saveModel(next);
-  };
-
   private _renderRemoveCommandDialog() {
     const slot = this._modelRemoveSlot;
     if (slot == null) return nothing;
@@ -1478,12 +1680,7 @@ class SofabatonWifiCommandsTab extends LitElement {
       onConfirm: () => {
         this._modelRemoveSlot = null;
         this._commandDialog = null;
-        const id = slot + 1;
-        void this._saveModel(
-          this._modelCommands.filter((item) => item.slot !== slot),
-          this._modelPowerOn === id ? null : this._modelPowerOn,
-          this._modelPowerOff === id ? null : this._modelPowerOff,
-        );
+        void this._removeCommand(slot);
       },
     });
   }
@@ -1496,10 +1693,19 @@ class SofabatonWifiCommandsTab extends LitElement {
       ...draft,
       mode: command ? "edit" : "add",
       error: "",
-      actionOpen: false,
-      advancedOpen: Boolean(draft.input_activity_id),
     };
-    this._modelActionVersion += 1;
+    this._commandActionDraft = null;
+    this._commandButtonDraft = null;
+    void this._loadButtonBundle();
+  }
+
+  /** The integration's copy of the hub, for what the buttons do now. It is
+   *  read from Home Assistant; the hub is not asked. */
+  private async _loadButtonBundle() {
+    const entryId = String(this.hub?.entry_id || "").trim();
+    if (!entryId) return;
+    const bundle = await this._captureStructuralBundle(entryId);
+    if (entryId === String(this.hub?.entry_id || "").trim()) this._buttonBundle = { entryId, bundle };
   }
 
   private _patchCommandDialog(patch: Partial<WifiCommandDialogState>) {
@@ -1545,6 +1751,7 @@ class SofabatonWifiCommandsTab extends LitElement {
             name: String(slot?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(idx + 1),
             hard_button: String(slot?.hard_button || "").trim(),
             button_leg: "short",
+            both_legs: Boolean(slot?.long_press_enabled),
             add_as_favorite: Boolean(slot?.add_as_favorite),
             activities: Array.isArray(slot?.activities) ? slot.activities.map(String) : [],
           });
@@ -1555,7 +1762,96 @@ class SofabatonWifiCommandsTab extends LitElement {
   }
 
   private _modelDraftConflicts(draft: WifiCommandDraft) {
-    return draftConflicts(draft, this._modelCommands, this._otherDeviceButtonHolders(), this._validActivityIdSet());
+    return draftConflicts(draft, this._modelCommands, this._otherDeviceButtonHolders(), this._validActivityIdSet(), this._hubButtonUses());
+  }
+
+  private _currentButtonBundle(): BackupBundlePayload | null {
+    const held = this._buttonBundle;
+    return held && held.entryId === String(this.hub?.entry_id || "").trim() ? held.bundle : null;
+  }
+
+  /** What the hub does on its buttons outside Wifi Commands' own config. */
+  private _hubButtonUses(): ButtonUse[] {
+    const bundle = this._currentButtonBundle();
+    if (!bundle) return [];
+    return hubButtonUses(bundle, this._pressesFromConfig(), hardButtonForCode);
+  }
+
+  /** Whether a Wifi Device's press on the hub is its config's: held by a
+   *  command now, or at the last Sync and gone with the next one. Any other
+   *  press of a Wifi Device was set elsewhere, and a Sync leaves it. */
+  private _pressesFromConfig(): (press: HubPress) => boolean {
+    const byDevice = new Map<number, WifiModelCommand[] | null>();
+    for (const device of this._wifiDevices) {
+      const deviceId = this._deployedHubDeviceId(device);
+      if (deviceId == null || device.device_key === WIFI_EVENTS_DEVICE_KEY) continue;
+      const deployed = (device.wifi?.deployed ?? null) as { commands?: unknown; legacy_commands?: unknown } | null;
+      // A 10-slot device's records are its config's, also right after its
+      // upgrade and before the Sync that follows.
+      byDevice.set(deviceId, Number(device.model) !== 2 || deployed?.legacy_commands ? null : [
+        ...(device.device_key === this._selectedDeviceKey ? this._modelCommands : ((device.wifi_commands || []) as unknown as WifiModelCommand[])),
+        ...(Array.isArray(deployed?.commands) ? (deployed.commands as WifiModelCommand[]) : []),
+      ]);
+    }
+    return (press) => {
+      const commands = byDevice.get(press.deviceId);
+      if (commands === undefined) return false;
+      return commands === null || commands.some((command) =>
+        command.slot + 1 === press.commandId
+        && String(command.hard_button || "") === press.button
+        && (command.button_leg === "long" ? "long" : "short") === press.leg
+        && (command.activities || []).map(String).includes(press.activity));
+    };
+  }
+
+  /** A press picked in this dialog that nothing has in its activities. */
+  private _pressWasFree(dialog: WifiCommandDialogState, conflicts: WifiDraftConflicts): boolean {
+    if (!dialog.hard_button || !dialog.activities.length || !buttonUsesKnown(this._currentButtonBundle(), dialog.activities)) return false;
+    const stored = this._modelCommands.find((command) => command.slot === dialog.slot);
+    if (stored && stored.hard_button === dialog.hard_button && (stored.button_leg === "long" ? "long" : "short") === dialog.button_leg) return false;
+    return !conflicts.sameDevice.length && !conflicts.otherDevices.length && !conflicts.hub.length;
+  }
+
+  private _renderCommandButtonDialog() {
+    const dialog = this._commandDialog;
+    const draft = this._commandButtonDraft;
+    if (!dialog || !draft) return nothing;
+    // Without an activity the command starts in the first one (below).
+    const first = this._defaultEditorActivityId();
+    const activities = dialog.activities.length ? dialog.activities : first ? [first] : [];
+    const uses = [
+      ...configButtonUses([
+        ...this._modelCommands.filter((command) => command.slot !== dialog.slot).map(ownHolder),
+        ...this._otherDeviceButtonHolders(),
+      ]),
+      ...this._hubButtonUses(),
+    ];
+    const keep = (button: string, leg: PressLeg) => {
+      this._patchCommandDialog(this._withDefaultActivity({ hard_button: button, button_leg: button ? leg : "short" }));
+      this._commandButtonDraft = null;
+    };
+    return renderButtonPickerDialog(draft, {
+      isX2: this._hubVersion().includes("X2"),
+      activities,
+      uses,
+      known: buttonUsesKnown(this._currentButtonBundle(), activities),
+      hasButton: Boolean(dialog.hard_button),
+    }, this._modelViewContext(), {
+      onPick: (button) => {
+        this._commandButtonDraft = {
+          button,
+          leg: button === dialog.hard_button ? dialog.button_leg : startingLeg(uses, button, activities, "short"),
+        };
+        // On a small screen the presses can be below the keys.
+        void this.updateComplete.then(() => {
+          this.renderRoot?.querySelector?.(".wm-picked")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        });
+      },
+      onLeg: (leg) => { this._commandButtonDraft = { ...draft, leg }; },
+      onCancel: () => { this._commandButtonDraft = null; },
+      onClear: () => keep("", "short"),
+      onDone: () => keep(draft.button, draft.leg),
+    });
   }
 
   /** Store the other devices' side of a button takeover: an upgraded device
@@ -1624,70 +1920,66 @@ class SofabatonWifiCommandsTab extends LitElement {
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-input>`;
   }
 
+  private _openCommandAction() {
+    if (!this._commandDialog) return;
+    this._commandActionDraft = { action: this._normalizeCommandAction(this._commandDialog.action) };
+    this._modelActionVersion += 1;
+  }
+
   private _handleModelActionChanged(nextValue: unknown) {
+    const draft = this._commandActionDraft;
+    if (!draft) return;
+    const action = this._normalizeCommandAction(nextValue);
+    this._commandActionDraft = { action };
+    if (this._commandActionRefreshKey(draft.action) !== this._commandActionRefreshKey(action)) this._modelActionVersion += 1;
+  }
+
+  /** Done with the Action: into the command's draft. One without an Action
+   *  picked is no Action. */
+  private _keepCommandAction(action: WifiCommandAction | null) {
+    const keep = action && this._describeAction(action) ? action : null;
+    this._patchCommandDialog({ action: keep as unknown as Record<string, unknown> | null });
+    this._commandActionDraft = null;
+  }
+
+  private _renderCommandActionDialog() {
     const dialog = this._commandDialog;
-    if (!dialog) return;
-    const previous = this._normalizeCommandAction(dialog.action);
-    const normalized = this._normalizeCommandAction(nextValue);
-    this._patchCommandDialog({ action: normalized as unknown as Record<string, unknown> });
-    if (this._commandActionRefreshKey(previous) !== this._commandActionRefreshKey(normalized)) this._modelActionVersion += 1;
+    const draft = this._commandActionDraft;
+    if (!dialog || !draft) return nothing;
+    return renderCommandActionDialog(
+      { name: dialog.name, hasAction: Boolean(this._describeAction(dialog.action)) },
+      keyed(this._modelActionVersion, html`
+        <ha-selector
+          data-hide-action-type="1"
+          .hass=${this.hass}
+          .selector=${{ ui_action: {} }}
+          .label=${TOOLS_CARD_STRINGS.wifiCommands.action}
+          .value=${draft.action}
+          @value-changed=${(event: CustomEvent) => this._handleModelActionChanged(event.detail?.value)}
+        ></ha-selector>
+      `),
+      {
+        onCancel: () => { this._commandActionDraft = null; },
+        onDone: () => this._keepCommandAction(this._commandActionDraft?.action ?? null),
+        onRemove: () => this._keepCommandAction(null),
+      },
+    );
   }
 
   private _renderModelCommandDialog() {
     const dialog = this._commandDialog;
     if (!dialog) return nothing;
-    const strings = TOOLS_CARD_STRINGS.wifiCommands;
     const activities = this._editorActivities().map((activity) => ({ id: String(activity.id), name: activity.name }));
-    const actionField = keyed(this._modelActionVersion, html`
-      <ha-selector
-        data-hide-action-type="1"
-        .hass=${this.hass}
-        .selector=${{ ui_action: {} }}
-        .label=${strings.action}
-        .value=${this._normalizeCommandAction(dialog.action)}
-        @value-changed=${(event: CustomEvent) => this._handleModelActionChanged(event.detail?.value)}
-      ></ha-selector>
-    `);
-    const buttonField = html`
-      <ha-selector
-        .hass=${this.hass}
-        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.noButton }, ...this._editorAvailableHardButtonOptions().map((option) => ({ value: option.value, label: option.label }))] } }}
-        .label=${strings.buttonField}
-        .value=${dialog.hard_button || "__none__"}
-        @value-changed=${(event: CustomEvent) => {
-          const value = String(event.detail?.value ?? "__none__");
-          const button = value === "__none__" ? "" : value;
-          const current = this._commandDialog;
-          this._patchCommandDialog(this._withDefaultActivity({
-            hard_button: button,
-            button_leg: button ? (current?.button_leg ?? "short") : "short",
-          }));
-        }}
-      ></ha-selector>
-    `;
-    const inputField = html`
-      <ha-selector
-        .hass=${this.hass}
-        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.none }, ...activities.map((activity) => ({ value: activity.id, label: activity.name }))] } }}
-        .label=${strings.activityInputLabel}
-        .value=${dialog.input_activity_id || "__none__"}
-        @value-changed=${(event: CustomEvent) => {
-          const value = String(event.detail?.value ?? "__none__");
-          this._patchCommandDialog({ input_activity_id: value === "__none__" ? "" : value });
-        }}
-      ></ha-selector>
-    `;
+    const conflicts = this._modelDraftConflicts(dialog);
     return renderCommandDialog(dialog, this._modelViewContext(), {
       activities,
-      conflicts: this._modelDraftConflicts(dialog),
-      showAdvanced: this._supportsPowerInputConfig(),
+      conflicts,
+      pressWasFree: this._pressWasFree(dialog, conflicts),
       // The X2's device page ignores long presses (bench_359).
       devicePageLongPress: !this._hubVersion().includes("X2"),
+      covered: this._commandActionDraft != null || this._commandButtonDraft != null || this._modelRemoveSlot != null,
     }, {
       nameField: this._renderModelCommandNameField(dialog),
-      actionField,
-      buttonField,
-      inputField,
     }, {
       onCancel: () => { this._commandDialog = null; },
       onSave: () => { void this._saveCommandDialog(); },
@@ -1698,7 +1990,7 @@ class SofabatonWifiCommandsTab extends LitElement {
         const current = this._commandDialog;
         if (current) this._patchCommandDialog(this._withDefaultActivity({ add_as_favorite: !current.add_as_favorite }));
       },
-      onLeg: (leg) => this._patchCommandDialog({ button_leg: leg }),
+      onEditButton: () => { this._commandButtonDraft = { button: dialog.hard_button, leg: dialog.button_leg }; },
       onToggleActivity: (activityId) => {
         const current = this._commandDialog;
         if (!current) return;
@@ -1707,15 +1999,7 @@ class SofabatonWifiCommandsTab extends LitElement {
         else chosen.add(activityId);
         this._patchCommandDialog({ activities: activities.map((activity) => activity.id).filter((id) => chosen.has(id)) });
       },
-      onAddAction: () => this._patchCommandDialog({ actionOpen: true }),
-      onRemoveAction: () => {
-        this._patchCommandDialog({ action: null, actionOpen: false });
-        this._modelActionVersion += 1;
-      },
-      onToggleAdvanced: () => {
-        const current = this._commandDialog;
-        if (current) this._commandDialog = { ...current, advancedOpen: !current.advancedOpen };
-      },
+      onEditAction: () => this._openCommandAction(),
     });
   }
 
@@ -1729,7 +2013,6 @@ class SofabatonWifiCommandsTab extends LitElement {
       return;
     }
     const draft: WifiCommandDraft = { ...draftFromCommand(null), ...dialog, name };
-    if (!this._supportsPowerInputConfig() && dialog.mode === "add") draft.input_activity_id = "";
     const conflicts = this._modelDraftConflicts(draft);
     // The other devices give up the button first, as the 10-slot editor
     // does: a failure there leaves this device as it was.
@@ -1739,8 +2022,13 @@ class SofabatonWifiCommandsTab extends LitElement {
       return;
     }
     const next = applyDraftToCommands(this._modelCommands, draft, conflicts);
-    if (await this._saveModel(next)) this._commandDialog = null;
-    else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+    const known = new Set(this._modelCommands.map((command) => command.slot));
+    if (await this._saveModel(next)) {
+      this._commandDialog = null;
+      // A new command goes at the end: show where it went.
+      const added = dialog.mode === "add" ? this._modelCommands.find((command) => !known.has(command.slot)) : undefined;
+      if (added) this._pointOutCommand(added.slot);
+    } else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
   }
 
   /** A sync's kept records (D5), shown on the device's page. */
@@ -1760,14 +2048,15 @@ class SofabatonWifiCommandsTab extends LitElement {
       buttonIcon: (key) => this._commandSlotIcon(key),
       buttonColor: (key) => this._commandSlotIconColor(key),
       buttonCodeLabel: (code) => {
-        const key = Object.keys(HARD_BUTTON_ID_MAP).find((name) => HARD_BUTTON_ID_MAP[name] === code);
+        const key = hardButtonForCode(code);
         return key ? keyLabel(key) : `#${code}`;
       },
-      actionText: (action) => {
-        const details = this._commandActionDetails(action);
-        return details.service !== "perform-action" ? details.service : "";
-      },
+      describeAction: (action) => this._describeAction(action),
     };
+  }
+
+  private _describeAction(action: unknown) {
+    return describeAction(action, this.hass, this._serviceLocalize);
   }
 
   private _renderUpgradePill(disabled: boolean) {
@@ -2247,9 +2536,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     if (this._devicePowerSelectorValue(kind) === (targetIdx >= 0 ? String(targetIdx + 1) : "__none__")) return;
     const next = this._commandsList().map((command, idx) => {
       if (idx === targetIdx) {
-        // Power and Activity-input roles stay mutually exclusive (matches the
-        // previous editor behavior where enabling one cleared the other).
-        return this._cloneCommandSlot({ ...command, [flagKey]: true, input_activity_id: "" });
+        return this._cloneCommandSlot({ ...command, [flagKey]: true });
       }
       return command[flagKey] ? this._cloneCommandSlot({ ...command, [flagKey]: false }) : command;
     });
@@ -2263,6 +2550,11 @@ class SofabatonWifiCommandsTab extends LitElement {
     return option?.label || TOOLS_CARD_STRINGS.common.commandFallback(value);
   }
 
+  private _openDevicePowerPicker(kind: "on" | "off") {
+    this._powerQuery = "";
+    this._devicePowerPickerKind = kind;
+  }
+
   private _closeDevicePowerPicker = () => {
     this._devicePowerPickerKind = null;
   };
@@ -2274,40 +2566,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     ];
   }
 
-  private _renderDevicePowerRows(readonly = false) {
-    if (!this._supportsPowerInputConfig()) return nothing;
-    const disabled = readonly || this._hubCommandLocked();
-    return html`
-      <ul class="hub-event-lines device-power-lines">
-        ${this._devicePowerRowDefs().map(({ kind, label }) => {
-          const commandName = this._devicePowerCommandName(kind);
-          const configured = Boolean(commandName);
-          return html`
-            <li class="hub-event-line">
-              <span class="hub-event-icon ${kind === "on" ? "power-on" : "power-off"}"><ha-icon icon="mdi:power"></ha-icon></span>
-              <span class="hub-event-text">
-                ${label},
-                <button
-                  class="hub-event-action-link"
-                  ?disabled=${disabled}
-                  @click=${() => { this._devicePowerPickerKind = kind; }}
-                >
-                  ${configured
-                    ? TOOLS_CARD_STRINGS.wifiCommands.devicePowerPerform(commandName)
-                    : TOOLS_CARD_STRINGS.wifiCommands.hubEventDoNothing}</button>${configured && !readonly ? html`<button
-                      class="hub-event-clear"
-                      title=${TOOLS_CARD_STRINGS.wifiCommands.hubEventClearTitle}
-                      ?disabled=${disabled}
-                      @click=${() => { void this._setDevicePowerTarget(kind, -1); }}
-                    ><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}.
-              </span>
-            </li>
-          `;
-        })}
-      </ul>
-    `;
-  }
-
   private _renderDevicePowerPickerModal() {
     if (!this._supportsPowerInputConfig()) return nothing;
     const kind = this._devicePowerPickerKind;
@@ -2315,10 +2573,14 @@ class SofabatonWifiCommandsTab extends LitElement {
     const row = this._devicePowerRowDefs().find((item) => item.kind === kind);
     if (!row) return nothing;
     const current = this._devicePowerSelectorValue(kind);
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
     const pick = async (targetIdx: number) => {
       this._devicePowerPickerKind = null;
       await this._setDevicePowerTarget(kind, targetIdx);
     };
+    const commands = this._configuredCommandOptions();
+    const wanted = this._powerQuery.trim().toLowerCase();
+    const shown = commands.filter((option) => option.label.toLowerCase().includes(wanted));
     return html`
       <div class="modal-backdrop" @click=${this._closeDevicePowerPicker}>
         <div class="dialog small" @click=${(event: Event) => event.stopPropagation()}>
@@ -2328,15 +2590,23 @@ class SofabatonWifiCommandsTab extends LitElement {
           </div>
           <div class="dialog-body">
             <div class="dialog-note">${TOOLS_CARD_STRINGS.wifiCommands.devicePowerHint}</div>
+            ${commands.length >= SEARCH_FROM
+              ? html`<div class="wm-search">
+                  <ha-icon icon="mdi:magnify"></ha-icon>
+                  <input type="search" autocomplete="off" placeholder=${strings.searchCommands} aria-label=${strings.searchCommands} .value=${this._powerQuery}
+                    @input=${(event: Event) => { this._powerQuery = (event.currentTarget as HTMLInputElement).value; }}>
+                </div>`
+              : nothing}
             <div class="device-power-options">
-              <button class="device-power-option ${current === "__none__" ? "active" : ""}" @click=${() => { void pick(-1); }}>
-                ${TOOLS_CARD_STRINGS.wifiCommands.devicePowerNothing}
-              </button>
-              ${this._configuredCommandOptions().map((option) => html`
+              ${wanted ? nothing : html`<button class="device-power-option ${current === "__none__" ? "active" : ""}" @click=${() => { void pick(-1); }}>
+                <span>${strings.hubEventDoNothing}</span>
+              </button>`}
+              ${shown.map((option) => html`
                 <button class="device-power-option ${current === option.value ? "active" : ""}" @click=${() => { void pick(Number(option.value) - 1); }}>
-                  ${option.label}
+                  <span>${strings.devicePowerPerform(option.label)}</span>
                 </button>
               `)}
+              ${wanted && !shown.length ? html`<div class="wm-note" role="status">${strings.noCommandMatches(this._powerQuery.trim())}</div>` : nothing}
             </div>
           </div>
         </div>
@@ -3341,9 +3611,6 @@ class SofabatonWifiCommandsTab extends LitElement {
               : this._supportsPowerInputConfig() && command.is_power_off
                 ? html`<span class="slot-flag power-off" title=${TOOLS_CARD_STRINGS.wifiCommands.powerOffCommand}><ha-icon icon="mdi:power"></ha-icon></span>`
                 : nothing}
-          ${this._supportsPowerInputConfig() && this._hasInputActivity(command)
-            ? html`<span class="slot-flag" title=${this._inputFlagTitle(command)}><ha-icon icon=${INPUT_ICON}></ha-icon></span>`
-            : nothing}
           <button class="slot-clear" aria-label=${TOOLS_CARD_STRINGS.wifiCommands.clearSlotTitle} title=${TOOLS_CARD_STRINGS.wifiCommands.clearSlotTitle} @click=${(event: Event) => { event.stopPropagation(); this._confirmClearSlot = idx; }}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <button class="slot-main" @click=${() => this._openCommandEditor(idx)}>
@@ -3376,9 +3643,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     const selectedActivities = new Set((draft.activities || []).map((id) => String(id)));
     const hasMappedButton = Boolean(String(draft.hard_button || "").trim());
     const activitySelectionEnabled = this._activitySelectionEnabled(draft);
-    const inputSelectionEnabled = this._hasInputActivity(draft);
-    const inputActivityValue = this._selectorValueForInputActivity(draft);
-    const hasActivities = activities.length > 0;
 
     return html`
       <div class="modal-backdrop" @click=${this._closeOnBackdrop}>
@@ -3435,51 +3699,6 @@ class SofabatonWifiCommandsTab extends LitElement {
                         }}
                       ></ha-input>
                     `}
-                ${this._supportsPowerInputConfig() ? html`
-                <button
-                  class="advanced-toggle ${this._advancedOptionsOpen ? "expanded" : ""}"
-                  @click=${() => {
-                    this._advancedOptionsOpen = !this._advancedOptionsOpen;
-                  }}
-                  aria-expanded=${String(this._advancedOptionsOpen)}
-                >
-                  <span class="advanced-toggle-copy">
-                    <span>${TOOLS_CARD_STRINGS.wifiCommands.advanced}</span>
-                  </span>
-                  <ha-icon icon="mdi:chevron-down"></ha-icon>
-                </button>
-                ` : nothing}
-                ${this._advancedOptionsOpen && this._supportsPowerInputConfig() ? html`
-                  <div class="advanced-panel">
-                    <button class="checkbox-row ${inputSelectionEnabled ? "active" : ""}" ?disabled=${!hasActivities} @click=${() => {
-                      this._toggleInputActivityRow();
-                    }}>
-                      <span class="checkbox-left">
-                        <span class="checkbox-icon input"><ha-icon icon=${INPUT_ICON}></ha-icon></span>
-                        <span class="checkbox-copy">
-                          <span>${TOOLS_CARD_STRINGS.wifiCommands.activityInput}</span>
-                          <span class="checkbox-subtext">${hasActivities ? this._inputActivityReplacementLabel() : TOOLS_CARD_STRINGS.wifiCommands.noActivitiesForHub}</span>
-                        </span>
-                      </span>
-                      <ha-switch
-                        .checked=${inputSelectionEnabled}
-                        .disabled=${!hasActivities}
-                        @click=${(event: Event) => event.stopPropagation()}
-                        @change=${(event: Event) => this._handleInputActivitySwitchChange(event)}
-                      ></ha-switch>
-                    </button>
-                    <div class="input-selector-wrap nested-control" ?disabled=${!inputSelectionEnabled}>
-                      <ha-selector
-                        .hass=${this.hass}
-                        .selector=${{ select: { mode: "dropdown", options: activities.map((activity) => ({ value: String(activity.id), label: activity.name })) } }}
-                        .label=${TOOLS_CARD_STRINGS.wifiCommands.activityInputLabel}
-                        .value=${inputActivityValue}
-                        .disabled=${!inputSelectionEnabled || !hasActivities}
-                        @value-changed=${(event: CustomEvent) => this._handleInputActivityChanged(event)}
-                      ></ha-selector>
-                    </div>
-                  </div>
-                ` : nothing}
               </div>
               <div class="config-group">
                 <button class="checkbox-row ${draft.add_as_favorite ? "active" : ""}" @click=${() => {
@@ -4216,13 +4435,6 @@ class SofabatonWifiCommandsTab extends LitElement {
         if (slotIdx !== idx && slot.is_power_off) next[slotIdx] = this._cloneCommandSlot({ ...slot, is_power_off: false });
       });
     }
-    const inputActivityId = String(next[idx].input_activity_id || "").trim();
-    if (inputActivityId) {
-      next.forEach((slot, slotIdx) => {
-        if (slotIdx !== idx && String(slot.input_activity_id || "").trim() === inputActivityId)
-          next[slotIdx] = this._cloneCommandSlot({ ...slot, input_activity_id: "" });
-      });
-    }
     const hardButton = String(next[idx].hard_button || "").trim();
     if (hardButton) {
       const activities = next[idx].activities;
@@ -4231,7 +4443,8 @@ class SofabatonWifiCommandsTab extends LitElement {
         const takeover = this._buttonTakeoverFrom(slot, hardButton, activities);
         if (takeover) next[slotIdx] = this._slotAfterTakeover(slot, takeover);
       });
-      if (!(await this._takeButtonFromOtherDevices(hardButton, activities, String(this._selectedDeviceKey || "")))) {
+      const leg = next[idx].long_press_enabled ? "both" : "short";
+      if (!(await this._takeButtonFromOtherDevices(hardButton, leg, activities, String(this._selectedDeviceKey || "")))) {
         this._commandSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
         return;
       }
@@ -4313,10 +4526,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     return Boolean(slot?.add_as_favorite) || Boolean(String(slot?.hard_button || "").trim());
   }
 
-  private _hasInputActivity(slot: WifiCommandSlot | null | undefined) {
-    return Boolean(String(slot?.input_activity_id || "").trim());
-  }
-
   private _defaultEditorActivityId() {
     const firstActivity = this._editorActivities()[0];
     return firstActivity ? String(firstActivity.id) : "";
@@ -4330,28 +4539,16 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._updateActiveCommandDraft({ activities: [fallbackActivity] });
   }
 
-  private _selectorValueForInputActivity(draft: WifiCommandSlot) {
-    return this._hasInputActivity(draft) ? String(draft.input_activity_id) : this._defaultEditorActivityId();
-  }
-
   private _activityName(activityId: string) {
     const match = this._editorActivities().find((activity) => String(activity.id) === String(activityId));
     return match?.name || TOOLS_CARD_STRINGS.common.activityFallback(activityId);
-  }
-
-  private _inputFlagTitle(command: WifiCommandSlot) {
-    const activityId = String(command.input_activity_id || "").trim();
-    return activityId
-      ? TOOLS_CARD_STRINGS.wifiCommands.inputFor(this._activityName(activityId))
-      : TOOLS_CARD_STRINGS.wifiCommands.inputCommand;
   }
 
   private _isUnconfiguredCommand(command: WifiCommandSlot) {
     return (
       !this._activitySelectionEnabled(command) &&
       !command.is_power_on &&
-      !command.is_power_off &&
-      !this._hasInputActivity(command)
+      !command.is_power_off
     );
   }
 
@@ -4369,11 +4566,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     if (powerInput && !assignmentEnabled && command.is_power_off) {
       return TOOLS_CARD_STRINGS.wifiCommands.powerOffCommand;
     }
-    if (powerInput && !assignmentEnabled && this._hasInputActivity(command)) {
-      return TOOLS_CARD_STRINGS.wifiCommands.inputFor(
-        this._activityName(command.input_activity_id),
-      );
-    }
     return TOOLS_CARD_STRINGS.wifiCommands.inActivities(activityCount);
   }
 
@@ -4390,28 +4582,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._updateActiveCommandDraft({ add_as_favorite: checked });
     if (checked) this._ensureDefaultAssignedActivity();
     this._commandSaveError = "";
-  }
-
-  private _inputActivityReplacementSlot(activityId: string) {
-    if (!Number.isInteger(this._activeCommandSlot) || !activityId) return null;
-    const activeIdx = Number(this._activeCommandSlot);
-    const commands = this._commandsList();
-    for (let idx = 0; idx < commands.length; idx += 1) {
-      if (idx === activeIdx) continue;
-      if (String(commands[idx].input_activity_id || "").trim() === activityId) return { index: idx, slot: commands[idx] };
-    }
-    return null;
-  }
-
-  private _inputActivityReplacementLabel() {
-    const draft = this._activeCommandDraft();
-    const activityId = String(draft?.input_activity_id || "").trim();
-    if (!activityId) return TOOLS_CARD_STRINGS.wifiCommands.activityInputHint;
-    const replacement = this._inputActivityReplacementSlot(activityId);
-    if (!replacement) return TOOLS_CARD_STRINGS.wifiCommands.activityInputHint;
-    const name = String(replacement.slot.name || "").trim()
-      || TOOLS_CARD_STRINGS.common.commandFallback(replacement.index + 1);
-    return TOOLS_CARD_STRINGS.wifiCommands.activityInputReplaces(name, this._activityName(activityId));
   }
 
   /** What saving a slot that binds `button` in `activities` takes from `slot`
@@ -4459,7 +4629,8 @@ class SofabatonWifiCommandsTab extends LitElement {
         ? strings.replacesOnButton(slotName(slot, idx))
         : strings.replacesOnButtonIn(slotName(slot, idx), activityNames(takeover.shared)));
     });
-    for (const takeover of otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, draft.activities, this._validActivityIdSet())) {
+    const leg = draft.long_press_enabled ? "both" : "short";
+    for (const takeover of otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, draft.activities, this._validActivityIdSet())) {
       const { holder } = takeover;
       labels.push(takeover.whole
         ? strings.replacesFromDevice(holder.name, holder.device_name)
@@ -4552,7 +4723,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._activeCommandModal = "details";
     this._activeCommandSlot = Number(slotIndex);
     this._activeCommandActionTab = "short";
-    this._advancedOptionsOpen = false;
     this._commandSaveError = "";
     const draft = this._ensureCommandDraft(slotIndex);
     if (draft && this._activitySelectionEnabled(draft) && draft.activities.length === 0) this._ensureDefaultAssignedActivity();
@@ -4575,7 +4745,6 @@ class SofabatonWifiCommandsTab extends LitElement {
       this._commandEditorDrafts = { ...this._commandEditorDrafts };
     }
     this._commandSaveError = "";
-    this._advancedOptionsOpen = false;
     this._activeCommandModal = null;
     this._activeCommandSlot = null;
   };
@@ -4607,36 +4776,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._commandSaveError = "";
   }
 
-  private _setInputActivityEnabled(enabled: boolean) {
-    const draft = this._activeCommandDraft();
-    if (!draft) return;
-    const fallbackActivity = this._defaultEditorActivityId();
-    this._updateActiveCommandDraft({
-      input_activity_id: enabled ? (String(draft.input_activity_id || "").trim() || fallbackActivity) : "",
-      is_power_on: enabled ? false : draft.is_power_on,
-      is_power_off: enabled ? false : draft.is_power_off,
-    });
-    this._commandSaveError = "";
-  }
-
-  private _toggleInputActivityRow() {
-    const draft = this._activeCommandDraft();
-    if (!draft || !this._editorActivities().length) return;
-    this._setInputActivityEnabled(!this._hasInputActivity(draft));
-  }
-
-  private _handleInputActivitySwitchChange(event: Event) {
-    const checked = Boolean((event.currentTarget as HTMLInputElement).checked);
-    if (!this._editorActivities().length) return;
-    this._setInputActivityEnabled(checked);
-  }
-
-  private _handleInputActivityChanged(event: CustomEvent) {
-    const rawValue = event.detail?.value ?? (event.currentTarget as { value?: unknown })?.value ?? "";
-    this._updateActiveCommandDraft({ input_activity_id: String(rawValue ?? "") });
-    this._commandSaveError = "";
-  }
-
   private async _clearSlot(idx: number) {
     const next = this._commandsList();
     next[idx] = this._commandSlotDefault(idx);
@@ -4648,10 +4787,10 @@ class SofabatonWifiCommandsTab extends LitElement {
    *  this save binds it in (buttonTakeover). False when one of them could not
    *  be stored: the caller must not assign the button then, or two devices
    *  would claim it in the same activity. */
-  private async _takeButtonFromOtherDevices(buttonId: string, activities: string[], currentDeviceKey: string): Promise<boolean> {
+  private async _takeButtonFromOtherDevices(buttonId: string, leg: "short" | "both", activities: string[], currentDeviceKey: string): Promise<boolean> {
     if (!buttonId || !this.hass) return true;
     return this._applyOtherDeviceTakeovers(
-      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, activities, this._validActivityIdSet()),
+      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, activities, this._validActivityIdSet()),
     );
   }
 

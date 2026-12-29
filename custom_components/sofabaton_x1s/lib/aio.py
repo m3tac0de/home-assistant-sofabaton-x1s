@@ -62,6 +62,7 @@ from .wifi_inplace_plan import (
     baseline_snapshot_from_bundle,
     build_wifi_inplace_plan,
     classify_live_slots,
+    kept_presses,
 )
 from .wifi_device import (
     WIFI_PROBE_COMMAND_ID,
@@ -2805,7 +2806,13 @@ class AsyncXProxy:
         if live.resumed:
             _LOG.info("%s: resuming an interrupted update (command ids %s)", what, list(live.resumed))
 
-        plan = build_wifi_inplace_plan(baseline, desired, deployed=deployed, label_key=project)
+        plan = build_wifi_inplace_plan(
+            baseline,
+            desired,
+            deployed=deployed,
+            kept=kept_presses(activity_entries, {dev_lo: deployed}),
+            label_key=project,
+        )
         if plan.is_fallback:
             raise WifiUpdateDeclined("planner", detail=plan.fallback_reason)
 

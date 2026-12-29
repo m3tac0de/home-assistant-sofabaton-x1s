@@ -218,7 +218,7 @@ test("power/input config support is gated per hub version (X1 collapses transiti
   assert.equal((element as any)._supportsPowerInputConfig(), true);
 });
 
-test("X1 hides power/input roles from the slot meta label but keeps them on X1S", () => {
+test("X1 hides power roles from the slot meta label but keeps them on X1S", () => {
   const powerSlot = {
     name: "Power",
     add_as_favorite: false,
@@ -229,16 +229,13 @@ test("X1 hides power/input roles from the slot meta label but keeps them on X1S"
     input_activity_id: "",
     activities: [],
   };
-  const inputSlot = { ...powerSlot, is_power_on: false, input_activity_id: "101" };
 
   const element = new WifiCommandsTabElement() as HTMLElement & Record<string, unknown>;
   element.hub = { entry_id: "hub-1", version: "X1S" };
   assert.equal((element as any)._commandSlotMetaLabel(powerSlot), "Power ON command");
-  assert.match(String((element as any)._commandSlotMetaLabel(inputSlot)), /^Input for /);
 
   element.hub = { entry_id: "hub-1", version: "X1" };
   assert.equal((element as any)._commandSlotMetaLabel(powerSlot), "in 0 activities");
-  assert.equal((element as any)._commandSlotMetaLabel(inputSlot), "in 0 activities");
 });
 
 test("hub events tab normalizes activity event actions and drops invalid ids", () => {

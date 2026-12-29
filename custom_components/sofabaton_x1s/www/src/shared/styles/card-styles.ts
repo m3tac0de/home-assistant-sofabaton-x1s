@@ -13,6 +13,9 @@ export const cardStyles = [secondaryTabStyles, css`
      Named on purpose: if some future host renders these elements outside the
      card, the queries simply never match and the roomy layout is used. */
   :host {
+    /* What a full-window dialog leaves free at the top: the notch, or the
+       bar of a page around the card (the sidebar panel sets the inset). */
+    --sb-dialog-top: max(var(--sb-dialog-inset-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))), 8px);
     display: block;
     container-name: sofabaton-card;
     container-type: inline-size;
@@ -598,7 +601,7 @@ export const cardStyles = [secondaryTabStyles, css`
      keeps the pseudo-element under the dialog's own content. Same pattern in
      the tab stylesheets that declare their own .dialog. */
   /* Add Activity dialog. */
-  .cache-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
+  .cache-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
   .cache-dialog {
     width: min(420px, calc(100vw - 36px));
     display: flex; flex-direction: column; gap: 12px;
@@ -707,8 +710,8 @@ export const cardStyles = [secondaryTabStyles, css`
   /* The small modal dialog, as the backup editor draws it
      (backup-tab-styles.ts): hosts that render inside the card's own shadow
      root (the Settings tab's hub rename) get the same rules here. */
-  .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
-  .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px); display: flex; flex-direction: column; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
+  .dialog { width: min(760px, calc(100vw - 36px)); max-height: min(82vh, 900px, 100%); display: flex; flex-direction: column; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33); border: 1px solid var(--divider-color); background: var(--sb-dialog-surface, var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, var(--primary-background-color, #fff))))); position: relative; isolation: isolate; box-shadow: var(--ha-card-box-shadow, 0 8px 28px rgba(0,0,0,0.28)); overflow: hidden; }
   .dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--sb-dialog-backdrop-filter, none); backdrop-filter: var(--sb-dialog-backdrop-filter, none); }
   .dialog.small { width: min(500px, calc(100vw - 36px)); }
   .dialog-header, .dialog-footer { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
@@ -744,8 +747,8 @@ export const cardStyles = [secondaryTabStyles, css`
   .dialog-btn-primary { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
   .dialog-btn:disabled, .dialog-close:disabled { opacity: 0.45; cursor: default; }
   @container sofabaton-card (max-width: 480px) {
-    .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
-    .dialog, .dialog.small { width: min(100vw, 100%); max-height: calc(100vh - max(env(safe-area-inset-top), 8px)); border-radius: calc(var(--ha-card-border-radius, 12px) * 1.8) calc(var(--ha-card-border-radius, 12px) * 1.8) 0 0; }
+    .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
+    .dialog, .dialog.small { width: min(100vw, 100%); max-height: 100%; border-radius: calc(var(--ha-card-border-radius, 12px) * 1.8) calc(var(--ha-card-border-radius, 12px) * 1.8) 0 0; }
     .dialog-footer { flex-direction: column; align-items: stretch; }
     .dialog-footer-actions { width: 100%; }
     .dialog-footer-actions .dialog-btn { flex: 1 1 0; }

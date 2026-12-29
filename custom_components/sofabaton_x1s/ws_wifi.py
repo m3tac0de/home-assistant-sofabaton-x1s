@@ -338,13 +338,15 @@ def _referenced_activity_labels(hub: Any, commands: Any) -> dict[str, str]:
         vol.Required("commands"): list,
         vol.Optional("power_on_command_id"): int,
         vol.Optional("power_off_command_id"): int,
+        vol.Optional("restored_slots"): [int],
     }
 )
 @websocket_api.async_response
 async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Save the commands of an upgraded (one-record-per-command) Wifi
     Device, in display order (redesign plan R4a). A command without a slot
-    gets one; the reply is the device payload with the slots it got."""
+    gets one; the reply is the device payload with the slots it got.
+    ``restored_slots`` names the slots an undone removal puts back."""
 
     hub = await runtime._async_resolve_hub_from_data(hass, runtime._ws_hub_selector(msg))
     if hub is None:
@@ -369,6 +371,7 @@ async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, 
             commands,
             power_on_command_id=msg.get("power_on_command_id"),
             power_off_command_id=msg.get("power_off_command_id"),
+            restored_slots=msg.get("restored_slots") or (),
             activity_labels=_referenced_activity_labels(hub, commands),
             roku_listen_port=runtime._resolve_roku_listen_port(hass, hub.entry_id),
         )

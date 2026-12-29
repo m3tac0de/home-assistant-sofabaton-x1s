@@ -1,6 +1,6 @@
 /**
  * The new Wifi Commands model in the control panel (redesign plan R4b-R4d): the
- * command cards with their placement chips, the read-only page of a device
+ * command list with its search, filters and Reorder mode, the read-only page of a device
  * still on the 10-slot layout, the upgrade preview, and the device list's
  * Upgrade mark.
  */
@@ -15,6 +15,7 @@ import {
   commandFromDraft,
   draftConflicts,
   draftFromCommand,
+  otherDeviceTakeovers,
   placementNotes,
   reasonText,
   removeConsequences,
@@ -30,8 +31,37 @@ import {
   type WifiUpgradePreview,
 } from "../../custom_components/sofabaton_x1s/www/src/tabs/wifi-model-view";
 
+import type { HassLike } from "../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
+import { actionSummary, describeAction } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/action-description";
+import {
+  commandMatchesFilter,
+  commandMatchesQuery,
+  placementTexts,
+  renderCommandList,
+  renderPowerDock,
+  type WifiCommandListView,
+} from "../../custom_components/sofabaton_x1s/www/src/tabs/wifi-command-list";
+
 setToolsCardLanguage("en");
 const S = TOOLS_CARD_STRINGS.wifiCommands;
+
+/** Home Assistant as far as an Action's words need it. */
+const HASS = {
+  states: {
+    "light.reading_lamp": { state: "on", attributes: { friendly_name: "Reading lamp" } },
+    "light.tv_strip": { state: "on", attributes: { friendly_name: "TV light strip" } },
+    "script.good_night": { state: "off", attributes: { friendly_name: "Good night" } },
+  },
+  entities: { "light.asleep": { name: "Sleeping lamp" } },
+  areas: { upstairs: { name: "Upstairs" } },
+  devices: { d1: { name: "Bridge", name_by_user: "Hall bridge" } },
+  services: { script: { good_night: { name: "Good night everyone" } } },
+} as unknown as HassLike;
+const NAMES: Record<string, string> = {
+  "component.light.services.toggle.name": "Toggle light",
+  "component.media_player.services.select_source.name": "Select media player source",
+};
+const localize = (key: string) => NAMES[key] ?? "";
 
 function text(template: unknown): string {
   if (typeof template === "string" || typeof template === "number") return String(template);
@@ -58,7 +88,7 @@ const CTX: WifiModelViewContext = {
   buttonIcon: () => "mdi:circle",
   buttonColor: (key) => (key === "red" ? "#ef4444" : ""),
   buttonCodeLabel: (code) => (code === 0xbe ? "RED" : `#${code}`),
-  actionText: (action) => String((action as { perform_action?: string } | null)?.perform_action || ""),
+  describeAction: (action) => describeAction(action, HASS, localize),
 };
 
 test("placement chips name the favorite, the button and press, and where", () => {
@@ -70,15 +100,98 @@ test("placement chips name the favorite, the button and press, and where", () =>
   assert.match(chips, /RED long press/);
   assert.match(chips, /in 2 activities/);
   assert.equal(renderPlacementChips({ slot: 0, name: "Plain" }, CTX), nothing);
-  assert.match(text(renderPlacementChips({ slot: 0, name: "HDMI", input_activity_id: "101" }, CTX)), /Input for Watch TV/);
+  // An input is set and shown in the activity editor.
+  assert.equal(renderPlacementChips({ slot: 0, name: "HDMI", input_activity_id: "101" }, CTX), nothing);
 });
 
 test("a command card shows its Action, or that it fires the sensor", () => {
   const withAction = text(renderModelCommandCard({ slot: 0, name: "Netflix", action: { perform_action: "media_player.select_source" } }, CTX));
-  assert.match(withAction, /media_player\.select_source/);
+  assert.match(withAction, /Select media player source/);
   const sensorOnly = text(renderModelCommandCard({ slot: 3, name: "" }, CTX));
   assert.match(sensorOnly, new RegExp(S.firesSensor));
   assert.match(sensorOnly, /Command 4/);
+});
+
+test("an Action reads in Home Assistant's words: its name and what it acts on", () => {
+  const say = (action: unknown) => actionSummary(describeAction(action, HASS, localize));
+  const toggle = (target: unknown) => ({ action: "perform-action", perform_action: "light.toggle", target });
+  assert.deepEqual(say(toggle({ entity_id: "light.reading_lamp" })), { text: "Toggle light · Reading lamp", missing: false });
+  assert.deepEqual(say(toggle({ entity_id: ["light.reading_lamp", "light.tv_strip"], area_id: "upstairs" })), { text: "Toggle light · Reading lamp +2", missing: false });
+  // Gone from Home Assistant: named first, since it needs a look. One that is only unavailable is not gone.
+  assert.deepEqual(say(toggle({ entity_id: ["light.reading_lamp", "light.old"] })), { text: "Toggle light · light.old not found +1", missing: true });
+  assert.equal(say(toggle({ entity_id: "light.asleep" })).text, "Toggle light · Sleeping lamp");
+  assert.equal(say(toggle({ area_id: ["gone"] })).text, "Toggle light · target not found");
+  assert.equal(say(toggle({ device_id: "d1" })).text, "Toggle light · Hall bridge");
+  // Older Actions keep their target beside the data; a template stays as written.
+  assert.equal(say({ service: "light.toggle", data: { entity_id: "light.tv_strip" } }).text, "Toggle light · TV light strip");
+  assert.equal(say(toggle({ entity_id: "{{ states('input_text.lamp') }}" })).text, "Toggle light · {{ states('input_text.lamp') }}");
+  // A script goes by its own name; an Action without a translation reads its id as words.
+  assert.equal(say({ perform_action: "script.good_night" }).text, "Good night everyone");
+  assert.equal(say({ perform_action: "light.turn_on" }).text, "Turn on");
+  assert.equal(actionSummary(describeAction(toggle({ entity_id: "light.old" }), null)).missing, false);
+  assert.deepEqual(say({ action: "perform-action" }), { text: S.sensorOnly, missing: false });
+  assert.equal(describeAction(null, HASS), null);
+});
+
+const LISTED: WifiModelCommand[] = [
+  { slot: 0, name: "Lights", action: { perform_action: "light.toggle", target: { entity_id: "light.reading_lamp" } }, hard_button: "red", button_leg: "long", activities: ["101", "102", "103"] },
+  { slot: 1, name: "Jazz", add_as_favorite: true, activities: ["101"] },
+  { slot: 2, name: "HDMI", input_activity_id: "102" },
+  { slot: 3, name: "House On" },
+  { slot: 4, name: "Spare" },
+  // Marked as a favorite without an activity to be one in: it sits nowhere.
+  { slot: 5, name: "Nowhere", add_as_favorite: true, activities: [] },
+];
+const POWER = { on: 4, off: null };
+
+test("the filters sort commands by where they sit, and Not placed is what sits nowhere", () => {
+  const names = (filter: Parameters<typeof commandMatchesFilter>[1]) => LISTED.filter((c) => commandMatchesFilter(c, filter, POWER)).map((c) => c.name);
+  assert.deepEqual(names("all"), LISTED.map((c) => c.name));
+  assert.deepEqual(names("buttons"), ["Lights"]);
+  assert.deepEqual(names("favorites"), ["Jazz"]);
+  assert.deepEqual(names("unplaced"), ["HDMI", "Spare", "Nowhere"]);
+});
+
+test("the search finds a command by name, Action, target and place, in any word order", () => {
+  const names = (query: string) => LISTED.filter((c) => commandMatchesQuery(c, query, CTX, POWER)).map((c) => c.name);
+  assert.deepEqual(names("lamp toggle"), ["Lights"]);
+  assert.deepEqual(names("red long"), ["Lights"]);
+  assert.deepEqual(names("favorite"), ["Jazz"]);
+  assert.deepEqual(names("game mode"), ["Lights"]);
+  assert.deepEqual(names("turns this device on"), ["House On"]);
+  assert.deepEqual(names("zzz"), []);
+  assert.equal(names("  ").length, LISTED.length);
+  assert.deepEqual(placementTexts(LISTED[0], CTX, POWER), ["RED long press in Watch TV, Game Mode, Activity 103"]);
+});
+
+test("the list: a count, search from 11 commands, and a second line that follows the filter", () => {
+  const calls: string[] = [];
+  const handlers = { onOpen: () => {}, onAdd: () => {}, onReorder: () => {}, onQuery: () => calls.push("query"), onFilter: () => calls.push("filter") };
+  const view = (extra: Partial<WifiCommandListView> = {}): WifiCommandListView => ({
+    commands: LISTED, ctx: CTX, power: POWER, capacity: 50, query: "", filter: "all", disabled: false, ...extra,
+  });
+  const few = text(renderCommandList(view({ filter: "buttons" }), handlers));
+  assert.match(few, /6 of 50/);
+  assert.doesNotMatch(few, /wm-search/);
+  // Without its pills on screen a filter can't hide anything.
+  assert.match(few, /Toggle light · Reading lamp/);
+  assert.match(few, /Spare/);
+
+  const many = [...LISTED, ...Array.from({ length: 5 }, (_v, i) => ({ slot: 10 + i, name: `More ${i}` }))];
+  const all = text(renderCommandList(view({ commands: many }), handlers));
+  assert.match(all, /wm-search/);
+  const buttons = text(renderCommandList(view({ commands: many, filter: "buttons" }), handlers));
+  assert.match(buttons, /RED long press in 3 activities/);
+  assert.doesNotMatch(buttons, /Spare/);
+  assert.match(text(renderCommandList(view({ commands: many, query: "jaz" }), handlers)), /<mark>Jaz<\/mark>z/);
+  assert.match(text(renderCommandList(view({ commands: many, query: "zzz" }), handlers)), /No command matches “zzz”\./);
+  assert.match(text(renderCommandList(view({ commands: many, capacity: 11 }), handlers)), /wm-count--full/);
+});
+
+test("the docked power sentences keep their wording", () => {
+  const dock = text(renderPowerDock({ on: "House On", off: "" }, { disabled: false, onPick: () => {} })).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  assert.match(dock, /When the hub turns this device ON, perform House On\./);
+  assert.match(dock, /When the hub turns this device OFF, do nothing\./);
 });
 
 const PREVIEW: WifiUpgradePreview = {
@@ -172,14 +285,13 @@ test("the device list marks a 10-slot device for its upgrade and counts commands
 
 test("removing a command lists what goes with it", () => {
   const lines = removeConsequences(
-    { slot: 0, name: "Netflix", add_as_favorite: true, activities: ["101"], hard_button: "red", input_activity_id: "102" },
+    { slot: 0, name: "Netflix", add_as_favorite: true, activities: ["101"], hard_button: "red" },
     CTX,
     { on: 1, off: null },
   );
   assert.deepEqual(lines, [
     "its favorite in Watch TV",
     "RED short press in Watch TV",
-    "the input for Game Mode",
     S.removeGoesPowerOn,
   ]);
   assert.deepEqual(removeConsequences({ slot: 4, name: "Plain" }, CTX, { on: 1, off: 2 }), []);
@@ -187,8 +299,12 @@ test("removing a command lists what goes with it", () => {
 
 test("an empty device explains a command and offers one button; kept records say why", () => {
   assert.match(text(renderEmptyCommands({ disabled: false, onAdd: () => {} })), new RegExp(S.emptyCommandsButton));
-  const notice = text(renderKeptNotice([{ command_id: 5, name: "Command 5", reasons: [{ kind: "favorite", activity_id: 101 }] }], CTX, () => {}));
+  const notice = text(renderKeptNotice([
+    { command_id: 5, name: "Command 5", reasons: [{ kind: "favorite", activity_id: 101 }] },
+    { command_id: 6, name: "HDMI 1", reasons: [{ kind: "input", activity_id: 102 }] },
+  ], CTX, () => {}));
   assert.match(notice, /Command 5: a favorite in Watch TV/);
+  assert.match(notice, /HDMI 1: the input for Game Mode/);
 });
 
 function modelTab() {
@@ -219,9 +335,18 @@ function modelTab() {
 
 test("reordering, adding, removing and power picks save the model", async () => {
   const { element, calls } = modelTab();
-  element._moveModelCommand(0, 1);
-  await new Promise((r) => setTimeout(r, 0));
+  element._startReorder();
+  element._moveInReorder(0, 1);
+  // Nothing is saved before Done.
+  assert.equal(calls.length, 0);
+  assert.deepEqual(element._reorderedCommands().map((c: { name: string }) => c.name), ["B", "A", "C"]);
+  await element._saveReorder();
   assert.deepEqual((calls[0][2] as Array<{ name: string }>).map((c) => c.name), ["B", "A", "C"]);
+  assert.equal(element._reorderSlots, null);
+  // Done without a change saves nothing.
+  element._startReorder();
+  await element._saveReorder();
+  assert.equal(calls.length, 1);
 
   element._openCommandDialog(null);
   element._commandDialog = { ...element._commandDialog, name: "D" };
@@ -248,6 +373,63 @@ test("reordering, adding, removing and power picks save the model", async () => 
   assert.equal(element._commandDialog.error, S.commandNameRequired);
 });
 
+test("move to top and bottom, Undo, and commands that change while reordering", async () => {
+  const { element, calls } = modelTab();
+  const order = () => element._reorderedCommands().map((c: { name: string }) => c.name).join("");
+  element._startReorder();
+  element._moveToEnd(2, "top");
+  assert.equal(order(), "CAB");
+  assert.equal(element._listNotice.text, S.movedToTop("C"));
+  element._listNotice.undo();
+  assert.equal(order(), "ABC");
+  assert.equal(element._listNotice, null);
+  element._moveToEnd(0, "bottom");
+  assert.equal(order(), "BCA");
+  // Another browser removed B and added D meanwhile.
+  element._modelCommands = [element._modelCommands[0], element._modelCommands[2], { slot: 9, name: "D", activities: [] }];
+  assert.equal(order(), "CAD");
+  await element._saveReorder();
+  assert.deepEqual((calls[0][2] as Array<{ name: string }>).map((c) => c.name), ["C", "A", "D"]);
+});
+
+test("Undo puts a removed command back: its place, its slot and its power role", async () => {
+  const { element, calls } = modelTab();
+  await element._removeCommand(1);
+  assert.deepEqual(element._modelCommands.map((c: { name: string }) => c.name), ["A", "C"]);
+  assert.equal(calls[0][3], null);
+  assert.equal(element._listNotice.text, S.commandRemoved("B"));
+  element._listNotice.undo();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(element._modelCommands.map((c: { name: string; slot: number }) => [c.name, c.slot]), [["A", 0], ["B", 1], ["C", 4]]);
+  assert.equal(calls[1][3], 2);
+  assert.deepEqual(calls[1][5], [1]);
+  // A later save takes the offer away: it was about the list as it was.
+  await element._removeCommand(1);
+  assert.notEqual(element._listNotice, null);
+  await element._saveModel(element._modelCommands);
+  assert.equal(element._listNotice, null);
+});
+
+test("the Action has its own dialog: kept on Done, dropped on Cancel, gone on Remove", () => {
+  const { element } = modelTab();
+  element._openCommandDialog(0);
+  element._openCommandAction();
+  element._handleModelActionChanged({ action: "perform-action", perform_action: "light.toggle" });
+  assert.equal(element._commandDialog.action, null);
+  element._commandActionDraft = null; // Cancel
+  assert.equal(element._describeAction(element._commandDialog.action), null);
+
+  element._openCommandAction();
+  element._handleModelActionChanged({ action: "perform-action", perform_action: "light.toggle" });
+  element._keepCommandAction(element._commandActionDraft.action);
+  assert.equal(element._commandDialog.action.perform_action, "light.toggle");
+  assert.equal(element._commandActionDraft, null);
+  // Done without an Action picked is no Action.
+  element._openCommandAction();
+  element._keepCommandAction({ action: "perform-action" });
+  assert.equal(element._commandDialog.action, null);
+});
+
 // ── the command dialog (R4d) ────────────────────────────────────────
 
 const OWN: WifiModelCommand[] = [
@@ -264,13 +446,39 @@ test("a short press on RED replaces this device's RED short press only where bot
   const draft = { ...draftFromCommand(null), name: "Hue", hard_button: "red", activities: ["101"] };
   const conflicts = draftConflicts(draft, OWN, OTHER);
   assert.deepEqual(conflicts.sameDevice.map((t) => [t.holder.name, t.shared, t.whole, t.kept]), [["Netflix", ["101"], false, ["102"]]]);
-  // Another device writes the button's whole row: either press counts.
-  assert.deepEqual(conflicts.otherDevices.map((t) => [t.holder.device_name, t.holder.name, t.shared, t.whole]), [["Bedroom", "Fan", ["101"], false]]);
+  // Bedroom's Fan is on the long press, which stays its own.
+  assert.deepEqual(conflicts.otherDevices, []);
   assert.deepEqual(conflicts.shortPress, []);
   const notes = placementNotes(draft, conflicts, CTX, { devicePageLongPress: true }).map((n) => n.text);
-  assert.deepEqual(notes, [
-    S.replacesOnPressIn("Netflix", "RED short press", "Watch TV"),
-    S.replacesFromDeviceIn("Fan", "Bedroom", ["Watch TV"]),
+  assert.deepEqual(notes, [S.replacesOnPressIn("Netflix", "RED short press", "Watch TV")]);
+});
+
+test("another Wifi Device gives up a button only where it has the same press", () => {
+  const taken = (leg: "short" | "long" | "both", holders = OTHER, button = "red") =>
+    otherDeviceTakeovers(holders, button, leg, ["101"]).map((t) => [t.holder.name, t.shared, t.whole]);
+  assert.deepEqual(taken("short"), []);
+  assert.deepEqual(taken("long"), [["Fan", ["101"], false]]);
+  assert.deepEqual(taken("both"), [["Fan", ["101"], false]]);
+  // A 10-slot command with a long press of its own holds both presses.
+  const both = [{ ...OTHER[1], both_legs: true }];
+  assert.deepEqual(taken("long", [OTHER[1]], "blue"), []);
+  assert.deepEqual(taken("long", both, "blue"), [["Radio", ["101"], true]]);
+});
+
+test("a press another device has now is named, and so is the short press next to a long one", () => {
+  const uses = [
+    { button: "volup", leg: "short" as const, activity: "101", name: "Volume Up", device: "Soundbar", source: "hub" as const },
+    { button: "volup", leg: "short" as const, activity: "102", name: "Volume Up", device: "Soundbar", source: "hub" as const },
+  ];
+  const draft = { ...draftFromCommand(null), name: "Hue", hard_button: "volup", activities: ["101", "102"] };
+  const notes = (leg: "short" | "long") => {
+    const d = { ...draft, button_leg: leg };
+    return placementNotes(d, draftConflicts(d, OWN, OTHER, null, uses), CTX, { devicePageLongPress: true }).map((n) => [n.tone, n.text]);
+  };
+  assert.deepEqual(notes("short"), [["warn", "Replaces Volume Up on Soundbar in Watch TV, Game Mode"]]);
+  assert.deepEqual(notes("long"), [
+    ["info", S.longPressNote],
+    ["info", S.shortPressContext("VOLUP", "Watch TV, Game Mode", "Volume Up on Soundbar")],
   ]);
 });
 
@@ -290,20 +498,36 @@ test("a long press says what the short press keeps doing, and replaces a favorit
   assert.deepEqual(notes.map((n) => n.tone), ["info", "info", "warn", "info"]);
 });
 
-test("saving applies the takeovers and the input move, and keeps the list order", () => {
-  const draft = { ...draftFromCommand(OWN[2]), hard_button: "red", button_leg: "long" as const, activities: ["101"], input_activity_id: "102" };
+test("saving applies the takeovers, keeps the list order and leaves a stored input as it is", () => {
+  const draft = { ...draftFromCommand(OWN[2]), hard_button: "red", button_leg: "long" as const, activities: ["101"] };
   const editInPlace = applyDraftToCommands(OWN, draft, draftConflicts(draft, OWN, []));
   assert.deepEqual(editInPlace.map((c) => c.slot), [0, 1, 2]);
   assert.equal(editInPlace[1].hard_button, "");
   assert.equal(editInPlace[1].add_as_favorite, true);
   assert.equal(editInPlace[2].button_leg, "long");
+  // Part of the record's hash: changing it would ask for a Sync that writes nothing.
+  assert.equal(editInPlace[2].input_activity_id, "102");
 
-  const added = { ...draftFromCommand(null), name: "Game", input_activity_id: "102" };
+  const added = { ...draftFromCommand(null), name: "Game" };
   const next = applyDraftToCommands(OWN, added, draftConflicts(added, OWN, []));
   assert.equal(next.length, 4);
-  assert.equal(next[2].input_activity_id, "");
-  assert.equal(next[3].input_activity_id, "102");
+  assert.equal(next[2].input_activity_id, "102");
   assert.equal("slot" in next[3], false);
+});
+
+test("the dialog names what goes in the activities, once there is something to place", () => {
+  const { element } = modelTab();
+  element._editorActivities = () => [{ id: 101, name: "Watch TV" }];
+  element._openCommandDialog(null);
+  const label = () => /wm-placed-label[^>]*>([^<]*)/.exec(text(element._renderModelCommandDialog()))?.[1] ?? null;
+  assert.equal(label(), null);
+  element._patchCommandDialog({ add_as_favorite: true });
+  assert.equal(label(), "Favorite in these activities");
+  element._patchCommandDialog({ hard_button: "blue", button_leg: "long" });
+  assert.equal(label(), "Favorite and Blue long press in these activities");
+  element._patchCommandDialog({ add_as_favorite: false, hard_button: "red", button_leg: "short" });
+  assert.equal(label(), "Red short press in these activities");
+  assert.doesNotMatch(text(element._renderModelCommandDialog()), /wm-adv/);
 });
 
 test("a command with no favorite and no button keeps no activities; no button means a short press", () => {
@@ -318,9 +542,13 @@ test("a command with no favorite and no button keeps no activities; no button me
 test("the dialog saves placement and action, and other devices give up the button first", async () => {
   const { element, calls } = modelTab();
   const order: string[] = [];
+  let other: Array<Record<string, unknown>> = [];
   element._wifiDevices.push({
     device_key: "dev-b", device_name: "Bedroom", configured_slot_count: 1, model: 2,
-    wifi_commands: [{ slot: 4, name: "Fan", hard_button: "red", button_leg: "long", activities: ["101"] }],
+    wifi_commands: [
+      { slot: 4, name: "Fan", hard_button: "red", button_leg: "long", activities: ["101"] },
+      { slot: 5, name: "Lamp", hard_button: "red", button_leg: "short", activities: ["101"] },
+    ],
     wifi: { power_on_command_id: 5, power_off_command_id: null },
   });
   element._editorActivities = () => [{ id: 101, name: "Watch TV" }];
@@ -328,14 +556,17 @@ test("the dialog saves placement and action, and other devices give up the butto
   element.api = () => ({
     setWifiCommandModel: async (...args: unknown[]) => {
       order.push(String(args[1]));
-      return args[1] === "dev-b" ? {} : api.setWifiCommandModel(...args);
+      if (args[1] !== "dev-b") return api.setWifiCommandModel(...args);
+      other = args[2] as Array<Record<string, unknown>>;
+      return {};
     },
   });
   element._openCommandDialog(0);
   element._patchCommandDialog({ hard_button: "red", button_leg: "short", activities: ["101"], action: { action: "perform-action", perform_action: "light.toggle" } });
   await element._saveCommandDialog();
-  // Fan is on RED's long press in another device: whole button there.
+  // Lamp has RED's short press in another device; Fan's long press stays.
   assert.deepEqual(order, ["dev-b", "dev-new"]);
+  assert.deepEqual(other.map((row) => [row.name, row.hard_button]), [["Fan", "red"], ["Lamp", ""]]);
   assert.equal(element._commandDialog, null);
   const saved = (calls.at(-1)?.[2] as Array<Record<string, unknown>>)[0];
   assert.equal(saved.hard_button, "red");
@@ -363,9 +594,11 @@ test("a press glows on the upgraded device's command it reached, by slot", () =>
   element.lastWifiPress = { entryId: "entry-1", deviceId: 9, deviceName: "Remote", commandIndex: 4, commandLabel: "C", pressType: "hold", timestamp: 1, receivedAt: Date.now() };
   const flash = element._modelPressFlash();
   assert.equal(flash.slot, 4);
-  const lit = text(renderModelCommandCard({ slot: 4, name: "C" }, CTX, { onOpen: () => {}, flashKey: flash.key }));
-  assert.match(lit, /wifi-ir-flash/);
-  assert.doesNotMatch(text(renderModelCommandCard({ slot: 0, name: "A" }, CTX, { onOpen: () => {} })), /wifi-ir-flash/);
+  const lit = text(renderCommandList({
+    commands: [{ slot: 0, name: "A" }, { slot: 4, name: "C" }], ctx: CTX, power: POWER, capacity: 50, query: "", filter: "all", disabled: false, flash,
+  }, { onOpen: () => {}, onAdd: () => {}, onReorder: () => {}, onQuery: () => {}, onFilter: () => {} }));
+  assert.equal(lit.match(/wifi-ir-flash/g)?.length, 1);
+  assert.ok(lit.indexOf("wifi-ir-flash") > lit.indexOf("data-slot=4"));
   element.lastWifiPress = { ...element.lastWifiPress, deviceId: 3 };
   assert.equal(element._modelPressFlash(), null);
 });

@@ -755,6 +755,25 @@ for (const mode of ["live", "backup"] as const) {
   });
 }
 
+test("Add device offers a Wifi Device in the live editor too, but not the Wifi Events device", () => {
+  const element = new EditDetailViewElement() as EditorElement;
+  const bundle = managedWifiBundle();
+  bundle.devices = [...(bundle.devices ?? []), {
+    device: { device_id: 9, name: "Wifi Events", device_class: "wifi_ip", brand: "m3-haevents-abc123" },
+    commands: [{ command_id: 1, name: "Movie Night" }],
+  }];
+  element.bundle = bundle;
+  element.kind = "activity";
+  element.entityId = 101;
+  const offered = () => element._addableMemberDevices().map((option: { id: number }) => option.id);
+
+  element.mode = "live";
+  assert.ok(offered().includes(8));
+  assert.ok(!offered().includes(9));
+  element.mode = "backup";
+  assert.ok(offered().includes(9));
+});
+
 // ── Live command removal on every device ──────────────────────────────
 
 test("live editor offers command delete on a regular device", () => {

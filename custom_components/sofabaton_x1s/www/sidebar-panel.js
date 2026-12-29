@@ -6572,7 +6572,8 @@ SofabatonXPanel.styles = i`
     .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; padding: 0 var(--sbx-inset-right) 0 var(--sbx-inset-left); }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
     .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + var(--sbx-inset-bottom)); width: 100%; }
-    sofabaton-control-panel { display: block; height: 100%; }
+    /* The card's dialogs cover the window but stay below this panel's bar. */
+    sofabaton-control-panel { display: block; height: 100%; --sb-dialog-inset-top: calc(var(--header-height, 56px) + var(--sbx-inset-top) + 8px); }
     :host([narrow]) .page { padding: 0; padding-bottom: var(--sbx-inset-bottom); }
     :host([narrow]) sofabaton-control-panel { --tools-card-outer-radius: 0; --ha-card-border-width: 0; }
     .empty { margin: auto; padding: 24px; color: var(--secondary-text-color); text-align: center; }

@@ -313,7 +313,7 @@ test.describe("tools-card browser harness", () => {
     const scenarios = ["1", "add-device", "activities-capture", "backup-edit", "automation-events", "18", "21", "24",
       "wifi-delivery-failed", "wifi-create-mqtt-no-broker", "settings-x2-broker", "settings-global-ports",
       // The Wifi Commands redesign: the command dialog, the upgrade preview, the events notice.
-      "wifi-command-dialog", "wifi-upgrade-preview", "automation-events-upgrade"];
+      "wifi-command-dialog", "wifi-button-picker", "wifi-upgrade-preview", "automation-events-upgrade"];
     const failures = [];
 
     for (const language of languages) {
@@ -1428,7 +1428,9 @@ test.describe("tools-card browser harness", () => {
   // ── The Wifi Commands redesign (docs/internal/wifi-commands-redesign-plan.md, R4) ──
 
   const wifiTab = (page) => page.locator("sofabaton-wifi-commands-tab");
-  const modelCards = (page) => wifiTab(page).locator(".wm-list .wm-card");
+  const modelRows = (page) => wifiTab(page).locator(".wm-rows .wm-item");
+  // Not exact: the harness draws its icons with a font, whose glyph counts as text.
+  const listButton = (page, name) => wifiTab(page).locator(".wm-head, .wm-tools").getByRole("button", { name });
   const setModelCalls = (page) => page.evaluate(() => window.__toolsCardHarness.getCalls()
     .map((call) => call.message)
     .filter((message) => message?.type === "sofabaton_x1s/command_config/set_model"));
@@ -1441,10 +1443,10 @@ test.describe("tools-card browser harness", () => {
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-upgrade-legacy"));
     await expect(wifiTab(page).locator(".wm-upgrade-notice")).toBeVisible();
     await expect(wifiTab(page).locator(".upgrade-pill")).toBeVisible();
-    // Read-only: no add row, no remove buttons, no drag handles.
-    await expect(wifiTab(page).locator(".wm-add")).toHaveCount(0);
-    await expect(wifiTab(page).locator(".wm-remove")).toHaveCount(0);
-    await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
+    // Read-only: nothing to open, add or move, and the power sentences are text.
+    await expect(modelRows(page)).toHaveCount(0);
+    await expect(wifiTab(page).locator(".wm-head")).toHaveCount(0);
+    await expect(wifiTab(page).locator(".wm-power-dock button").first()).toBeDisabled();
 
     await wifiTab(page).locator(".upgrade-pill").click();
     const dialog = page.getByRole("dialog", { name: "Upgrade Living Room Remote" });
@@ -1453,8 +1455,8 @@ test.describe("tools-card browser harness", () => {
     await dialog.locator(".dialog-btn-primary").click();
     await expect(dialog).toHaveCount(0);
 
-    await expect(wifiTab(page).locator(".wm-add")).toBeVisible();
-    await expect(modelCards(page)).toHaveCount(6);
+    await expect(listButton(page, "Add command")).toBeVisible();
+    await expect(modelRows(page)).toHaveCount(6);
     await expect(wifiTab(page).locator(".upgrade-pill")).toHaveCount(0);
     const upgrade = await page.evaluate(() => window.__toolsCardHarness.getCalls()
       .map((call) => call.message).find((message) => message?.type === "sofabaton_x1s/command_config/upgrade"));
@@ -1462,34 +1464,36 @@ test.describe("tools-card browser harness", () => {
     await expect.poll(() => dockStatus(page)).toBe("Wifi Device upgraded");
   });
 
-  test("an upgraded device's list: arrow keys reorder, a remove asks first, a new command goes at the end", async ({ page }) => {
+  test("an upgraded device's list: a remove asks first and can be undone, a new command goes at the end", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));
-    await expect(modelCards(page)).toHaveCount(6);
-    await expect(modelCards(page).first()).toContainText("Netflix");
+    await expect(modelRows(page)).toHaveCount(6);
+    await expect(modelRows(page).first()).toContainText("Netflix");
+    await expect(modelRows(page).first()).toContainText("Select media player source");
 
-    // The handle moves the command and keeps the focus on it.
-    await wifiTab(page).locator(".wm-drag").first().focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(modelCards(page).nth(1)).toContainText("Netflix");
-    expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 2)).toEqual(["Spotify", "Netflix"]);
-    const focused = await page.evaluate(() => {
-      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
-      return tab.shadowRoot.activeElement?.getAttribute("aria-label") ?? "";
-    });
-    expect(focused).toContain("Netflix");
-
-    // Remove: our own confirm says what goes with it.
-    await modelCards(page).filter({ hasText: "Lights Off" }).locator(".wm-remove").click();
+    // Remove, from the command's own dialog: our confirm says what goes with it.
+    await modelRows(page).filter({ hasText: "Lights Off" }).locator(".wm-row").click();
+    await page.getByRole("dialog", { name: "Edit command" }).locator(".dialog-footer .wm-danger").click();
     const confirm = page.getByRole("dialog", { name: "Remove Lights Off?" });
     await expect(confirm).toContainText("Green short press in Game Mode");
     await expect(confirm).toContainText("The hub loses it with the next Sync.");
     await confirm.locator(".dialog-btn-primary").click();
-    await expect(modelCards(page)).toHaveCount(5);
+    await expect(modelRows(page)).toHaveCount(5);
     expect((await lastSetModel(page)).commands.map((command) => command.name)).not.toContain("Lights Off");
 
+    // Undo puts the same command back where it was.
+    const notice = wifiTab(page).locator(".wm-notice");
+    await expect(notice).toContainText("Lights Off removed");
+    await notice.getByRole("button", { name: "Undo" }).click();
+    await expect(modelRows(page)).toHaveCount(6);
+    await expect(modelRows(page).nth(2)).toContainText("Lights Off");
+    await expect(notice).toHaveCount(0);
+    const undone = await lastSetModel(page);
+    expect(undone.restored_slots).toEqual([2]);
+    expect(undone.commands[2]).toMatchObject({ slot: 2, name: "Lights Off", hard_button: "green" });
+
     // Add: a name is required; the new command has no slot until the backend gives it one.
-    await wifiTab(page).locator(".wm-add").click();
+    await listButton(page, "Add command").click();
     const add = page.getByRole("dialog", { name: "New command" });
     await expect(add).toContainText("No Action. A press fires the Wifi Commands sensor");
     await add.locator(".dialog-btn-primary").click();
@@ -1497,9 +1501,10 @@ test.describe("tools-card browser harness", () => {
     await add.locator("#sb-model-command-name input").fill("Hue Scene");
     await add.locator(".dialog-btn-primary").click();
     await expect(add).toHaveCount(0);
-    await expect(modelCards(page)).toHaveCount(6);
-    await expect(modelCards(page).last()).toContainText("Hue Scene");
-    await expect(modelCards(page).last()).toContainText("Fires the Wifi Commands sensor");
+    await expect(modelRows(page)).toHaveCount(7);
+    await expect(modelRows(page).last()).toContainText("Hue Scene");
+    await expect(modelRows(page).last()).toContainText("Sensor only");
+    await expect(modelRows(page).last()).toHaveClass(/wm-item--new/);
     const added = (await lastSetModel(page)).commands.at(-1);
     expect(added.name).toBe("Hue Scene");
     expect("slot" in added).toBe(false);
@@ -1507,15 +1512,156 @@ test.describe("tools-card browser harness", () => {
     await expect(wifiTab(page).locator(".detail-sync-btn")).toHaveClass(/sync-btn-primary/);
   });
 
-  test("dragging a command by its handle saves the new order", async ({ page }) => {
+  test("Reorder is a mode of its own: drag, arrow keys, to the top or bottom, and nothing saved before Done", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));
+    await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
+    await listButton(page, "Reorder").click();
+    await expect(wifiTab(page).locator(".wm-power-dock")).toHaveCount(0);
+
+    // The handle moves the command and keeps the focus on it.
+    await wifiTab(page).locator(".wm-drag").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(modelRows(page).nth(1)).toContainText("Netflix");
+    const focused = await page.evaluate(() => {
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      return tab.shadowRoot.activeElement?.getAttribute("aria-label") ?? "";
+    });
+    expect(focused).toContain("Netflix");
+
+    // Home Assistant's ha-sortable reports a drop as item-moved.
     const sortable = wifiTab(page).locator("ha-sortable");
     await expect(sortable).toHaveAttribute("handle-selector", ".wm-drag");
-    // Home Assistant's ha-sortable reports a drop as item-moved.
-    await sortable.evaluate((el) => el.dispatchEvent(new CustomEvent("item-moved", { detail: { oldIndex: 0, newIndex: 2 }, bubbles: true, composed: true })));
-    await expect(modelCards(page).nth(2)).toContainText("Netflix");
-    expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 3)).toEqual(["Spotify", "Lights Off", "Netflix"]);
+    await sortable.evaluate((el) => el.dispatchEvent(new CustomEvent("item-moved", { detail: { oldIndex: 1, newIndex: 2 }, bubbles: true, composed: true })));
+    await expect(modelRows(page).nth(2)).toContainText("Netflix");
+
+    await wifiTab(page).getByRole("button", { name: "Netflix: Move to bottom" }).click();
+    await expect(modelRows(page).last()).toContainText("Netflix");
+    await wifiTab(page).locator(".wm-notice").getByRole("button", { name: "Undo" }).click();
+    await expect(modelRows(page).nth(2)).toContainText("Netflix");
+    expect(await setModelCalls(page)).toHaveLength(0);
+
+    // Cancel leaves the order as it was.
+    await listButton(page, "Cancel").click();
+    await expect(modelRows(page).first()).toContainText("Netflix");
+    expect(await setModelCalls(page)).toHaveLength(0);
+
+    await listButton(page, "Reorder").click();
+    await wifiTab(page).getByRole("button", { name: "Lights Off: Move to top" }).click();
+    await listButton(page, "Done").click();
+    await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
+    await expect(modelRows(page).first()).toContainText("Lights Off");
+    expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 3)).toEqual(["Lights Off", "Netflix", "Spotify"]);
+  });
+
+  test("50 commands: search, filters that say where a command sits, and the limit", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-full"));
+    await expect(modelRows(page)).toHaveCount(50);
+    const row = (name) => modelRows(page).filter({ has: page.getByText(name, { exact: true }) });
+    await expect(row("Reading Light")).toContainText("Toggle light · Reading lamp");
+    await expect(row("Kitchen Lights")).toContainText("Toggle light · Kitchen spots +2");
+    await expect(row("Driveway Lights").locator(".wm-missing")).toHaveText("Toggle light · light.driveway_old not found");
+    await expect(row("Garage Door")).toContainText("Sensor only");
+
+    const filter = (name) => wifiTab(page).locator(`.wm-filters [data-filter="${name}"]`);
+    await filter("buttons").click();
+    await expect(modelRows(page)).toHaveCount(7);
+    await expect(row("Lights Dim")).toContainText("Red long press in");
+    await filter("unplaced").click();
+    await expect(row("House On")).toHaveCount(0);
+
+    // The power sentences make room while searching; the search spans the filter.
+    await filter("all").click();
+    await expect(wifiTab(page).locator(".wm-power-dock")).toBeVisible();
+    const search = wifiTab(page).getByRole("searchbox", { name: "Search commands" });
+    await search.fill("kitchen speaker");
+    await expect(modelRows(page)).toHaveCount(5);
+    await expect(wifiTab(page).locator(".wm-power-dock")).toHaveCount(0);
+    await search.fill("zzz");
+    await expect(wifiTab(page).locator(".wm-none")).toContainText("No command matches “zzz”.");
+    await wifiTab(page).getByRole("button", { name: "Show all commands" }).click();
+    await expect(modelRows(page)).toHaveCount(50);
+
+    // Full: Add stays there to say why.
+    const add = listButton(page, "Add command");
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await add.click({ force: true });
+    await expect(wifiTab(page).locator(".wm-notice")).toContainText("A Wifi Device holds up to 50 commands.");
+    await expect(page.getByRole("dialog", { name: "New command" })).toHaveCount(0);
+  });
+
+  test("the power sentences sit under the list and open their picker", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-full"));
+    const dock = wifiTab(page).locator(".wm-power-dock button");
+    await expect(dock.first()).toHaveText(/When the hub turns this device ON,\s+perform House On\./);
+    await dock.nth(1).click();
+    const picker = wifiTab(page).locator(".dialog.small");
+    await expect(picker.locator(".device-power-option.active")).toHaveText("perform House Off");
+    await picker.getByRole("searchbox").fill("good n");
+    await expect(picker.locator(".device-power-option")).toHaveCount(1);
+    await picker.getByRole("searchbox").fill("");
+    await picker.locator(".device-power-option").first().click();
+    await expect(dock.nth(1)).toHaveText(/When the hub turns this device OFF,\s+do nothing\./);
+    expect(await lastSetModel(page)).toMatchObject({ power_on_command_id: 1 });
+    expect((await lastSetModel(page)).power_off_command_id).toBeUndefined();
+  });
+
+  test("the Action opens in its own dialog and lands in the command on Done", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-full"));
+    await modelRows(page).filter({ hasText: "Reading Light" }).locator(".wm-row").click();
+    const edit = page.getByRole("dialog", { name: "Edit command" });
+    await edit.locator(".wm-action-box .wm-action-field").click();
+    const action = page.getByRole("dialog", { name: "Action for Reading Light" });
+    await expect(action.locator("ha-selector")).toBeVisible();
+    await expect(edit).toBeHidden();
+    // Home Assistant loads the editor's labels late and then replaces `localize`:
+    // the open editor has to get the hass that has them.
+    const handedOn = await page.evaluate(async () => {
+      const card = window.__toolsCardHarness.getCard();
+      const localize = () => "loaded late";
+      card.hass = { ...window._harnessHass, localize };
+      await card.updateComplete;
+      const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      await tab.updateComplete;
+      return tab.shadowRoot.querySelector(".wm-action-dialog ha-selector").hass.localize === localize;
+    });
+    expect(handedOn).toBe(true);
+    await action.locator("ha-selector").evaluate((el) => el.dispatchEvent(new CustomEvent("value-changed", {
+      detail: { value: { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: "light.floor_lamp" } } }, bubbles: true, composed: true,
+    })));
+    await action.getByRole("button", { name: "Done" }).click();
+    await expect(action).toHaveCount(0);
+    await expect(edit.locator(".wm-action-box .wm-action-field")).toContainText("Turn off light");
+    await expect(edit.locator(".wm-action-box .wm-action-field")).toContainText("Floor lamp");
+    expect(await setModelCalls(page)).toHaveLength(0);
+    await edit.locator(".dialog-btn-primary").click();
+    await expect(modelRows(page).filter({ hasText: "Reading Light" })).toContainText("Turn off light · Floor lamp");
+
+    await modelRows(page).filter({ hasText: "Reading Light" }).locator(".wm-row").click();
+    await edit.locator(".wm-action-box .wm-action-field").click();
+    await action.getByRole("button", { name: "Remove the Action" }).click();
+    await expect(edit.locator(".wm-action-box .wm-action-field")).toContainText("Add an Action");
+  });
+
+  test("on a phone the filters fit beside the scrollbar and nothing runs off the side, in each language", async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 840 });
+    for (const language of ["en", "de", "es", "fr", "nl", "zh-hans"]) {
+      await page.goto(`/tests/tools-card-harness.html?scenario=wifi-model-full&width=responsive&lang=${language}`);
+      await expect(modelRows(page)).toHaveCount(50);
+      const fit = await wifiTab(page).evaluate((tab) => {
+        const root = tab.shadowRoot;
+        const scroll = root.querySelector(".detail-scroll");
+        const wide = [...root.querySelectorAll(".wm-head, .wm-tools, .wm-power-dock, .wm-rows")]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className);
+        return { side: scroll.scrollWidth - scroll.clientWidth, wide };
+      });
+      expect(fit, language).toEqual({ side: 0, wide: [] });
+      const filters = wifiTab(page).locator(".wm-filters");
+      expect(await filters.evaluate((el) => el.scrollWidth - el.clientWidth), `${language} filters`).toBeLessThanOrEqual(0);
+    }
   });
 
   test("a new device explains a command in one sentence and offers one button", async ({ page }) => {
@@ -1523,8 +1669,15 @@ test.describe("tools-card browser harness", () => {
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-empty"));
     await expect(wifiTab(page).locator(".wm-empty")).toContainText("A command is a name your remote can send.");
     await expect(wifiTab(page).locator(".wm-empty button")).toHaveCount(1);
-    await wifiTab(page).locator(".wm-add--first").click();
-    await expect(page.getByRole("dialog", { name: "New command" })).toBeVisible();
+    await wifiTab(page).locator(".wm-add").click();
+    const dialog = page.getByRole("dialog", { name: "New command" });
+    await expect(dialog).toBeVisible();
+    // Only what applies: the activities once there is something to put in them.
+    await expect(dialog.locator(".wm-act")).toHaveCount(0);
+    await expect(dialog.locator(".wm-button-field")).toHaveText(/No button\s+Pick a button on the remote/);
+    await dialog.locator("ha-switch").click();
+    await expect(dialog.locator(".wm-act").first()).toBeVisible();
+    await expect(dialog.locator(".wm-placed-label")).toHaveText("Favorite in these activities");
   });
 
   test("the command dialog settles a button per press: a long press keeps the short press, a short press replaces it", async ({ page }) => {
@@ -1536,7 +1689,15 @@ test.describe("tools-card browser harness", () => {
     await expect(dialog).toContainText('A short press of Red in Watch TV runs "Netflix".');
 
     // Short press: Netflix is a favorite, so it gives up the button outright.
-    await dialog.locator(".wm-leg", { hasText: "Short press" }).click();
+    await dialog.locator(".wm-button-field").click();
+    const picker = page.getByRole("dialog", { name: "Button on the remote" });
+    await expect(picker.locator(".wm-key.on")).toHaveAttribute("data-key", "red");
+    await expect(picker.locator('[data-leg="long"]')).toContainText("Replaces Netflix Long Press in Watch TV");
+    await picker.locator('[data-leg="short"]').click();
+    await expect(picker.locator('[data-leg="short"]')).toContainText("Replaces Netflix in Watch TV");
+    await expect(picker.locator('[data-leg="long"]')).toContainText("Now: Netflix Long Press in Watch TV");
+    await picker.getByRole("button", { name: "Use this button" }).click();
+    await expect(picker).toHaveCount(0);
     await expect(dialog).toContainText('Replaces "Netflix" on Red short press');
     await expect(dialog).not.toContainText("A long press sends this command once");
     await expect(dialog).not.toContainText("A short press of Red");
@@ -1548,7 +1709,7 @@ test.describe("tools-card browser harness", () => {
       slot: 3, hard_button: "red", button_leg: "short", activities: ["101"],
     });
     expect(commands.find((command) => command.name === "Netflix")).toMatchObject({ hard_button: "", add_as_favorite: true });
-    await expect(modelCards(page).filter({ hasText: "Doorbell Cam" })).toContainText("Red short press");
+    await expect(modelRows(page).filter({ hasText: "Doorbell Cam" }).getByTitle("Red short press in Watch TV")).toBeVisible();
   });
 
   test("the command dialog fits a phone-width card", async ({ page }) => {
@@ -1559,12 +1720,57 @@ test.describe("tools-card browser harness", () => {
     const box = await dialog.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(360);
-    // No sideways scroll in the dialog, and each press choice shows its whole label.
-    expect(await dialog.evaluate((el) => {
+    // No sideways scroll in the dialog.
+    const fits = (target) => target.evaluate((el) => {
       const body = el.querySelector(".dialog-body");
       return body.scrollWidth <= body.clientWidth + 1;
-    })).toBe(true);
-    expect(await dialog.locator(".wm-leg").evaluateAll((legs) => legs.every((leg) => leg.scrollWidth <= leg.clientWidth + 1))).toBe(true);
+    });
+    expect(await fits(dialog)).toBe(true);
+    // The picker fits too, each key inside the screen and its buttons on one screen.
+    await dialog.locator(".wm-button-field").click();
+    const picker = page.getByRole("dialog", { name: "Button on the remote" });
+    expect(await fits(picker)).toBe(true);
+    for (const key of await picker.locator(".wm-key").all()) {
+      const at = await key.boundingBox();
+      expect(at.x).toBeGreaterThanOrEqual(0);
+      expect(at.x + at.width).toBeLessThanOrEqual(360);
+      expect(at.width).toBeGreaterThanOrEqual(40);
+    }
+    await expect(picker.getByRole("button", { name: "Use this button" })).toBeInViewport();
+  });
+
+  test("the button picker shows what another device does on a press, and the free press next to it", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-command-dialog"));
+    const dialog = page.getByRole("dialog", { name: "Edit command" });
+    await dialog.locator(".wm-button-field").click();
+    const picker = page.getByRole("dialog", { name: "Button on the remote" });
+    await expect(dialog).toBeHidden();
+    // An X1S: no A, B, C, Play, Guide, DVR or Exit.
+    await expect(picker.locator(".wm-key")).toHaveCount(20);
+    // A dot only where both presses are taken: OK and Red, not Volume up.
+    await expect(picker.locator(".wm-key:has(.wm-key-dot)")).toHaveCount(2);
+    await expect(picker.getByRole("button", { name: "OK, both presses in use" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Red, both presses in use" })).toBeVisible();
+    await expect(picker).toContainText("Both presses in use in Watch TV");
+
+    await picker.getByRole("button", { name: "Vol +", exact: true }).click();
+    await expect(picker.locator('[data-leg="short"]')).toContainText("Now: Power on Soundbar in Watch TV");
+    await expect(picker.locator('[data-leg="long"]')).toHaveAttribute("aria-checked", "true");
+    await expect(picker.locator('[data-leg="long"]')).toContainText("Free");
+    await picker.getByRole("button", { name: "Use this button" }).click();
+    await expect(dialog.locator(".wm-button-field")).toHaveText(/Vol \+ long press\s+This press was free\./);
+    await expect(dialog.locator(".wm-placed-label")).toContainText("Vol + long press in these activities");
+    await expect(dialog).toContainText('A short press of Vol + in Watch TV runs "Power on Soundbar".');
+
+    // Cancel leaves the command's button; No button takes it off.
+    await dialog.locator(".wm-button-field").click();
+    await picker.locator('.wm-key[data-key="green"]').click();
+    await picker.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog.locator(".wm-button-field")).toContainText("Vol + long press");
+    await dialog.locator(".wm-button-field").click();
+    await picker.getByRole("button", { name: "No button" }).click();
+    await expect(dialog.locator(".wm-button-field")).toContainText("No button");
   });
 
   test("Wifi Events on the 25-slot record: the notice opens the preview, Upgrade leaves the limit line", async ({ page }) => {
@@ -1589,8 +1795,8 @@ test.describe("tools-card browser harness", () => {
   test("a held press glows on its command and the dock says it was held", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-press-hold"));
-    await expect(modelCards(page).first().locator(".wifi-ir-flash")).toHaveCount(1);
-    await expect(modelCards(page).nth(1).locator(".wifi-ir-flash")).toHaveCount(0);
+    await expect(modelRows(page).first().locator(".wifi-ir-flash")).toHaveCount(1);
+    await expect(modelRows(page).nth(1).locator(".wifi-ir-flash")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() =>
       window.__toolsCardHarness.getCard().shadowRoot?.querySelector(".card-bottom-dock-ir-flash")?.getAttribute("title") ?? ""))
       .toBe("Living Room Remote • Netflix (held)");

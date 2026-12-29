@@ -1178,6 +1178,19 @@ test.describe("sidebar panel", () => {
       await panel(page).locator(".tab.panel").click();
       const card = await panel(page).locator("sofabaton-control-panel").boundingBox();
       expect(card.y + card.height).toBeLessThanOrEqual(PHONE.height - 24);
+      // A dialog of the card starts below this panel's bar, which lies over it.
+      const top = await panel(page).locator("sofabaton-control-panel").evaluate((el) => {
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        backdrop.innerHTML = '<div class="dialog"><div class="dialog-header">Title</div><div style="height: 3000px; overflow: auto"></div></div>';
+        el.shadowRoot.append(backdrop);
+        const { y, bottom } = backdrop.firstElementChild.getBoundingClientRect();
+        backdrop.remove();
+        return { y, bottom };
+      });
+      expect(top.y).toBeGreaterThanOrEqual(header.height);
+      expect(top.y).toBeLessThanOrEqual(header.height + 10);
+      expect(top.bottom).toBeLessThanOrEqual(PHONE.height);
     });
 
     test("landscape: header, menus and remote clear a cutout; a docked HA sidebar covers its own side", async ({ page }) => {

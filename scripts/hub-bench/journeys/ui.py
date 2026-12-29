@@ -14,6 +14,7 @@ user's browser has it installed already.
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,30 @@ def new_context(pw: Playwright, *, headed: bool = False) -> tuple[Browser, Any]:
                               service_workers="block")
     ctx.add_init_script(_init_script())
     return browser, ctx
+
+
+_WWW = Path(__file__).resolve().parents[3] / "custom_components" / "sofabaton_x1s" / "www"
+_CARD_FILE = re.compile(r"/((?:tools-card-locales/)?[\w-]+\.js)(?:\?|$)")
+
+
+def serve_working_copy(ctx: Any) -> set[str]:
+    """Answer this browser's requests for the panel's own files from the
+    working copy, so an undeployed card runs on the deployed integration.
+    Returns the set the served file names go into."""
+
+    served: set[str] = set()
+
+    def swap(route: Any) -> None:
+        match = _CARD_FILE.search(route.request.url)
+        path = _WWW / match.group(1) if match else None
+        if match and path and path.is_file():
+            served.add(match.group(1))
+            route.fulfill(path=str(path), content_type="application/javascript")
+        else:
+            route.continue_()
+
+    ctx.route(re.compile(r"/(sidebar-panel|tools-card|tools-card-locales/[\w-]+)\.js"), swap)
+    return served
 
 
 _SELECT_HUB = """(entry) => { const f = (r) => { if (!r) return null; const h = r.querySelector('sofabaton-x-panel');

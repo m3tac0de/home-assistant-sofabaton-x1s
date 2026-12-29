@@ -41,8 +41,20 @@ export interface HassConnectionLike {
   ): Promise<() => void>;
 }
 
+/** Home Assistant's own translation lookup: "" for a key it does not have. */
+export type HassLocalize = (key: string, ...args: unknown[]) => string;
+
 export interface HassLike {
   states: Record<string, HassEntityState>;
+  localize?: HassLocalize;
+  /** Loads a translation category of the backend's ("services" holds the
+   *  Actions' names) and answers with a lookup that includes it. */
+  loadBackendTranslation?(category: string, integrations?: string | string[]): Promise<HassLocalize>;
+  services?: Record<string, Record<string, { name?: string } | undefined> | undefined>;
+  entities?: Record<string, { name?: string | null } | undefined>;
+  devices?: Record<string, { name?: string | null; name_by_user?: string | null } | undefined>;
+  areas?: Record<string, { name?: string } | undefined>;
+  floors?: Record<string, { name?: string } | undefined>;
   locale?: { language?: string };
   language?: string;
   user?: { is_admin?: boolean } | null;

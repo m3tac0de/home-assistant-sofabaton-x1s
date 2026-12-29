@@ -9,6 +9,7 @@ X1 quick-access check that closes a sync.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from dataclasses import dataclass, field, replace
@@ -38,6 +39,7 @@ from .lib.wifi_inplace_plan import (
     desired_snapshot_from_config,
     desired_snapshot_from_wifi_model,
     foreign_record_refs,
+    kept_presses,
     ManagedWifiSnapshot,
     replace_ref_dispositions,
     retarget_device_refs,
@@ -47,6 +49,8 @@ from .lib.wifi_inplace_plan import (
     wifi_device_retarget_steps,
     wifi_events_retarget_steps,
     wifi_membership_order_steps,
+    with_live_inputs,
+    without_inputs,
 )
 from .lib.activity_sync import command_order_of
 from .lib.protocol_const import ButtonName
@@ -665,14 +669,16 @@ class WifiDeployMixin:
         slot_count = int(payload.get("slot_count") or _WIFI_COMMAND_SLOT_COUNT)
         deployed = store.get_deployed_wifi_commands(self.entry_id, hub_device_id=dev_id)
         owned = (
-            desired_snapshot_from_config(
-                {"commands": deployed},
-                device_id=dev_id,
-                device_name="",
-                brand="",
-                hard_button_codes=_HARD_BUTTON_TO_CODE,
-                slot_count=slot_count,
-                long_press_offset=slot_count,
+            without_inputs(
+                desired_snapshot_from_config(
+                    {"commands": deployed},
+                    device_id=dev_id,
+                    device_name="",
+                    brand="",
+                    hard_button_codes=_HARD_BUTTON_TO_CODE,
+                    slot_count=slot_count,
+                    long_press_offset=slot_count,
+                )
             )
             if deployed
             else None
@@ -943,6 +949,8 @@ class WifiDeployMixin:
             long_press_offset=slot_count,
             long_records=not single_record,
         )
+        # Inputs are set in the activity editor: a sync keeps what the hub has.
+        desired = with_live_inputs(without_inputs(desired), baseline)
 
         # Classify every live record that disagrees with the deployed
         # snapshot's expansion. A record that instead matches the DESIRED
@@ -980,19 +988,22 @@ class WifiDeployMixin:
             "power_on_command_id": None,
             "power_off_command_id": None,
         }
-        deployed_snapshot = desired_snapshot_from_config(
-            deployed_config,
-            device_id=dev_id,
-            device_name="",
-            brand="",
-            hard_button_codes=_HARD_BUTTON_TO_CODE,
-            slot_count=slot_count,
-            long_press_offset=slot_count,
+        deployed_snapshot = without_inputs(
+            desired_snapshot_from_config(
+                deployed_config,
+                device_id=dev_id,
+                device_name="",
+                brand="",
+                hard_button_codes=_HARD_BUTTON_TO_CODE,
+                slot_count=slot_count,
+                long_press_offset=slot_count,
+            )
         )
         plan = build_wifi_inplace_plan(
             baseline,
             desired,
             deployed=deployed_snapshot,
+            kept=kept_presses(activity_entries, {dev_id: deployed_snapshot}),
             label_key=self._hub_command_label,
         )
         if plan.is_fallback:
@@ -1627,40 +1638,51 @@ class WifiDeployMixin:
         return None
 
     def _model_desired_snapshot(self, model: dict[str, Any], device_id: int, run: _DeployRun) -> ManagedWifiSnapshot:
-        return desired_snapshot_from_wifi_model(
-            model,
-            device_id=device_id,
-            device_name=run.device_name,
-            brand=run.brand_name,
-            hard_button_codes=_HARD_BUTTON_TO_CODE,
-            device_page_long_press=self._device_page_long_press(),
+        """The config's side of a sync. Its inputs are not in it: they are
+        set in the activity editor, and an ``input_activity_id`` a command
+        still carries from before 0.7.5 no longer writes anything."""
+
+        return without_inputs(
+            desired_snapshot_from_wifi_model(
+                model,
+                device_id=device_id,
+                device_name=run.device_name,
+                brand=run.brand_name,
+                hard_button_codes=_HARD_BUTTON_TO_CODE,
+                device_page_long_press=self._device_page_long_press(),
+            )
         )
 
     def _model_owned_snapshot(self, model: dict[str, Any], device_id: int) -> ManagedWifiSnapshot | None:
         """What the last sync put on the hub, for the ownership rule: the
-        10-slot layout right after an upgrade, else the deployed model."""
+        10-slot layout right after an upgrade, else the deployed model.
+        Inputs are never owned, so a sync never cleans one up."""
 
         deployed = model.get("deployed")
         if not isinstance(deployed, dict):
             return None
         if "legacy_commands" in deployed:
             count = int(deployed.get("legacy_slot_count") or _WIFI_COMMAND_SLOT_COUNT)
-            return desired_snapshot_from_config(
-                {"commands": deployed.get("legacy_commands") or []},
+            return without_inputs(
+                desired_snapshot_from_config(
+                    {"commands": deployed.get("legacy_commands") or []},
+                    device_id=device_id,
+                    device_name="",
+                    brand="",
+                    hard_button_codes=_HARD_BUTTON_TO_CODE,
+                    slot_count=count,
+                    long_press_offset=count,
+                )
+            )
+        return without_inputs(
+            desired_snapshot_from_wifi_model(
+                deployed,
                 device_id=device_id,
                 device_name="",
                 brand="",
                 hard_button_codes=_HARD_BUTTON_TO_CODE,
-                slot_count=count,
-                long_press_offset=count,
+                device_page_long_press=self._device_page_long_press(),
             )
-        return desired_snapshot_from_wifi_model(
-            deployed,
-            device_id=device_id,
-            device_name="",
-            brand="",
-            hard_button_codes=_HARD_BUTTON_TO_CODE,
-            device_page_long_press=self._device_page_long_press(),
         )
 
     @staticmethod
@@ -1787,12 +1809,19 @@ class WifiDeployMixin:
         # removing an event removes them (plan 4.6): no D5 for that device.
         refs = {} if events else foreign_record_refs(activity_entries, device_entry, device_id=dev_id, owned=owned)
         desired, kept, kept_reasons = self._keep_referenced_records(desired, baseline.slots, refs)
+        desired = with_live_inputs(desired, baseline)
         if kept:
             _LOGGER.info(
                 "[%s] keeping records %s that something outside Wifi Commands points at",
                 self.entry_id, sorted(kept),
             )
-        plan = build_wifi_inplace_plan(baseline, desired, deployed=owned, label_key=self._hub_command_label)
+        plan = build_wifi_inplace_plan(
+            baseline,
+            desired,
+            deployed=owned,
+            kept=kept_presses(activity_entries, {dev_id: owned}),
+            label_key=self._hub_command_label,
+        )
         if plan.is_fallback:
             _LOGGER.info("[%s] in-place sync declined by planner: %s", self.entry_id, plan.fallback_reason)
             return None
@@ -1927,6 +1956,40 @@ class WifiDeployMixin:
         self._set_command_sync_progress(device_key=key, step_kind=None, step_name=None)
         return result if isinstance(result, dict) else {"status": "failed", "message": "no result"}
 
+    def _read_activity_rows(self, act_ids: list[int]) -> list[Any]:
+        """Live reads of some activities, one per id; ``None`` for one that
+        gave no answer."""
+
+        # One activity catalog read for the loop (best effort), not one each.
+        self._proxy._refresh_catalog("activities", timeout=5.0)
+        return [self._proxy.backup_activity(act_id, refresh_catalog=False) for act_id in act_ids]
+
+    async def _async_read_button_activities(
+        self, run: _DeployRun, entries: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """*entries* plus a live read of each activity a button of this
+        Wifi Device goes in and that is not among them. A button's row holds
+        its short and its long press, so the write has to know the other
+        one; without an answer nothing is written."""
+
+        wanted = self._model_desired_snapshot(run.model or {}, 0, run)
+        have = {int((entry.get("device") or {}).get("device_id") or 0) for entry in entries}
+        missing = [
+            act_id
+            for act_id, refs in sorted(wanted.activities.items())
+            if refs.bindings and act_id not in have and (not self.activities or act_id in self.activities)
+        ]
+        if not missing:
+            return entries
+
+        read = await self.hass.async_add_executor_job(self._read_activity_rows, missing)
+        if not all(isinstance(entry, dict) for entry in read):
+            raise WifiSyncError(
+                "hub_no_answer",
+                "Failed reading the buttons of the activities this Wifi Device goes in; nothing was written",
+            )
+        return [*entries, *read]
+
     async def _async_build_model_device(self, run: _DeployRun) -> dict[str, Any]:
         """A new hub device for a one-record-per-command config: the first
         deploy, or a rebuild when the in-place sync declined (a delivery
@@ -1955,6 +2018,7 @@ class WifiDeployMixin:
                 )
             else:
                 device_entries, act_entries = pre
+        button_entries = await self._async_read_button_activities(run, act_entries)
 
         new_id = await self._async_create_model_device(run)
         run.wifi_device_id = new_id
@@ -1973,23 +2037,20 @@ class WifiDeployMixin:
             owned = self._model_owned_snapshot(model, old_id)
             owned_by_old[old_id] = owned
             activities = dict(desired.activities)
-            for act_id, refs in old.activities.items():
+            for act_id in old.activities:
                 if act_id in activities or (known and act_id not in known):
                     continue
-                ordinal = 0
-                if 0 < refs.input_ordinal <= len(old.input_command_ids):
-                    input_cmd = old.input_command_ids[refs.input_ordinal - 1]
-                    if input_cmd in desired.input_command_ids:
-                        ordinal = desired.input_command_ids.index(input_cmd) + 1
-                activities[act_id] = WifiActivityRefs(activity_id=act_id, input_ordinal=ordinal)
+                activities[act_id] = WifiActivityRefs(activity_id=act_id)
             desired = replace(desired, activities=activities)
-            if is_wifi_events_device_key(key):
-                continue  # no D5 for the Wifi Events device (plan 4.6)
-            desired, more, reasons = self._keep_referenced_records(
-                desired, old.slots, foreign_record_refs(act_entries, entry, device_id=old_id, owned=owned)
-            )
-            kept.update(more)
-            kept_reasons.update(reasons)
+            if not is_wifi_events_device_key(key):  # no D5 for the Wifi Events device (plan 4.6)
+                desired, more, reasons = self._keep_referenced_records(
+                    desired, old.slots, foreign_record_refs(act_entries, entry, device_id=old_id, owned=owned)
+                )
+                kept.update(more)
+                kept_reasons.update(reasons)
+            if old.input_command_ids:
+                reachable = {a: refs for a, refs in old.activities.items() if not known or a in known}
+                desired = with_live_inputs(desired, replace(old, activities=reachable), rebuild=True)
 
         new_entry = await self.hass.async_add_executor_job(
             partial(self._proxy.backup_device, new_id, include_blobs=False)
@@ -1998,7 +2059,12 @@ class WifiDeployMixin:
             await self.async_delete_device(new_id)
             raise WifiSyncError("readback_failed", "The new Wifi Device could not be read back")
         baseline = baseline_snapshot_from_bundle(new_entry, [])
-        plan = build_wifi_inplace_plan(baseline, desired, label_key=self._hub_command_label)
+        plan = build_wifi_inplace_plan(
+            baseline,
+            desired,
+            kept=kept_presses(button_entries, owned_by_old, moved_to=new_id),
+            label_key=self._hub_command_label,
+        )
         if plan.is_fallback:
             await self.async_delete_device(new_id)
             raise WifiSyncError("create_failed", f"Failed planning the new Wifi Device: {plan.fallback_reason}")
@@ -2279,7 +2345,8 @@ class WifiDeployMixin:
                         referenced_activity_ids.add(int(act))
                     except (TypeError, ValueError):
                         continue
-            raw_input_activity_id = str(slot.get("input_activity_id") or "").strip()
+            # Only the 10-slot replace path still writes a stored input.
+            raw_input_activity_id = "" if run.model else str(slot.get("input_activity_id") or "").strip()
             if raw_input_activity_id:
                 try:
                     referenced_activity_ids.add(int(raw_input_activity_id))
@@ -2770,20 +2837,20 @@ class WifiDeployMixin:
         # be planned away), so a slot-config edit synced through a replace
         # lands like it does in place.
         desired_snapshot = self._replace_ref_snapshot(run.command_payload, slot_count)
+        owned_by_old: dict[int, ManagedWifiSnapshot | None] = {}
         for old_id in old_device_ids:
             deployed_slots = (
                 run.store.get_deployed_wifi_commands(self.entry_id, hub_device_id=old_id)
                 if run.store is not None
                 else []
             )
+            owned_by_old[old_id] = (
+                self._replace_ref_snapshot({"commands": deployed_slots}, slot_count) if deployed_slots else None
+            )
             dispositions = replace_ref_dispositions(
                 pre_add_entries,
                 old_device_id=old_id,
-                owned=(
-                    self._replace_ref_snapshot({"commands": deployed_slots}, slot_count)
-                    if deployed_slots
-                    else None
-                ),
+                owned=owned_by_old[old_id],
                 desired=desired_snapshot,
             )
             run.kept_refs[old_id] = dispositions.keep
@@ -2934,6 +3001,13 @@ class WifiDeployMixin:
             phase="applying_bindings",
             message="Applying activity button mappings",
         )
+        kept, unread_acts = await self._async_slot_kept_presses(
+            commands[:slot_count],
+            add_results,
+            entries=pre_add_entries,
+            owned_by_old=owned_by_old,
+            new_device_id=wifi_device_id,
+        )
         for slot_idx, slot in enumerate(commands[:slot_count]):
             hard_button = str(slot.get("hard_button") or "").strip().lower()
             if not hard_button:
@@ -2959,13 +3033,20 @@ class WifiDeployMixin:
                 if (act_id, button_id) in run.moved_bindings:
                     # Carried over from the old device (both legs).
                     continue
+                if act_id in unread_acts and not long_press_enabled:
+                    # The write replaces the whole row, and what the long
+                    # press does is not known: left for the next sync.
+                    failed_writes.append(f"button {hard_button} in activity {act_id}")
+                    continue
+                kept_long = (kept.get(act_id, {}).get(button_id) or (None, None))[1]
+                long_press = (wifi_device_id, long_press_command_id) if long_press_enabled else kept_long
                 if not await self.async_command_to_button(
                     act_id,
                     button_id,
                     wifi_device_id,
                     command_id,
-                    long_press_device_id=wifi_device_id if long_press_enabled else None,
-                    long_press_command_id=long_press_command_id,
+                    long_press_device_id=long_press[0] if long_press else None,
+                    long_press_command_id=long_press[1] if long_press else None,
                     refresh_after_write=False,
                 ):
                     failed_writes.append(f"button {hard_button} in activity {act_id}")
@@ -2999,6 +3080,36 @@ class WifiDeployMixin:
         run.activities_with_favorites = activities_with_favorites
         run.failed_writes = failed_writes
 
+
+    async def _async_slot_kept_presses(
+        self,
+        commands: list[dict[str, Any]],
+        add_results: dict[int, bool],
+        *,
+        entries: list[dict[str, Any]],
+        owned_by_old: dict[int, ManagedWifiSnapshot | None],
+        new_device_id: int,
+    ) -> tuple[Any, set[int]]:
+        """The long presses a 10-slot deploy leaves next to its own short
+        presses, and the activities that gave no answer. *entries* are the
+        reads from before the old device left; an activity that is not
+        among them is read here."""
+
+        wanted: set[int] = set()
+        for slot in commands:
+            if not str(slot.get("hard_button") or "").strip() or slot.get("long_press_enabled"):
+                continue
+            for act in slot.get("activities", []):
+                with contextlib.suppress(TypeError, ValueError):
+                    if add_results.get(int(act), False):
+                        wanted.add(int(act))
+        have = {int((entry.get("device") or {}).get("device_id") or 0) for entry in entries}
+        missing = sorted(wanted - have)
+
+        read = await self.hass.async_add_executor_job(self._read_activity_rows, missing) if missing else []
+        unread = {act_id for act_id, entry in zip(missing, read, strict=True) if not isinstance(entry, dict)}
+        known = [*entries, *(entry for entry in read if isinstance(entry, dict))]
+        return kept_presses(known, owned_by_old, moved_to=new_device_id), unread
 
     @staticmethod
     def _replace_ref_snapshot(config: dict[str, Any], slot_count: int) -> Any:

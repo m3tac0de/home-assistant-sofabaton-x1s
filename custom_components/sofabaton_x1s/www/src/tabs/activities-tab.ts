@@ -174,10 +174,10 @@ class SofabatonActivitiesTab extends LitElement {
     .btn-danger { border-color: color-mix(in srgb, var(--error-color, #db4437) 55%, var(--divider-color)); color: var(--error-color, #db4437); }
     .btn-danger:hover { border-color: var(--error-color, #db4437); background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent); }
     /* Exit-confirm and delete dialogs (§4.4). */
-    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, 0.52); }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: max(18px, var(--sb-dialog-top, 8px)) 18px 18px; background: rgba(0, 0, 0, 0.52); }
     .dialog {
       width: min(640px, calc(100vw - 36px));
-      max-height: min(82vh, 820px);
+      max-height: min(82vh, 820px, 100%);
       display: flex;
       flex-direction: column;
       border-radius: calc(var(--ha-card-border-radius, 12px) * 1.33);
@@ -206,7 +206,7 @@ class SofabatonActivitiesTab extends LitElement {
        whole window, so a narrow card on a wide screen should still get the
        centered floating dialog rather than the full-bleed phone sheet. */
     @media (max-width: 640px) {
-      .modal-backdrop { padding: max(env(safe-area-inset-top), 8px) 0 0; align-items: flex-start; }
+      .modal-backdrop { padding: var(--sb-dialog-top, 8px) 0 0; align-items: flex-start; }
       .dialog, .dialog--small { width: 100%; max-height: 100%; border-radius: 0; }
     }
   `];

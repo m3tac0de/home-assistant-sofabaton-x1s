@@ -46,6 +46,10 @@ export const TOOLS_CARD_STRINGS_EN_GB = {
   wifiCommands: {
     colorGroup: "Colour",
     favorite: "Set as favourite",
+    chipFavorite: "Favourite",
+    placedFavorite: "Favourite in these activities",
+    placedFavoriteAndButton: (press: string) => `Favourite and ${press} in these activities`,
+    removeGoesFavorite: (activities: string) => `its favourite in ${activities}`,
   },
 } satisfies ToolsCardTranslation;
 

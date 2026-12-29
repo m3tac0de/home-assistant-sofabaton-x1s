@@ -36,8 +36,8 @@ export function secondsToByte(value: string): number {
 }
 
 /** What a Wifi command that binds a button in `taking` takes from another
- *  command already holding that button (`held`): the hub keeps one binding
- *  per button per activity, so only the activities both name change hands
+ *  command already holding that press of the button (`held`): the hub keeps
+ *  one binding per press per activity, so only the activities both name change hands
  *  (issue #306). The other command keeps the button in the rest of its
  *  activities; it loses the button outright (`whole`) when none are left, or
  *  when it is also a favorite, whose activities are the same list. Null when
@@ -52,7 +52,8 @@ export function buttonTakeover<T extends string | number>(
   return { shared, whole: held.favorite || shared.length === held.activities.length };
 }
 
-/** Whether a Wifi command's power lines and input switch are offered. The
+/** Whether a Wifi Device's power lines are offered (and the input switch, in
+ *  the server's panel). The
  *  X1 hub collapses activity-transition wifi callbacks to a single power-on
  *  + input callback regardless of how many callback devices the activity
  *  holds (live-hub-testing.md, 2026-07-17), so the configuration is hidden

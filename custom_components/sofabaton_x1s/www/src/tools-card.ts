@@ -280,6 +280,7 @@ class SofabatonControlPanelCard extends LitElement {
   // text colour and card surface. Read after every render.
   private _themeProbe: HTMLElement | null = null;
   private _lastThemesRef: unknown = undefined;
+  private _lastLocalizeRef: unknown = undefined;
   private _userIsAdmin: boolean | null = null;
 
   constructor() {
@@ -328,7 +329,14 @@ class SofabatonControlPanelCard extends LitElement {
     const themes = (value as { themes?: unknown } | null | undefined)?.themes;
     const themesChanged = themes !== this._lastThemesRef;
     this._lastThemesRef = themes;
-    if (languageChanged || themesChanged) this.requestUpdate();
+    // Home Assistant's Action editor loads its labels when it opens, and
+    // `hass.localize` is replaced once they are there. The store keeps a new
+    // hass to itself until something it watches changes, so hand this one on:
+    // the editor in our dialog would keep the raw keys ("rgb_color") as labels.
+    const localizeChanged = value?.localize !== this._lastLocalizeRef;
+    this._lastLocalizeRef = value?.localize;
+    if (localizeChanged) this._snapshot = this._store.snapshot;
+    if (languageChanged || themesChanged || localizeChanged) this.requestUpdate();
   }
 
   /**

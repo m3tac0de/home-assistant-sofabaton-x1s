@@ -10,6 +10,25 @@ from custom_components.sofabaton_x1s.hub import SofabatonHub
 from tests.hub_fakes import FakeHass
 
 
+@pytest.fixture(autouse=True)
+def activity_rows(monkeypatch):
+    """What the hub answers when a deploy reads the buttons it shares:
+    activity id -> its button rows (none unless a test sets them); an
+    activity mapped to None gives no answer."""
+
+    rows: dict[int, list[dict] | None] = {}
+
+    def _read(self, act_ids):
+        return [
+            None if act in rows and rows[act] is None
+            else {"device": {"device_id": act}, "button_bindings": rows.get(act) or []}
+            for act in act_ids
+        ]
+
+    monkeypatch.setattr(SofabatonHub, "_read_activity_rows", _read)
+    return rows
+
+
 def test_sync_command_config_omits_favorite_slot_to_avoid_overwrite(monkeypatch):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -2396,3 +2415,45 @@ def test_sync_command_config_runs_in_one_write_batch(monkeypatch):
         assert not hub._proxy.write_batch_open
     finally:
         loop.close()
+
+
+class _ButtonHub:
+    """The parts of a hub that a 10-slot deploy's button writes use."""
+
+    def __init__(self):
+        self.hass = FakeHass(asyncio.new_event_loop())
+
+    _read_activity_rows = SofabatonHub._read_activity_rows
+
+
+def _slot_kept(rows, commands, *, entries=(), owned=None):
+    hub = _ButtonHub()
+    hub._read_activity_rows = lambda ids: [
+        None if rows.get(act) is None else {"device": {"device_id": act}, "button_bindings": rows[act]} for act in ids
+    ]
+    try:
+        return hub.hass.loop.run_until_complete(SofabatonHub._async_slot_kept_presses(
+            hub, commands, {101: True, 102: True}, entries=list(entries), owned_by_old=owned or {}, new_device_id=9,
+        ))
+    finally:
+        hub.hass.loop.close()
+
+
+def test_a_ten_slot_deploy_keeps_the_long_press_of_another_device():
+    row = {"button_id": 0xB9, "device_id": 40, "command_id": 2, "long_press_device_id": 40, "long_press_command_id": 3}
+    slot = {"hard_button": "voldn", "long_press_enabled": False, "activities": ["101"]}
+
+    kept, unread = _slot_kept({101: [row]}, [slot])
+
+    assert kept[101][0xB9][1] == (40, 3)
+    assert unread == set()
+
+
+def test_a_ten_slot_deploy_reads_only_what_it_shares_and_names_what_gave_no_answer():
+    commands = [
+        {"hard_button": "voldn", "long_press_enabled": True, "activities": ["101"]},
+        {"hard_button": "volup", "long_press_enabled": False, "activities": ["102"]},
+        {"hard_button": "", "activities": ["101"]},
+    ]
+
+    assert _slot_kept({}, commands) == ({}, {102})

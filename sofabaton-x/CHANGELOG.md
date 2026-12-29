@@ -37,8 +37,20 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 - `wifi_inplace_plan.foreign_record_refs(activity_entries, device_entry, *,
   device_id, owned)`: what outside a Wifi Commands configuration points at
   each of a device's records, from live reads (a favorite, a button press,
-  a device-page row or a macro step that the last deploy did not make).
+  a device-page row, a macro step or an activity's input that the last
+  deploy did not make).
   A caller keeps such a record when the configuration removes it.
+- `wifi_inplace_plan.with_live_inputs(desired, live, *, rebuild=False)` and
+  `without_inputs(snapshot)`: for a consumer that leaves a Wifi Device's
+  inputs to the activity editor, as Home Assistant's Wifi Commands does
+  from 0.7.5. The plan then keeps the device's input list, the input each
+  activity selects and the membership of an activity that selects one.
+  `create_wifi_device` and its input slots are unchanged.
+- `wifi_inplace_plan.kept_presses(activity_entries, owned_by_device, *,
+  moved_to=None)` and `build_wifi_inplace_plan(..., kept=...)`: the button
+  presses a Wifi Device's sync leaves as they are, from the activity reads
+  the plan is made of. See the fix below; without `kept` a row is written
+  as before.
 - `ManagedWifiSnapshot.command_order`: a device's command display order.
   `baseline_snapshot_from_bundle` reads it from the bundle, and
   `build_wifi_inplace_plan` plans one `command_sort_rewrite` step when the
@@ -56,6 +68,14 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   in-place sync: `ManagedWifiSnapshot.power_not_enabled` (baseline only)
   flags power commands at idle mode 0 or 4, and the planner rewrites the
   power rows. Seen and checked on the X1S.
+- Updating a Wifi Device no longer removes another device's press from a
+  button they share. An activity's button row holds a short and a long
+  press, each with a device of its own, and the in-place plan wrote the row
+  for its own device only. `update_wifi_device` now carries the other press
+  along, and hands the button back to it when the Wifi Device leaves the
+  button or the activity. `baseline_snapshot_from_bundle` reads only the
+  device's own presses: a row whose other press is another device's shows 0
+  or `None` there. The hub's own behavior was checked on the X1S.
 - Button rows with only a long press (an empty short press, a bound long
   press): `command_to_button` and restore now write the empty short leg as
   all zeros, device 0 included. The X1S and the X2 store a short leg that

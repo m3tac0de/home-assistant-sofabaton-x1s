@@ -4,9 +4,10 @@
 // the editors' detail view does.
 
 import { css, html, nothing, type TemplateResult } from "lit";
-import { keyed } from "lit/directives/keyed.js";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { buttonTakeover } from "../shared/hub-rules";
+import { actionSummary, type ActionDescription } from "../shared/utils/action-description";
+import { describeButtonUse, usesOfPress, type ButtonUse, type ButtonUseGroup } from "./wifi-button-picker";
 
 /** One command of the new model (the store's `wifi.commands` row). */
 export interface WifiModelCommand {
@@ -71,12 +72,16 @@ export interface WifiModelViewContext {
   buttonColor(hardButton: string): string;
   /** A hub key code (a reason's button_id) -> its label. */
   buttonCodeLabel(code: number): string;
-  /** The Action as one line ("media_player.select_source"), or "" when the
-   *  command has none and only fires the sensor. */
-  actionText(action: unknown): string;
+  /** The Action in Home Assistant's words, or null when the command has
+   *  none and only fires the sensor. */
+  describeAction(action: unknown): ActionDescription | null;
 }
 
 const S = () => TOOLS_CARD_STRINGS.wifiCommands;
+
+export function commandName(command: Pick<WifiModelCommand, "slot" | "name">): string {
+  return String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
+}
 
 function activityScope(command: WifiModelCommand, ctx: WifiModelViewContext): string {
   const acts = (command.activities || []).filter((a) => String(a).trim());
@@ -85,13 +90,12 @@ function activityScope(command: WifiModelCommand, ctx: WifiModelViewContext): st
 }
 
 /** The placement chips of a command: favorite, button and press, the
- *  activities they apply in, the input it selects. */
+ *  activities they apply in. */
 export function renderPlacementChips(command: WifiModelCommand, ctx: WifiModelViewContext): TemplateResult | typeof nothing {
   const button = String(command.hard_button || "").trim();
   const favorite = Boolean(command.add_as_favorite) && (command.activities || []).length > 0;
   const scope = activityScope(command, ctx);
-  const input = String(command.input_activity_id || "").trim();
-  if (!favorite && !button && !input) return nothing;
+  if (!favorite && !button) return nothing;
   const long = command.button_leg === "long";
   const color = button ? ctx.buttonColor(button) : "";
   return html`<div class="wm-chips">
@@ -100,40 +104,20 @@ export function renderPlacementChips(command: WifiModelCommand, ctx: WifiModelVi
       <ha-icon icon=${long ? "mdi:timer-sand-full" : ctx.buttonIcon(button)} style=${color && !long ? `color:${color}` : ""}></ha-icon>${long
         ? S().chipLongPress(ctx.buttonLabel(button))
         : S().chipShortPress(ctx.buttonLabel(button))}</span>` : nothing}
-    ${(favorite || button) && scope ? html`<span class="wm-chip wm-chip--scope">${scope}</span>` : nothing}
-    ${input ? html`<span class="wm-chip"><ha-icon icon="mdi:video-input-hdmi"></ha-icon>${S().chipInput(ctx.activityName(input))}</span>` : nothing}
+    ${scope ? html`<span class="wm-chip wm-chip--scope">${scope}</span>` : nothing}
   </div>`;
 }
 
-export function renderActionLine(command: WifiModelCommand, ctx: WifiModelViewContext) {
-  const text = ctx.actionText(command.action);
-  return text
-    ? html`<code class="wm-action">› ${text}</code>`
-    : html`<span class="wm-action wm-action--sensor">${S().firesSensor}</span>`;
-}
-
-/** One command as a card. Read-only unless `onOpen` is given; `leading` is
- *  the drag handle of the editable list (R4c). */
-export function renderModelCommandCard(
-  command: WifiModelCommand,
-  ctx: WifiModelViewContext,
-  options: { onOpen?: () => void; onRemove?: () => void; leading?: TemplateResult; removeLabel?: string; flashKey?: number | null } = {},
-) {
-  const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
-  const body = html`
-    <span class="wm-card-name">${name}</span>
+/** One command as a read-only card, for the page of a device that still has
+ *  to be upgraded: there is no dialog to look a placement up in. */
+export function renderModelCommandCard(command: WifiModelCommand, ctx: WifiModelViewContext) {
+  const action = ctx.describeAction(command.action);
+  return html`<div class="wm-card">
+    <span class="wm-card-name">${commandName(command)}</span>
     ${renderPlacementChips(command, ctx)}
-    ${renderActionLine(command, ctx)}
-  `;
-  return html`<div class="wm-card ${options.onOpen ? "" : "wm-card--readonly"}">
-    ${options.leading ?? nothing}
-    ${options.onOpen
-      ? html`<button class="wm-card-body" @click=${options.onOpen}>${body}</button>`
-      : html`<div class="wm-card-body">${body}</div>`}
-    ${options.onRemove
-      ? html`<button class="wm-remove" title=${options.removeLabel || ""} aria-label=${options.removeLabel || ""} @click=${options.onRemove}><ha-icon icon="mdi:close"></ha-icon></button>`
-      : nothing}
-    ${options.flashKey != null ? keyed(options.flashKey, html`<div class="wifi-ir-flash" aria-hidden="true"></div>`) : nothing}
+    ${action
+      ? html`<span class="wm-action">${actionSummary(action).text}</span>`
+      : html`<span class="wm-action wm-action--sensor">${S().firesSensor}</span>`}
   </div>`;
 }
 
@@ -180,6 +164,7 @@ export function reasonText(reason: WifiUpgradeReason, ctx: WifiModelViewContext)
     case "favorite": return S().upgradeReasonFavorite(activity);
     case "button": return reason.press === "long" ? S().upgradeReasonLongPress(button, activity) : S().upgradeReasonButton(button, activity);
     case "macro": return S().upgradeReasonMacro(activity);
+    case "input": return S().upgradeReasonInput(activity);
     case "device_page": return S().upgradeReasonDevicePage(button);
     default: return activity;
   }
@@ -299,81 +284,19 @@ export interface WifiKeptRecord {
   reasons?: WifiUpgradeReason[];
 }
 
-/** The drag handle doubles as the keyboard way to reorder: focus it and
- *  press the up or down arrow (the device editor's pattern). */
-function dragHandle(label: string, position: number, count: number, disabled: boolean, onMove: (delta: -1 | 1, from: HTMLElement) => void) {
-  return html`<div
-    class="wm-drag"
-    role="button"
-    tabindex=${disabled ? -1 : 0}
-    aria-label=${label}
-    aria-disabled=${String(disabled)}
-    @keydown=${(event: KeyboardEvent) => {
-      const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-      if (!delta || disabled) return;
-      event.preventDefault();
-      const target = position + delta;
-      if (target < 0 || target >= count) return;
-      onMove(delta as -1 | 1, event.currentTarget as HTMLElement);
-    }}
-  ><ha-icon icon="mdi:drag-vertical-variant"></ha-icon></div>`;
-}
-
-/** The device's commands in their remote order: drag (ha-sortable when Home
- *  Assistant provides it) or arrow keys on the handle, open, remove. */
-export function renderModelCommandList(
-  commands: WifiModelCommand[],
-  ctx: WifiModelViewContext,
-  options: {
-    sortable: boolean;
-    disabled: boolean;
-    onOpen: (slot: number) => void;
-    onRemove: (slot: number) => void;
-    onMove: (index: number, delta: -1 | 1, from: HTMLElement) => void;
-    onSort: (event: Event) => void;
-    /** The command a press just reached (its slot), and the press. */
-    flash?: { slot: number; key: number } | null;
-  },
-) {
-  const count = commands.length;
-  const rows = commands.map((command, index) => {
-    const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
-    return html`<div class="wm-sortable-item" data-slot=${command.slot}>${renderModelCommandCard(command, ctx, {
-      leading: count > 1 ? dragHandle(TOOLS_CARD_STRINGS.backup.reorderHandleAria(name), index, count, options.disabled, (delta, from) => options.onMove(index, delta, from)) : undefined,
-      onOpen: options.disabled ? undefined : () => options.onOpen(command.slot),
-      onRemove: options.disabled ? undefined : () => options.onRemove(command.slot),
-      removeLabel: S().removeCommandAria(name),
-      flashKey: options.flash && options.flash.slot === command.slot ? options.flash.key : null,
-    })}</div>`;
-  });
-  return html`<div class="wm-list wm-list--edit">${options.sortable && count > 1 && !options.disabled
-    ? html`<ha-sortable draggable-selector=".wm-sortable-item" handle-selector=".wm-drag" animation="180" @item-moved=${options.onSort}>
-        <div class="wm-sortable-container">${rows}</div>
-      </ha-sortable>`
-    : html`<div class="wm-sortable-container">${rows}</div>`}</div>`;
-}
-
-export function renderAddCommandRow(options: { disabled: boolean; atLimit: boolean; onAdd: () => void }) {
-  return options.atLimit
-    ? html`<div class="wm-note wm-limit">${S().commandLimitReached}</div>`
-    : html`<button class="wm-add" ?disabled=${options.disabled} @click=${options.onAdd}>
-        <ha-icon icon="mdi:plus"></ha-icon><span>${S().addCommand}</span>
-      </button>`;
-}
-
 /** A device without commands: one sentence on what a command is, one
  *  button (redesign plan section 2, goal 2). */
 export function renderEmptyCommands(options: { disabled: boolean; onAdd: () => void }) {
   return html`<div class="wm-empty">
     <div>${S().emptyCommandsText}</div>
-    <button class="wm-add wm-add--first" ?disabled=${options.disabled} @click=${options.onAdd}>
+    <button class="wm-add" ?disabled=${options.disabled} @click=${options.onAdd}>
       <ha-icon icon="mdi:plus"></ha-icon><span>${S().emptyCommandsButton}</span>
     </button>
   </div>`;
 }
 
 /** What goes with a command when it is removed: its favorite, its button,
- *  the input it selects, the power it switches. */
+ *  the power it switches. */
 export function removeConsequences(
   command: WifiModelCommand,
   ctx: WifiModelViewContext,
@@ -387,8 +310,6 @@ export function removeConsequences(
     const label = command.button_leg === "long" ? S().chipLongPress(ctx.buttonLabel(button)) : S().chipShortPress(ctx.buttonLabel(button));
     out.push(S().removeGoesButton(label, acts));
   }
-  const input = String(command.input_activity_id || "").trim();
-  if (input) out.push(S().removeGoesInput(ctx.activityName(input)));
   if (power.on === command.slot + 1) out.push(S().removeGoesPowerOn);
   if (power.off === command.slot + 1) out.push(S().removeGoesPowerOff);
   return out;
@@ -402,7 +323,7 @@ export function renderRemoveCommandDialog(
   power: { on: number | null; off: number | null },
   handlers: { onCancel: () => void; onConfirm: () => void },
 ) {
-  const name = String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1);
+  const name = commandName(command);
   const goes = removeConsequences(command, ctx, power);
   return html`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
@@ -456,16 +377,11 @@ export interface WifiCommandDraft {
   activities: string[];
   hard_button: string;
   button_leg: "short" | "long";
-  input_activity_id: string;
 }
 
 export interface WifiCommandDialogState extends WifiCommandDraft {
   mode: "add" | "edit";
   error: string;
-  /** The Action field shows once the user asks for it, or while the
-   *  command has one. */
-  actionOpen: boolean;
-  advancedOpen: boolean;
 }
 
 export function draftFromCommand(command: WifiModelCommand | null | undefined): WifiCommandDraft {
@@ -478,7 +394,6 @@ export function draftFromCommand(command: WifiModelCommand | null | undefined): 
     activities: (command?.activities || []).map(String).filter(Boolean),
     hard_button: button,
     button_leg: button && command?.button_leg === "long" ? "long" : "short",
-    input_activity_id: String(command?.input_activity_id || "").trim(),
   };
 }
 
@@ -494,7 +409,6 @@ export function commandFromDraft(draft: WifiCommandDraft, original?: WifiModelCo
     activities: placed ? [...draft.activities] : [],
     hard_button: draft.hard_button,
     button_leg: draft.hard_button ? draft.button_leg : "short",
-    input_activity_id: draft.input_activity_id,
   };
   if (draft.slot != null) row.slot = draft.slot;
   else delete row.slot;
@@ -512,6 +426,8 @@ export interface WifiButtonHolder {
   name: string;
   hard_button: string;
   button_leg: "short" | "long";
+  /** A 10-slot command with a long press of its own holds both presses. */
+  both_legs?: boolean;
   add_as_favorite: boolean;
   activities: string[];
 }
@@ -530,15 +446,14 @@ export interface WifiTakeover {
 export interface WifiDraftConflicts {
   /** This device's commands on the same button and press. */
   sameDevice: WifiTakeover[];
-  /** Other Wifi Devices' commands on the same button, either press: each
-   *  device writes a button's whole row in an activity, so the two would
-   *  overwrite each other at every Sync. */
+  /** Other Wifi Devices' commands on the same button and press. */
   otherDevices: WifiTakeover[];
   /** For a long press: what the button's short press runs in those
    *  activities (it stays). */
   shortPress: Array<{ name: string; activities: string[] }>;
-  /** The command that selects the same activity's input now. */
-  input: { slot: number; name: string } | null;
+  /** What the button's press does now outside Wifi Commands, in the draft's
+   *  activities: the next Sync puts the command there instead. */
+  hub: ButtonUseGroup[];
 }
 
 function takeoverOf(holder: WifiButtonHolder, activities: readonly string[], valid: Set<string> | null | undefined): WifiTakeover | null {
@@ -547,22 +462,24 @@ function takeoverOf(holder: WifiButtonHolder, activities: readonly string[], val
   return takeover ? { holder, shared: takeover.shared, whole: takeover.whole, kept: held.filter((id) => !takeover.shared.includes(id)) } : null;
 }
 
-/** Other devices' commands that lose `button` in `activities` (today's
- *  rule, issue #306). */
+/** Other Wifi Devices' commands that lose `button` in `activities` (issue
+ *  #306). The hub keeps a short and a long press per button, each with its
+ *  own device, so only a command on the same press gives way. */
 export function otherDeviceTakeovers(
   holders: readonly WifiButtonHolder[],
   button: string,
+  leg: "short" | "long" | "both",
   activities: readonly string[],
   valid?: Set<string> | null,
 ): WifiTakeover[] {
   if (!button || !activities.length) return [];
   return holders
-    .filter((holder) => holder.hard_button === button)
+    .filter((holder) => holder.hard_button === button && (leg === "both" || holder.both_legs || holder.button_leg === leg))
     .map((holder) => takeoverOf(holder, activities, valid))
     .filter((t): t is WifiTakeover => t !== null);
 }
 
-function ownHolder(command: WifiModelCommand): WifiButtonHolder {
+export function ownHolder(command: WifiModelCommand): WifiButtonHolder {
   return {
     device_key: "",
     device_name: "",
@@ -582,6 +499,7 @@ export function draftConflicts(
   own: readonly WifiModelCommand[],
   others: readonly WifiButtonHolder[],
   valid?: Set<string> | null,
+  hubUses: readonly ButtonUse[] = [],
 ): WifiDraftConflicts {
   const button = draft.hard_button;
   const acts = draft.activities;
@@ -598,15 +516,19 @@ export function draftConflicts(
       .map((holder) => ({ name: holder.name, activities: holder.activities.filter((id) => acts.includes(id) && (!valid || valid.has(id))) }))
       .filter((line) => line.activities.length > 0)
     : [];
-  const inputId = draft.input_activity_id;
-  const inputHolder = inputId
-    ? own.find((command) => command.slot !== draft.slot && String(command.input_activity_id || "").trim() === inputId)
-    : undefined;
   return {
     sameDevice,
-    otherDevices: otherDeviceTakeovers(others, button, acts, valid),
-    shortPress,
-    input: inputHolder ? { slot: inputHolder.slot, name: String(inputHolder.name || "") } : null,
+    otherDevices: otherDeviceTakeovers(others, button, draft.button_leg, acts, valid),
+    shortPress: [
+      ...shortPress,
+      ...(button && draft.button_leg === "long"
+        ? usesOfPress(hubUses, button, "short", acts).map((use) => ({
+          name: use.device ? S().buttonUseOnDevice(use.name, use.device) : use.name,
+          activities: use.activities,
+        }))
+        : []),
+    ],
+    hub: button ? usesOfPress(hubUses, button, draft.button_leg, acts) : [],
   };
 }
 
@@ -620,15 +542,11 @@ export function applyDraftToCommands(
   const takeovers = new Map(conflicts.sameDevice.map((t) => [t.holder.index, t]));
   const next = own.map((command) => {
     if (command.slot === draft.slot) return commandFromDraft(draft, command);
-    let row = command;
     const takeover = takeovers.get(command.slot);
-    if (takeover) {
-      row = takeover.whole
-        ? { ...row, hard_button: "", button_leg: "short" }
-        : { ...row, activities: [...takeover.kept] };
-    }
-    if (conflicts.input && conflicts.input.slot === command.slot) row = { ...row, input_activity_id: "" };
-    return row;
+    if (!takeover) return command;
+    return takeover.whole
+      ? { ...command, hard_button: "", button_leg: "short" as const }
+      : { ...command, activities: [...takeover.kept] };
   });
   if (draft.slot == null || !own.some((command) => command.slot === draft.slot)) next.push(commandFromDraft(draft));
   return next;
@@ -669,53 +587,123 @@ export function placementNotes(
         : S().replacesFromDeviceIn(t.holder.name, t.holder.device_name, t.shared.map((id) => ctx.activityName(id))),
     });
   }
+  for (const use of conflicts.hub) {
+    notes.push({ tone: "warn", text: S().pressReplaces(describeButtonUse(use, (id) => ctx.activityName(id))) });
+  }
   for (const line of conflicts.shortPress) {
     notes.push({ tone: "info", text: S().shortPressContext(label, joinNames(line.activities, ctx), line.name) });
   }
   return notes;
 }
 
-/** The command dialog: name, an optional Action, the remote placement
- *  (favorite and one button share one activities list, the button's short
- *  or long press) and, under Advanced, the input it selects. */
+/** The command's Action in one field; the editor behind it has a dialog of
+ *  its own, since a filled-in Action can take several screens. */
+function renderActionField(state: WifiCommandDialogState, ctx: WifiModelViewContext, onEdit: () => void) {
+  const action = ctx.describeAction(state.action);
+  const targets = (action?.targets ?? []).map((target) => (target.missing ? S().targetNotFound(target.name) : target.name)).join(", ");
+  const missing = (action?.targets ?? []).some((target) => target.missing);
+  return html`<button class="wm-action-field" @click=${onEdit}>
+    <ha-icon icon=${action?.icon ?? "mdi:plus"}></ha-icon>
+    <span class="wm-action-field-text">
+      <span>${action?.name ?? S().addAction}</span>
+      ${action
+        ? targets ? html`<small class=${missing ? "wm-missing" : ""}>${targets}</small>` : nothing
+        : html`<small>${S().noActionHint}</small>`}
+    </span>
+    <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
+  </button>`;
+}
+
+/** The command's button and press in one field; the picker behind it shows
+ *  the remote's keys and what each does now. */
+function renderButtonField(state: WifiCommandDialogState, ctx: WifiModelViewContext, free: boolean, onEdit: () => void) {
+  const button = state.hard_button;
+  const color = button ? ctx.buttonColor(button) : "";
+  const label = button ? ctx.buttonLabel(button) : "";
+  return html`<button class="wm-action-field wm-button-field" @click=${onEdit}>
+    <ha-icon icon=${button ? ctx.buttonIcon(button) : "mdi:gesture-tap-button"} style=${color ? `color:${color}` : ""}></ha-icon>
+    <span class="wm-action-field-text">
+      <span>${button ? (state.button_leg === "long" ? S().chipLongPress(label) : S().chipShortPress(label)) : S().noButton}</span>
+      ${button ? (free ? html`<small>${S().pressWasFree}</small>` : nothing) : html`<small>${S().pickButton}</small>`}
+    </span>
+    <ha-icon class="rtl-flip" icon="mdi:chevron-right"></ha-icon>
+  </button>`;
+}
+
+/** What the activities under it are for: "Favorite and Blue long press in
+ *  these activities". */
+export function placementLabel(draft: Pick<WifiCommandDraft, "add_as_favorite" | "hard_button" | "button_leg">, ctx: Pick<WifiModelViewContext, "buttonLabel">): string {
+  const label = draft.hard_button ? ctx.buttonLabel(draft.hard_button) : "";
+  const press = draft.button_leg === "long" ? S().chipLongPress(label) : S().chipShortPress(label);
+  if (!label) return S().placedFavorite;
+  return draft.add_as_favorite ? S().placedFavoriteAndButton(press) : S().placedButton(press);
+}
+
+/** Home Assistant's Action editor on its own: nothing is kept before Done,
+ *  and nothing is saved before the command's Save. */
+export function renderCommandActionDialog(
+  state: { name: string; hasAction: boolean },
+  editor: unknown,
+  handlers: { onCancel: () => void; onDone: () => void; onRemove: () => void },
+) {
+  const name = state.name.trim();
+  const title = name ? S().commandActionTitle(name) : S().newCommandActionTitle;
+  return html`
+    <div class="modal-backdrop" @click=${handlers.onCancel}>
+      <div class="dialog wm-dialog wm-action-dialog" role="dialog" aria-label=${title} @click=${(event: Event) => event.stopPropagation()}>
+        <div class="dialog-header">
+          <div class="dialog-title">${title}</div>
+          <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        <div class="dialog-body">${editor}</div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-note">${state.hasAction
+            ? html`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S().removeAction}</button>`
+            : nothing}</div>
+          <div class="dialog-footer-actions">
+            <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
+            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onDone}>${S().done}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/** The command dialog: name, an optional Action and the remote placement
+ *  (favorite and one button share one activities list, which shows once
+ *  there is something to put in them). `covered` while a dialog it opened
+ *  is in front of it. */
 export function renderCommandDialog(
   state: WifiCommandDialogState,
   ctx: WifiModelViewContext,
   view: {
     activities: Array<{ id: string; name: string }>;
     conflicts: WifiDraftConflicts;
-    showAdvanced: boolean;
     devicePageLongPress: boolean;
+    /** A press picked in this dialog that nothing else had. */
+    pressWasFree: boolean;
+    covered: boolean;
   },
-  // Lit renders whatever the tab hands in (a keyed selector, a field).
-  fields: { nameField: unknown; actionField: unknown; buttonField: unknown; inputField: unknown },
+  // Lit renders whatever the tab hands in.
+  fields: { nameField: unknown },
   handlers: {
     onCancel: () => void;
     onSave: () => void;
     onRemove?: () => void;
     onToggleFavorite: () => void;
-    onLeg: (leg: "short" | "long") => void;
+    onEditButton: () => void;
     onToggleActivity: (activityId: string) => void;
-    onAddAction: () => void;
-    onRemoveAction: () => void;
-    onToggleAdvanced: () => void;
+    onEditAction: () => void;
   },
 ) {
   const title = state.mode === "add" ? S().addCommandTitle : S().editCommandTitle;
-  const hasAction = Boolean(ctx.actionText(state.action));
   const button = state.hard_button;
   const placed = state.add_as_favorite || Boolean(button);
   const selected = new Set(state.activities);
   const notes = placementNotes(state, view.conflicts, ctx, { devicePageLongPress: view.devicePageLongPress });
-  const leg = (value: "short" | "long", icon: string, label: string) => html`
-    <button class="wm-leg ${button && state.button_leg === value ? "on" : ""}" role="radio"
-      aria-checked=${String(Boolean(button) && state.button_leg === value)} ?disabled=${!button}
-      @click=${() => handlers.onLeg(value)}><ha-icon icon=${icon}></ha-icon>${label}</button>`;
-  const inputLine = view.conflicts.input
-    ? S().activityInputReplaces(view.conflicts.input.name, ctx.activityName(state.input_activity_id))
-    : S().activityInputHint;
   return html`
-    <div class="modal-backdrop" @click=${handlers.onCancel}>
+    <div class="modal-backdrop ${view.covered ? "modal-backdrop--covered" : ""}" @click=${handlers.onCancel}>
       <div class="dialog wm-dialog" role="dialog" aria-label=${title} @click=${(event: Event) => event.stopPropagation()}>
         <div class="dialog-header">
           <div class="dialog-title">${title}</div>
@@ -728,11 +716,7 @@ export function renderCommandDialog(
           </section>
           <section class="wm-box wm-action-box">
             <div class="wm-box-title"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${S().action}</div>
-            ${hasAction || state.actionOpen
-              ? html`${fields.actionField}
-                <button class="wm-text-btn wm-danger" @click=${handlers.onRemoveAction}>${S().removeAction}</button>`
-              : html`<div class="wm-note">${S().noActionHint}</div>
-                <button class="wm-add wm-add--first" @click=${handlers.onAddAction}><ha-icon icon="mdi:plus"></ha-icon>${S().addAction}</button>`}
+            ${renderActionField(state, ctx, handlers.onEditAction)}
           </section>
           <section class="wm-box wm-remote-box">
             <div class="wm-box-title"><ha-icon icon="mdi:remote"></ha-icon>${S().onRemoteTitle}</div>
@@ -741,30 +725,22 @@ export function renderCommandDialog(
               <span>${S().chipFavorite}</span>
               <ha-switch .checked=${state.add_as_favorite} aria-label=${S().chipFavorite} @change=${handlers.onToggleFavorite}></ha-switch>
             </div>
-            ${fields.buttonField}
-            <div class="wm-legs" role="radiogroup" aria-label=${S().pressLegLabel}>
-              ${leg("short", "mdi:gesture-tap-button", S().shortPress)}
-              ${leg("long", "mdi:timer-sand-full", S().longPress)}
-            </div>
-            <div class="wm-field-label ${placed ? "" : "disabled"}">${S().applyToActivities}</div>
-            <div class="wm-acts">
-              ${view.activities.length
-                ? view.activities.map((activity) => html`
-                  <button class="wm-act ${selected.has(activity.id) ? "on" : ""}" aria-pressed=${String(selected.has(activity.id))}
-                    ?disabled=${!placed} @click=${() => handlers.onToggleActivity(activity.id)}>${activity.name}</button>`)
-                : html`<div class="wm-note">${S().noActivitiesForHub}</div>`}
-            </div>
+            <div class="wm-field-label">${S().buttonField}</div>
+            ${renderButtonField(state, ctx, view.pressWasFree, handlers.onEditButton)}
+            ${placed
+              ? html`<div class="wm-field-label wm-placed-label">${placementLabel(state, ctx)}</div>
+                <div class="wm-acts">
+                  ${view.activities.length
+                    ? view.activities.map((activity) => html`
+                      <button class="wm-act ${selected.has(activity.id) ? "on" : ""}" aria-pressed=${String(selected.has(activity.id))}
+                        @click=${() => handlers.onToggleActivity(activity.id)}>${activity.name}</button>`)
+                    : html`<div class="wm-note">${S().noActivitiesForHub}</div>`}
+                </div>`
+              : nothing}
             ${notes.map((note) => html`<div class=${note.tone === "warn" ? "wm-warn" : "wm-info"}>
               <ha-icon icon=${note.tone === "warn" ? "mdi:alert-outline" : "mdi:information-outline"}></ha-icon><span>${note.text}</span>
             </div>`)}
           </section>
-          ${view.showAdvanced
-            ? html`<button class="wm-adv ${state.advancedOpen ? "open" : ""}" aria-expanded=${String(state.advancedOpen)} @click=${handlers.onToggleAdvanced}>
-                <span>${S().advanced}</span><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-              ${state.advancedOpen
-                ? html`<section class="wm-box">${fields.inputField}<div class="wm-note">${inputLine}</div></section>`
-                : nothing}`
-            : nothing}
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note">${state.error ? html`<span class="wm-error" role="alert">${state.error}</span>` : nothing}</div>
@@ -782,32 +758,29 @@ export function renderCommandDialog(
 }
 
 export const wifiModelStyles = css`
-  .wm-sortable-container { display: grid; gap: 10px; }
-  .wm-drag { flex: 0 0 auto; display: flex; align-items: center; padding: 0 2px 0 8px; color: var(--secondary-text-color); cursor: grab; border-radius: 8px; }
-  .wm-drag:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-  .wm-drag[aria-disabled="true"] { cursor: default; opacity: 0.5; }
-  .wm-add { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding: 14px; border-radius: 14px; border: 1px dashed var(--divider-color); background: none; color: var(--primary-color); font: inherit; font-weight: 700; cursor: pointer; }
+  .wm-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-text-color); font: inherit; font-weight: 700; cursor: pointer; }
   .wm-add[disabled] { opacity: 0.5; cursor: default; }
-  .wm-add--first { width: auto; margin-top: 0; padding: 9px 18px; border-style: solid; border-radius: 999px; }
   .wm-empty { display: grid; gap: 12px; justify-items: start; padding: 18px; border-radius: 14px; border: 1px solid var(--divider-color); line-height: 1.45; }
-  .wm-limit { margin-top: 10px; }
   .wm-kept-notice { margin-bottom: 12px; border-color: var(--divider-color); background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
   .wm-kept-notice > ha-icon { color: var(--secondary-text-color); }
   .wm-danger, .dialog-footer-actions .dialog-btn.wm-danger { color: var(--error-color, #db4437); }
   .wm-list { display: grid; gap: 10px; }
-  .wm-card { position: relative; display: flex; align-items: stretch; gap: 6px; border: 1px solid var(--divider-color); border-radius: 14px; background: var(--ha-card-background, var(--card-background-color)); }
-  .wm-card--readonly { background: color-mix(in srgb, var(--secondary-background-color, #f3f3f3) 55%, transparent); }
-  .wm-card-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: default; }
-  button.wm-card-body { cursor: pointer; }
+  .wm-card { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 1px solid var(--divider-color); border-radius: 14px; background: color-mix(in srgb, var(--secondary-background-color, #f3f3f3) 55%, transparent); }
   .wm-card-name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
   .wm-chips { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--secondary-text-color); }
   .wm-chip { display: inline-flex; align-items: center; gap: 4px; }
   .wm-chip ha-icon { --mdc-icon-size: 16px; }
   .wm-fav { color: #e53935; }
-  .wm-action { font-family: var(--code-font-family, monospace); font-size: 13px; padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); overflow-wrap: anywhere; }
-  .wm-action--sensor { font-family: inherit; color: var(--secondary-text-color); background: none; border: 1px dashed var(--divider-color); }
-  .wm-remove { flex: 0 0 auto; align-self: flex-start; margin: 8px 8px 0 0; width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-  .wm-remove ha-icon { --mdc-icon-size: 18px; }
+  .wm-action { font-size: 13px; padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); overflow-wrap: anywhere; }
+  .wm-action--sensor { color: var(--secondary-text-color); background: none; border: 1px dashed var(--divider-color); }
+  .wm-action-field { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 9px 12px; border: 1px solid var(--divider-color); border-radius: 9px; background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color); font: inherit; text-align: start; cursor: pointer; }
+  .wm-action-field:hover { border-color: var(--primary-color); }
+  .wm-action-field ha-icon { --mdc-icon-size: 20px; flex: 0 0 auto; color: var(--secondary-text-color); }
+  .wm-action-field-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+  .wm-action-field-text small { font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--secondary-text-color); }
+  .wm-action-field-text small.wm-missing { color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
+  /* A dialog that opened the one in front keeps its fields and its place. */
+  .modal-backdrop--covered { visibility: hidden; }
   .wm-section-title { margin: 16px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
   .wm-upgrade-notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--warning-color, #f59e0b) 45%, var(--divider-color)); background: color-mix(in srgb, var(--warning-color, #f59e0b) 10%, transparent); line-height: 1.45; }
   .wm-upgrade-notice > ha-icon { color: var(--warning-color, #b58a00); flex: 0 0 auto; }
@@ -827,29 +800,18 @@ export const wifiModelStyles = css`
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
   .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }
-  .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 75%, var(--primary-text-color)); }
+  .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
   .wm-warn ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
   .wm-info ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-toggle-row { display: flex; align-items: center; gap: 10px; }
   .wm-toggle-row > span { flex: 1 1 auto; font-weight: 600; }
   .wm-toggle-row ha-icon { --mdc-icon-size: 20px; }
-  .wm-legs { display: inline-flex; justify-self: start; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
-  .wm-leg { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer; }
-  .wm-leg + .wm-leg { border-inline-start: 1px solid var(--divider-color); }
-  .wm-leg ha-icon { --mdc-icon-size: 16px; }
-  .wm-leg.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-color); font-weight: 700; }
-  .wm-leg[disabled] { opacity: 0.45; cursor: default; }
   .wm-field-label { font-size: 13px; font-weight: 600; }
-  .wm-field-label.disabled { opacity: 0.5; }
+  .wm-placed-label { margin-top: 4px; }
   .wm-acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .wm-act { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer; }
   .wm-act.on { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); color: var(--primary-color); font-weight: 600; }
-  .wm-act[disabled] { opacity: 0.45; cursor: default; }
-  .wm-text-btn { justify-self: start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .wm-adv { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); font: inherit; font-weight: 600; cursor: pointer; }
-  .wm-adv ha-icon { transition: transform 0.15s ease; }
-  .wm-adv.open ha-icon { transform: rotate(180deg); }
   .wm-events-upgrade { margin: 10px 0; font-size: 13px; }
   .wm-events-upgrade .wm-upgrade-btn { font-size: 13px; }
   .upgrade-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--warning-color, #f59e0b) 55%, var(--divider-color)); background: color-mix(in srgb, var(--warning-color, #f59e0b) 14%, var(--ha-card-background, var(--card-background-color))); color: var(--primary-text-color); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }

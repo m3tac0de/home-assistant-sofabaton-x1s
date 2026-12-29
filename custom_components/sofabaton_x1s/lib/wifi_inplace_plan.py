@@ -49,7 +49,7 @@ are specific to this path:
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Collection, Mapping, Sequence
 
 from .activity_sync import (
@@ -80,6 +80,9 @@ __all__ = [
     "desired_snapshot_from_config",
     "desired_snapshot_from_wifi_model",
     "foreign_record_refs",
+    "kept_presses",
+    "with_live_inputs",
+    "without_inputs",
     "baseline_snapshot_from_bundle",
     "clone_wifi_record_for_add",
     "retarget_long_record_refs",
@@ -101,6 +104,12 @@ COMMAND_RECORD_STEP_KINDS = frozenset(
 # codes, the rows a delete cascades into), so those activities are read back
 # too. A command_add is left out: nothing references a command that is new.
 REFERENCED_RECORD_STEP_KINDS = frozenset({"command_rename", "command_payload", "command_delete"})
+
+
+# One press of a button: (device id, command id).
+Press = tuple[int, int]
+# Activity id -> button id -> (short press, long press), see kept_presses().
+KeptPresses = Mapping[int, Mapping[int, tuple[Press | None, Press | None]]]
 
 
 @dataclass(frozen=True)
@@ -134,7 +143,9 @@ class WifiActivityRefs:
     ``favorites`` maps the device's favorited command ids to their hub
     ``fav_id`` (the ``button_id`` of the favorite row; 0 when unknown — the
     desired side). ``bindings`` rows are
-    ``(button_id, command_id, long_press_command_id|None)``.
+    ``(button_id, command_id, long_press_command_id|None)`` and name the
+    device's own presses only: a press another device has on the same button
+    reads as 0 / ``None`` here (see :func:`kept_presses`).
 
     ``member_count`` (baseline only) is the total number of member devices in
     the activity including this one; it gates the last-member fallback.
@@ -288,6 +299,7 @@ def build_wifi_inplace_plan(
     desired: ManagedWifiSnapshot,
     *,
     deployed: ManagedWifiSnapshot | None = None,
+    kept: KeptPresses | None = None,
     label_key: Callable[[str], str] | None = None,
 ) -> WifiInplacePlan:
     """Diff ``baseline`` (current live device state) against ``desired``
@@ -321,6 +333,12 @@ def build_wifi_inplace_plan(
 
     The device's own substance (command records, power rows, the input
     record, the head) is exclusively ours regardless of ``deployed``.
+
+    ``kept`` (:func:`kept_presses`) — a button has one row on the hub for
+    its short and its long press, each with a device of its own. The
+    presses named here are not the config's: a row the plan writes carries
+    them along, and a button the config leaves keeps them. Without it a row
+    is written as if the device had the button to itself.
     """
 
     if baseline.device_id != desired.device_id:
@@ -497,6 +515,16 @@ def build_wifi_inplace_plan(
             return None
         return desired.input_command_ids[ordinal - 1]
 
+    def _kept(act_id: int) -> dict[int, tuple[Press | None, Press | None]]:
+        # A press on a record this plan removes has nothing left to run.
+        def _still_there(press: Press | None) -> Press | None:
+            return None if press is not None and press[0] == dev and press[1] not in desired.slots else press
+
+        return {
+            button: (_still_there(short), _still_there(long))
+            for button, (short, long) in ((kept or {}).get(act_id) or {}).items()
+        }
+
     def _owned_refs(act_id: int) -> WifiActivityRefs:
         return owned_acts.get(act_id) or WifiActivityRefs(activity_id=act_id)
 
@@ -526,7 +554,7 @@ def build_wifi_inplace_plan(
         _diff_favorites(dev, act_id, b.favorites, d.favorites, favorite_steps,
                         owned_command_ids=set(owned.favorites))
         _diff_bindings(dev, act_id, b.bindings, d.bindings, binding_steps,
-                       owned_buttons={row[0] for row in owned.bindings})
+                       owned_buttons={row[0] for row in owned.bindings}, kept=_kept(act_id))
 
     # added activities — join + set refs
     for act_id in sorted(set(des_acts) - set(base_acts)):
@@ -550,7 +578,7 @@ def build_wifi_inplace_plan(
         _diff_favorites(dev, act_id, {}, d.favorites, favorite_steps,
                         owned_command_ids=set())
         _diff_bindings(dev, act_id, (), d.bindings, binding_steps,
-                       owned_buttons=set())
+                       owned_buttons=set(), kept=_kept(act_id))
 
     # removed activities — drop membership (favorites/bindings cascade
     # hub-side; bench chunk 3). Only memberships WE deployed are removed:
@@ -565,6 +593,14 @@ def build_wifi_inplace_plan(
                 f"removing the device from activity {act_id} would empty it "
                 "(last member); replace-path required"
             )
+        # A button shared with another device is handed back before the
+        # device leaves, so the hub has no shared row to clean up.
+        others = {
+            button: (short if short and short[0] != dev else None, long if long and long[0] != dev else None)
+            for button, (short, long) in _kept(act_id).items()
+        }
+        _diff_bindings(dev, act_id, [row for row in b.bindings if any(others.get(row[0]) or ())], (), binding_steps,
+                       owned_buttons=None, kept=others)
         membership_remove_steps.append(
             SyncStep(
                 kind="membership_remove",
@@ -665,9 +701,24 @@ def _diff_bindings(
     out: list[SyncStep],
     *,
     owned_buttons: set[int] | None = None,
+    kept: Mapping[int, tuple[Press | None, Press | None]] | None = None,
 ) -> None:
     base_by_button = {row[0]: row for row in base}
     des_by_button = {row[0]: row for row in desired}
+
+    def _row(
+        rows: Mapping[int, tuple[int, int, int | None]], button: int
+    ) -> tuple[Press | None, Press | None]:
+        """The whole hub row: the device's own presses, and on a press it
+        does not have the one that is kept."""
+
+        _button, short_id, long_id = rows.get(button) or (button, 0, None)
+        kept_short, kept_long = (kept or {}).get(button) or (None, None)
+        return (
+            (dev, short_id) if short_id else kept_short,
+            (dev, long_id) if long_id else kept_long,
+        )
+
     # Deletes are scoped to OUR buttons (the deployed expansion); a foreign
     # binding on an unclaimed button survives. A button the desired config
     # names is always written below — desired wins where it speaks.
@@ -676,35 +727,38 @@ def _diff_bindings(
         if owned_buttons is None
         else (owned_buttons & set(base_by_button))
     )
-    for button in sorted(delete_scope - set(des_by_button)):
-        out.append(
-            SyncStep(
-                kind="binding_delete",
-                label="Clearing a button…",
-                target_device_id=dev,
-                payload={"activity_id": act_id, "button_id": button},
-            )
-        )
-    for button in sorted(des_by_button):
-        row = des_by_button[button]
-        if base_by_button.get(button) == row:
+    writes: list[SyncStep] = []
+    for button in sorted(delete_scope | set(des_by_button)):
+        want = _row(des_by_button, button)
+        if want == _row(base_by_button, button):
             continue  # unchanged
-        _button, command_id, long_command_id = row
-        out.append(
+        short, long = want
+        if short is None and long is None:
+            out.append(
+                SyncStep(
+                    kind="binding_delete",
+                    label="Clearing a button…",
+                    target_device_id=dev,
+                    payload={"activity_id": act_id, "button_id": button},
+                )
+            )
+            continue
+        writes.append(
             SyncStep(
                 kind="binding_write",
-                label="Assigning a button…",
+                label="Assigning a button…" if button in des_by_button else "Clearing a button…",
                 target_device_id=dev,
                 payload={
                     "activity_id": act_id,
-                    "device_id": dev,
+                    "device_id": short[0] if short else dev,
                     "button_id": button,
-                    "command_id": command_id,
-                    "long_press_device_id": dev if long_command_id else None,
-                    "long_press_command_id": long_command_id,
+                    "command_id": short[1] if short else 0,
+                    "long_press_device_id": long[0] if long else None,
+                    "long_press_command_id": long[1] if long else None,
                 },
             )
         )
+    out.extend(writes)
 
 
 # ── Adapters ─────────────────────────────────────────────────────────────
@@ -1118,29 +1172,22 @@ def baseline_snapshot_from_bundle(
             for slot in act.get("favorite_slots") or []
             if int(slot.get("device_id") or 0) == device_id and slot.get("command_id")
         }
-        # A long-press-only row has an all-zero short leg (device 0,
-        # bench_359): it is the device's when its long press is.
-        bindings = tuple(
-            (
-                int(row.get("button_id") or 0),
-                int(row.get("command_id") or 0),
-                int(row["long_press_command_id"])
-                if row.get("long_press_command_id")
-                else None,
-            )
-            for row in act.get("button_bindings") or []
-            if int(row.get("device_id") or 0) == device_id
-            or (
-                not int(row.get("device_id") or 0)
-                and not int(row.get("command_id") or 0)
-                and int(row.get("long_press_device_id") or 0) == device_id
-            )
-        )
+        bindings: list[tuple[int, int, int | None]] = []
+        for row in act.get("button_bindings") or []:
+            short, long = _row_presses(row)
+            if device_id in (short and short[0], long and long[0]):
+                bindings.append(
+                    (
+                        int(row.get("button_id") or 0),
+                        short[1] if short and short[0] == device_id else 0,
+                        long[1] if long and long[0] == device_id else None,
+                    )
+                )
         activities[act_id] = WifiActivityRefs(
             activity_id=act_id,
             input_ordinal=input_ordinal,
             favorites=favorites,
-            bindings=bindings,
+            bindings=tuple(bindings),
             member_count=len(members),
         )
 
@@ -1617,6 +1664,128 @@ def replace_ref_dispositions(
     )
 
 
+def _selected_input(snapshot: ManagedWifiSnapshot | None, act_id: int) -> int:
+    """The record *act_id* selects as the device's input, or 0."""
+
+    refs = snapshot.activities.get(act_id) if snapshot is not None else None
+    ordinal = refs.input_ordinal if refs is not None else 0
+    if snapshot is None or not 0 < ordinal <= len(snapshot.input_command_ids):
+        return 0
+    return snapshot.input_command_ids[ordinal - 1]
+
+
+def without_inputs(snapshot: ManagedWifiSnapshot) -> ManagedWifiSnapshot:
+    """*snapshot* without the inputs its config names, and without the
+    activities only an input put it in. For a consumer that leaves a
+    device's inputs to the activity editor (see :func:`with_live_inputs`)."""
+
+    return replace(
+        snapshot,
+        input_command_ids=(),
+        activities={
+            act_id: replace(refs, input_ordinal=0)
+            for act_id, refs in snapshot.activities.items()
+            if refs.favorites or refs.bindings or not refs.input_ordinal
+        },
+    )
+
+
+def with_live_inputs(
+    desired: ManagedWifiSnapshot,
+    live: ManagedWifiSnapshot,
+    *,
+    rebuild: bool = False,
+) -> ManagedWifiSnapshot:
+    """*desired* with the inputs *live* has on the hub.
+
+    A Wifi Device's inputs are set in the activity editor (or the Sofabaton
+    app), never by its command list: a sync keeps the device's input list,
+    the input each activity selects, and the membership of an activity that
+    selects one.
+
+    In place, *live* is the device itself and the input list is kept as it
+    is, so the diff writes nothing for it. With ``rebuild`` *live* is the
+    device being replaced: an input whose record the new device does not
+    have is left out, and each activity's position is worked out anew.
+    """
+
+    inputs = live.input_command_ids
+    if rebuild:
+        inputs = tuple(cid for cid in inputs if cid in desired.slots)
+    activities = {act_id: replace(refs, input_ordinal=0) for act_id, refs in desired.activities.items()}
+    for act_id, refs in live.activities.items():
+        ordinal = refs.input_ordinal
+        if rebuild:
+            selected = _selected_input(live, act_id)
+            ordinal = inputs.index(selected) + 1 if selected in inputs else 0
+        if ordinal:
+            activities[act_id] = replace(
+                activities.get(act_id) or WifiActivityRefs(activity_id=act_id), input_ordinal=ordinal
+            )
+    return replace(desired, input_command_ids=inputs, activities=activities)
+
+
+def _row_presses(row: Mapping[str, Any]) -> tuple[Press | None, Press | None]:
+    """A button row's short and long press as ``(device id, command id)``.
+
+    An empty press is ``None``: a long-press-only row has an all-zero short
+    leg (bench_359). A long press without a device of its own is the short
+    press's device's."""
+
+    device_id = _int(row.get("device_id"))
+    command_id = _int(row.get("command_id"))
+    long_device_id = _int(row.get("long_press_device_id")) or device_id
+    long_command_id = _int(row.get("long_press_command_id"))
+    return (
+        (device_id, command_id) if device_id and command_id else None,
+        (long_device_id, long_command_id) if long_device_id and long_command_id else None,
+    )
+
+
+def kept_presses(
+    activity_entries: Sequence[Mapping[str, Any]],
+    owned_by_device: Mapping[int, ManagedWifiSnapshot | None],
+    *,
+    moved_to: int | None = None,
+) -> dict[int, dict[int, tuple[Press | None, Press | None]]]:
+    """The button presses a Wifi Commands sync has to leave as they are:
+    ``{activity id: {button id: (short, long)}}``, each press
+    ``(device id, command id)`` or ``None``.
+
+    That is a press of any other device, and one of the Wifi Device's own
+    that the last deploy did not make (set in the activity editor or the
+    Sofabaton app). *owned_by_device* names the Wifi Device on the hub and
+    what the last deploy put there, ``None`` when that is not known; a first
+    deploy passes nothing. ``moved_to`` is the device that takes its place
+    in a rebuild. For ``kept`` of :func:`build_wifi_inplace_plan`; a press
+    the config wants itself is overwritten there.
+    """
+
+    def _keep(press: Press | None, act_id: int, button_id: int, leg: int) -> Press | None:
+        if press is None or press[0] not in owned_by_device:
+            return press
+        owned = owned_by_device[press[0]]
+        refs = owned.activities.get(act_id) if owned is not None else None
+        if any(row[0] == button_id and row[leg] == press[1] for row in (refs.bindings if refs else ())):
+            return None
+        return (press[0] if moved_to is None else int(moved_to), press[1])
+
+    out: dict[int, dict[int, tuple[Press | None, Press | None]]] = {}
+    for entry in activity_entries:
+        if not isinstance(entry, Mapping):
+            continue
+        act_id = _int((entry.get("device") or {}).get("device_id"))
+        for row in entry.get("button_bindings") or []:
+            if not isinstance(row, Mapping):
+                continue
+            button_id = _int(row.get("button_id"))
+            short, long = _row_presses(row)
+            presses = (_keep(short, act_id, button_id, 1), _keep(long, act_id, button_id, 2))
+            if button_id and any(presses):
+                out.setdefault(act_id, {})[button_id] = presses
+    return out
+
+
 def foreign_record_refs(
     activity_entries: Sequence[Mapping[str, Any]],
     device_entry: Mapping[str, Any] | None,
@@ -1629,13 +1798,14 @@ def foreign_record_refs(
 
     *owned* is the last deploy's expansion: a favorite, button press or
     device-page row it made is the config's own. Any other favorite or
-    button press on a record, and any macro step naming one (a step the
-    user added to an activity's start sequence included; the power and
-    input steps name no record), is foreign. A reason is ``{"kind":
-    "favorite" | "button" | "macro" | "device_page", "activity_id", ...}``
-    with ``button_id`` and ``press`` (``"short"`` / ``"long"``) for a button
-    and ``macro_id`` for a macro. A record named here is kept when the
-    config removes it (redesign plan D5).
+    button press on a record, any macro step naming one (a step the user
+    added to an activity's start sequence included; the power steps name no
+    record), and any activity that selects one as the device's input is
+    foreign. A reason is ``{"kind": "favorite" | "button" | "macro" |
+    "input" | "device_page", "activity_id", ...}`` with ``button_id`` and
+    ``press`` (``"short"`` / ``"long"``) for a button and ``macro_id`` for a
+    macro. A record named here is kept when the config removes it (redesign
+    plan D5).
     """
 
     dev = int(device_id)
@@ -1662,12 +1832,18 @@ def foreign_record_refs(
             if long_on and not (mine is not None and mine[2] == long_id):
                 _add(long_id, {"kind": kind, "activity_id": owner, "button_id": button_id, "press": "long"})
 
+    live = (
+        baseline_snapshot_from_bundle(device_entry, activity_entries) if isinstance(device_entry, Mapping) else None
+    )
     for entry in activity_entries:
         if not isinstance(entry, Mapping):
             continue
         act_id = _int((entry.get("device") or {}).get("device_id"))
         owned_refs = owned.activities.get(act_id) if owned is not None else None
         owned_favorites = set(owned_refs.favorites) if owned_refs else set()
+        selected = _selected_input(live, act_id)
+        if selected and selected != _selected_input(owned, act_id):
+            _add(selected, {"kind": "input", "activity_id": act_id})
         for favorite in entry.get("favorite_slots") or []:
             if isinstance(favorite, Mapping) and _ref_on(favorite, "device_id", dev):
                 command_id = _int(favorite.get("command_id"))

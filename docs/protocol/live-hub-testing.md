@@ -3228,3 +3228,74 @@ activities matched the snapshot from before; the X2 entry stayed enabled.
   published J On and stopping it published J Off over MQTT (HA's press
   feed, press type short). This closes the gap left in the 2026-12-27 X2
   run, which checked the idle mode only.
+
+## ◇ Validated through Home Assistant: a Wifi Device's input set in the activity editor (X1S, 2026-12-29)
+
+`scripts/hub-bench/bench_371_wifi_input_editor.py`, with a temporary
+activity and a temporary Wifi Device (five commands, power on/off, no
+input). The working copy's card ran in the test browser; the integration
+was the deployed 0.7.5-test1. Both items removed after; devices and
+activities matched the snapshot from before.
+
+- **Add device, then the Input step.** The editor's sync added the Wifi
+  Device to the activity, wrote the device's first input entry (command 4)
+  and the activity's input step selects position 1.
+- **A Wifi Commands sync around it.** A rename and an added command were
+  written in place in 13 s; input list and position unchanged.
+- **Deleting a listed input.** With inputs [4, 3] and the activity on
+  position 2, deleting command 4 made the hub drop the entry from the
+  device's input list and move the activity's step to position 1: it still
+  selects command 3. This was a delete on a device that lists inputs by
+  command; other hub models were not tried.
+
+Second run the same evening, with the working copy deployed (card and
+integration, no swap), stages `mixed` and `replace`:
+
+- **Input next to a favorite and a button.** A favorite and the Blue button
+  of the same Wifi Device added in that activity (13 s), then a rename with
+  the activity in the deployed configuration (12 s): input list [4] and
+  position 1 unchanged both times.
+- **Removing the selected input.** The record, the input list and the
+  activity's position stay, and the sync reports command 4 as kept with
+  reason `input` for that activity. After a sync from the card it reads
+  "BI HDMI 2: the input for BI Activity".
+- **A full replacement.** A command renamed on the hub itself made the next
+  sync build a new device (14 -> 15, 40 s): input, position, favorite,
+  button and the kept record all came along, the old device is gone.
+
+Not run: starting the activity to see the input play (the hub was in another
+activity, and starting it would have switched that one off), and the X1 and
+X2.
+
+### A button shared by two devices, X1S (2026-12-29)
+
+`scripts/hub-bench/bench_372_shared_button.py`, with a temporary activity
+that has an existing device on three buttons and a temporary Wifi Device.
+Rows below are (short device, short command, long device, long command); 10
+is the existing device, 14 the Wifi Device. Both items removed after;
+devices and activities matched the snapshot from before.
+
+- **The defect (0.7.5-test1 deployed).** The existing device had Volume up
+  (10, 1, 0, 0) and Volume down (10, 2, 10, 3). A sync with one Wifi command
+  on the long press of Volume up and one on the short press of Volume down
+  left (0, 0, 14, 1) and (14, 2, 0, 0): the existing device lost its short
+  press on one and its long press on the other. Taking the commands off
+  removed both rows.
+- **The hub takes a shared row.** Written directly: (10, 1, 14, 1),
+  (14, 2, 10, 3) and (10, 4, 14, 3) read back as sent.
+- **A device delete clears its own presses only.** After deleting the Wifi
+  Device the same rows read (10, 1, 0, 0), (0, 0, 10, 3) and (10, 4, 0, 0).
+
+Second run on 2026-12-30 with the fix deployed, stages `sync`, `replace` and
+`picker`, all as expected:
+
+- **A first sync on shared buttons** (17 s): (10, 1, 14, 1), (14, 2, 10, 3),
+  and (14, 3, 0, 0) where the command took the existing device's only press.
+  Unchanged after a rename and its in-place sync (11 s).
+- **Commands taken off** (15 s): (10, 1, 0, 0) and (0, 0, 10, 3) stay; the
+  replaced press is gone.
+- **A full replacement** (14 -> 15, 32 s): (10, 1, 15, 1) and (15, 2, 10, 3).
+- **The card's button picker.** It named the existing device's long press on
+  Volume down as in use, and the saved command replaced it: (15, 2, 15, 3).
+
+Not run: presses on the physical remote, and the X1 and X2.

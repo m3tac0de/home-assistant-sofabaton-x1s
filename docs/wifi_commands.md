@@ -37,14 +37,16 @@ The device limit is a design choice rather than a hub constraint. A Wifi Device 
 2. On eligible X2 setups, choose **MQTT** or **HTTP** delivery. MQTT is preselected when available. See [delivery and network setup](#-delivery-and-network-setup).
 3. Add a command and give it a name of up to 30 characters. The remote and the Sofabaton app show this name, and the Wifi Commands sensor reports it when the command is pressed.
 4. Optionally give the command an Action, and choose where it appears on the remote; see [command options](#command-options).
-5. Optionally choose the commands the hub runs when it turns the device on and off, in the two lines at the top of the device page.
+5. Optionally choose the commands the hub runs when it turns the device on and off, in the two lines at the bottom of the device page.
 6. Add the other commands, then select **Sync** once.
 
 The first deployment can take several minutes and blocks hub interactions. The integration then asks the physical remote to resynchronize, which can take a few more minutes. Later in-place updates are normally much faster.
 
-The device page lists the commands in the order the remote and the Sofabaton app show them. To move a command, drag it by its handle, or select the handle and use the up and down arrow keys. The next Sync writes the new order.
+The device page lists the commands in the order the remote and the Sofabaton app show them. Each row shows the command's Action and what it acts on; the icons at its end show where the command sits: a power command, a button (with an hourglass for a long press) or a favorite. From 11 commands on, you can search the list and filter it by buttons, favorites, and commands that are not placed anywhere.
 
-<img height="420" alt="A Wifi Device's page: power lines and its commands with their favorite, button press, activities and Action" src="images/wifi-commands-device.png" />
+To change the order, select **Reorder**. Drag a command by its handle, select the handle and use the up and down arrow keys, or send a command straight to the top or bottom. **Done** saves the order and **Cancel** leaves it as it was. The next Sync writes the new order.
+
+<img height="420" alt="A Wifi Device's page: its commands with their Actions and placement, and the power lines" src="images/wifi-commands-device.png" />
 
 ### Command options
 
@@ -54,29 +56,43 @@ The device page lists the commands in the order the remote and the Sofabaton app
 | **Favorite**     | Shows the command on the remote in the selected Activities.                                                                                                                                                                                  |
 | **Button**       | Binds the command to one physical button, on its short press or its long press, in the selected Activities. With no Activity selected, the button works on the device's own page on the remote. Assignments may also make the device a controller for groups such as Volume or Playback. |
 | **Activities**   | One list for the favorite and the button.                                                                                                                                                                                                    |
-| **Input**        | Under **Advanced**: uses the command as the device input during the selected Activity's startup sequence. One command per Activity.                                                                                                         |
 | **Power on/off** | On the device page: the command the hub runs when it turns the device on, and the one it runs when it turns the device off.                                                                                                                 |
 
-A command sits on one button at most; for a second button, create a second command. Within a device, a button holds one command per press in an Activity: choosing a button and press that another command already has in some of the same Activities moves it there, and the dialog names the command it replaces. Across Wifi Devices, a button in an Activity belongs to one device, whichever press each uses, so a command on another device gives up that button in the shared Activities.
+A command sits on one button at most; for a second button, create a second command. Select **Button** to choose one on a picture of the remote's keys. A dot marks a button whose short press and long press are both in use in the selected Activities. Tap a button to see what its short press and its long press do there now, on a Wifi Device or any other device.
+
+In an Activity, a button holds one command per press. A command you put on a press that is in use replaces what was there, and the dialog names what it replaces. The button's other press stays as it is, also when it belongs to another device: a command on the long press of Volume up leaves your soundbar's volume on the short press.
 
 A long press sends the command once, however long the button is held. A button can run one command on its short press and another on its long press. The Wifi Commands sensor reports a command on a long press with `press_type` `long`, also when it is started from its favorite. On an X2, the remote's device page does not use long presses, so there a long press works in the selected Activities.
 
-A command cannot be both a power command and an Activity-start input. These two options are unavailable on X1 hubs; regular commands, favorites, physical buttons, long presses, and Actions still work.
+The power commands are unavailable on X1 hubs; regular commands, favorites, physical buttons, long presses, and Actions still work.
+
+### Use a Wifi Device in an Activity's sequences
+
+A favorite or button in an Activity adds the Wifi Device to that Activity. You can also add the device yourself, and use its commands in the Activity's own sequences:
+
+1. Open **Hub → Activities**, edit the Activity, and open its **Power-on sequence**.
+2. Select **Add device** and pick the Wifi Device, unless it is already in the sequence. The Activity then runs the device's power commands when it starts and stops.
+3. To have the Activity select an input on the device, edit the device's **Input** step and pick a command. **Add step** adds any other command to the sequence.
+4. Select **Sync** in the Activity editor.
+
+A Sync of the Wifi Device leaves these in place. In earlier versions, an input was an option of the command itself; an input set that way stays on the hub, and you now change it in the Activity editor.
+
+To run a Home Assistant Action when an Activity starts or stops, without a Wifi Device, use the Activity's Actions in **Automation → Events**. These also work on X1 hubs.
 
 ### Remove a command
 
-Select the × on a command to remove it. The confirmation lists what goes with the command, such as its favorite, its button press, the input it selects, or its place as a power command. The next Sync removes its record from the hub. If something set up outside Wifi Commands still points at the record, for example a favorite or a macro step added in the Sofabaton app, the record stays on the hub and the device page says why after the Sync.
+Open the command and select **Remove**. The confirmation lists what goes with the command, such as its favorite, its button press, or its place as a power command. For a few seconds after that, **Undo** puts the command back. The next Sync removes its record from the hub. If something set up outside Wifi Commands still points at the record, for example a favorite or a macro step added in the Sofabaton app, or an Activity that uses it as an input, the record stays on the hub and the device page says why after the Sync.
 
 ### Actions
 
-Each command has one optional Action. Open the command to add, change or remove it in Home Assistant's Action selector. Saving an Action-only change takes effect immediately and does not require a **Sync**. To react differently to a long press, put a second command on the button's long press with its own Action.
+Each command has one optional Action. Open the command and select its Action to add, change or remove it in Home Assistant's Action selector, then save the command. Saving an Action-only change takes effect immediately and does not require a **Sync**. To react differently to a long press, put a second command on the button's long press with its own Action.
 
-Use separate Wifi Devices for logical groups such as lighting scenes and audio presets, or when groups need different power/input behavior. Each device syncs independently.
+Use separate Wifi Devices for logical groups such as lighting scenes and audio presets, or when groups need different power commands. Each device syncs independently.
 
-Wifi Commands owns the managed device's commands, power/input settings, and button assignments, so those sections are read-only in the live device editor. Two kinds of external change are preserved:
+Wifi Commands owns the managed device's commands, power commands, and button assignments, so those sections are read-only in the live device editor. Two kinds of external change are preserved:
 
 - A device rename in **Hub → Devices → Edit** is copied back into Wifi Commands.
-- Extra references added elsewhere, such as favorites, button assignments, or Activity membership, survive normal in-place syncs.
+- Extra references added elsewhere, such as favorites, button assignments, macro steps, Activity membership, or an Activity's input, survive normal in-place syncs.
 
 ### Upgrade a Wifi Device from the 10-slot layout
 
@@ -273,7 +289,7 @@ A full replacement is required for the first deployment, the first sync of a leg
 Before a replacement or deletion, note that:
 
 - The hub deletes an Activity with no devices. Add another device first or create a backup. A replacement run by the integration adds the new device before deleting the old one, so this only applies to deletions.
-- Removing a Wifi Command clears its physical-button assignment; the previous assignment is not restored.
+- Removing a Wifi Command clears the button press it was on; what that press did before is not restored. The button's other press stays as it is.
 
 Failed first deployments are rolled back. During replacement, the integration verifies the new command table before changing Activities or deleting the old device; failed verification removes the unused replacement and keeps the old device. Interrupted in-place updates are safe to retry.
 

@@ -74,6 +74,27 @@ def test_a_slot_still_on_the_hub_is_not_reused(monkeypatch) -> None:
     assert slots["Toggle light"] == 0
 
 
+def test_an_undone_removal_keeps_its_slot_and_the_device_in_sync(monkeypatch) -> None:
+    store, _hub = _upgraded(monkeypatch, synced=True)
+    before = _run(store.async_set_wifi_model("entry-1", KEY, _commands(store)))
+    rows = _commands(store)
+    removed = rows[1]
+    _run(store.async_set_wifi_model("entry-1", KEY, [r for r in rows if r is not removed]))
+
+    # Without the undo's word for it, the slot belongs to the record still on the hub.
+    _run(store.async_set_wifi_model("entry-1", KEY, rows))
+    assert {c["name"]: c["slot"] for c in _commands(store)}[removed["name"]] != removed["slot"]
+    _run(store.async_set_wifi_model("entry-1", KEY, [r for r in rows if r is not removed]))
+
+    conn = _Conn()
+    _run(integration._ws_set_command_model(
+        None, conn, _msg(device_key=KEY, commands=deepcopy(rows), restored_slots=[removed["slot"]])
+    ))
+    assert conn.error is None
+    assert _commands(store) == rows
+    assert conn.result[1]["commands_hash"] == before["commands_hash"]
+
+
 def test_the_save_refuses_what_it_cannot_hold(monkeypatch) -> None:
     store, _hub = _upgraded(monkeypatch, synced=True)
     with pytest.raises(ValueError, match="too_many_commands"):

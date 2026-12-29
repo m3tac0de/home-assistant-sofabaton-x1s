@@ -7,7 +7,7 @@ import re
 import secrets
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -1605,6 +1605,7 @@ class CommandConfigStore:
         *,
         power_on_command_id: Any = None,
         power_off_command_id: Any = None,
+        restored_slots: Iterable[int] = (),
         activity_labels: Any = None,
         roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
     ) -> dict[str, Any]:
@@ -1612,7 +1613,9 @@ class CommandConfigStore:
         (the card's editor), in display order. A command without a usable
         slot gets the lowest free one: a slot whose record a removal has
         not yet deleted on the hub stays blocked, so a new command can't
-        inherit its references. The deployed snapshot is left as it is.
+        inherit its references. An undone removal names its slot in
+        ``restored_slots``: that is the same command again, so it keeps its
+        record. The deployed snapshot is left as it is.
 
         Raises KeyError for an unknown device and ValueError for the Wifi
         Events record (``reserved_device``), a device still on the 10-slot
@@ -1629,7 +1632,7 @@ class CommandConfigStore:
         if len(rows) > int(current["capacity"]):
             raise ValueError("too_many_commands")
         current_slots = {int(command["slot"]) for command in current["commands"]}
-        blocked = wifi_model.blocked_slots(current)
+        blocked = wifi_model.blocked_slots(current) - set(restored_slots)
         used: set[int] = set()
         kept: list[dict[str, Any]] = []
         pending: list[Mapping[str, Any]] = []
