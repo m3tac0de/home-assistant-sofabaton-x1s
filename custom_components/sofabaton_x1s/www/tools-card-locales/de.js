@@ -1000,7 +1000,7 @@ var TOOLS_CARD_STRINGS_DE = {
     upgradeCommandsAfter: "Befehle nach dem Upgrade",
     upgradeShowUnused: (count) => `${count} ungenutzte ${count === 1 ? "Eintrag" : "Eintr\xE4ge"} auf dem Hub anzeigen`,
     upgradeHideUnused: "Ungenutzte Eintr\xE4ge ausblenden",
-    upgradeUnusedNote: "Das Upgrade entfernt diese vom Hub.",
+    upgradeUnusedNote: "Das Upgrade entfernt diese vom Hub, au\xDFer einem Eintrag, auf den etwas au\xDFerhalb von Wifi Commands verweist. Der n\xE4chste Schritt pr\xFCft das auf dem Hub.",
     firesSensor: "L\xF6st den Wifi Commands-Sensor aus",
     chipFavorite: "Favorit",
     chipShortPress: (button) => `${button} kurz dr\xFCcken`,

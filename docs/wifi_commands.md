@@ -175,7 +175,7 @@ The state is `<device>/<command>`, with a suffix for the other press types: `/lo
 
 ### Holding a button
 
-While a button stays down, the hub calls the HTTP listener about four times a second. On an upgraded or new Wifi Device, and on upgraded Wifi Events, the first call reports `press_type` `short` and the calls that follow while the button is held report `hold`. The integration tells these repeats from separate presses by their timing, so two quick presses can occasionally read as `short` followed by `hold`. The Action runs on each call, as before, so holding a volume command keeps repeating it.
+While a button stays down, the hub calls the HTTP listener several times a second; how often depends on the hub. On an upgraded or new Wifi Device, and on upgraded Wifi Events, the first call reports `press_type` `short` and the calls that follow while the button is held report `hold`. The integration tells these repeats from separate presses by their timing, so two quick presses can occasionally read as `short` followed by `hold`. The Action runs on each call, as before, so holding a volume command keeps repeating it.
 
 A command on a button's long press is sent once, so it reports `long` and is not followed by `hold`. Over MQTT, the hub delivers one activation per press, so `hold` does not occur. Wifi Devices and Wifi Events that are not upgraded report the repeats as `short`.
 
@@ -225,7 +225,7 @@ Delivery affects how presses reach Home Assistant, not how their Actions are con
 | **Hub support**   | X1, X1S, X2                           | X2 only                                                            |
 | **Requires**      | An inbound listener on Home Assistant | Home Assistant's MQTT integration and a broker shared with the hub |
 | **Default port**  | TCP `8060` on Home Assistant          | Broker port, commonly TCP `1883`                                   |
-| **Hold behavior** | Repeats at about 4 presses/second; the repeats report `hold` on upgraded devices | Delivers once for the resolved short or long press |
+| **Hold behavior** | Repeats several times a second; the repeats report `hold` on upgraded devices | Delivers once for the resolved short or long press |
 
 The choice is made when a Wifi Device is created and applied at its first deployment. On X2 it can be changed later, device by device; see [changing the delivery method](#changing-the-delivery-method). Nothing is ever migrated automatically.
 
@@ -253,7 +253,7 @@ A delivery change replaces the device on the hub. The integration creates the ne
 
 The Wifi Events device follows HTTP on its first deployment unless a Wifi Device on the same hub is already delivered over MQTT. Having the MQTT integration loaded does not show that the hub has been pointed at the broker; the badge is the place to opt in once it has.
 
-Delivery over MQTT delivers one activation per press, even when a button is held; HTTP repeats a held button at about four presses per second. An automation that counted repeats sees one.
+Delivery over MQTT delivers one activation per press, even when a button is held; HTTP repeats a held button several times a second. An automation that counted repeats sees one.
 
 ## ◇ Wifi Commands: synchronization, recovery, and limitations
 

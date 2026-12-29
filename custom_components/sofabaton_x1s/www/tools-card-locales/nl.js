@@ -1003,7 +1003,7 @@ var TOOLS_CARD_STRINGS_NL = {
     upgradeCommandsAfter: "Commando's na de upgrade",
     upgradeShowUnused: (count) => `${count} ongebruikte ${count === 1 ? "item" : "items"} op de hub tonen`,
     upgradeHideUnused: "Ongebruikte items verbergen",
-    upgradeUnusedNote: "De upgrade haalt deze van de hub.",
+    upgradeUnusedNote: "De upgrade haalt deze van de hub, behalve een item waarnaar iets verwijst dat buiten Wifi Commands is ingesteld. De volgende stap controleert dat op de hub.",
     firesSensor: "Activeert de Wifi Commands-sensor",
     chipFavorite: "Favoriet",
     chipShortPress: (button) => `${button} kort indrukken`,

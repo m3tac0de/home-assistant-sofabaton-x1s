@@ -999,7 +999,7 @@ var TOOLS_CARD_STRINGS_ES = {
     upgradeCommandsAfter: "Comandos tras la actualizaci\xF3n",
     upgradeShowUnused: (count) => `Mostrar ${count} ${count === 1 ? "entrada sin usar" : "entradas sin usar"} en el hub`,
     upgradeHideUnused: "Ocultar las entradas sin usar",
-    upgradeUnusedNote: "La actualizaci\xF3n las quita del hub.",
+    upgradeUnusedNote: "La actualizaci\xF3n las quita del hub, salvo una entrada a la que apunte algo configurado fuera de Wifi Commands. El siguiente paso lo comprueba en el hub.",
     firesSensor: "Activa el sensor de Wifi Commands",
     chipFavorite: "Favorito",
     chipShortPress: (button) => `${button}, pulsaci\xF3n corta`,

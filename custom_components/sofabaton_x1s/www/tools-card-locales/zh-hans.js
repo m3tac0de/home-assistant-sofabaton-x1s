@@ -1000,7 +1000,7 @@ var TOOLS_CARD_STRINGS_ZH_HANS = {
     upgradeCommandsAfter: "\u5347\u7EA7\u540E\u7684\u547D\u4EE4",
     upgradeShowUnused: (count) => `\u663E\u793A Hub \u4E0A ${count} \u4E2A\u672A\u4F7F\u7528\u7684\u6761\u76EE`,
     upgradeHideUnused: "\u9690\u85CF\u672A\u4F7F\u7528\u7684\u6761\u76EE",
-    upgradeUnusedNote: "\u5347\u7EA7\u4F1A\u5C06\u8FD9\u4E9B\u4ECE Hub \u4E2D\u79FB\u9664\u3002",
+    upgradeUnusedNote: "\u5347\u7EA7\u4F1A\u5C06\u8FD9\u4E9B\u4ECE Hub \u4E2D\u79FB\u9664\uFF0C\u4F46 Wifi Commands \u4E4B\u5916\u8BBE\u7F6E\u7684\u5185\u5BB9\u6240\u6307\u5411\u7684\u6761\u76EE\u9664\u5916\u3002\u4E0B\u4E00\u6B65\u4F1A\u5728 Hub \u4E0A\u68C0\u67E5\u8FD9\u4E00\u70B9\u3002",
     firesSensor: "\u89E6\u53D1 Wifi Commands \u4F20\u611F\u5668",
     chipFavorite: "\u6536\u85CF",
     chipShortPress: (button) => `${button} \u77ED\u6309`,

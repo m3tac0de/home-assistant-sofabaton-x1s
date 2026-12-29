@@ -3588,7 +3588,7 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeCommandsAfter: "Commands after the upgrade",
     upgradeShowUnused: (count) => `Show ${count} unused ${count === 1 ? "entry" : "entries"} on the hub`,
     upgradeHideUnused: "Hide the unused entries",
-    upgradeUnusedNote: "The upgrade removes these from the hub.",
+    upgradeUnusedNote: "The upgrade removes these from the hub, except an entry that something set up outside Wifi Commands points at. The next step checks the hub for that.",
     firesSensor: "Fires the Wifi Commands sensor",
     chipFavorite: "Favorite",
     chipShortPress: (button) => `${button} short press`,

@@ -1000,7 +1000,7 @@ var TOOLS_CARD_STRINGS_FR = {
     upgradeCommandsAfter: "Commandes apr\xE8s la mise \xE0 niveau",
     upgradeShowUnused: (count) => `Afficher ${count} ${count === 1 ? "entr\xE9e inutilis\xE9e" : "entr\xE9es inutilis\xE9es"} sur le hub`,
     upgradeHideUnused: "Masquer les entr\xE9es inutilis\xE9es",
-    upgradeUnusedNote: "La mise \xE0 niveau les retire du hub.",
+    upgradeUnusedNote: "La mise \xE0 niveau les retire du hub, sauf une entr\xE9e qu\u2019un \xE9l\xE9ment configur\xE9 hors de Wifi Commands utilise. L\u2019\xE9tape suivante le v\xE9rifie sur le hub.",
     firesSensor: "D\xE9clenche le capteur Wifi Commands",
     chipFavorite: "Favori",
     chipShortPress: (button) => `${button}, appui court`,
