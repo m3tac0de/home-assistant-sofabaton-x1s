@@ -182,6 +182,7 @@ def test_sync_registers_custom_panel_for_all_users(monkeypatch):
             "name": "sofabaton-x-panel",
             "embed_iframe": False,
             "trust_external": False,
+            "handle_safe_area": True,
             "module_url": "/sofabaton_x1s/www/sidebar-panel.js?v=0.6.9",
         }
     }

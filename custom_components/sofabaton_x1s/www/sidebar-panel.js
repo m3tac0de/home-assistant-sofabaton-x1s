@@ -3997,7 +3997,7 @@ var sidebarRemoteStyles = i`
   /* ---------- pull handle ---------- */
   .pull {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%;
-    padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); color: var(--sb-muted);
+    padding: 6px 0 calc(8px + var(--sbx-inset-bottom, 0px)); color: var(--sb-muted);
   }
   .pull .grip { width: 44px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
   .pull .knob { width: 34px; height: 34px; border-radius: 50%; background: var(--sb-pill); display: grid; place-items: center; transition: transform 90ms ease, filter 90ms ease; }
@@ -4064,7 +4064,7 @@ var sidebarRemoteStyles = i`
   .filter ha-icon { --mdc-icon-size: 18px; color: var(--sb-muted); }
   .filter input { flex: 1; min-width: 0; background: none; border: 0; font: inherit; font-size: 14px; color: var(--primary-text-color); outline: none; }
   .filter input::placeholder { color: var(--sb-muted); }
-  .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+  .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(16px + var(--sbx-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
   .empty { padding: 24px 8px; text-align: center; color: var(--sb-muted); font-size: 14px; }
   /* Favorites keep the hub's order, as the physical remote shows them: two per
      row only when each tile still gets 240px (room for the name beside the
@@ -4129,7 +4129,7 @@ var sidebarRemoteStyles = i`
   .dsheet .prev ha-icon { --mdc-icon-size: 22px; opacity: 0.85; }
   .dsheet .titles .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dsheet .titles .owner { display: block; margin-top: 1px; font-size: 12px; color: var(--sb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dbody { display: grid; gap: 16px; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+  .dbody { display: grid; gap: 16px; padding: 4px 16px calc(16px + var(--sbx-inset-bottom, 0px)); overflow-y: auto; }
   .dbody ha-form { display: block; }
   .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .swap, .unpin {
@@ -6425,6 +6425,15 @@ SofabatonXPanel.styles = i`
       box-sizing: border-box;
       height: 100vh;
       height: 100dvh;
+      /* The device's safe areas (status bar, notch, home indicator). The panel is
+         registered with handle_safe_area, so HA adds no padding around it and each
+         inset is applied here, once. HA's variables come first: its Android app sets
+         those. At the sides, HA's content variables leave out the inset its own docked
+         sidebar already covers. */
+      --sbx-inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+      --sbx-inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+      --sbx-inset-left: var(--safe-area-content-inset-left, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+      --sbx-inset-right: var(--safe-area-content-inset-right, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
       /* The dashboard ground (hui-view): the theme's background image when it has one. */
       background: var(--lovelace-background, var(--primary-background-color));
       color: var(--primary-text-color);
@@ -6445,9 +6454,11 @@ SofabatonXPanel.styles = i`
       background-color: var(--app-header-background-color, var(--primary-color));
       color: var(--app-header-text-color, white);
       backdrop-filter: var(--app-header-backdrop-filter, none);
-      padding-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+      padding: var(--sbx-inset-top) var(--sbx-inset-right) 0 var(--sbx-inset-left);
     }
     .toolbar {
+      /* the containing block of the menus, so they open inside the side insets */
+      position: relative;
       display: flex;
       align-items: center;
       height: var(--header-height, 56px);
@@ -6557,12 +6568,12 @@ SofabatonXPanel.styles = i`
        sent to the TV). The header stays above it, so its tabs and buttons work as usual. */
     .menu-scrim { position: absolute; inset: 0; z-index: 3; -webkit-tap-highlight-color: transparent; }
     /* its own stacking layer, so nothing in the remote rises above the scrim or the header */
-    .link-missing { flex: 0 0 auto; padding: 8px 16px; overflow-wrap: anywhere; background: var(--secondary-background-color); }
-    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; }
+    .link-missing { flex: 0 0 auto; padding: 8px calc(16px + var(--sbx-inset-right)) 8px calc(16px + var(--sbx-inset-left)); overflow-wrap: anywhere; background: var(--secondary-background-color); }
+    .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; z-index: 0; padding: 0 var(--sbx-inset-right) 0 var(--sbx-inset-left); }
     sofabaton-sidebar-remote { flex: 1 1 auto; min-height: 0; }
-    .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); width: 100%; }
+    .page { height: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; padding-bottom: calc(16px + var(--sbx-inset-bottom)); width: 100%; }
     sofabaton-control-panel { display: block; height: 100%; }
-    :host([narrow]) .page { padding: 0; padding-bottom: env(safe-area-inset-bottom); }
+    :host([narrow]) .page { padding: 0; padding-bottom: var(--sbx-inset-bottom); }
     :host([narrow]) sofabaton-control-panel { --tools-card-outer-radius: 0; --ha-card-border-width: 0; }
     .empty { margin: auto; padding: 24px; color: var(--secondary-text-color); text-align: center; }
   `;

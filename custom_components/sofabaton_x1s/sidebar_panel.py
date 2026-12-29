@@ -104,6 +104,10 @@ async def async_register_sidebar_panel(
                 "name": SIDEBAR_PANEL_ELEMENT,
                 "embed_iframe": False,
                 "trust_external": False,
+                # The panel insets its own header, sides and bottom. Without
+                # this, HA 2026.8 and later also pads the panel's container
+                # by the same insets (the phone's status bar, in the app).
+                "handle_safe_area": True,
                 "module_url": module_url,
             }
         },

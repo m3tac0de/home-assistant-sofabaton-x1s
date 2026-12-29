@@ -1150,6 +1150,56 @@ test.describe("sidebar panel", () => {
     });
   });
 
+  // The HA app draws under the status bar and tells the page how much room to
+  // leave. The panel is registered with handle_safe_area (sidebar_panel.py), so
+  // it is the only one applying these: each inset must show up exactly once.
+  test.describe("safe areas", () => {
+    const setInsets = (page, insets) => page.evaluate((values) => {
+      for (const [name, value] of Object.entries(values)) document.documentElement.style.setProperty(`--safe-area-${name}`, value);
+    }, insets);
+
+    test("portrait: the status bar pushes the toolbar down once and the dock stays on screen", async ({ page }) => {
+      await open(page);
+      const flat = await panel(page).locator(".toolbar").boundingBox();
+      await setInsets(page, { "inset-top": "36px", "inset-bottom": "24px", "inset-left": "0px", "inset-right": "0px" });
+      const header = await panel(page).locator(".header").boundingBox();
+      const toolbar = await panel(page).locator(".toolbar").boundingBox();
+      expect(header.y).toBe(0);
+      expect(toolbar.y).toBe(36);
+      expect(toolbar.height).toBe(flat.height);
+      expect(header.height).toBe(36 + flat.height);
+      const host = await panel(page).boundingBox();
+      expect(host.y + host.height).toBe(PHONE.height);
+      const knob = await remote(page).locator(".pull .knob").boundingBox();
+      expect(knob.y + knob.height).toBeLessThanOrEqual(PHONE.height - 24);
+      expect(knob.y + knob.height).toBeGreaterThan(PHONE.height - 24 - 16);
+      expect(await page.evaluate(() => document.scrollingElement.scrollHeight)).toBe(PHONE.height);
+      // The Control Panel page keeps clear of the bottom as well.
+      await panel(page).locator(".tab.panel").click();
+      const card = await panel(page).locator("sofabaton-control-panel").boundingBox();
+      expect(card.y + card.height).toBeLessThanOrEqual(PHONE.height - 24);
+    });
+
+    test("landscape: header, menus and remote clear a cutout; a docked HA sidebar covers its own side", async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await open(page, "hub=x2");
+      await setInsets(page, { "inset-top": "0px", "inset-bottom": "0px", "inset-left": "36px", "inset-right": "30px" });
+      const header = await panel(page).locator(".header").boundingBox();
+      expect([header.x, header.width]).toEqual([0, 844]);
+      const box = async (locator) => {
+        const b = await locator.boundingBox();
+        return [b.x, b.x + b.width];
+      };
+      expect(await box(panel(page).locator(".toolbar"))).toEqual([36, 814]);
+      expect(await box(remote(page))).toEqual([36, 814]);
+      await panel(page).locator(".hub").click();
+      expect((await box(panel(page).locator(".menu")))[1]).toBe(814 - 8);
+      await setInsets(page, { "content-inset-left": "0px", "content-inset-right": "30px" });
+      expect(await box(panel(page).locator(".toolbar"))).toEqual([0, 814]);
+      expect(await box(remote(page))).toEqual([0, 814]);
+    });
+  });
+
   test.describe("baselines", () => {
     for (const [name, query] of [
       ["sidebar-x1s-light", ""],

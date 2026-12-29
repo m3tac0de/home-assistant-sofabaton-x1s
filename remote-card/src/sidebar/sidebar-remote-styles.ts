@@ -429,7 +429,7 @@ export const sidebarRemoteStyles = css`
   /* ---------- pull handle ---------- */
   .pull {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%;
-    padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); color: var(--sb-muted);
+    padding: 6px 0 calc(8px + var(--sbx-inset-bottom, 0px)); color: var(--sb-muted);
   }
   .pull .grip { width: 44px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
   .pull .knob { width: 34px; height: 34px; border-radius: 50%; background: var(--sb-pill); display: grid; place-items: center; transition: transform 90ms ease, filter 90ms ease; }
@@ -496,7 +496,7 @@ export const sidebarRemoteStyles = css`
   .filter ha-icon { --mdc-icon-size: 18px; color: var(--sb-muted); }
   .filter input { flex: 1; min-width: 0; background: none; border: 0; font: inherit; font-size: 14px; color: var(--primary-text-color); outline: none; }
   .filter input::placeholder { color: var(--sb-muted); }
-  .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+  .body { flex: 1; overflow-y: auto; padding: 4px 16px calc(16px + var(--sbx-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
   .empty { padding: 24px 8px; text-align: center; color: var(--sb-muted); font-size: 14px; }
   /* Favorites keep the hub's order, as the physical remote shows them: two per
      row only when each tile still gets 240px (room for the name beside the
@@ -561,7 +561,7 @@ export const sidebarRemoteStyles = css`
   .dsheet .prev ha-icon { --mdc-icon-size: 22px; opacity: 0.85; }
   .dsheet .titles .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dsheet .titles .owner { display: block; margin-top: 1px; font-size: 12px; color: var(--sb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dbody { display: grid; gap: 16px; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+  .dbody { display: grid; gap: 16px; padding: 4px 16px calc(16px + var(--sbx-inset-bottom, 0px)); overflow-y: auto; }
   .dbody ha-form { display: block; }
   .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .swap, .unpin {
