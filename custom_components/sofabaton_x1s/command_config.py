@@ -838,6 +838,20 @@ class CommandConfigStore:
             hash_listen_port=hash_listen_port,
         )
         payload.update(model_fields)
+        if not new_model and not single_record:
+            # What the upgrade would do, from the store alone (no hub read):
+            # the read-only page of a 10-slot device shows its commands as
+            # they will be. The dialog asks for a fresh preview (R4b).
+            try:
+                local = wifi_model.plan_device_upgrade(
+                    device,
+                    transport=normalize_wifi_transport(
+                        device.get("deployed_transport") or device.get("requested_transport")
+                    ),
+                )
+                payload["upgrade_preview"] = local.as_preview()
+            except ValueError:
+                payload["upgrade_preview"] = None
         if new_model:
             payload["commands_hash"] = wifi_model.compute_wifi_model_hash(
                 model, device_name=device_name, roku_listen_port=hash_listen_port
@@ -1583,6 +1597,77 @@ class CommandConfigStore:
         await self._save()
         return self._payload_for_device(device, roku_listen_port=roku_listen_port)
 
+    async def async_set_wifi_model(
+        self,
+        entry_id: str,
+        device_key: str,
+        commands: Any,
+        *,
+        power_on_command_id: Any = None,
+        power_off_command_id: Any = None,
+        activity_labels: Any = None,
+        roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
+    ) -> dict[str, Any]:
+        """Save the commands of a device on the one-record-per-command model
+        (the card's editor), in display order. A command without a usable
+        slot gets the lowest free one: a slot whose record a removal has
+        not yet deleted on the hub stays blocked, so a new command can't
+        inherit its references. The deployed snapshot is left as it is.
+
+        Raises KeyError for an unknown device and ValueError for the Wifi
+        Events record (``reserved_device``), a device still on the 10-slot
+        layout (``not_upgraded``) and more commands than the device holds
+        (``too_many_commands``)."""
+
+        device = self._find_hub_device_record(entry_id, device_key)
+        if is_wifi_events_device_key(device.get("device_key")):
+            raise ValueError("reserved_device")
+        if not wifi_model.is_new_model(device):
+            raise ValueError("not_upgraded")
+        current = wifi_model.normalize_wifi_model(device.get("wifi"))
+        rows = [row for row in commands if isinstance(row, Mapping)] if isinstance(commands, list) else []
+        if len(rows) > int(current["capacity"]):
+            raise ValueError("too_many_commands")
+        current_slots = {int(command["slot"]) for command in current["commands"]}
+        blocked = wifi_model.blocked_slots(current)
+        used: set[int] = set()
+        kept: list[dict[str, Any]] = []
+        pending: list[Mapping[str, Any]] = []
+        for row in rows:
+            slot = row.get("slot")
+            if (
+                isinstance(slot, int)
+                and not isinstance(slot, bool)
+                and 0 <= slot < wifi_model.WIFI_SLOT_LIMIT
+                and slot not in used
+                and (slot in current_slots or slot not in blocked)
+            ):
+                used.add(slot)
+                kept.append({**row, "slot": slot})
+            else:
+                kept.append({})
+                pending.append(row)
+        free = (slot for slot in range(wifi_model.WIFI_SLOT_LIMIT) if slot not in used and slot not in blocked)
+        filled = iter(pending)
+        for index, row in enumerate(kept):
+            if row:
+                continue
+            slot = next(free, None)
+            if slot is None:
+                raise ValueError("too_many_commands")
+            kept[index] = {**next(filled), "slot": slot}
+        device["wifi"] = wifi_model.normalize_wifi_model({
+            **current,
+            "commands": kept,
+            "order": [row["slot"] for row in kept],
+            "power_on_command_id": power_on_command_id,
+            "power_off_command_id": power_off_command_id,
+        })
+        if activity_labels is not None:
+            device["activity_labels"] = _normalize_activity_labels(activity_labels)
+        await self._save()
+        return self._payload_for_device(device, roku_listen_port=roku_listen_port)
+
     # ── Wifi Events (reserved `haevents` record) ────────────────────────
     #
     # docs/internal/wifi-events-plan.md. The record is a regular store
@@ -1675,8 +1760,9 @@ class CommandConfigStore:
         existing record keeps whatever it has. The caller decides the
         default (wifi-events-transport-plan §3, D1).
 
-        Raises ``ValueError('wifi_events_full')`` when every slot is
-        configured, ``ValueError('duplicate_name')`` when *name* collides
+        Raises ``ValueError('wifi_events_full')`` when the record is at its
+        capacity (``'wifi_events_full_upgrade'`` on the 25-slot layout, which
+        the upgrade lifts to 100), ``ValueError('duplicate_name')`` when *name* collides
         with an existing event (``normalize_command_name`` equivalence),
         and ``ValueError('wifi_events_pending_delete')`` when the only free
         slots are awaiting a hub-side record delete (see the §9b.6 guard
@@ -1696,6 +1782,12 @@ class CommandConfigStore:
             )
             if requested_transport is not None:
                 record["requested_transport"] = normalize_wifi_transport(requested_transport)
+            # A hub's first event starts the record on one record per event
+            # with room for 100 (Wifi Commands redesign plan 4.6).
+            record["model"] = wifi_model.WIFI_MODEL
+            record["wifi"] = wifi_model.normalize_wifi_model(
+                {"capacity": wifi_model.WIFI_EVENTS_CAPACITY, "legacy_slot_count": 0}
+            )
             self._hub_device_records(entry_id).append(record)
 
         if wifi_model.is_new_model(record):
@@ -1732,8 +1824,9 @@ class CommandConfigStore:
             if normalize_command_name(slot.get("name")) == wanted:
                 raise ValueError("duplicate_name")
         if free_index is None:
+            # Full on the 25-slot layout: the card points at the upgrade.
             raise ValueError(
-                "wifi_events_pending_delete" if blocked_pending_delete else "wifi_events_full"
+                "wifi_events_pending_delete" if blocked_pending_delete else "wifi_events_full_upgrade"
             )
 
         commands[free_index] = {
@@ -1831,12 +1924,12 @@ class CommandConfigStore:
                 "exists": False,
                 "record_needs_sync": False,
                 "device_id": None,
-                # A first event still creates the 25-slot record; R4
-                # switches new records to one record per event (plan 4.6).
-                "model": wifi_model.WIFI_MODEL_LEGACY,
-                "capacity": WIFI_EVENTS_SLOT_COUNT,
+                # A first event creates the record on one record per event
+                # (plan 4.6).
+                "model": wifi_model.WIFI_MODEL,
+                "capacity": wifi_model.WIFI_EVENTS_CAPACITY,
                 "upgrade_available": False,
-                "slot_count": WIFI_EVENTS_SLOT_COUNT,
+                "slot_count": 0,
                 "requested_transport": None,
                 "deployed_transport": None,
                 "delivery": None,
@@ -1869,8 +1962,24 @@ class CommandConfigStore:
             # The id offset of a long record from before the single-record
             # model: the card retargets references to one after the Sync
             # that retires them (wifi-events-single-record-plan §3.3).
-            "slot_count": int(payload.get("slot_count") or WIFI_EVENTS_SLOT_COUNT),
+            "slot_count": self._events_long_record_offset(record, payload),
         }
+
+    @staticmethod
+    def _events_long_record_offset(record: dict[str, Any], payload: dict[str, Any]) -> int:
+        """The ``slot_count`` the card retires long records with: ids from
+        ``slot_count + 1`` to ``2 * slot_count`` on the events device are
+        read as long records of the two-record layout. On the new model an
+        event can sit at those ids, so the offset is 0 (nothing to retire)
+        once any event has an id above 25. Until then the allocator guard
+        keeps ids 26 to 50 for the old long records, so 25 is safe."""
+
+        if not wifi_model.is_new_model(record):
+            return int(payload.get("slot_count") or WIFI_EVENTS_SLOT_COUNT)
+        model = wifi_model.normalize_wifi_model(record.get("wifi"))
+        if any(int(command["slot"]) >= WIFI_EVENTS_SLOT_COUNT for command in model["commands"]):
+            return 0
+        return WIFI_EVENTS_SLOT_COUNT
 
     def wifi_events_hash_after_device_sync(
         self,

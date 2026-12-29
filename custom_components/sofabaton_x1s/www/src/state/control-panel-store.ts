@@ -1806,7 +1806,7 @@ export class ControlPanelStore {
     if (!message) return;
     const timestamp = Number(message.timestamp);
     if (!Number.isFinite(timestamp)) return;
-    const pressType = message.press_type === "long" ? "long" : "short";
+    const pressType = message.press_type === "long" || message.press_type === "hold" ? message.press_type : "short";
     const commandIndex =
       typeof message.command_index === "number" && message.command_index >= 0
         ? Math.trunc(message.command_index)

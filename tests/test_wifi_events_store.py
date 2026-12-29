@@ -14,6 +14,7 @@ from custom_components.sofabaton_x1s.command_config import (
     WIFI_EVENTS_DEVICE_KEY,
     WIFI_EVENTS_DEVICE_NAME,
     WIFI_EVENTS_SLOT_COUNT,
+    _default_device_payload,
     compute_commands_hash,
     default_commands,
     is_wifi_events_device_key,
@@ -32,6 +33,17 @@ def _run(coro):
 def _store() -> CommandConfigStore:
     store = CommandConfigStore(SimpleNamespace())
     _run(store.async_load())
+    return store
+
+
+def _legacy_store() -> CommandConfigStore:
+    """A store whose Wifi Events record is on the 25-slot layout, as 0.7.4
+    created it (a first event now starts the record on the new model)."""
+
+    store = _store()
+    store._hub_device_records("hub-1").append(
+        _default_device_payload(device_key=WIFI_EVENTS_DEVICE_KEY, device_name=WIFI_EVENTS_DEVICE_NAME)
+    )
     return store
 
 
@@ -117,7 +129,7 @@ def test_deployed_means_the_snapshot_holds_the_slot_by_name() -> None:
     or not, so a slot index under its length said nothing; a staged event
     on a record deployed before read as deployed."""
 
-    store = _store()
+    store = _legacy_store()
     _run(store.async_allocate_wifi_event("hub-1", "Movie Night"))
     _run(store.async_allocate_wifi_event("hub-1", "Lights Off"))
     record = store._wifi_events_record("hub-1")
@@ -154,14 +166,14 @@ def test_allocate_rejects_duplicate_and_empty_names() -> None:
 
 
 def test_allocate_full_raises() -> None:
-    store = _store()
+    store = _legacy_store()
     for idx in range(WIFI_EVENTS_SLOT_COUNT):
         _run(store.async_allocate_wifi_event("hub-1", f"Event {idx + 1}"))
     try:
         _run(store.async_allocate_wifi_event("hub-1", "Overflow"))
-        raise AssertionError("expected wifi_events_full")
+        raise AssertionError("expected wifi_events_full_upgrade")
     except ValueError as err:
-        assert str(err) == "wifi_events_full"
+        assert str(err) == "wifi_events_full_upgrade"
 
 
 def test_delete_leaves_hole_and_reallocation_fills_it() -> None:
@@ -184,7 +196,7 @@ def test_allocate_skips_slot_pending_hub_delete() -> None:
     # record delete has not synced (its deployed snapshot still names a real
     # event) must NOT be reallocated — the new event would inherit the old
     # event's hub refs. It is skipped, and the next clean hole is used.
-    store = _store()
+    store = _legacy_store()
     _run(store.async_allocate_wifi_event("hub-1", "One"))
     _run(store.async_allocate_wifi_event("hub-1", "Two"))
     # Deploy the record so the deployed snapshot carries the real names.
@@ -218,7 +230,7 @@ def test_allocate_skips_slot_pending_hub_delete() -> None:
 def test_allocate_pending_delete_when_only_freed_slot_is_undeleted() -> None:
     # When every free slot is a not-yet-deleted hole, allocation is refused
     # with the distinct pending-delete code (not wifi_events_full).
-    store = _store()
+    store = _legacy_store()
     for idx in range(WIFI_EVENTS_SLOT_COUNT):
         _run(store.async_allocate_wifi_event("hub-1", f"Event {idx + 1}"))
     commands = normalize_commands(
@@ -319,7 +331,7 @@ def test_set_event_action() -> None:
 
 
 def test_live_slot_read_covers_high_indices() -> None:
-    store = _store()
+    store = _legacy_store()
     for idx in range(WIFI_EVENTS_SLOT_COUNT):
         _run(store.async_allocate_wifi_event("hub-1", f"Event {idx + 1}"))
     slot = store.get_live_wifi_command_slot(
@@ -354,7 +366,7 @@ def test_events_layout_token_flags_pre_change_deploys() -> None:
     # Plan §3.1: every hash deployed before the single-record layout lacks
     # the token, so the events record reads "needs sync" once after the
     # upgrade, even for events that never used long press.
-    store = _store()
+    store = _legacy_store()
     _run(store.async_allocate_wifi_event("hub-1", "Movie Night"))
     payload = _run(store.async_get_hub_config("hub-1", device_key=WIFI_EVENTS_DEVICE_KEY))
     legacy_hash = compute_commands_hash(payload["commands"], **_events_hash_kwargs())
@@ -496,3 +508,24 @@ def test_reconcile_command_removals_noop_for_unconfigured():
     _run(store.async_load())
     _run(store.async_allocate_wifi_event("hub-1", "One"))
     assert _run(store.async_reconcile_wifi_events_command_removals("hub-1", [40])) is False
+
+
+def test_a_first_event_starts_the_record_on_the_new_model() -> None:
+    """Wifi Commands redesign R4e: one record per event, room for 100, and
+    an events slot_count the card can trust once events pass id 25."""
+
+    store = _store()
+    state = store.wifi_events_record_state("hub-1")
+    assert (state["exists"], state["model"], state["capacity"], state["upgrade_available"]) == (False, 2, 100, False)
+    _run(store.async_allocate_wifi_event("hub-1", "Movie Night"))
+    record = store._wifi_events_record("hub-1")
+    assert record["model"] == 2
+    assert record["wifi"]["capacity"] == 100
+    assert record["wifi"]["legacy_slot_count"] == 0
+    state = store.wifi_events_record_state("hub-1")
+    assert (state["model"], state["capacity"], state["upgrade_available"], state["slot_count"]) == (2, 100, False, 25)
+    for idx in range(25):
+        _run(store.async_allocate_wifi_event("hub-1", f"Event {idx + 2}"))
+    assert max(e["slot_index"] for e in store.list_wifi_events("hub-1")) == 25
+    # Event 26 sits at id 26: nothing on the device is an old long record.
+    assert store.wifi_events_record_state("hub-1")["slot_count"] == 0

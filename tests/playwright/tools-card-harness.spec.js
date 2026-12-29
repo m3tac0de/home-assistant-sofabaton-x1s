@@ -285,7 +285,9 @@ test.describe("tools-card browser harness", () => {
       () => window.__toolsCardHarness.supportedLanguages,
     );
     const scenarios = ["1", "add-device", "activities-capture", "backup-edit", "automation-events", "18", "21", "24",
-      "wifi-delivery-failed", "wifi-create-mqtt-no-broker", "settings-x2-broker", "settings-global-ports"];
+      "wifi-delivery-failed", "wifi-create-mqtt-no-broker", "settings-x2-broker", "settings-global-ports",
+      // The Wifi Commands redesign: the command dialog, the upgrade preview, the events notice.
+      "wifi-command-dialog", "wifi-upgrade-preview", "automation-events-upgrade"];
     const failures = [];
 
     for (const language of languages) {
@@ -1395,6 +1397,177 @@ test.describe("tools-card browser harness", () => {
     });
     await dialog.locator(".payload-test-btn").click();
     expect((await played).text()).toBe("rf-play 433");
+  });
+
+  // ── The Wifi Commands redesign (docs/internal/wifi-commands-redesign-plan.md, R4) ──
+
+  const wifiTab = (page) => page.locator("sofabaton-wifi-commands-tab");
+  const modelCards = (page) => wifiTab(page).locator(".wm-list .wm-card");
+  const setModelCalls = (page) => page.evaluate(() => window.__toolsCardHarness.getCalls()
+    .map((call) => call.message)
+    .filter((message) => message?.type === "sofabaton_x1s/command_config/set_model"));
+  const lastSetModel = async (page) => (await setModelCalls(page)).at(-1);
+  const dockStatus = (page) => page.evaluate(() =>
+    window.__toolsCardHarness.getCard().shadowRoot?.querySelector(".card-bottom-dock-status")?.textContent?.trim() ?? "");
+
+  test("a 10-slot device opens read-only; its preview's Upgrade moves it to the editable list", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-upgrade-legacy"));
+    await expect(wifiTab(page).locator(".wm-upgrade-notice")).toBeVisible();
+    await expect(wifiTab(page).locator(".upgrade-pill")).toBeVisible();
+    // Read-only: no add row, no remove buttons, no drag handles.
+    await expect(wifiTab(page).locator(".wm-add")).toHaveCount(0);
+    await expect(wifiTab(page).locator(".wm-remove")).toHaveCount(0);
+    await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
+
+    await wifiTab(page).locator(".upgrade-pill").click();
+    const dialog = page.getByRole("dialog", { name: "Upgrade Living Room Remote" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Removed from the hub");
+    await dialog.locator(".dialog-btn-primary").click();
+    await expect(dialog).toHaveCount(0);
+
+    await expect(wifiTab(page).locator(".wm-add")).toBeVisible();
+    await expect(modelCards(page)).toHaveCount(6);
+    await expect(wifiTab(page).locator(".upgrade-pill")).toHaveCount(0);
+    const upgrade = await page.evaluate(() => window.__toolsCardHarness.getCalls()
+      .map((call) => call.message).find((message) => message?.type === "sofabaton_x1s/command_config/upgrade"));
+    expect(upgrade).toMatchObject({ device_key: "dev-old", source_fingerprint: "harness" });
+    await expect.poll(() => dockStatus(page)).toBe("Wifi Device upgraded");
+  });
+
+  test("an upgraded device's list: arrow keys reorder, a remove asks first, a new command goes at the end", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));
+    await expect(modelCards(page)).toHaveCount(6);
+    await expect(modelCards(page).first()).toContainText("Netflix");
+
+    // The handle moves the command and keeps the focus on it.
+    await wifiTab(page).locator(".wm-drag").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(modelCards(page).nth(1)).toContainText("Netflix");
+    expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 2)).toEqual(["Spotify", "Netflix"]);
+    const focused = await page.evaluate(() => {
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      return tab.shadowRoot.activeElement?.getAttribute("aria-label") ?? "";
+    });
+    expect(focused).toContain("Netflix");
+
+    // Remove: our own confirm says what goes with it.
+    await modelCards(page).filter({ hasText: "Lights Off" }).locator(".wm-remove").click();
+    const confirm = page.getByRole("dialog", { name: "Remove Lights Off?" });
+    await expect(confirm).toContainText("Green short press in Game Mode");
+    await expect(confirm).toContainText("The hub loses it with the next Sync.");
+    await confirm.locator(".dialog-btn-primary").click();
+    await expect(modelCards(page)).toHaveCount(5);
+    expect((await lastSetModel(page)).commands.map((command) => command.name)).not.toContain("Lights Off");
+
+    // Add: a name is required; the new command has no slot until the backend gives it one.
+    await wifiTab(page).locator(".wm-add").click();
+    const add = page.getByRole("dialog", { name: "New command" });
+    await expect(add).toContainText("No Action. A press fires the Wifi Commands sensor");
+    await add.locator(".dialog-btn-primary").click();
+    await expect(add.locator(".wm-error")).toHaveText("Give the command a name.");
+    await add.locator("#sb-model-command-name input").fill("Hue Scene");
+    await add.locator(".dialog-btn-primary").click();
+    await expect(add).toHaveCount(0);
+    await expect(modelCards(page)).toHaveCount(6);
+    await expect(modelCards(page).last()).toContainText("Hue Scene");
+    await expect(modelCards(page).last()).toContainText("Fires the Wifi Commands sensor");
+    const added = (await lastSetModel(page)).commands.at(-1);
+    expect(added.name).toBe("Hue Scene");
+    expect("slot" in added).toBe(false);
+    // The device now waits for a Sync.
+    await expect(wifiTab(page).locator(".detail-sync-btn")).toHaveClass(/sync-btn-primary/);
+  });
+
+  test("dragging a command by its handle saves the new order", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));
+    const sortable = wifiTab(page).locator("ha-sortable");
+    await expect(sortable).toHaveAttribute("handle-selector", ".wm-drag");
+    // Home Assistant's ha-sortable reports a drop as item-moved.
+    await sortable.evaluate((el) => el.dispatchEvent(new CustomEvent("item-moved", { detail: { oldIndex: 0, newIndex: 2 }, bubbles: true, composed: true })));
+    await expect(modelCards(page).nth(2)).toContainText("Netflix");
+    expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 3)).toEqual(["Spotify", "Lights Off", "Netflix"]);
+  });
+
+  test("a new device explains a command in one sentence and offers one button", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-empty"));
+    await expect(wifiTab(page).locator(".wm-empty")).toContainText("A command is a name your remote can send.");
+    await expect(wifiTab(page).locator(".wm-empty button")).toHaveCount(1);
+    await wifiTab(page).locator(".wm-add--first").click();
+    await expect(page.getByRole("dialog", { name: "New command" })).toBeVisible();
+  });
+
+  test("the command dialog settles a button per press: a long press keeps the short press, a short press replaces it", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-command-dialog"));
+    const dialog = page.getByRole("dialog", { name: "Edit command" });
+    await expect(dialog).toContainText("A long press sends this command once, however long the button is held.");
+    await expect(dialog).toContainText('Replaces "Netflix Long Press" on Red long press in Watch TV');
+    await expect(dialog).toContainText('A short press of Red in Watch TV runs "Netflix".');
+
+    // Short press: Netflix is a favorite, so it gives up the button outright.
+    await dialog.locator(".wm-leg", { hasText: "Short press" }).click();
+    await expect(dialog).toContainText('Replaces "Netflix" on Red short press');
+    await expect(dialog).not.toContainText("A long press sends this command once");
+    await expect(dialog).not.toContainText("A short press of Red");
+
+    await dialog.locator(".dialog-btn-primary").click();
+    await expect(dialog).toHaveCount(0);
+    const commands = (await lastSetModel(page)).commands;
+    expect(commands.find((command) => command.name === "Doorbell Cam")).toMatchObject({
+      slot: 3, hard_button: "red", button_leg: "short", activities: ["101"],
+    });
+    expect(commands.find((command) => command.name === "Netflix")).toMatchObject({ hard_button: "", add_as_favorite: true });
+    await expect(modelCards(page).filter({ hasText: "Doorbell Cam" })).toContainText("Red short press");
+  });
+
+  test("the command dialog fits a phone-width card", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/tests/tools-card-harness.html?scenario=wifi-command-dialog&width=360");
+    const dialog = page.getByRole("dialog", { name: "Edit command" });
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    // No sideways scroll in the dialog, and each press choice shows its whole label.
+    expect(await dialog.evaluate((el) => {
+      const body = el.querySelector(".dialog-body");
+      return body.scrollWidth <= body.clientWidth + 1;
+    })).toBe(true);
+    expect(await dialog.locator(".wm-leg").evaluateAll((legs) => legs.every((leg) => leg.scrollWidth <= leg.clientWidth + 1))).toBe(true);
+  });
+
+  test("Wifi Events on the 25-slot record: the notice opens the preview, Upgrade leaves the limit line", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("automation-events-upgrade"));
+    const notice = wifiTab(page).locator(".wm-events-upgrade");
+    await expect(notice).toContainText("Wifi Events can go up to 100 after a one-time upgrade");
+    await notice.locator(".wm-upgrade-btn").click();
+    const dialog = page.getByRole("dialog", { name: "Upgrade Wifi Events" });
+    await expect(dialog).toContainText("Removed from the hub (23)");
+    await expect(dialog).toContainText("Movie Night");
+    await dialog.locator(".dialog-btn-primary").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+    await expect(wifiTab(page)).toContainText("Up to 100 Wifi Events.");
+    const upgrade = await page.evaluate(() => window.__toolsCardHarness.getCalls()
+      .map((call) => call.message).find((message) => message?.type === "sofabaton_x1s/command_config/upgrade"));
+    expect(upgrade).toMatchObject({ device_key: "haevents", source_fingerprint: "fp-events" });
+    await expect.poll(() => dockStatus(page)).toBe("Wifi Events upgraded");
+  });
+
+  test("a held press glows on its command and the dock says it was held", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-press-hold"));
+    await expect(modelCards(page).first().locator(".wifi-ir-flash")).toHaveCount(1);
+    await expect(modelCards(page).nth(1).locator(".wifi-ir-flash")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() =>
+      window.__toolsCardHarness.getCard().shadowRoot?.querySelector(".card-bottom-dock-ir-flash")?.getAttribute("title") ?? ""))
+      .toBe("Living Room Remote • Netflix (held)");
   });
 
 });

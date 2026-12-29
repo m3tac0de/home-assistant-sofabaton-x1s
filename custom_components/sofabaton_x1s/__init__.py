@@ -105,6 +105,7 @@ from .ws_wifi import (  # noqa: F401
     _ws_get_command_config,
     _ws_set_command_transport,
     _ws_set_command_config,
+    _ws_set_command_model,
     _ws_get_hub_event_actions,
     _ws_set_hub_event_actions,
     _ws_get_matter_events,
@@ -221,6 +222,7 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
 
     websocket_api.async_register_command(hass, _ws_get_command_config)
     websocket_api.async_register_command(hass, _ws_set_command_config)
+    websocket_api.async_register_command(hass, _ws_set_command_model)
     websocket_api.async_register_command(hass, _ws_set_command_transport)
     websocket_api.async_register_command(hass, _ws_get_command_sync_progress)
     websocket_api.async_register_command(hass, _ws_run_command_sync)

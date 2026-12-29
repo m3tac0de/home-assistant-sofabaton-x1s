@@ -468,6 +468,26 @@ export class ControlPanelApi {
     });
   }
 
+  /** Save the commands of an upgraded Wifi Device in display order (a
+   *  command without a slot gets one) and its power ids; answers with the
+   *  device's payload (Wifi Commands redesign R4c). */
+  setWifiCommandModel(
+    hubEntryId: string,
+    deviceKey: string,
+    commands: unknown[],
+    powerOnCommandId: number | null,
+    powerOffCommandId: number | null,
+  ) {
+    return this.hass.callWS<Record<string, unknown>>({
+      type: "sofabaton_x1s/command_config/set_model",
+      entry_id: hubEntryId,
+      device_key: deviceKey,
+      commands,
+      power_on_command_id: powerOnCommandId ?? undefined,
+      power_off_command_id: powerOffCommandId ?? undefined,
+    });
+  }
+
   /** Set the desired delivery method of a Wifi Device record (the reserved
    *  Wifi Events record included). A store write: on a deployed record a
    *  value other than the deployed one makes the next sync a transport
@@ -498,6 +518,30 @@ export class ControlPanelApi {
       type: "sofabaton_x1s/command_sync/run",
       entry_id: hubEntryId,
       device_key: deviceKey,
+    });
+  }
+
+  /** The upgrade preview of a 10-slot Wifi Device (key `haevents` for the
+   *  Wifi Events device); a deployed one is read fresh from the hub. */
+  planWifiUpgrade(hubEntryId: string, deviceKey: string) {
+    return this.hass.callWS<Record<string, unknown>>({
+      type: "sofabaton_x1s/command_config/upgrade_plan",
+      entry_id: hubEntryId,
+      device_key: deviceKey,
+    });
+  }
+
+  /** Upgrade after the user confirmed the preview; a deployed device is
+   *  synced at once, that sync's outcome in `sync`. */
+  upgradeWifiDevice(hubEntryId: string, deviceKey: string, sourceFingerprint: string) {
+    return this.hass.callWS<{
+      upgraded?: boolean;
+      sync?: { status?: string; error_code?: string; delivery?: WifiDelivery | null; kept_records?: unknown } | null;
+    }>({
+      type: "sofabaton_x1s/command_config/upgrade",
+      entry_id: hubEntryId,
+      device_key: deviceKey,
+      source_fingerprint: sourceFingerprint,
     });
   }
 

@@ -1267,6 +1267,48 @@
       configured_slot_count: 3, deployed_device_id: 3,
       ...WIFI_SYNC_IDLE,
     };
+    // A device still on the 10-slot layout, with its upgrade preview (Wifi
+    // Commands redesign R4b): the store's local preview, also what the
+    // harness answers for the fresh one.
+    const WIFI_UPGRADE_PREVIEW = {
+      device_key: "dev-old", device_name: "Living Room Remote", deployed: true,
+      transport: "http", source_fingerprint: "harness", kind: "device", capacity: 50,
+      removed: [5, 7, 8, 9, 10].map((n) => ({ command_id: n, name: `Command ${n}`, kind: "command" }))
+        .concat(["Spotify", "Lights Off", "Doorbell Cam"].map((name, i) => ({ command_id: 12 + i, name: `${name} Long Press`, kind: "long_press" }))),
+      kept: [
+        { command_id: 1, name: "Netflix", kind: "command", reasons: [] },
+        { command_id: 2, name: "Spotify", kind: "command", reasons: [] },
+        { command_id: 3, name: "Lights Off", kind: "command", reasons: [] },
+        { command_id: 4, name: "Doorbell Cam", kind: "command", reasons: [] },
+        { command_id: 6, name: "Command 6", kind: "command", reasons: [{ kind: "favorite", activity_id: 103 }] },
+        { command_id: 11, name: "Netflix Long Press", kind: "long_press", reasons: [] },
+      ],
+      sensor_changes: [{ command_id: 11, before_state: "Living Room Remote/Netflix/longpress", after_state: "Living Room Remote/Netflix Long Press/longpress" }],
+      long_presses: [{ hard_button: "red", activities: ["101", "102"], name: "Netflix Long Press" }],
+      repeats_become_hold: true,
+      command_count: 6,
+      commands: [
+        { slot: 0, name: "Netflix", action: { action: "perform-action", perform_action: "media_player.select_source" }, add_as_favorite: true, activities: ["101", "102"], hard_button: "red", button_leg: "short", input_activity_id: "" },
+        { slot: 1, name: "Spotify", action: { action: "perform-action", perform_action: "media_player.media_play" }, add_as_favorite: true, activities: ["101", "102"], hard_button: "", button_leg: "short", input_activity_id: "" },
+        { slot: 2, name: "Lights Off", action: { action: "perform-action", perform_action: "light.turn_off" }, add_as_favorite: false, activities: ["103"], hard_button: "green", button_leg: "short", input_activity_id: "" },
+        { slot: 3, name: "Doorbell Cam", action: { action: "perform-action" }, add_as_favorite: true, activities: ["101"], hard_button: "", button_leg: "short", input_activity_id: "" },
+        { slot: 5, name: "Command 6", action: { action: "perform-action" }, add_as_favorite: false, activities: [], hard_button: "", button_leg: "short", input_activity_id: "" },
+        { slot: 10, name: "Netflix Long Press", action: { action: "perform-action", perform_action: "scene.turn_on" }, add_as_favorite: false, activities: ["101", "102"], hard_button: "red", button_leg: "long", input_activity_id: "" },
+      ],
+    };
+    const WIFI_DEVICE_MODEL = {
+      device_key: "dev-new", device_name: "Living Room Remote",
+      configured_slot_count: 6, deployed_device_id: 3, model: 2,
+      upgrade_available: false, wifi_commands: WIFI_UPGRADE_PREVIEW.commands,
+      wifi: { power_on_command_id: 1, power_off_command_id: null },
+      ...WIFI_SYNC_IDLE,
+    };
+    const WIFI_DEVICE_OLD = {
+      device_key: "dev-old", device_name: "Living Room Remote",
+      configured_slot_count: 5, deployed_device_id: 3, model: 1,
+      upgrade_available: true, upgrade_preview: WIFI_UPGRADE_PREVIEW,
+      ...WIFI_SYNC_IDLE,
+    };
     const WIFI_DEVICE_BR = {
       device_key: "dev-br", device_name: "Bedroom Remote",
       configured_slot_count: 0, deployed_device_id: null,
@@ -1501,6 +1543,9 @@
         hubEventActions: clone(scenario.hubEventActions ?? HUB_EVENT_ACTIONS),
         activityEventActions: clone(scenario.activityEventActions ?? ACTIVITY_EVENT_ACTIONS),
         wifiEvents: clone(scenario.wifiEvents ?? WIFI_EVENTS),
+        // The events record's layout (Wifi Commands redesign R4e): model 1 is
+        // the 25-slot record that offers the upgrade.
+        wifiEventsModel: clone(scenario.wifiEventsModel ?? { model: 2, capacity: 100 }),
         // Delivery method of the events device (wifi-events-transport-plan):
         // scenarios set `wifiEventsTransport: { requested, deployed }`.
         wifiEventsTransport: clone(scenario.wifiEventsTransport ?? { requested: "http", deployed: "http" }),
@@ -1537,7 +1582,27 @@
         deployed_transport: mock.wifiEvents.some((event) => event.device_id != null) ? mock.wifiEventsTransport.deployed : null,
         transport_switch_pending: wifiEventsTransportPending(),
         mqtt_available: scenario.mqttAvailable ?? false,
+        model: mock.wifiEventsModel.model,
+        capacity: mock.wifiEventsModel.capacity,
+        upgrade_available: mock.wifiEventsModel.model === 1,
       });
+      // The events upgrade's preview: the placeholders of the 25-slot
+      // record go, the events stay.
+      const wifiEventsUpgradePreview = () => {
+        const used = new Set(mock.wifiEvents.map((event) => event.slot_index));
+        const removed = [];
+        for (let idx = 0; idx < 25; idx += 1) {
+          if (!used.has(idx)) removed.push({ command_id: idx + 1, name: `Command ${idx + 1}`, kind: "placeholder" });
+        }
+        return {
+          device_key: "haevents", device_name: "Wifi Events", kind: "events", capacity: 100,
+          deployed: true, transport: "http", source_fingerprint: "fp-events",
+          removed,
+          kept: mock.wifiEvents.map((event) => ({ command_id: event.slot_index + 1, name: event.name, kind: "event", reasons: [] })),
+          sensor_changes: [], long_presses: [],
+          repeats_become_hold: true, command_count: mock.wifiEvents.length,
+        };
+      };
       return {
         states:     scenario.states ?? {},
         locale: { language: currentLanguage },
@@ -1939,9 +2004,45 @@
               return respond(type, { connected: true, ...mock.hubMqtt });
             case "sofabaton_x1s/command_config/get": {
               const key = String(message.device_key ?? "");
+              const device = mock.wifiDevices.find((item) => item.device_key === key);
+              if (Number(device?.model) === 2) {
+                // An upgraded device (Wifi Commands redesign): its commands
+                // in display order, power and limit.
+                return respond(type, {
+                  model: 2,
+                  wifi_commands: clone(device.wifi_commands || []),
+                  wifi: { ...(device.wifi || {}), capacity: 50 },
+                });
+              }
               return respond(type, {
                 commands: mock.wifiCommandsByKey[key] ?? scenario.wifiCommands ?? [],
               });
+            }
+            case "sofabaton_x1s/command_config/set_model": {
+              // The new model's save: a command without a slot gets the
+              // lowest free one; the device then reads as needing a Sync.
+              const key = String(message.device_key ?? "");
+              const device = mock.wifiDevices.find((item) => item.device_key === key);
+              if (!device) return Promise.reject({ code: "not_found", message: "Could not resolve Wifi Device" });
+              const rows = clone(message.commands ?? []);
+              const used = new Set(rows.filter((row) => Number.isInteger(row.slot)).map((row) => row.slot));
+              let next = 0;
+              for (const row of rows) {
+                if (Number.isInteger(row.slot)) continue;
+                while (used.has(next)) next += 1;
+                row.slot = next;
+                used.add(next);
+              }
+              device.wifi_commands = rows;
+              device.wifi = {
+                ...(device.wifi || {}),
+                power_on_command_id: message.power_on_command_id ?? null,
+                power_off_command_id: message.power_off_command_id ?? null,
+              };
+              device.configured_slot_count = rows.length;
+              mock.wifiSyncByKey[key] = { ...(mock.wifiSyncByKey[key] ?? WIFI_SYNC_IDLE), sync_needed: true };
+              Object.assign(device, { sync_needed: true });
+              return respond(type, { model: 2, wifi_commands: clone(rows), wifi: { ...device.wifi, capacity: 50 } });
             }
             case "sofabaton_x1s/command_config/set": {
               const key = String(message.device_key ?? "");
@@ -1964,11 +2065,51 @@
                 mock.wifiSyncByKey[key] ?? scenario.wifiSyncState ?? WIFI_SYNC_IDLE,
               );
             }
+            case "sofabaton_x1s/command_config/upgrade_plan": {
+              // The upgrade preview (Wifi Commands redesign R4b): the
+              // device's own local preview stands in for the hub read.
+              const key = String(message.device_key ?? "");
+              if (key === "haevents") {
+                if (mock.wifiEventsModel.model !== 1) return Promise.reject({ code: "already_upgraded", message: "Wifi Events are upgraded" });
+                return respond(type, wifiEventsUpgradePreview());
+              }
+              const device = mock.wifiDevices.find((item) => item.device_key === key);
+              if (!device?.upgrade_preview) {
+                return Promise.reject({ code: "not_found", message: "No upgrade for this Wifi Device" });
+              }
+              return respond(type, clone(device.upgrade_preview));
+            }
+            case "sofabaton_x1s/command_config/upgrade": {
+              // The upgrade lands and its sync succeeds: the device moves to
+              // the one-record-per-command model with the previewed commands.
+              const key = String(message.device_key ?? "");
+              if (key === "haevents") {
+                const preview = wifiEventsUpgradePreview();
+                mock.wifiEventsModel = { model: 2, capacity: 100 };
+                return respond(type, { status: "success", upgraded: true, preview, sync: { status: "success" } });
+              }
+              const device = mock.wifiDevices.find((item) => item.device_key === key);
+              if (!device?.upgrade_preview) {
+                return Promise.reject({ code: "not_found", message: "No upgrade for this Wifi Device" });
+              }
+              const preview = device.upgrade_preview;
+              Object.assign(device, {
+                model: 2,
+                upgrade_available: false,
+                upgrade_preview: null,
+                wifi_commands: clone(preview.commands || []),
+                configured_slot_count: (preview.commands || []).length,
+              });
+              return respond(type, { status: "success", upgraded: true, preview: clone(preview), sync: { status: "success" } });
+            }
             case "sofabaton_x1s/command_device/create": {
               const key = `dev-new-${mock.wifiDeviceSequence++}`;
               mock.wifiDevices.push({
                 device_key: key,
                 device_name: String(message.device_name || "New Wifi Device"),
+                // New devices start on the one-record-per-command model.
+                model: 2,
+                wifi_commands: [],
                 configured_slot_count: 0,
                 deployed_device_id: null,
                 requested_transport: String(message.transport || "http"),
@@ -3218,6 +3359,41 @@
         postLoad: card => openAutomationEvents(card),
       },
       {
+        id: "automation-events-upgrade", group: "Automation Events",
+        label: "Events: Wifi Events on the 25-slot record offer the upgrade (redesign R4e)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: WIFI_DEVICES_HEALTHY,
+        hubEventActions: HUB_EVENT_ACTIONS,
+        activityEventActions: ACTIVITY_EVENT_ACTIONS,
+        wifiEvents: WIFI_EVENTS,
+        wifiEventsModel: { model: 1, capacity: 25 },
+        postLoad: card => openAutomationEvents(card),
+      },
+      {
+        id: "automation-events-upgrade-preview", group: "Automation Events",
+        label: "Events: the Wifi Events upgrade preview (redesign R4e)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: WIFI_DEVICES_HEALTHY,
+        hubEventActions: HUB_EVENT_ACTIONS,
+        activityEventActions: ACTIVITY_EVENT_ACTIONS,
+        wifiEvents: WIFI_EVENTS,
+        wifiEventsModel: { model: 1, capacity: 25 },
+        async postLoad(card) {
+          await openAutomationEvents(card);
+          const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+          await tab._openEventsUpgradeDialog();
+          await tab.updateComplete;
+        },
+      },
+      {
         id: "automation-events-live", group: "Automation Events",
         label: "Events — live press highlights",
         states: STATES_CONNECTED,
@@ -3398,6 +3574,117 @@
           await clickTab(card, "Automation");
           await clickWifiDevice(card, "Soundbar");
           await clickFirstConfiguredSlot(card);
+        },
+      },
+      {
+        id: "wifi-upgrade-legacy", group: "WiFi Commands",
+        label: "Inside a 10-slot device: read-only, with its Upgrade (redesign R4b)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_OLD, WIFI_DEVICE_BR],
+        wifiCommandsByKey: { "dev-old": WIFI_COMMANDS_CONFIGURED },
+        wifiSyncByKey:     { "dev-old": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+        },
+      },
+      {
+        id: "wifi-model-device", group: "WiFi Commands",
+        label: "Inside an upgraded device: its commands, reorder, remove (redesign R4c)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_MODEL, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-new": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+        },
+      },
+      {
+        id: "wifi-command-dialog", group: "WiFi Commands",
+        label: "The command dialog: a long press next to a short press, with a takeover (redesign R4d)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_MODEL, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-new": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+          const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+          // Doorbell Cam onto RED's long press in Watch TV: Netflix keeps
+          // the short press, Netflix Long Press gives up Watch TV.
+          tab._openCommandDialog(3);
+          tab._patchCommandDialog({ hard_button: "red", button_leg: "long", activities: ["101"] });
+          await tab.updateComplete;
+        },
+      },
+      {
+        id: "wifi-model-press-hold", group: "WiFi Commands",
+        label: "Inside an upgraded device: a held press glows on its command (redesign R4e)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_MODEL, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-new": WIFI_SYNC_IDLE },
+        subscribe(callback, message) {
+          if (message?.type !== "sofabaton_x1s/wifi_presses/subscribe") return Promise.resolve(() => {});
+          // The backend's payload: Netflix (slot 0) repeating while held.
+          const push = () => callback({
+            device_id: 3, device_name: "Living Room Remote", command_index: 0,
+            command_label: "Netflix", press_type: "hold", timestamp: Date.now() / 1000,
+          });
+          const timer = setInterval(push, 300);
+          return Promise.resolve(() => clearInterval(timer));
+        },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+        },
+      },
+      {
+        id: "wifi-model-empty", group: "WiFi Commands",
+        label: "A new Wifi Device without commands (redesign R4c)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [{ ...WIFI_DEVICE_MODEL, configured_slot_count: 0, deployed_device_id: null, wifi_commands: [], wifi: {} }, WIFI_DEVICE_BR],
+        wifiSyncByKey: { "dev-new": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+        },
+      },
+      {
+        id: "wifi-upgrade-preview", group: "WiFi Commands",
+        label: "The upgrade preview of a 10-slot device (redesign R4b)",
+        states: STATES_CONNECTED,
+        state: {
+          ...BASE_STATE,
+          hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
+        },
+        wifiDevices: [WIFI_DEVICE_OLD, WIFI_DEVICE_BR],
+        wifiCommandsByKey: { "dev-old": WIFI_COMMANDS_CONFIGURED },
+        wifiSyncByKey:     { "dev-old": WIFI_SYNC_IDLE },
+        async postLoad(card) {
+          await clickTab(card, "Automation");
+          await clickWifiDevice(card, "Living Room Remote");
+          const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+          await tab._openUpgradeDialog();
+          await tab.updateComplete;
         },
       },
       {

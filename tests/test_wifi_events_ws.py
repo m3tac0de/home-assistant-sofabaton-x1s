@@ -83,9 +83,21 @@ class _SyncHub:
         return {"status": "success", "wifi_device_id": self.wifi_device_id}
 
 
-def _setup(monkeypatch, *, hub_version: str = "X1S"):
+def _setup(monkeypatch, *, hub_version: str = "X1S", legacy_events: bool = False):
     store = CommandConfigStore(SimpleNamespace())
     _run(store.async_load())
+    if legacy_events:
+        # The 25-slot Wifi Events record of 0.7.4 (a first event now starts
+        # the record on one record per event).
+        from custom_components.sofabaton_x1s.command_config import (
+            WIFI_EVENTS_DEVICE_KEY,
+            WIFI_EVENTS_DEVICE_NAME,
+            _default_device_payload,
+        )
+
+        store._hub_device_records("entry-1").append(
+            _default_device_payload(device_key=WIFI_EVENTS_DEVICE_KEY, device_name=WIFI_EVENTS_DEVICE_NAME)
+        )
     hub = _SyncHub(store, hub_version=hub_version)
 
     async def fake_resolve(_hass, _data):
@@ -110,8 +122,8 @@ def test_ws_wifi_event_list_empty(monkeypatch):
     _run(integration._ws_list_wifi_events(None, conn, _msg()))
     assert conn.error is None
     assert conn.result[1] == {
-        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
-        "model": 1, "capacity": 25, "upgrade_available": False,
+        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 0,
+        "model": 2, "capacity": 100, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,
@@ -188,7 +200,7 @@ def test_ws_wifi_event_create_name_charset_by_hub(monkeypatch):
 
 
 def test_ws_wifi_event_delete_resets_in_place(monkeypatch):
-    store, hub = _setup(monkeypatch)
+    store, hub = _setup(monkeypatch, legacy_events=True)
     for name in ("One", "Two", "Three"):
         conn = _Conn()
         _run(integration._ws_create_wifi_event(None, conn, _msg(name=name)))
@@ -424,7 +436,7 @@ def test_ws_wifi_event_sync_is_the_deploy_path(monkeypatch):
     # W7: wifi_event/sync is phase 1 of the Sync press — the ONLY deploy.
     from homeassistant.exceptions import HomeAssistantError
 
-    store, hub = _setup(monkeypatch)
+    store, hub = _setup(monkeypatch, legacy_events=True)
     conn = _Conn()
     _run(integration._ws_create_wifi_event(None, conn, _msg(name="Movie Night")))
     assert conn.error is None
@@ -485,7 +497,7 @@ def test_collect_short_command_renames():
 
 
 def test_store_reconcile_events_command_renames(monkeypatch):
-    store, _hub = _setup(monkeypatch)
+    store, _hub = _setup(monkeypatch, legacy_events=True)
     conn = _Conn()
     _run(integration._ws_create_wifi_event(None, conn, _msg(name="Movie Night")))
     conn = _Conn()
@@ -550,8 +562,8 @@ def test_ws_wifi_event_clear_all_removes_orphaned_config(monkeypatch):
     _run(integration._ws_clear_all_wifi_events(None, conn, _msg()))
     assert conn.error is None
     assert conn.result[1] == {
-        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
-        "model": 1, "capacity": 25, "upgrade_available": False,
+        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 0,
+        "model": 2, "capacity": 100, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,
@@ -600,8 +612,8 @@ def test_ws_wifi_event_clear_all_without_record_is_idempotent(monkeypatch):
     _run(integration._ws_clear_all_wifi_events(None, conn, _msg()))
     assert conn.error is None
     assert conn.result[1] == {
-        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
-        "model": 1, "capacity": 25, "upgrade_available": False,
+        "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 0,
+        "model": 2, "capacity": 100, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,

@@ -327,6 +327,17 @@ export interface WifiDeviceSummary extends WifiCommandSyncState {
   power_off_command_id?: number | null;
   requested_transport?: string;
   deployed_transport?: string | null;
+  /** 2 on the one-record-per-command model, 1 on the 10-slot layout. */
+  model?: number;
+  /** A 10-slot device the user can upgrade (redesign plan D3). */
+  upgrade_available?: boolean;
+  /** A 10-slot device: what its upgrade would do, from the store alone
+   *  (the dialog reads the hub for the real preview). */
+  upgrade_preview?: Record<string, unknown> | null;
+  /** An upgraded device: its commands in display order. */
+  wifi_commands?: Array<Record<string, unknown>>;
+  /** An upgraded device's model: power ids, capacity. */
+  wifi?: Record<string, unknown>;
 }
 
 export interface WifiDevicesListResponse {
@@ -336,6 +347,10 @@ export interface WifiDevicesListResponse {
 }
 
 export interface WifiCommandConfigResponse {
+  /** 2: an upgraded device, whose commands are `wifi_commands`. */
+  model?: number;
+  wifi?: Record<string, unknown>;
+  wifi_commands?: unknown[];
   commands?: unknown[];
   power_on_command_id?: number | null;
   power_off_command_id?: number | null;
@@ -379,6 +394,11 @@ export interface WifiEventsListResponse {
    *  also holds a long record per event at `command_id + slot_count`; the
    *  Sync that retires those moves their references onto the event. */
   slot_count?: number;
+  /** 2: one record per event; 1: the 25-slot layout, which the user can
+   *  upgrade (`upgrade_available`). `capacity` is how many events fit. */
+  model?: number;
+  capacity?: number;
+  upgrade_available?: boolean;
   /** Delivery method of the events device: the desired one, the one on the
    *  hub (null before the first deploy), whether a switch waits for the next
    *  sync, and whether MQTT can be offered for this hub at all. */
@@ -768,7 +788,8 @@ export interface WifiPressEvent {
   deviceName: string | null;
   commandIndex: number | null;
   commandLabel: string;
-  pressType: "short" | "long";
+  /** `hold`: a repeat the hub sends while a button stays down (HTTP). */
+  pressType: "short" | "long" | "hold";
   timestamp: number;
   receivedAt: number;
 }

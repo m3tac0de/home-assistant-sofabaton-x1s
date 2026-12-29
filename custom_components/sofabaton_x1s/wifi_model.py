@@ -486,6 +486,8 @@ class UpgradePlan:
             "long_presses": deepcopy(self.long_presses),
             "repeats_become_hold": self.repeats_become_hold,
             "command_count": len(self.commands),
+            # The commands as they are after the upgrade, in display order.
+            "commands": deepcopy(ordered_commands({"commands": self.commands, "order": self.order})),
             "kind": self.kind,
             "capacity": WIFI_EVENTS_CAPACITY if self.kind == "events" else MAX_WIFI_COMMANDS,
         }

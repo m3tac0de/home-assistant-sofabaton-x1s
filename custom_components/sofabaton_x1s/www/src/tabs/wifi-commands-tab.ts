@@ -31,7 +31,7 @@ import {
   selectedDeviceOwnsPendingSync,
   shouldFinalizeWifiHubLoad,
 } from "./wifi-commands-state";
-import { sanitizeWifiName } from "../shared/hub-names";
+import { sanitizeEntityName, sanitizeWifiName } from "../shared/hub-names";
 import { buttonTakeover, hubSupportsPowerInput } from "../shared/hub-rules";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { appearanceEditorStyles, appearanceLabelsFrom, renderAppearanceEditor, renderDetailEntityTile, type AppearanceDraft, type AppearanceTab } from "../../../../../remote-card/src/entity-icons/appearance-editor";
@@ -39,7 +39,31 @@ import { iconHubLine } from "../../../../../remote-card/src/entity-icons/entity-
 import { entityPickerStyles } from "../../../../../remote-card/src/entity-icons/entity-picker";
 import { entityTile, entityTileStyles } from "../../../../../remote-card/src/entity-icons/entity-tile";
 import { renderMatterGlyph } from "../../../../../remote-card/src/entity-icons/matter-icon";
-import { bundleEntityAppearance, renameBundleDevice, setBundleEntityAppearance } from "./backup-state";
+import { bundleEntityAppearance, renameBundleDevice, setBundleEntityAppearance, WIFI_EVENTS_DEVICE_KEY } from "./backup-state";
+import {
+  applyDraftToCommands,
+  draftConflicts,
+  draftFromCommand,
+  otherDeviceTakeovers,
+  renderAddCommandRow,
+  renderCommandDialog,
+  renderEmptyCommands,
+  renderKeptNotice,
+  renderLegacyUpgradeBody,
+  renderModelCommandList,
+  renderRemoveCommandDialog,
+  renderUpgradeDialog,
+  wifiModelStyles,
+  type WifiButtonHolder,
+  type WifiCommandDialogState,
+  type WifiCommandDraft,
+  type WifiKeptRecord,
+  type WifiModelCommand,
+  type WifiModelViewContext,
+  type WifiTakeover,
+  type WifiUpgradeDialogState,
+  type WifiUpgradePreview,
+} from "./wifi-model-view";
 
 const SLOT_COUNT = 10;
 const INPUT_ICON = "mdi:video-input-hdmi";
@@ -300,6 +324,8 @@ class SofabatonWifiCommandsTab extends LitElement {
     _wifiEventsLoading: { state: true },
     _wifiEventsDeviceId: { state: true },
     _wifiEventsRecordNeedsSync: { state: true },
+    _wifiEventsUpgradeAvailable: { state: true },
+    _wifiEventsCapacity: { state: true },
     _wifiEventsStaleConfirm: { state: true },
     _wifiEventsStaleBusy: { state: true },
     _wifiEventsStaleError: { state: true },
@@ -320,10 +346,19 @@ class SofabatonWifiCommandsTab extends LitElement {
     _editDeviceDialog: { state: true },
     _deviceEditRunning: { state: true },
     _deviceEditProgress: { state: true },
+    _upgradeDialog: { state: true },
+    _showUnusedEntries: { state: true },
+    _modelCommands: { state: true },
+    _modelPowerOn: { state: true },
+    _modelPowerOff: { state: true },
+    _modelRemoveSlot: { state: true },
+    _commandDialog: { state: true },
+    _keptRecordsByKey: { state: true },
+    _haSortableReady: { state: true },
     lastHubEvent: { attribute: false },
   };
 
-  static styles = [secondaryTabStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, css`
+  static styles = [secondaryTabStyles, wifiModelStyles, operationProgressStyles, addButtonStyles, phraseNameStyles, deliveryPillStyles, hubBrokerFormStyles, entityTileStyles, entityPickerStyles, appearanceEditorStyles, css`
     :host {
       display: flex;
       flex: 1;
@@ -925,6 +960,20 @@ class SofabatonWifiCommandsTab extends LitElement {
   private _editDeviceDialog: WifiDeviceEditDialog | null = null;
   private _deviceEditRunning = false;
   private _deviceEditProgress: BackupProgressEvent | null = null;
+  // The upgrade to one record per command (Wifi Commands redesign R4b).
+  private _upgradeDialog: (WifiUpgradeDialogState & { deviceKey: string }) | null = null;
+  private _showUnusedEntries = false;
+  // An upgraded device's commands in their remote order, its power ids,
+  // and the dialogs of its page (Wifi Commands redesign R4c).
+  private _modelCommands: WifiModelCommand[] = [];
+  private _modelPowerOn: number | null = null;
+  private _modelPowerOff: number | null = null;
+  private _modelCapacity = 50;
+  private _modelRemoveSlot: number | null = null;
+  private _commandDialog: WifiCommandDialogState | null = null;
+  private _modelActionVersion = 0;
+  private _keptRecordsByKey: Record<string, WifiKeptRecord[]> = {};
+  private _haSortableReady = Boolean(customElements.get("ha-sortable"));
   // The hub's MQTT broker link (the create dialog's MQTT option) and the
   // form that points the hub at a broker.
   private readonly _brokerForm = new HubBrokerFormController(this, () => this.hass);
@@ -941,6 +990,10 @@ class SofabatonWifiCommandsTab extends LitElement {
   /** The record differs from its last deploy (staged events, or a deploy
    *  from before the single-record model still holding long records). */
   private _wifiEventsRecordNeedsSync = false;
+  // The events record's layout (Wifi Commands redesign R4e): a 25-slot
+  // record offers the upgrade; the capacity comes from the backend.
+  private _wifiEventsUpgradeAvailable = false;
+  private _wifiEventsCapacity: number | null = null;
   private _wifiEventsStaleConfirm = false;
   private _wifiEventsStaleBusy = false;
   private _wifiEventsStaleError = "";
@@ -981,6 +1034,9 @@ class SofabatonWifiCommandsTab extends LitElement {
   private _hubEventFlashClearForReceivedAt: number | null = null;
   connectedCallback() {
     super.connectedCallback();
+    if (!this._haSortableReady) {
+      void customElements.whenDefined("ha-sortable").then(() => { this._haSortableReady = true; });
+    }
     void this._ensureLoadedForCurrentHub();
   }
 
@@ -1142,6 +1198,11 @@ class SofabatonWifiCommandsTab extends LitElement {
     syncRunning: boolean;
   }) {
     const externallyLocked = this._hubCommandLocked() && !this._selectedDeviceOwnsPendingSync();
+    // A device still on the 10-slot layout opens read-only, in the new
+    // layout, with its Upgrade (redesign plan N1); an upgraded one lists its
+    // commands (made editable in R4c).
+    const legacy = Boolean(selectedDevice.upgrade_available);
+    const newModel = Number(selectedDevice.model) === 2;
     return html`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -1158,7 +1219,9 @@ class SofabatonWifiCommandsTab extends LitElement {
                 </div>
               </div>
               <div class="detail-title-actions">
-                ${this._renderSyncActionButton({ remoteUnavailable, syncRunning, externallyLocked })}
+                ${legacy && !syncRunning
+                  ? this._renderUpgradePill(remoteUnavailable || externallyLocked)
+                  : this._renderSyncActionButton({ remoteUnavailable, syncRunning, externallyLocked })}
               </div>
             </div>
           </div>
@@ -1186,13 +1249,26 @@ class SofabatonWifiCommandsTab extends LitElement {
                     ${this._commandsSaveError
                       ? html`<div class="section-subtitle wifi-events-stale" role="alert"><span class="wifi-events-stale-error">${this._commandsSaveError}</span></div>`
                       : nothing}
-                    ${this._renderDevicePowerRows()}
-                    <div class="command-grid">
-                      ${(() => {
-                        const press = this._activeWifiPressFlash();
-                        return this._commandsList().map((command, idx) => this._renderSlot(command, idx, press));
-                      })()}
-                    </div>
+                    ${this._renderDevicePowerRows(legacy)}
+                    ${legacy
+                      ? renderLegacyUpgradeBody(
+                          selectedDevice.upgrade_preview as WifiUpgradePreview | null | undefined,
+                          this._modelViewContext(),
+                          {
+                            showUnused: this._showUnusedEntries,
+                            disabled: remoteUnavailable || externallyLocked,
+                            onToggleUnused: () => { this._showUnusedEntries = !this._showUnusedEntries; },
+                            onUpgrade: this._openUpgradeDialog,
+                          },
+                        )
+                      : newModel
+                        ? this._renderModelBody(remoteUnavailable || externallyLocked)
+                        : html`<div class="command-grid">
+                            ${(() => {
+                              const press = this._activeWifiPressFlash();
+                              return this._commandsList().map((command, idx) => this._renderSlot(command, idx, press));
+                            })()}
+                          </div>`}
                   `}
           </div>
         </div>
@@ -1203,9 +1279,598 @@ class SofabatonWifiCommandsTab extends LitElement {
         ${this._renderDevicePowerPickerModal()}
         ${this._renderEditDeviceDialog()}
         ${this._delivery.renderDialogs()}
+        ${this._renderUpgradeDialog()}
+        ${this._renderModelCommandDialog()}
+        ${this._renderRemoveCommandDialog()}
       </div>
     `;
   }
+
+  // ── An upgraded device's page (Wifi Commands redesign R4c) ──────────
+
+  /** The pressed command of the selected upgraded device: a press carries
+   *  the command's slot as its index. */
+  private _modelPressFlash(): { slot: number; key: number } | null {
+    const press = this._activeWifiPressFlash();
+    if (!press || press.commandIndex == null || !this._pressMatchesDevice(press, this._selectedWifiDevice())) return null;
+    return { slot: press.commandIndex, key: press.receivedAt };
+  }
+
+  /** Wifi Events on the 25-slot layout: the upgrade's invitation, where
+   *  the limit applies (R0 mockup); on the new layout, the limit. */
+  private _renderWifiEventsUpgrade() {
+    const W = TOOLS_CARD_STRINGS.wifiCommands;
+    if (this._wifiEventsUpgradeAvailable) {
+      const disabled = this._hubCommandLocked() || this._remoteUnavailable() || this._commandSyncRunning;
+      return html`<div class="wm-upgrade-notice wm-events-upgrade">
+        <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon>
+        <div class="wm-upgrade-notice-copy">
+          <span>${W.eventsUpgradeNotice}</span>
+          <button class="wm-upgrade-btn" ?disabled=${disabled} @click=${this._openEventsUpgradeDialog}>${W.eventsUpgradeButton}</button>
+        </div>
+      </div>`;
+    }
+    if ((this._wifiEventsRows ?? []).length && this._wifiEventsCapacity) {
+      return html`<div class="section-subtitle">${W.eventsCapacity(this._wifiEventsCapacity)}</div>`;
+    }
+    return nothing;
+  }
+
+  private _openEventsUpgradeDialog = async () => {
+    const hubEntryId = String(this.hub?.entry_id || "").trim();
+    if (!hubEntryId || this._hubCommandLocked()) return;
+    const deviceKey = WIFI_EVENTS_DEVICE_KEY;
+    this._upgradeDialog = { deviceKey, deviceName: null, loading: true, error: "", preview: null, removedExpanded: false };
+    try {
+      const preview = await this.api().planWifiUpgrade(hubEntryId, deviceKey);
+      if (this._upgradeDialog?.deviceKey !== deviceKey) return;
+      this._upgradeDialog = { ...this._upgradeDialog, loading: false, preview: preview as unknown as WifiUpgradePreview };
+    } catch (error) {
+      if (this._upgradeDialog?.deviceKey !== deviceKey) return;
+      this._upgradeDialog = { ...this._upgradeDialog, loading: false, error: localizeWifiSyncFailure(error) };
+    }
+  };
+
+  /** The events upgrade, then the sync that removes the placeholders. The
+   *  Events view has no progress line, so the dock narrates it. */
+  private async _confirmEventsUpgrade(fingerprint: string, hubEntryId: string) {
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
+    this._commandSyncRunning = true;
+    this._setSharedHubCommandBusy(true, strings.upgradeEventsBusy, hubEntryId);
+    try {
+      const result = await this.api().upgradeWifiDevice(hubEntryId, WIFI_EVENTS_DEVICE_KEY, fingerprint);
+      const sync = result?.sync;
+      if (sync && sync.status === "failed") {
+        this.showCompletion?.({
+          tone: "error",
+          label: strings.upgradeEventsSyncStopped(localizeWifiSyncFailure(sync.error_code || "sync_failed")),
+        }, hubEntryId);
+      } else {
+        this.showCompletion?.({ tone: "success", label: strings.upgradeEventsDone }, hubEntryId);
+      }
+    } catch (error) {
+      this.showCompletion?.({ tone: "error", label: localizeWifiSyncFailure(error) }, hubEntryId);
+    } finally {
+      this._commandSyncRunning = false;
+      await this._loadWifiEventsRows();
+      await this._refreshControlPanelState();
+      this._setSharedHubCommandBusy(false, null, hubEntryId);
+    }
+  }
+
+  private _isModelDevice() {
+    return Number(this._selectedWifiDevice()?.model) === 2;
+  }
+
+  /** An upgraded device's commands, power and limit from its payload. */
+  private _applyModelPayload(payload: Record<string, unknown> | null | undefined) {
+    const wifi = (payload?.wifi || {}) as Record<string, unknown>;
+    this._modelCommands = (Array.isArray(payload?.wifi_commands) ? payload?.wifi_commands : []) as WifiModelCommand[];
+    this._modelPowerOn = typeof wifi.power_on_command_id === "number" ? wifi.power_on_command_id : null;
+    this._modelPowerOff = typeof wifi.power_off_command_id === "number" ? wifi.power_off_command_id : null;
+    this._modelCapacity = typeof wifi.capacity === "number" ? wifi.capacity : 50;
+  }
+
+  private _renderModelBody(locked: boolean) {
+    const ctx = this._modelViewContext();
+    const commands = this._modelCommands;
+    const key = String(this._selectedDeviceKey || "");
+    const kept = this._keptRecordsByKey[key] || [];
+    const disabled = locked || this._hubCommandLocked();
+    return html`
+      ${kept.length
+        ? renderKeptNotice(kept, ctx, () => {
+            const next = { ...this._keptRecordsByKey };
+            delete next[key];
+            this._keptRecordsByKey = next;
+          })
+        : nothing}
+      ${commands.length
+        ? html`
+          <div class="wm-section-title">${TOOLS_CARD_STRINGS.wifiCommands.commandsHeading}</div>
+          ${commands.length > 1 ? html`<div class="wm-note">${TOOLS_CARD_STRINGS.wifiCommands.reorderHint}</div>` : nothing}
+          ${renderModelCommandList(commands, ctx, {
+            sortable: this._haSortableReady,
+            disabled,
+            onOpen: (slot) => this._openCommandDialog(slot),
+            onRemove: (slot) => { this._modelRemoveSlot = slot; },
+            onMove: (index, delta, from) => this._moveModelCommand(index, delta, from),
+            onSort: this._handleModelSort,
+            flash: this._modelPressFlash(),
+          })}
+          ${renderAddCommandRow({
+            disabled,
+            atLimit: commands.length >= this._modelCapacity,
+            onAdd: () => this._openCommandDialog(null),
+          })}`
+        : renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) })}
+    `;
+  }
+
+  /** Save an upgraded device's commands (display order) and power; the
+   *  backend gives a new command its slot. */
+  private async _saveModel(
+    commands: WifiModelCommand[],
+    powerOn: number | null = this._modelPowerOn,
+    powerOff: number | null = this._modelPowerOff,
+  ): Promise<boolean> {
+    const hubEntryId = String(this.hub?.entry_id || "").trim();
+    const deviceKey = String(this._selectedDeviceKey || "").trim();
+    this._commandsSaveError = "";
+    if (!hubEntryId || !deviceKey || !this.hass || this._commandConfigLoadFailed) {
+      this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
+      return false;
+    }
+    const before = { commands: this._modelCommands, on: this._modelPowerOn, off: this._modelPowerOff };
+    this._modelCommands = commands;
+    this._modelPowerOn = powerOn;
+    this._modelPowerOff = powerOff;
+    try {
+      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff);
+      if (deviceKey === String(this._selectedDeviceKey || "").trim()) this._applyModelPayload(payload);
+    } catch (_error) {
+      if (deviceKey === String(this._selectedDeviceKey || "").trim()) {
+        this._modelCommands = before.commands;
+        this._modelPowerOn = before.on;
+        this._modelPowerOff = before.off;
+      }
+      this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
+      return false;
+    }
+    await this._loadWifiDevices(true);
+    await this._loadCommandSyncProgress(true);
+    return true;
+  }
+
+  private _moveModelCommand(index: number, delta: -1 | 1, from?: HTMLElement) {
+    const next = [...this._modelCommands];
+    const target = index + delta;
+    if (index < 0 || target < 0 || index >= next.length || target >= next.length) return;
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    const list = from?.closest(".wm-list");
+    void this._saveModel(next);
+    void this.updateComplete.then(() => {
+      list?.querySelectorAll<HTMLElement>(".wm-drag")[target]?.focus();
+    });
+  }
+
+  private _handleModelSort = (event: Event) => {
+    event.stopPropagation();
+    const detail = (event as CustomEvent<{ oldIndex?: number; newIndex?: number }>).detail;
+    const oldIndex = Number(detail?.oldIndex);
+    const newIndex = Number(detail?.newIndex);
+    if (!Number.isFinite(oldIndex) || !Number.isFinite(newIndex) || oldIndex === newIndex) return;
+    const next = [...this._modelCommands];
+    if (oldIndex < 0 || newIndex < 0 || oldIndex >= next.length || newIndex >= next.length) return;
+    const [moved] = next.splice(oldIndex, 1);
+    next.splice(newIndex, 0, moved);
+    void this._saveModel(next);
+  };
+
+  private _renderRemoveCommandDialog() {
+    const slot = this._modelRemoveSlot;
+    if (slot == null) return nothing;
+    const command = this._modelCommands.find((item) => item.slot === slot);
+    if (!command) return nothing;
+    return renderRemoveCommandDialog(command, this._modelViewContext(), { on: this._modelPowerOn, off: this._modelPowerOff }, {
+      onCancel: () => { this._modelRemoveSlot = null; },
+      onConfirm: () => {
+        this._modelRemoveSlot = null;
+        this._commandDialog = null;
+        const id = slot + 1;
+        void this._saveModel(
+          this._modelCommands.filter((item) => item.slot !== slot),
+          this._modelPowerOn === id ? null : this._modelPowerOn,
+          this._modelPowerOff === id ? null : this._modelPowerOff,
+        );
+      },
+    });
+  }
+
+  private _openCommandDialog(slot: number | null) {
+    if (this._hubCommandLocked()) return;
+    const command = slot == null ? null : this._modelCommands.find((item) => item.slot === slot);
+    const draft = draftFromCommand(command);
+    this._commandDialog = {
+      ...draft,
+      mode: command ? "edit" : "add",
+      error: "",
+      actionOpen: false,
+      advancedOpen: Boolean(draft.input_activity_id),
+    };
+    this._modelActionVersion += 1;
+  }
+
+  private _patchCommandDialog(patch: Partial<WifiCommandDialogState>) {
+    if (this._commandDialog) this._commandDialog = { ...this._commandDialog, ...patch, error: "" };
+  }
+
+  /** Favorite or button with no activity picked yet: start with the first
+   *  activity, as the 10-slot editor does. */
+  private _withDefaultActivity(patch: Partial<WifiCommandDialogState>): Partial<WifiCommandDialogState> {
+    const next = { ...this._commandDialog, ...patch } as WifiCommandDialogState;
+    const placed = next.add_as_favorite || Boolean(next.hard_button);
+    if (!placed || next.activities.length) return patch;
+    const first = this._defaultEditorActivityId();
+    return first ? { ...patch, activities: [first] } : patch;
+  }
+
+  /** The commands of the other Wifi Devices, for the button rule: an
+   *  upgraded device's commands, or a 10-slot device's slots. */
+  private _otherDeviceButtonHolders(currentDeviceKey = String(this._selectedDeviceKey || "")): WifiButtonHolder[] {
+    const out: WifiButtonHolder[] = [];
+    for (const device of this._wifiDevices) {
+      if (device.device_key === currentDeviceKey) continue;
+      const base = { device_key: device.device_key, device_name: device.device_name };
+      if (Number(device.model) === 2) {
+        for (const command of (device.wifi_commands || []) as unknown as WifiModelCommand[]) {
+          out.push({
+            ...base,
+            model: 2,
+            index: command.slot,
+            name: String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1),
+            hard_button: String(command.hard_button || "").trim(),
+            button_leg: command.button_leg === "long" ? "long" : "short",
+            add_as_favorite: Boolean(command.add_as_favorite),
+            activities: (command.activities || []).map(String),
+          });
+        }
+      } else if (Array.isArray(device.commands)) {
+        device.commands.forEach((slot, idx) => {
+          out.push({
+            ...base,
+            model: 1,
+            index: idx,
+            name: String(slot?.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(idx + 1),
+            hard_button: String(slot?.hard_button || "").trim(),
+            button_leg: "short",
+            add_as_favorite: Boolean(slot?.add_as_favorite),
+            activities: Array.isArray(slot?.activities) ? slot.activities.map(String) : [],
+          });
+        });
+      }
+    }
+    return out;
+  }
+
+  private _modelDraftConflicts(draft: WifiCommandDraft) {
+    return draftConflicts(draft, this._modelCommands, this._otherDeviceButtonHolders(), this._validActivityIdSet());
+  }
+
+  /** Store the other devices' side of a button takeover: an upgraded device
+   *  through its model, a 10-slot device through its slots. */
+  private async _applyOtherDeviceTakeovers(takeovers: WifiTakeover[]): Promise<boolean> {
+    if (!takeovers.length || !this.hass) return true;
+    const hubEntryId = String(this.hub?.entry_id || "").trim();
+    if (!hubEntryId) return true;
+    const byDevice = new Map<string, WifiTakeover[]>();
+    for (const takeover of takeovers) {
+      byDevice.set(takeover.holder.device_key, [...(byDevice.get(takeover.holder.device_key) || []), takeover]);
+    }
+    for (const [deviceKey, list] of byDevice) {
+      const device = this._wifiDevices.find((item) => item.device_key === deviceKey);
+      if (!device) continue;
+      const at = new Map(list.map((takeover) => [takeover.holder.index, takeover]));
+      try {
+        if (Number(device.model) === 2) {
+          const wifi = (device.wifi || {}) as { power_on_command_id?: number | null; power_off_command_id?: number | null };
+          const rows = ((device.wifi_commands || []) as unknown as WifiModelCommand[]).map((command) => {
+            const takeover = at.get(command.slot);
+            if (!takeover) return command;
+            return takeover.whole
+              ? { ...command, hard_button: "", button_leg: "short" as const }
+              : { ...command, activities: [...takeover.kept] };
+          });
+          await this.api().setWifiCommandModel(hubEntryId, deviceKey, rows, wifi.power_on_command_id ?? null, wifi.power_off_command_id ?? null);
+        } else if (Array.isArray(device.commands)) {
+          const slots = this._normalizeCommandsForStorage(device.commands, device.power_on_command_id, device.power_off_command_id);
+          const taken = slots.map((slot, idx) => {
+            const takeover = at.get(idx);
+            return takeover ? this._slotAfterTakeover(slot, takeover) : slot;
+          });
+          const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(taken);
+          const normalized = this._normalizeCommandsForStorage(taken, powerOnCommandId, powerOffCommandId);
+          await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId);
+        }
+      } catch (_error) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private _sanitizeModelCommandName(value: unknown) {
+    // One record per command: no "Long Press" twin to make room for, so a
+    // name may fill the hub's 30-character label.
+    return sanitizeEntityName(this._hubVersion(), value);
+  }
+
+  private _renderModelCommandNameField(dialog: WifiCommandDialogState) {
+    const onInput = (event: Event) => {
+      const input = event.currentTarget as HTMLElement & { value: string };
+      const value = this._sanitizeModelCommandName(input.value);
+      input.value = value;
+      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, name: value, error: "" };
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Enter") { event.preventDefault(); void this._saveCommandDialog(); }
+    };
+    const label = TOOLS_CARD_STRINGS.wifiCommands.commandNameLabel;
+    return this._useLegacyTextField()
+      ? html`<ha-textfield id="sb-model-command-name" .label=${label} .maxLength=${30} .value=${dialog.name}
+          @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-textfield>`
+      : html`<ha-input id="sb-model-command-name" type="text" .label=${label} .maxlength=${30} .value=${dialog.name}
+          @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-input>`;
+  }
+
+  private _handleModelActionChanged(nextValue: unknown) {
+    const dialog = this._commandDialog;
+    if (!dialog) return;
+    const previous = this._normalizeCommandAction(dialog.action);
+    const normalized = this._normalizeCommandAction(nextValue);
+    this._patchCommandDialog({ action: normalized as unknown as Record<string, unknown> });
+    if (this._commandActionRefreshKey(previous) !== this._commandActionRefreshKey(normalized)) this._modelActionVersion += 1;
+  }
+
+  private _renderModelCommandDialog() {
+    const dialog = this._commandDialog;
+    if (!dialog) return nothing;
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
+    const activities = this._editorActivities().map((activity) => ({ id: String(activity.id), name: activity.name }));
+    const actionField = keyed(this._modelActionVersion, html`
+      <ha-selector
+        data-hide-action-type="1"
+        .hass=${this.hass}
+        .selector=${{ ui_action: {} }}
+        .label=${strings.action}
+        .value=${this._normalizeCommandAction(dialog.action)}
+        @value-changed=${(event: CustomEvent) => this._handleModelActionChanged(event.detail?.value)}
+      ></ha-selector>
+    `);
+    const buttonField = html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.noButton }, ...this._editorAvailableHardButtonOptions().map((option) => ({ value: option.value, label: option.label }))] } }}
+        .label=${strings.buttonField}
+        .value=${dialog.hard_button || "__none__"}
+        @value-changed=${(event: CustomEvent) => {
+          const value = String(event.detail?.value ?? "__none__");
+          const button = value === "__none__" ? "" : value;
+          const current = this._commandDialog;
+          this._patchCommandDialog(this._withDefaultActivity({
+            hard_button: button,
+            button_leg: button ? (current?.button_leg ?? "short") : "short",
+          }));
+        }}
+      ></ha-selector>
+    `;
+    const inputField = html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ select: { mode: "dropdown", options: [{ value: "__none__", label: strings.none }, ...activities.map((activity) => ({ value: activity.id, label: activity.name }))] } }}
+        .label=${strings.activityInputLabel}
+        .value=${dialog.input_activity_id || "__none__"}
+        @value-changed=${(event: CustomEvent) => {
+          const value = String(event.detail?.value ?? "__none__");
+          this._patchCommandDialog({ input_activity_id: value === "__none__" ? "" : value });
+        }}
+      ></ha-selector>
+    `;
+    return renderCommandDialog(dialog, this._modelViewContext(), {
+      activities,
+      conflicts: this._modelDraftConflicts(dialog),
+      showAdvanced: this._supportsPowerInputConfig(),
+      // The X2's device page ignores long presses (bench_359).
+      devicePageLongPress: !this._hubVersion().includes("X2"),
+    }, {
+      nameField: this._renderModelCommandNameField(dialog),
+      actionField,
+      buttonField,
+      inputField,
+    }, {
+      onCancel: () => { this._commandDialog = null; },
+      onSave: () => { void this._saveCommandDialog(); },
+      onRemove: dialog.mode === "edit" && dialog.slot != null
+        ? () => { this._modelRemoveSlot = dialog.slot; }
+        : undefined,
+      onToggleFavorite: () => {
+        const current = this._commandDialog;
+        if (current) this._patchCommandDialog(this._withDefaultActivity({ add_as_favorite: !current.add_as_favorite }));
+      },
+      onLeg: (leg) => this._patchCommandDialog({ button_leg: leg }),
+      onToggleActivity: (activityId) => {
+        const current = this._commandDialog;
+        if (!current) return;
+        const chosen = new Set(current.activities);
+        if (chosen.has(activityId)) chosen.delete(activityId);
+        else chosen.add(activityId);
+        this._patchCommandDialog({ activities: activities.map((activity) => activity.id).filter((id) => chosen.has(id)) });
+      },
+      onAddAction: () => this._patchCommandDialog({ actionOpen: true }),
+      onRemoveAction: () => {
+        this._patchCommandDialog({ action: null, actionOpen: false });
+        this._modelActionVersion += 1;
+      },
+      onToggleAdvanced: () => {
+        const current = this._commandDialog;
+        if (current) this._commandDialog = { ...current, advancedOpen: !current.advancedOpen };
+      },
+    });
+  }
+
+  private async _saveCommandDialog() {
+    const dialog = this._commandDialog;
+    if (!dialog) return;
+    const strings = TOOLS_CARD_STRINGS.wifiCommands;
+    const name = String(dialog.name || "").trim();
+    if (!name) {
+      this._commandDialog = { ...dialog, error: strings.commandNameRequired };
+      return;
+    }
+    const draft: WifiCommandDraft = { ...draftFromCommand(null), ...dialog, name };
+    if (!this._supportsPowerInputConfig() && dialog.mode === "add") draft.input_activity_id = "";
+    const conflicts = this._modelDraftConflicts(draft);
+    // The other devices give up the button first, as the 10-slot editor
+    // does: a failure there leaves this device as it was.
+    if (!(await this._applyOtherDeviceTakeovers(conflicts.otherDevices))) {
+      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+      await this._loadWifiDevices(true);
+      return;
+    }
+    const next = applyDraftToCommands(this._modelCommands, draft, conflicts);
+    if (await this._saveModel(next)) this._commandDialog = null;
+    else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+  }
+
+  /** A sync's kept records (D5), shown on the device's page. */
+  private _setKeptRecords(deviceKey: string, kept: unknown) {
+    const next = { ...this._keptRecordsByKey };
+    if (Array.isArray(kept) && kept.length) next[deviceKey] = kept as WifiKeptRecord[];
+    else delete next[deviceKey];
+    this._keptRecordsByKey = next;
+  }
+
+  /** Names and labels the new-model views need. */
+  private _modelViewContext(): WifiModelViewContext {
+    const keyLabel = (key: string) => DEFAULT_KEY_LABELS[key] || String(key || "").toUpperCase();
+    return {
+      activityName: (id) => this._activityName(id),
+      buttonLabel: keyLabel,
+      buttonIcon: (key) => this._commandSlotIcon(key),
+      buttonColor: (key) => this._commandSlotIconColor(key),
+      buttonCodeLabel: (code) => {
+        const key = Object.keys(HARD_BUTTON_ID_MAP).find((name) => HARD_BUTTON_ID_MAP[name] === code);
+        return key ? keyLabel(key) : `#${code}`;
+      },
+      actionText: (action) => {
+        const details = this._commandActionDetails(action);
+        return details.service !== "perform-action" ? details.service : "";
+      },
+    };
+  }
+
+  private _renderUpgradePill(disabled: boolean) {
+    const label = TOOLS_CARD_STRINGS.wifiCommands.upgradeAction;
+    return html`<button class="upgrade-pill" title=${label} ?disabled=${disabled} @click=${this._openUpgradeDialog}>
+      <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon><span>${label}</span>
+    </button>`;
+  }
+
+  private _renderUpgradeDialog() {
+    if (!this._upgradeDialog) return nothing;
+    return renderUpgradeDialog(this._upgradeDialog, this._modelViewContext(), {
+      onCancel: this._closeUpgradeDialog,
+      onConfirm: this._confirmUpgrade,
+      onExpandRemoved: () => {
+        if (this._upgradeDialog) this._upgradeDialog = { ...this._upgradeDialog, removedExpanded: true };
+      },
+    });
+  }
+
+  /** The upgrade preview, read fresh from the hub (its order, and what
+   *  outside Wifi Commands points at a record). */
+  private _openUpgradeDialog = async () => {
+    const hubEntryId = String(this.hub?.entry_id || "").trim();
+    const device = this._selectedWifiDevice();
+    if (!hubEntryId || !device || this._hubCommandLocked()) return;
+    const deviceKey = device.device_key;
+    this._upgradeDialog = {
+      deviceKey,
+      deviceName: device.device_name,
+      loading: true,
+      error: "",
+      preview: null,
+      removedExpanded: false,
+    };
+    try {
+      const preview = await this.api().planWifiUpgrade(hubEntryId, deviceKey);
+      if (this._upgradeDialog?.deviceKey !== deviceKey) return;
+      this._upgradeDialog = { ...this._upgradeDialog, loading: false, preview: preview as unknown as WifiUpgradePreview };
+    } catch (error) {
+      if (this._upgradeDialog?.deviceKey !== deviceKey) return;
+      this._upgradeDialog = { ...this._upgradeDialog, loading: false, error: localizeWifiSyncFailure(error) };
+    }
+  };
+
+  private _closeUpgradeDialog = () => {
+    this._upgradeDialog = null;
+  };
+
+  /** Upgrade, then the sync that removes the records the preview listed;
+   *  the page shows its progress as for a Sync. The upgrade stands when
+   *  that sync stops: the dock says so and the device asks for a Sync. */
+  private _confirmUpgrade = async () => {
+    const dialog = this._upgradeDialog;
+    const hubEntryId = String(this.hub?.entry_id || "").trim();
+    if (!dialog?.preview || !hubEntryId || this._commandSyncRunning || this._hubCommandLocked()) return;
+    const deviceKey = dialog.deviceKey;
+    this._upgradeDialog = null;
+    if (deviceKey === WIFI_EVENTS_DEVICE_KEY) {
+      await this._confirmEventsUpgrade(dialog.preview.source_fingerprint, hubEntryId);
+      return;
+    }
+    this._showUnusedEntries = false;
+    this._syncState = {
+      ...this._syncState,
+      status: "running",
+      current_step: 0,
+      phase: null,
+      step_kind: null,
+      step_name: null,
+      message: TOOLS_CARD_STRINGS.wifiCommands.upgradeBusy,
+      sync_needed: true,
+    };
+    this._commandSyncRunning = true;
+    this._commandSyncDeviceKey = deviceKey;
+    this._setSharedHubCommandBusy(true, TOOLS_CARD_STRINGS.wifiCommands.upgradeBusy, hubEntryId);
+    try {
+      const result = await this.api().upgradeWifiDevice(hubEntryId, deviceKey, dialog.preview.source_fingerprint);
+      const sync = result?.sync;
+      this._setKeptRecords(deviceKey, sync?.kept_records);
+      if (sync && sync.status === "failed") {
+        this.showCompletion?.({
+          tone: "error",
+          label: TOOLS_CARD_STRINGS.wifiCommands.upgradeSyncStopped(localizeWifiSyncFailure(sync.error_code || "sync_failed")),
+        }, hubEntryId);
+      } else if (sync) {
+        this._announceDeployResult(sync.delivery, TOOLS_CARD_STRINGS.wifiCommands.upgradeDone, hubEntryId);
+      } else {
+        this.showCompletion?.({ tone: "success", label: TOOLS_CARD_STRINGS.wifiCommands.upgradeDone }, hubEntryId);
+      }
+    } catch (error) {
+      this.showCompletion?.({ tone: "error", label: localizeWifiSyncFailure(error) }, hubEntryId);
+    } finally {
+      this._commandSyncRunning = false;
+      this._commandSyncDeviceKey = null;
+      await this._loadWifiDevices(true);
+      await this._loadCommandSyncProgress(true);
+      await this._loadCommandConfigFromBackend(true);
+      if (deviceKey === this._selectedDeviceKey) await this._delivery.reload();
+      await this._refreshControlPanelState();
+      this._setSharedHubCommandBusy(false, null, hubEntryId);
+    }
+  };
 
   /** The way into a deployed device's Edit dialog (name, icon and color of
    *  its hub record), as in the editors: the hub icon with a pencil badge, or
@@ -1509,7 +2174,9 @@ class SofabatonWifiCommandsTab extends LitElement {
                   <span class="device-card-lead"><ha-icon icon="mdi:wifi"></ha-icon></span>
                   <div class="device-card-copy">
                     <div class="device-card-name">${device.device_name}</div>
-                    <div class="device-card-count">${TOOLS_CARD_STRINGS.wifiCommands.configuredSlots(Number(device.configured_slot_count || 0))}</div>
+                    <div class="device-card-count">${Number(device.model) === 2
+                      ? TOOLS_CARD_STRINGS.wifiCommands.commandCount(Number(device.configured_slot_count || 0))
+                      : TOOLS_CARD_STRINGS.wifiCommands.configuredSlots(Number(device.configured_slot_count || 0))}</div>
                   </div>
                   <div class="device-card-meta">
                     ${this._renderTransportPill(device)}
@@ -1539,6 +2206,12 @@ class SofabatonWifiCommandsTab extends LitElement {
   }
 
   private _configuredCommandOptions() {
+    if (this._isModelDevice()) {
+      return this._modelCommands.map((command) => ({
+        value: String(command.slot + 1),
+        label: String(command.name || "").trim() || TOOLS_CARD_STRINGS.common.commandFallback(command.slot + 1),
+      }));
+    }
     return this._commandsList()
       .map((command, idx) => ({ command, idx }))
       .filter(({ command, idx }) => this._isCommandConfigured(command, idx))
@@ -1550,12 +2223,26 @@ class SofabatonWifiCommandsTab extends LitElement {
   }
 
   private _devicePowerSelectorValue(kind: "on" | "off") {
+    if (this._isModelDevice()) {
+      const id = kind === "on" ? this._modelPowerOn : this._modelPowerOff;
+      return id != null ? String(id) : "__none__";
+    }
     const flagKey = kind === "on" ? "is_power_on" : "is_power_off";
     const idx = this._commandsList().findIndex((command) => Boolean(command[flagKey]));
     return idx >= 0 ? String(idx + 1) : "__none__";
   }
 
   private async _setDevicePowerTarget(kind: "on" | "off", targetIdx: number) {
+    if (this._isModelDevice()) {
+      // The picker's value is the command id; targetIdx is that id - 1.
+      const id = targetIdx >= 0 ? targetIdx + 1 : null;
+      await this._saveModel(
+        this._modelCommands,
+        kind === "on" ? id : this._modelPowerOn,
+        kind === "off" ? id : this._modelPowerOff,
+      );
+      return;
+    }
     const flagKey = kind === "on" ? "is_power_on" : "is_power_off";
     if (this._devicePowerSelectorValue(kind) === (targetIdx >= 0 ? String(targetIdx + 1) : "__none__")) return;
     const next = this._commandsList().map((command, idx) => {
@@ -1587,9 +2274,9 @@ class SofabatonWifiCommandsTab extends LitElement {
     ];
   }
 
-  private _renderDevicePowerRows() {
+  private _renderDevicePowerRows(readonly = false) {
     if (!this._supportsPowerInputConfig()) return nothing;
-    const disabled = this._hubCommandLocked();
+    const disabled = readonly || this._hubCommandLocked();
     return html`
       <ul class="hub-event-lines device-power-lines">
         ${this._devicePowerRowDefs().map(({ kind, label }) => {
@@ -1607,7 +2294,7 @@ class SofabatonWifiCommandsTab extends LitElement {
                 >
                   ${configured
                     ? TOOLS_CARD_STRINGS.wifiCommands.devicePowerPerform(commandName)
-                    : TOOLS_CARD_STRINGS.wifiCommands.hubEventDoNothing}</button>${configured ? html`<button
+                    : TOOLS_CARD_STRINGS.wifiCommands.hubEventDoNothing}</button>${configured && !readonly ? html`<button
                       class="hub-event-clear"
                       title=${TOOLS_CARD_STRINGS.wifiCommands.hubEventClearTitle}
                       ?disabled=${disabled}
@@ -1794,6 +2481,8 @@ class SofabatonWifiCommandsTab extends LitElement {
     const deviceId = state?.device_id;
     this._wifiEventsDeviceId = typeof deviceId === "number" ? deviceId : null;
     this._wifiEventsRecordNeedsSync = Boolean(state?.record_needs_sync);
+    this._wifiEventsUpgradeAvailable = Boolean(state?.upgrade_available);
+    this._wifiEventsCapacity = typeof state?.capacity === "number" ? state.capacity : null;
   }
 
   // ── The delivery pill ───────────────────────────────────────────────────
@@ -2105,6 +2794,7 @@ class SofabatonWifiCommandsTab extends LitElement {
         <div class="section-subtitle">${W.wifiEventsSubtitle}</div>
         ${orphaned ? this._renderWifiEventsStaleNotice() : nothing}
         ${recordNeedsSync ? html`<div class="section-subtitle wifi-events-stale">${W.wifiEventsRecordNeedsSyncNotice}</div>` : nothing}
+        ${this._renderWifiEventsUpgrade()}
         ${events.length ? html`
           ${visible.length ? html`
             <ul class="hub-event-lines">
@@ -2232,6 +2922,7 @@ class SofabatonWifiCommandsTab extends LitElement {
           </ul>
         </div>
         ${this._renderWifiEventsGroup(this._activeWifiPressFlash())}
+        ${this._renderUpgradeDialog()}
         ${this._renderMatterEventsGroup(flash)}
         <div class="hub-events" ?hidden=${loadFailed}>
           <div class="section-title-wrap">
@@ -3285,6 +3976,8 @@ class SofabatonWifiCommandsTab extends LitElement {
     try {
       const result = await this.api().getWifiCommandConfig(hubEntryId, deviceKey);
       if (!this._deviceLoadStillCurrent(generation, entryId, deviceKey)) return;
+      if (Number(result?.model) === 2) this._applyModelPayload(result as Record<string, unknown>);
+      else this._applyModelPayload(null);
       this._commandsData = this._normalizeCommandsForStorage(
         result?.commands || [],
         result?.power_on_command_id,
@@ -3766,15 +4459,11 @@ class SofabatonWifiCommandsTab extends LitElement {
         ? strings.replacesOnButton(slotName(slot, idx))
         : strings.replacesOnButtonIn(slotName(slot, idx), activityNames(takeover.shared)));
     });
-    for (const device of this._wifiDevices) {
-      if (device.device_key === currentDeviceKey || !Array.isArray(device.commands)) continue;
-      device.commands.forEach((slot, idx) => {
-        const takeover = this._buttonTakeoverFrom(slot, buttonId, draft.activities);
-        if (!takeover) return;
-        labels.push(takeover.whole
-          ? strings.replacesFromDevice(slotName(slot, idx), device.device_name)
-          : strings.replacesFromDeviceIn(slotName(slot, idx), device.device_name, activityNames(takeover.shared)));
-      });
+    for (const takeover of otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, draft.activities, this._validActivityIdSet())) {
+      const { holder } = takeover;
+      labels.push(takeover.whole
+        ? strings.replacesFromDevice(holder.name, holder.device_name)
+        : strings.replacesFromDeviceIn(holder.name, holder.device_name, activityNames(takeover.shared)));
     }
     return labels;
   }
@@ -3961,34 +4650,16 @@ class SofabatonWifiCommandsTab extends LitElement {
    *  would claim it in the same activity. */
   private async _takeButtonFromOtherDevices(buttonId: string, activities: string[], currentDeviceKey: string): Promise<boolean> {
     if (!buttonId || !this.hass) return true;
-    const hubEntryId = String(this.hub?.entry_id || "").trim();
-    if (!hubEntryId) return true;
-    for (const device of this._wifiDevices) {
-      if (device.device_key === currentDeviceKey || !Array.isArray(device.commands)) continue;
-      const slots = this._normalizeCommandsForStorage(device.commands, device.power_on_command_id, device.power_off_command_id);
-      let changed = false;
-      const taken = slots.map((slot) => {
-        const takeover = this._buttonTakeoverFrom(slot, buttonId, activities);
-        if (!takeover) return slot;
-        changed = true;
-        return this._slotAfterTakeover(slot, takeover);
-      });
-      if (!changed) continue;
-      const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(taken);
-      const normalized = this._normalizeCommandsForStorage(taken, powerOnCommandId, powerOffCommandId);
-      try {
-        await this.api().setWifiCommandConfig(hubEntryId, device.device_key, normalized, powerOnCommandId, powerOffCommandId);
-      } catch (_error) {
-        return false;
-      }
-    }
-    return true;
+    return this._applyOtherDeviceTakeovers(
+      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, activities, this._validActivityIdSet()),
+    );
   }
 
   private _deviceStatusLabel(device: WifiDeviceSummary) {
     if (device.device_key === this._deletingDeviceKey) return TOOLS_CARD_STRINGS.wifiCommands.deviceDeleting;
     if (device.status === "running") return TOOLS_CARD_STRINGS.wifiCommands.syncShortRunning;
     if (device.status === "failed") return TOOLS_CARD_STRINGS.wifiCommands.syncShortFailed;
+    if (device.upgrade_available) return TOOLS_CARD_STRINGS.wifiCommands.upgradeAction;
     if (device.sync_needed) return TOOLS_CARD_STRINGS.wifiCommands.syncShortNeeded;
     if (device.status === "success") return TOOLS_CARD_STRINGS.wifiCommands.deviceSynced;
     return TOOLS_CARD_STRINGS.wifiCommands.deviceSynced;
@@ -3998,6 +4669,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     if (device.device_key === this._deletingDeviceKey) return "mdi:progress-clock";
     if (device.status === "failed") return "mdi:alert-circle-outline";
     if (device.status === "running") return "mdi:progress-clock";
+    if (device.upgrade_available) return "mdi:arrow-up-circle-outline";
     if (device.sync_needed) return "mdi:sync-alert";
     return "mdi:check-circle-outline";
   }
@@ -4006,6 +4678,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     if (device.device_key === this._deletingDeviceKey) return "sync-pending";
     if (device.status === "failed") return "sync-error";
     if (device.status === "running") return "sync-running";
+    if (device.upgrade_available) return "sync-pending";
     if (device.sync_needed) return "sync-pending";
     return "sync-ok";
   }
@@ -4200,6 +4873,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._setSharedHubCommandBusy(true, TOOLS_CARD_STRINGS.wifiCommands.syncingDeviceFallback, busyEntryId);
     try {
       const result = await this.api().syncWifiCommandConfig(hubEntryId, deviceKey);
+      this._setKeptRecords(deviceKey, (result as Record<string, unknown> | null)?.kept_records);
       this._announceDeployResult(result?.delivery, TOOLS_CARD_STRINGS.backup.wifiDeviceDeployedSuccessfully, hubEntryId);
       await this._refreshControlPanelState();
     } catch (error) {

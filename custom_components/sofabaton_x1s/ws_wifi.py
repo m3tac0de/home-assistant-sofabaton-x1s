@@ -42,7 +42,7 @@ from .command_config import (
     wifi_device_requires_listener,
     wifi_transport_switch_pending,
 )
-from . import hub_mqtt_link
+from . import hub_mqtt_link, wifi_model
 from . import runtime
 from .wifi_deploy import wifi_sync_failure
 from .lib.proxy_hub_mqtt import HubMqttValidationError
@@ -259,12 +259,38 @@ async def _ws_set_command_config(hass: HomeAssistant, connection, msg: dict[str,
 
     store = await runtime._async_get_command_config_store(hass)
     roku_listen_port = runtime._resolve_roku_listen_port(hass, hub.entry_id)
+    try:
+        existing = await store.async_get_hub_config(
+            hub.entry_id, device_key=msg.get("device_key"), roku_listen_port=roku_listen_port
+        )
+    except KeyError:
+        existing = {}
+    if existing.get("model") == 2:
+        # An upgraded device keeps its commands in the new model; a card
+        # still on the 10-slot editor would write fields no sync reads.
+        connection.send_error(msg["id"], "upgraded_device", "This Wifi Device is upgraded; reload the card")
+        return
 
-    # Snapshot the names of every referenced activity as the user saw them.
-    # Deploy-time validation compares this snapshot against a fresh hub read
-    # to catch hub-side id reuse (delete + recreate) between save and sync.
+    payload = await store.async_set_hub_commands(
+        hub.entry_id,
+        msg["commands"],
+        device_key=msg.get("device_key"),
+        roku_listen_port=roku_listen_port,
+        power_on_command_id=msg.get("power_on_command_id"),
+        power_off_command_id=msg.get("power_off_command_id"),
+        activity_labels=_referenced_activity_labels(hub, msg["commands"]),
+    )
+    connection.send_result(msg["id"], payload)
+
+
+def _referenced_activity_labels(hub: Any, commands: Any) -> dict[str, str]:
+    """The names of every activity the commands reference, as the user saw
+    them. Deploy-time validation compares this snapshot against a fresh hub
+    read to catch hub-side id reuse (delete + recreate) between save and
+    sync."""
+
     referenced_activity_keys: set[str] = set()
-    for slot in msg["commands"]:
+    for slot in commands if isinstance(commands, list) else []:
         if not isinstance(slot, dict):
             continue
         # Mirror the deploy-side rule: a slot's activities list only counts
@@ -291,16 +317,60 @@ async def _ws_set_command_config(hass: HomeAssistant, connection, msg: dict[str,
             name = str(entry.get("name") or "").strip()
             if name:
                 activity_labels[activity_key] = name
+    return activity_labels
 
-    payload = await store.async_set_hub_commands(
-        hub.entry_id,
-        msg["commands"],
-        device_key=msg.get("device_key"),
-        roku_listen_port=roku_listen_port,
-        power_on_command_id=msg.get("power_on_command_id"),
-        power_off_command_id=msg.get("power_off_command_id"),
-        activity_labels=activity_labels,
-    )
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/command_config/set_model",
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Optional("entry_id"): str,
+        vol.Required("device_key"): str,
+        vol.Required("commands"): list,
+        vol.Optional("power_on_command_id"): int,
+        vol.Optional("power_off_command_id"): int,
+    }
+)
+@websocket_api.async_response
+async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Save the commands of an upgraded (one-record-per-command) Wifi
+    Device, in display order (redesign plan R4a). A command without a slot
+    gets one; the reply is the device payload with the slots it got."""
+
+    hub = await runtime._async_resolve_hub_from_data(hass, runtime._ws_hub_selector(msg))
+    if hub is None:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Sofabaton hub")
+        return
+    commands = [row for row in msg["commands"] if isinstance(row, dict)]
+    try:
+        for row in commands:
+            row["name"] = _validate_wifi_name_for_hub(hub, row.get("name"), field_name="name")
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    store = await runtime._async_get_command_config_store(hass)
+    try:
+        payload = await store.async_set_wifi_model(
+            hub.entry_id,
+            msg["device_key"],
+            commands,
+            power_on_command_id=msg.get("power_on_command_id"),
+            power_off_command_id=msg.get("power_off_command_id"),
+            activity_labels=_referenced_activity_labels(hub, commands),
+            roku_listen_port=runtime._resolve_roku_listen_port(hass, hub.entry_id),
+        )
+    except KeyError:
+        connection.send_error(msg["id"], "not_found", "Could not resolve Wifi Device")
+        return
+    except ValueError as err:
+        code = str(err)
+        messages = {
+            "reserved_device": "Use the wifi_event endpoints for the Wifi Events device",
+            "not_upgraded": "This Wifi Device still uses the 10-slot layout",
+            "too_many_commands": "A Wifi Device holds up to 50 commands",
+        }
+        connection.send_error(msg["id"], code, messages.get(code, code))
+        return
     connection.send_result(msg["id"], payload)
 
 
@@ -831,6 +901,9 @@ async def _ws_create_command_device(hass: HomeAssistant, connection, msg: dict[s
             hub.entry_id,
             device_name,
             roku_listen_port=roku_listen_port,
+            # A new device starts on the one-record-per-command model with
+            # no commands (Wifi Commands redesign R4c).
+            model=wifi_model.WIFI_MODEL,
         )
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
@@ -1060,7 +1133,10 @@ async def _ws_create_wifi_event(hass: HomeAssistant, connection, msg: dict[str, 
     except ValueError as err:
         code = str(err)
         messages = {
-            "wifi_events_full": "All Wifi Event slots are in use",
+            "wifi_events_full": "Wifi Events are at their limit",
+            "wifi_events_full_upgrade": (
+                "Wifi Events are at their limit of 25; upgrading Wifi Events raises it to 100"
+            ),
             "wifi_events_pending_delete": (
                 "A deleted Wifi Event is still being removed from the hub; "
                 "sync the hub, then try again"

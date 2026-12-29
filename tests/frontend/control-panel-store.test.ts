@@ -1376,3 +1376,12 @@ test("dock flags a completed backup missing command data", async () => {
   });
   assert.equal(notice?.tone, "error");
 });
+
+test("the Wifi press feed keeps a hold apart from a short press (Wifi Commands redesign R4e)", () => {
+  const { store } = createStore();
+  const s = store as any;
+  for (const pressType of ["hold", "long", "short", "double"]) {
+    s._handleWifiPressMessage("hub-1", { timestamp: 1, device_id: 7, command_index: 2, command_label: "Volume Up", press_type: pressType });
+    assert.equal(s._snapshot.lastWifiPress.pressType, pressType === "double" ? "short" : pressType);
+  }
+});

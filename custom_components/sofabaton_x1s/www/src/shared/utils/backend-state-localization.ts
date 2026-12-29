@@ -107,6 +107,7 @@ export function localizeBackendError(value: unknown, surface: BackendErrorSurfac
       return E.hubRequestFailed;
     }
     if (code === "wifi_events_full") return E.wifiEventsFull;
+    if (code === "wifi_events_full_upgrade") return E.wifiEventsFullUpgrade;
     if (code === "wifi_events_pending_delete") return E.wifiEventPendingDelete;
     if (code === "duplicate_name") return E.wifiEventNameTaken;
     if (code === "empty_name" || code === "invalid_format") return E.wifiEventNameInvalid;

@@ -1048,6 +1048,7 @@ class SofabatonControlPanelCard extends LitElement {
   private _irFlashTitle(press: WifiPressEvent) {
     const device = press.deviceName?.trim() || TOOLS_CARD_STRINGS.card.wifiDeviceFallback;
     const command = press.commandLabel?.trim() || TOOLS_CARD_STRINGS.card.wifiCommandFallback;
+    if (press.pressType === "hold") return TOOLS_CARD_STRINGS.card.irHold(device, command);
     return press.pressType === "long"
       ? TOOLS_CARD_STRINGS.card.irLongPress(device, command)
       : TOOLS_CARD_STRINGS.card.irPress(device, command);
