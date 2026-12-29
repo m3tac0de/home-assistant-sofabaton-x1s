@@ -63,6 +63,14 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   The activity export keeps such a row when its short leg reads device 0,
   and bundle validation accepts device 0 there. Checked on the X1, X1S and
   X2 with presses on the physical remotes.
+- A keymap of exactly 14 rows (an activity's favorites and buttons
+  together, or a device's buttons) keeps its last row. The hub splits that
+  row over two pages, and the second page, nine bytes long (0x0C3D), was
+  taken for a marker without row data. The last button read as command 0,
+  so bundles and backups left it out. Seen and checked on the X1S; tests
+  cover a captured X1S keymap and 1 to 60 rows for each hub model.
+  `protocol_const.OP_MARKER` is now `OP_KEYMAP_ROW_TAIL`, and
+  `ButtonBurstFrame.is_marker` is gone.
 
 ## 0.2.9 (2026-12-18)
 

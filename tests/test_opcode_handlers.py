@@ -77,7 +77,7 @@ from custom_components.sofabaton_x1s.lib.protocol_const import (
     OP_SET_IDLE_BEHAVIOR,
     OP_MACROS_A1,
     OP_MACROS_B1,
-    OP_MARKER,
+    OP_KEYMAP_ROW_TAIL,
     OP_X1_ACTIVITY,
     OP_X1_DEVICE,
     OP_X2_REMOTE_LIST_ROW,
@@ -474,13 +474,15 @@ def test_req_buttons_parses_partial_final_record_example_one() -> None:
     second_raw = "a5 5a 0c 3d 01 00 02 79 00 00 00 00 00 00 00 00 c4"
     frames = (
         (first_raw, OP_KEYMAP_TBL_B, "KEYMAP_TABLE_B"),
-        (second_raw, _opcode_from_raw(second_raw), "KEYMAP_MARKER"),
+        (second_raw, _opcode_from_raw(second_raw), "KEYMAP_ROW_TAIL"),
     )
 
     for raw_hex, opcode, name in frames:
         frame = _build_context(proxy, raw_hex, opcode, name)
         handler.handle(frame)
 
+    # The last row is split over the two pages: its command id is on page 2.
+    assert proxy.state.button_details[0x68][ButtonName.VOL_DOWN] == {"device_id": 0x01, "command_id": 0x79}
     assert proxy.state.buttons.get(0x68) == {
         ButtonName.C,
         ButtonName.B,
@@ -521,13 +523,15 @@ def test_req_buttons_parses_partial_final_record_example_two() -> None:
     second_raw = "a5 5a 0c 3d 01 00 02 79 00 00 00 00 00 00 00 00 c4"
     frames = (
         (first_raw, OP_KEYMAP_TBL_B, "KEYMAP_TABLE_B"),
-        (second_raw, _opcode_from_raw(second_raw), "KEYMAP_MARKER"),
+        (second_raw, _opcode_from_raw(second_raw), "KEYMAP_ROW_TAIL"),
     )
 
     for raw_hex, opcode, name in frames:
         frame = _build_context(proxy, raw_hex, opcode, name)
         handler.handle(frame)
 
+    # The last row is split over the two pages: its command id is on page 2.
+    assert proxy.state.button_details[0x67][ButtonName.VOL_DOWN] == {"device_id": 0x01, "command_id": 0x79}
     assert proxy.state.buttons.get(0x67) == {
         ButtonName.C,
         ButtonName.B,
@@ -682,7 +686,7 @@ def test_keymap_handler_parses_additional_favorites_from_response() -> None:
     )
 
 
-def test_keymap_handler_finishes_burst_immediately_on_marker_final_frame() -> None:
+def test_keymap_handler_finishes_burst_immediately_on_row_tail_final_frame() -> None:
     proxy = X1Proxy(
         "127.0.0.1", proxy_udp_port=0, proxy_enabled=False, diag_dump=False, diag_parse=False
     )
@@ -702,12 +706,12 @@ def test_keymap_handler_finishes_burst_immediately_on_marker_final_frame() -> No
         " 00 68 b8 01 00 00 00 00 00 6a 71 00 00 00 00 00 00 00 00 68 b9 01 00 00 00"
         " 00 00 33 8c"
     )
-    marker_raw = "a5 5a 0c 3d 01 00 02 79 00 00 00 00 00 00 00 00 c4"
+    tail_raw = "a5 5a 0c 3d 01 00 02 79 00 00 00 00 00 00 00 00 c4"
 
     handler.handle(_build_context(proxy, first_raw, OP_KEYMAP_TBL_B, "KEYMAP_TABLE_B"))
     assert proxy._burst.active is True
 
-    handler.handle(_build_context(proxy, marker_raw, OP_MARKER, "KEYMAP_MARKER"))
+    handler.handle(_build_context(proxy, tail_raw, OP_KEYMAP_ROW_TAIL, "KEYMAP_ROW_TAIL"))
 
     assert proxy._burst.active is False
 

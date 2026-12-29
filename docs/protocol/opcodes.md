@@ -243,7 +243,7 @@ roles are:
 | Header page | Starts the burst and carries total-row metadata | `0xFA3D` on X1S/X2; `0x733D` on some X1 single-page bursts |
 | Data page | Carries 18-byte keymap/favorite rows | `0x543D` on X1S/X2; multiple high-byte variants on X1 |
 | Final data page | Last row-bearing page in the burst | `0x233D` on X1S/X2; several high-byte variants on X1 |
-| Marker page | Segment boundary with no row data | `0x0C3D` |
+| Row tail | Page 2 of a 14-row keymap: the last nine bytes of its last row | `0x0C3D` |
 
 Several additional full opcodes have been observed in this family, especially on
 X1. They are best treated as high-byte variants of the same row-bearing roles.

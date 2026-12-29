@@ -214,7 +214,7 @@ OP_ACK_READY = 0x0160
 # setup, when it dials straight back in. Receivers drop the session and stop
 # soliciting the hub for a while, but accept the hub's own reconnect.
 OP_OTA_UPDATE = 0x0167
-OP_MARKER = 0x0C3D  # segment marker before continuation
+OP_KEYMAP_ROW_TAIL = 0x0C3D  # H→A: page 2 of a 14-row keymap, the last nine bytes of its last row
 
 OP_CATALOG_ROW_DEVICE = 0xD50B  # Row from list of devices
 OP_CATALOG_ROW_ACTIVITY = 0xD53B  # Row from list of activities
@@ -373,7 +373,7 @@ OPNAMES: Dict[int, str] = {
     OP_ACTIVITY_CREATE_ACK: "ACTIVITY_CREATE_ACK",
     OP_ACK_READY: "ACK_READY",
     OP_OTA_UPDATE: "OTA_UPDATE",
-    OP_MARKER: "REQ_BUTTONS_MARKER_X1S_X2",
+    OP_KEYMAP_ROW_TAIL: "REQ_BUTTONS_ROW_TAIL",
     OP_CATALOG_ROW_DEVICE: "CATALOG_ROW_DEVICE",
     OP_CATALOG_ROW_ACTIVITY: "CATALOG_ROW_ACTIVITY",
     OP_KEYMAP_TBL_A: "REQ_BUTTONS_PAGE_A",
@@ -785,7 +785,7 @@ __all__ = [
     "OP_IPCMD_ROW_D",
     "OP_ACK_READY",
     "OP_OTA_UPDATE",
-    "OP_MARKER",
+    "OP_KEYMAP_ROW_TAIL",
     "OP_CATALOG_ROW_DEVICE",
     "OP_CATALOG_ROW_ACTIVITY",
     "OP_DEVBTN_HEADER",

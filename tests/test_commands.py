@@ -48,7 +48,7 @@ from custom_components.sofabaton_x1s.lib.protocol_const import (
     OP_DEVBTN_SINGLE,
     OP_KEYMAP_FINAL_X1S,
     OP_KEYMAP_OVERLAY_X1,
-    OP_MARKER,
+    OP_KEYMAP_ROW_TAIL,
     SYNC0,
     SYNC1,
 )
@@ -595,12 +595,13 @@ def test_parse_button_burst_frame_detects_x1_overlay_variant() -> None:
     assert parsed.has_row_data is True
 
 
-def test_parse_button_burst_frame_detects_x1s_final_and_marker_variants() -> None:
+def test_parse_button_burst_frame_detects_x1s_final_and_row_tail_variants() -> None:
     final_raw = bytes.fromhex(
         "a5 5a 23 3d 01 00 03 00 00 00 4e 23 03 00 00 00 00 00 00 00 00 65 bf 09 00 00 00 00 4e "
         "22 02 00 00 00 00 00 00 00 00 76"
     )
-    marker_raw = bytes.fromhex(
+    # The second page of a 14-row keymap: the last nine bytes of the last row.
+    tail_raw = bytes.fromhex(
         "a5 5a 0c 3d 01 00 02 0e 00 00 00 00 00 00 00 00 59"
     )
 
@@ -609,9 +610,9 @@ def test_parse_button_burst_frame_detects_x1s_final_and_marker_variants() -> Non
         final_raw,
         hub_version=HUB_VERSION_X1S,
     )
-    parsed_marker = parse_button_burst_frame(
-        OP_MARKER,
-        marker_raw,
+    parsed_tail = parse_button_burst_frame(
+        OP_KEYMAP_ROW_TAIL,
+        tail_raw,
         hub_version=HUB_VERSION_X1S,
     )
 
@@ -624,11 +625,37 @@ def test_parse_button_burst_frame_detects_x1s_final_and_marker_variants() -> Non
     assert parsed_final.data_start == 3
     assert parsed_final.has_row_data is True
 
-    assert parsed_marker is not None
-    assert parsed_marker.hub_line == "x1s_x2"
-    assert parsed_marker.is_marker
-    assert parsed_marker.activity_id is None
-    assert parsed_marker.has_row_data is False
+    assert parsed_tail is not None
+    assert parsed_tail.hub_line == "x1s_x2"
+    assert parsed_tail.is_header is False
+    assert parsed_tail.activity_id is None
+    assert parsed_tail.data_start == 3
+    assert parsed_tail.has_row_data is True
+
+
+@pytest.mark.parametrize("hub_version", [HUB_VERSION_X1, HUB_VERSION_X1S, HUB_VERSION_X2])
+def test_button_assembler_keeps_the_whole_row_stream_at_any_row_count(hub_version: str) -> None:
+    """A page's opcode high byte is only its length, so no page size may
+    lose row bytes. 14 rows leave nine bytes for page 2 (0x0C3D)."""
+
+    for rows in range(1, 61):
+        stream = b"".join(
+            bytes([0x67, 0x97 + index % 0x2B, 0x02]) + bytes(6) + bytes([index + 1, 0x02]) + bytes(6) + bytes([index + 2])
+            for index in range(rows)
+        )
+        rest = [stream[start : start + 247] for start in range(243, len(stream), 247)]
+        pages = [bytes([1, 0, 1, 1, 0, 1 + len(rest), rows]) + stream[:243]]
+        pages += [bytes([1, 0, number]) + body for number, body in enumerate(rest, start=2)]
+
+        assembler = DeviceButtonAssembler()
+        completed: list[tuple[int, bytes, int | None]] = []
+        for page in pages:
+            raw = bytes([0xA5, 0x5A, len(page), 0x3D]) + page
+            raw += bytes([sum(raw) & 0xFF])
+            opcode = int.from_bytes(raw[2:4], "big")
+            completed += assembler.feed(opcode, raw, activity_id_override=0x67, hub_version=hub_version)
+
+        assert completed == [(0x67, stream, rows)], f"{rows} rows"
 
 
 def test_parse_button_burst_frame_accepts_unenumerated_x2_continuation_variant() -> None:

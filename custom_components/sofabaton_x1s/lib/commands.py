@@ -16,7 +16,6 @@ from .protocol_const import (
     FAMILY_KEYMAP,
     FAMILY_DEVBTNS,
     opcode_family,
-    OP_MARKER,
     OP_DEVBTN_SINGLE,
     OP_KEYMAP_OVERLAY_X1,
 )
@@ -251,10 +250,6 @@ class ButtonBurstFrame:
     def is_final(self) -> bool:
         return self.role == "final"
 
-    @property
-    def is_marker(self) -> bool:
-        return self.role == "marker"
-
 
 # ---------------------------------------------------------------------------
 # Fixed-width REQ_COMMANDS record iterator.
@@ -443,10 +438,11 @@ def parse_button_burst_frame(
 ) -> ButtonBurstFrame | None:
     """Return parsed family metadata for a button-burst frame.
 
-    REQ_BUTTONS pages assemble into a counted fixed-width row stream. Marker
-    variants are treated as ordinary pages for assembly purposes, so the low
-    byte identifies the family while the high byte remains payload-length
-    metadata only.
+    REQ_BUTTONS pages assemble into a counted fixed-width row stream. The low
+    opcode byte identifies the family; the high byte is the payload length and
+    says nothing about a page's role. A row may be split over two pages, so
+    every continuation page carries row bytes: a 14-row keymap ends with a
+    page of nine (0x0C3D).
     """
 
     if len(raw_frame) < 7:
@@ -478,20 +474,6 @@ def parse_button_burst_frame(
             total_frames=total_frames,
             total_rows=total_rows,
             has_row_data=len(payload) > 7,
-        )
-
-    if opcode == OP_MARKER:
-        return ButtonBurstFrame(
-            opcode=opcode,
-            hub_line=hinted_line,
-            layout_kind="x1s_marker",
-            role="marker",
-            frame_no=frame_no,
-            activity_id=None,
-            data_start=len(payload),
-            total_frames=total_frames if total_frames and total_frames > 0 else None,
-            total_rows=total_rows,
-            has_row_data=False,
         )
 
     stream = payload[3:] if len(payload) > 3 else b""

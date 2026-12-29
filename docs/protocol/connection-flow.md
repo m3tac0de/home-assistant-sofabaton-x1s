@@ -97,11 +97,11 @@ Hub → Client: family-0x02 BANNER
               carries model, production batch, hub firmware, hub name
 
 Client → Hub: REQ_ACTIVITIES (0x003A)
-Hub → Client: CATALOG_ROW_ACTIVITY rows (0xD53B) + MARKER (0x0C3D) + more rows
+Hub → Client: CATALOG_ROW_ACTIVITY rows (0xD53B)
               … until all activities sent …
 
 Client → Hub: REQ_DEVICES (0x000A)
-Hub → Client: CATALOG_ROW_DEVICE rows (0xD50B) + MARKER (0x0C3D) + more rows
+Hub → Client: CATALOG_ROW_DEVICE rows (0xD50B)
               … until all devices sent …
 ```
 
