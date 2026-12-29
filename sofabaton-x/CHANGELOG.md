@@ -25,6 +25,24 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   order the remote lists them. The stored order is read from the hub once
   and kept with the cache; without one (or without an answer) the ids come
   back in id order. `commands()` stays sorted by id.
+- Wifi Devices with one record per command (Home Assistant's Wifi Commands
+  0.7.5): `wifi_inplace_plan.desired_snapshot_from_wifi_model(model, *,
+  device_id, device_name, brand, hard_button_codes,
+  device_page_long_press=True)` builds the desired
+  `ManagedWifiSnapshot` of such a device. Record id = slot + 1 and label =
+  name. A button's short press and long press share one binding row, and a
+  long press without a short press gets a row with an empty short leg.
+  With `device_page_long_press=False` (the X2, whose device page ignores
+  long presses) the device page gets no long presses.
+- `wifi_inplace_plan.foreign_record_refs(activity_entries, device_entry, *,
+  device_id, owned)`: what outside a Wifi Commands configuration points at
+  each of a device's records, from live reads (a favorite, a button press,
+  a device-page row or a macro step that the last deploy did not make).
+  A caller keeps such a record when the configuration removes it.
+- `ManagedWifiSnapshot.command_order`: a device's command display order.
+  `baseline_snapshot_from_bundle` reads it from the bundle, and
+  `build_wifi_inplace_plan` plans one `command_sort_rewrite` step when the
+  desired order differs.
 
 ### Fixed
 
@@ -38,6 +56,13 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   in-place sync: `ManagedWifiSnapshot.power_not_enabled` (baseline only)
   flags power commands at idle mode 0 or 4, and the planner rewrites the
   power rows. Seen and checked on the X1S.
+- Button rows with only a long press (an empty short press, a bound long
+  press): `command_to_button` and restore now write the empty short leg as
+  all zeros, device 0 included. The X1S and the X2 store a short leg that
+  names a device with command 0 as command 1 and run it on a short press.
+  The activity export keeps such a row when its short leg reads device 0,
+  and bundle validation accepts device 0 there. Checked on the X1, X1S and
+  X2 with presses on the physical remotes.
 
 ## 0.2.9 (2026-12-18)
 
