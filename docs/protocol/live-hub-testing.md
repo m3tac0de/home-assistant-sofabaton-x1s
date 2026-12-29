@@ -3210,3 +3210,21 @@ activities compared with a snapshot from before).
   shows no commands. 0.7.4 rewrites a hub's device records without the
   new-model fields when it lists that hub's devices, and its next save
   writes that out.
+
+## ◇ Validated through Home Assistant: an MQTT Wifi Device's power at activity start and stop (X2, 2026-12-29)
+
+`scripts/hub-bench/bench_370_x2_mqtt_power.py`, 19/19, through Home
+Assistant's WebSocket API and REST (activity changes through the X2's
+activity select), in a `J ` sandbox. The bench runs only while the X2 is
+Powered Off. Sandbox activity and device removed after; devices and
+activities matched the snapshot from before; the X2 entry stayed enabled.
+
+- **Created without power, an MQTT device has no power key.** "J Power
+  Dev" (new model, MQTT; J Fav as a favorite in the sandbox activity, J On,
+  J Off; no power) synced as a create in 19.8 s with records 1..3, idle
+  mode 4. Starting and stopping the activity ran none of its commands.
+- **Power added in place switches it on.** Power-on J On (2), power-off J
+  Off (3), synced in place in 13.3 s: idle mode 1. Starting the activity
+  published J On and stopping it published J Off over MQTT (HA's press
+  feed, press type short). This closes the gap left in the 2026-12-27 X2
+  run, which checked the idle mode only.
