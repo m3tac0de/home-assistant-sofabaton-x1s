@@ -7,7 +7,7 @@ import re
 import secrets
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -615,12 +615,33 @@ def _normalize_device_payload(
     delivery = device.get("delivery")
     payload["delivery"] = dict(delivery) if isinstance(delivery, dict) else None
     # The new Wifi Commands model (wifi_model.py). The legacy fields above
-    # stay as the upgrade found them; the Wifi Events record has its own
-    # upgrade and never carries this.
-    if wifi_model.is_new_model(device) and not is_wifi_events_device_key(payload["device_key"]):
+    # stay as the upgrade found them (the Wifi Events record included,
+    # after its own upgrade: plan 4.6).
+    if wifi_model.is_new_model(device):
         payload["model"] = wifi_model.WIFI_MODEL
         payload["wifi"] = wifi_model.normalize_wifi_model(device.get("wifi"))
     return payload
+
+
+def _events_model_after(
+    record: Mapping[str, Any], renames: Mapping[int, str], removed_ids: Sequence[int]
+) -> dict[str, Any]:
+    """The Wifi Events model with a device-editor sync's renames and record
+    deletes applied (short ids: record id = slot + 1)."""
+
+    model = wifi_model.normalize_wifi_model(record.get("wifi"))
+    removed = {cid - 1 for cid in (wifi_model.normalize_command_id(v) for v in removed_ids) if cid is not None}
+    for raw_id, raw_name in renames.items():
+        name = str(raw_name or "").strip()
+        command_id = wifi_model.normalize_command_id(raw_id)
+        if not name or command_id is None:
+            continue
+        for command in model["commands"]:
+            if int(command["slot"]) == command_id - 1:
+                command["name"] = name
+    model["commands"] = [c for c in model["commands"] if int(c["slot"]) not in removed]
+    model["order"] = [slot for slot in model["order"] if slot not in removed]
+    return wifi_model.normalize_wifi_model(model)
 
 
 class CommandConfigStore:
@@ -794,7 +815,7 @@ class CommandConfigStore:
         power_off_command_id = normalize_power_command_id(device.get("power_off_command_id"))
         device_name = str(device.get("device_name") or DEFAULT_WIFI_DEVICE_NAME).strip() or DEFAULT_WIFI_DEVICE_NAME
         hash_listen_port = record_hash_listen_port(device, roku_listen_port)
-        new_model = wifi_model.is_new_model(device) and not single_record
+        new_model = wifi_model.is_new_model(device)
         model_fields: dict[str, Any] = {
             "model": wifi_model.WIFI_MODEL if new_model else wifi_model.WIFI_MODEL_LEGACY,
             # A user device still on the 10-slot layout can be upgraded, one
@@ -1010,6 +1031,7 @@ class CommandConfigStore:
         *,
         hub_order: list[int] | None = None,
         foreign_refs: dict[int, list[dict[str, Any]]] | None = None,
+        hub_labels: dict[int, str] | None = None,
     ) -> wifi_model.UpgradePlan:
         """Plan the upgrade of a legacy user Wifi Device (no store write).
 
@@ -1033,7 +1055,33 @@ class CommandConfigStore:
             device.get("deployed_transport") or device.get("requested_transport")
         )
         return wifi_model.plan_device_upgrade(
-            device, transport=transport, hub_order=hub_order, foreign_refs=foreign_refs
+            device, transport=transport, hub_order=hub_order, foreign_refs=foreign_refs, hub_labels=hub_labels
+        )
+
+    def plan_events_upgrade(
+        self,
+        entry_id: str,
+        *,
+        hub_order: list[int] | None = None,
+        hub_labels: dict[int, str] | None = None,
+    ) -> wifi_model.UpgradePlan:
+        """Plan the upgrade of the Wifi Events record (no store write; plan
+        4.6). Raises KeyError when the hub has no Wifi Events record."""
+
+        record = self._wifi_events_record(entry_id)
+        if record is None:
+            raise KeyError(WIFI_EVENTS_DEVICE_KEY)
+        commands, slot_count = self._wifi_events_slots(record)
+        transport = normalize_wifi_transport(
+            record.get("deployed_transport") or record.get("requested_transport")
+        )
+        return wifi_model.plan_events_upgrade(
+            record,
+            slots=commands,
+            transport=transport,
+            slot_count=slot_count,
+            hub_order=hub_order,
+            hub_labels=hub_labels,
         )
 
     async def async_apply_device_upgrade(
@@ -1579,6 +1627,8 @@ class CommandConfigStore:
         record = self._wifi_events_record(entry_id)
         if record is None:
             return []
+        if wifi_model.is_new_model(record):
+            return self._list_events_model(record)
         commands, _slot_count = self._wifi_events_slots(record)
         deployed_commands = record.get("deployed_commands")
         deployed_list = deployed_commands if isinstance(deployed_commands, list) else []
@@ -1648,6 +1698,8 @@ class CommandConfigStore:
                 record["requested_transport"] = normalize_wifi_transport(requested_transport)
             self._hub_device_records(entry_id).append(record)
 
+        if wifi_model.is_new_model(record):
+            return await self._allocate_event_model(record, normalized_name)
         commands, _slot_count = self._wifi_events_slots(record)
         deployed = record.get("deployed_commands")
         deployed_list = deployed if isinstance(deployed, list) else []
@@ -1724,6 +1776,11 @@ class CommandConfigStore:
         when the slot wasn't a configured event.
         """
 
+        record = self._wifi_events_record(entry_id)
+        if record is not None and wifi_model.is_new_model(record):
+            # One record per event: the event goes from the list, and its
+            # record from the hub with the next sync (plan 4.6).
+            return await self._edit_event_model(record, int(slot_index), None)
         found = self._wifi_events_configured_slot(entry_id, slot_index)
         if found is None:
             return False
@@ -1742,6 +1799,9 @@ class CommandConfigStore:
         """Set an event's one ``action``. No re-deploy needed: the runtime
         reads the staged slot (`get_live_wifi_command_slot`)."""
 
+        record = self._wifi_events_record(entry_id)
+        if record is not None and wifi_model.is_new_model(record):
+            return await self._edit_event_model(record, int(slot_index), {"action": _normalize_action(action)})
         found = self._wifi_events_configured_slot(entry_id, slot_index)
         if found is None:
             return False
@@ -1771,6 +1831,11 @@ class CommandConfigStore:
                 "exists": False,
                 "record_needs_sync": False,
                 "device_id": None,
+                # A first event still creates the 25-slot record; R4
+                # switches new records to one record per event (plan 4.6).
+                "model": wifi_model.WIFI_MODEL_LEGACY,
+                "capacity": WIFI_EVENTS_SLOT_COUNT,
+                "upgrade_available": False,
                 "slot_count": WIFI_EVENTS_SLOT_COUNT,
                 "requested_transport": None,
                 "deployed_transport": None,
@@ -1779,8 +1844,18 @@ class CommandConfigStore:
         payload = self._payload_for_device(record, roku_listen_port=roku_listen_port)
         deployed_hash = str(payload.get("deployed_commands_hash") or "").strip()
         raw_device_id = payload.get("deployed_device_id")
+        new_model = wifi_model.is_new_model(record)
         return {
             "exists": True,
+            # The one-record-per-event layout, its cap, and whether the
+            # record can still be upgraded to it (plan 4.6).
+            "model": wifi_model.WIFI_MODEL if new_model else wifi_model.WIFI_MODEL_LEGACY,
+            "capacity": (
+                int(wifi_model.normalize_wifi_model(record.get("wifi"))["capacity"])
+                if new_model
+                else WIFI_EVENTS_SLOT_COUNT
+            ),
+            "upgrade_available": not new_model,
             "record_needs_sync": payload.get("commands_hash") != deployed_hash,
             "device_id": raw_device_id if isinstance(raw_device_id, int) else None,
             # The desired and the hub-side transport. The caller (who knows
@@ -1823,6 +1898,13 @@ class CommandConfigStore:
         deployed_hash = str(payload.get("deployed_commands_hash") or "").strip()
         if not deployed_hash or payload.get("commands_hash") != deployed_hash:
             return None
+        if wifi_model.is_new_model(record):
+            model = _events_model_after(record, renames, removals)
+            return wifi_model.compute_wifi_model_hash(
+                model,
+                device_name=str(device_name or record.get("device_name") or WIFI_EVENTS_DEVICE_NAME),
+                roku_listen_port=record_hash_listen_port(record, roku_listen_port),
+            )
         commands, slot_count = self._wifi_events_slots(record)
         for raw_id, raw_name in renames.items():
             name = str(raw_name or "").strip()
@@ -1894,6 +1976,8 @@ class CommandConfigStore:
         record = self._wifi_events_record(entry_id)
         if record is None or not renames:
             return False
+        if wifi_model.is_new_model(record):
+            return await self._reconcile_events_model(record, renames, [], roku_listen_port)
         commands, slot_count = self._wifi_events_slots(record)
         before = deepcopy(commands)
         deployed = record.get("deployed_commands")
@@ -1950,6 +2034,8 @@ class CommandConfigStore:
         record = self._wifi_events_record(entry_id)
         if record is None or not removed_ids:
             return False
+        if wifi_model.is_new_model(record):
+            return await self._reconcile_events_model(record, {}, removed_ids, roku_listen_port)
         commands, slot_count = self._wifi_events_slots(record)
         before = deepcopy(commands)
         deployed = record.get("deployed_commands")
@@ -1978,6 +2064,113 @@ class CommandConfigStore:
             record["deployed_commands_hash"] = self._wifi_events_followed_hash(
                 record, before, commands, slot_count, roku_listen_port
             )
+        await self._save()
+        return True
+
+    # ── Wifi Events on the one-record-per-event layout (plan 4.6) ──────
+
+    def _list_events_model(self, record: dict[str, Any]) -> list[dict[str, Any]]:
+        model = wifi_model.normalize_wifi_model(record.get("wifi"))
+        labels = wifi_model.deployed_label_map(model)
+        device_id = record.get("deployed_device_id")
+        deployed = isinstance(device_id, int)
+        return [
+            {
+                "slot_index": int(command["slot"]),
+                "name": str(command["name"]),
+                "action": _normalize_action(command.get("action")),
+                "command_id": int(command["slot"]) + 1,
+                "device_id": device_id if deployed else None,
+                "deployed": deployed
+                and labels.get(int(command["slot"]) + 1, "").strip() == str(command["name"]).strip(),
+            }
+            for command in model["commands"]
+        ]
+
+    async def _allocate_event_model(self, record: dict[str, Any], name: str) -> dict[str, Any]:
+        model = wifi_model.normalize_wifi_model(record.get("wifi"))
+        wanted = normalize_command_name(name)
+        if any(normalize_command_name(command["name"]) == wanted for command in model["commands"]):
+            raise ValueError("duplicate_name")
+        slot = wifi_model.allocate_slot(model)
+        if slot is None:
+            # A slot freed by a delete that has not synced yet stays blocked:
+            # a new event must not inherit the old record's references.
+            pending = len(model["commands"]) < int(model["capacity"]) and bool(wifi_model.blocked_slots(model))
+            raise ValueError("wifi_events_pending_delete" if pending else "wifi_events_full")
+        command = wifi_model.normalize_wifi_command({"slot": slot, "name": name})
+        model["commands"].append(command)
+        model["order"] = [*model["order"], slot]
+        record["wifi"] = wifi_model.normalize_wifi_model(model)
+        await self._save()
+        return {"slot_index": slot, "name": name, "command_id": slot + 1}
+
+    async def _edit_event_model(
+        self, record: dict[str, Any], slot: int, changes: dict[str, Any] | None
+    ) -> bool:
+        """Change one event's fields, or remove it (``changes`` None)."""
+
+        model = wifi_model.normalize_wifi_model(record.get("wifi"))
+        index = next((i for i, command in enumerate(model["commands"]) if int(command["slot"]) == slot), None)
+        if index is None:
+            return False
+        if changes is None:
+            del model["commands"][index]
+            model["order"] = [value for value in model["order"] if value != slot]
+        else:
+            model["commands"][index] = {**model["commands"][index], **changes}
+        record["wifi"] = wifi_model.normalize_wifi_model(model)
+        await self._save()
+        return True
+
+    async def _reconcile_events_model(
+        self,
+        record: dict[str, Any],
+        renames: dict[int, str],
+        removed_ids: list[int],
+        roku_listen_port: int,
+    ) -> bool:
+        """Store follows hub after a device-editor sync renamed or deleted
+        records of the Wifi Events device: the event, the deployed
+        snapshot and the deployed hash move together, so the record does
+        not read out of step from its own editor."""
+
+        before = wifi_model.normalize_wifi_model(record.get("wifi"))
+        after = _events_model_after(record, renames, removed_ids)
+        deployed = deepcopy(after.get("deployed"))
+        labels = dict(after.get("deployed_labels") or {})
+        slots = set(after.get("deployed_slots") or [])
+        for raw_id, raw_name in renames.items():
+            name = str(raw_name or "").strip()
+            command_id = wifi_model.normalize_command_id(raw_id)
+            if not name or command_id is None or str(command_id) not in labels:
+                continue
+            labels[str(command_id)] = name
+            for command in (deployed or {}).get("commands") or []:
+                if int(command.get("slot", -1)) == command_id - 1:
+                    command["name"] = name
+        for raw_id in removed_ids:
+            command_id = wifi_model.normalize_command_id(raw_id)
+            if command_id is None:
+                continue
+            labels.pop(str(command_id), None)
+            slots.discard(command_id - 1)
+            if isinstance(deployed, dict) and isinstance(deployed.get("commands"), list):
+                deployed["commands"] = [c for c in deployed["commands"] if int(c.get("slot", -1)) != command_id - 1]
+        after.update(deployed=deployed, deployed_labels=labels, deployed_slots=sorted(slots))
+        after = wifi_model.normalize_wifi_model(after)
+        if after == before:
+            return False
+        device_name = str(record.get("device_name") or WIFI_EVENTS_DEVICE_NAME)
+        port = record_hash_listen_port(record, roku_listen_port)
+        deployed_hash = str(record.get("deployed_commands_hash") or "").strip()
+        if deployed_hash and deployed_hash == wifi_model.compute_wifi_model_hash(
+            before, device_name=device_name, roku_listen_port=port
+        ):
+            record["deployed_commands_hash"] = wifi_model.compute_wifi_model_hash(
+                after, device_name=device_name, roku_listen_port=port
+            )
+        record["wifi"] = after
         await self._save()
         return True
 

@@ -20,7 +20,11 @@ describe the hub device itself (``deployed_device_id``,
 * ``power_on_command_id`` / ``power_off_command_id``: command ids.
 * ``legacy_slot_count``: the 10-slot layout an upgraded device came from,
   so the old ``/<i>/long`` callbacks of migrated long presses still map
-  to their slot (i + legacy_slot_count). None for devices created new.
+  to their slot (i + legacy_slot_count). None for devices created new; 0
+  for the Wifi Events device, whose old long record was an alias of its
+  event (slot i).
+* ``capacity``: how many commands the device holds: 50 for a Wifi
+  Device, 100 for the Wifi Events device.
 * ``deployed_slots``: the slots whose records are on the hub after the
   last sync. A slot still listed there but no longer a command stays
   blocked until its delete has synced (a new command must not inherit
@@ -54,6 +58,8 @@ WIFI_MODEL = 2
 
 #: Commands a Wifi Device holds (a design choice, not a hub limit).
 MAX_WIFI_COMMANDS = 50
+#: Events the Wifi Events device holds once upgraded (plan D4).
+WIFI_EVENTS_CAPACITY = 100
 #: Slots 0..99, hub record ids 1..100: the benched per-device ceiling.
 WIFI_SLOT_LIMIT = 100
 #: The hub's command label is 30 characters wide.
@@ -166,6 +172,8 @@ def normalize_wifi_model(raw: Any) -> dict[str, Any]:
     """The ``wifi`` sub-record, normalised."""
 
     source = raw if isinstance(raw, Mapping) else {}
+    capacity = source.get("capacity")
+    capacity = capacity if isinstance(capacity, int) and 1 <= capacity <= WIFI_SLOT_LIMIT else MAX_WIFI_COMMANDS
     commands: list[dict[str, Any]] = []
     seen: set[int] = set()
     for item in source.get("commands") or []:
@@ -174,7 +182,7 @@ def normalize_wifi_model(raw: Any) -> dict[str, Any]:
             continue
         seen.add(command["slot"])
         commands.append(command)
-        if len(commands) >= MAX_WIFI_COMMANDS:
+        if len(commands) >= capacity:
             break
     commands.sort(key=lambda command: command["slot"])
     command_ids = {command["slot"] + 1 for command in commands}
@@ -193,7 +201,8 @@ def normalize_wifi_model(raw: Any) -> dict[str, Any]:
         "order": normalize_command_order(source.get("order"), commands),
         "power_on_command_id": _power(source.get("power_on_command_id")),
         "power_off_command_id": _power(source.get("power_off_command_id")),
-        "legacy_slot_count": int(legacy) if isinstance(legacy, int) and 1 <= legacy <= 50 else None,
+        "legacy_slot_count": int(legacy) if isinstance(legacy, int) and 0 <= legacy <= 50 else None,
+        "capacity": capacity,
         "deployed_slots": deployed_slots,
         "deployed_request_port": int(port) if isinstance(port, int) else None,
         "deployed": _normalize_deployed(source.get("deployed")),
@@ -212,6 +221,8 @@ def _normalize_deployed(raw: Any) -> dict[str, Any] | None:
                 :count
             ],
             "legacy_slot_count": count,
+            # The Wifi Events layout: one record per event (no twins).
+            "single_record": bool(raw.get("single_record")),
         }
     commands: list[dict[str, Any]] = []
     seen: set[int] = set()
@@ -323,7 +334,7 @@ def allocate_slot(model: Mapping[str, Any]) -> int | None:
     """The lowest free slot for a new command, or None at the limit."""
 
     commands = model.get("commands") or []
-    if len(commands) >= MAX_WIFI_COMMANDS:
+    if len(commands) >= int(model.get("capacity") or MAX_WIFI_COMMANDS):
         return None
     taken = {int(command["slot"]) for command in commands} | blocked_slots(model)
     return next((slot for slot in range(WIFI_SLOT_LIMIT) if slot not in taken), None)
@@ -448,6 +459,11 @@ class UpgradePlan:
     #: HTTP repeats a held button; after the upgrade the repeats report
     #: press_type ``hold`` (Q7).
     repeats_become_hold: bool = False
+    #: ``{record id: label}`` of the records on the hub when the plan was
+    #: read (None: not read); the deployed snapshot apply records.
+    hub_labels: dict[int, str] | None = None
+    #: "device" or "events" (the Wifi Events device, plan 4.6).
+    kind: str = "device"
 
     @property
     def hub_deletes(self) -> list[int]:
@@ -470,6 +486,8 @@ class UpgradePlan:
             "long_presses": deepcopy(self.long_presses),
             "repeats_become_hold": self.repeats_become_hold,
             "command_count": len(self.commands),
+            "kind": self.kind,
+            "capacity": WIFI_EVENTS_CAPACITY if self.kind == "events" else MAX_WIFI_COMMANDS,
         }
 
 
@@ -495,6 +513,7 @@ def plan_device_upgrade(
     transport: str,
     hub_order: Sequence[int] | None = None,
     foreign_refs: Mapping[int, Sequence[Mapping[str, Any]]] | None = None,
+    hub_labels: Mapping[int, str] | None = None,
 ) -> UpgradePlan:
     """Plan the upgrade of a normalised legacy user-device record.
 
@@ -619,6 +638,77 @@ def plan_device_upgrade(
         sensor_changes=sensor_changes,
         long_presses=long_presses,
         repeats_become_hold=transport == "http",
+        hub_labels={int(k): str(v) for k, v in hub_labels.items()} if hub_labels is not None else None,
+    )
+
+
+def _event_is_placeholder(slot: Mapping[str, Any], idx: int) -> bool:
+    return str(slot.get("name") or "").strip() in ("", f"Command {idx + 1}")
+
+
+def plan_events_upgrade(
+    record: Mapping[str, Any],
+    *,
+    transport: str,
+    slot_count: int,
+    slots: Sequence[Mapping[str, Any]] | None = None,
+    hub_order: Sequence[int] | None = None,
+    hub_labels: Mapping[int, str] | None = None,
+) -> UpgradePlan:
+    """Plan the upgrade of the Wifi Events record (plan 4.6): each event
+    becomes a command at its slot; the placeholder records of unused slots
+    and any long record of the two-record layout go from the hub, and the
+    cap goes from ``slot_count`` (25) to 100. ``hub_labels`` are the records
+    on the hub (a fresh read); without them the layout the record deploys
+    is assumed."""
+
+    if is_new_model(record):
+        raise ValueError("already_upgraded")
+    source = record.get("commands") if slots is None else slots
+    raw = [slot for slot in source or [] if isinstance(slot, Mapping)][:slot_count]
+    deployed = isinstance(record.get("deployed_device_id"), int)
+    commands: list[dict[str, Any]] = []
+    kept: list[dict[str, Any]] = []
+    for idx, slot in enumerate(raw):
+        if _event_is_placeholder(slot, idx):
+            continue
+        command = normalize_wifi_command({"slot": idx, "name": slot.get("name"), "action": slot.get("action")})
+        if command is None:  # pragma: no cover - slots come from range()
+            continue
+        commands.append(command)
+        kept.append({"command_id": idx + 1, "name": command["name"], "kind": "event", "reasons": []})
+    kept_ids = {command["slot"] + 1 for command in commands}
+    if hub_labels is not None:
+        on_hub = {int(k): str(v) for k, v in hub_labels.items()}
+    else:
+        on_hub = {idx + 1: _legacy_name(slot, idx) for idx, slot in enumerate(raw)} if deployed else {}
+    removed = [
+        {
+            "command_id": command_id,
+            "name": label,
+            "kind": "long_press" if command_id > slot_count else "placeholder",
+        }
+        for command_id, label in sorted(on_hub.items())
+        if command_id not in kept_ids
+    ]
+    order_ids = [int(cid) for cid in hub_order or [] if int(cid) in kept_ids]
+    order = normalize_command_order([cid - 1 for cid in order_ids], commands)
+    return UpgradePlan(
+        device_key=str(record.get("device_key") or ""),
+        device_name=str(record.get("device_name") or "").strip(),
+        deployed=deployed,
+        transport=transport,
+        source_fingerprint=legacy_fingerprint(record),
+        commands=commands,
+        order=order,
+        power_on_command_id=None,
+        power_off_command_id=None,
+        legacy_slot_count=slot_count,
+        removed=removed,
+        kept=kept,
+        repeats_become_hold=transport == "http",
+        hub_labels=on_hub if (hub_labels is not None or deployed) else None,
+        kind="events",
     )
 
 
@@ -650,23 +740,35 @@ def apply_device_upgrade(
     # and edit check), and every slot it holds stays blocked until the
     # sync has deleted the records the upgrade removed.
     count = plan.legacy_slot_count
+    events = plan.kind == "events"
     legacy_deployed = [slot for slot in record.get("deployed_commands") or [] if isinstance(slot, Mapping)][:count]
-    labels = legacy_record_labels(legacy_deployed, count) if plan.deployed and legacy_deployed else {}
+    # The records on the hub: as read for the plan, else the layout the
+    # recorded deploy wrote.
+    if plan.deployed and plan.hub_labels:
+        labels = dict(plan.hub_labels)
+    elif plan.deployed and legacy_deployed:
+        labels = legacy_record_labels(legacy_deployed, count)
+    else:
+        labels = {}
     if labels:
         deployed_slots = sorted(command_id - 1 for command_id in labels)
     else:
-        deployed_slots = list(range(2 * count)) if plan.deployed else []
+        deployed_slots = list(range(count if events else 2 * count)) if plan.deployed else []
     upgraded["model"] = WIFI_MODEL
     upgraded["wifi"] = normalize_wifi_model({
         "commands": plan.commands,
         "order": plan.order,
         "power_on_command_id": plan.power_on_command_id,
         "power_off_command_id": plan.power_off_command_id,
-        "legacy_slot_count": count,
+        # A Wifi Events long record was an alias of its event (slot i).
+        "legacy_slot_count": 0 if events else count,
+        "capacity": WIFI_EVENTS_CAPACITY if events else MAX_WIFI_COMMANDS,
         "deployed_slots": deployed_slots,
         "deployed_request_port": port if isinstance(port, int) else None,
         "deployed": (
-            {"legacy_commands": legacy_deployed, "legacy_slot_count": count} if labels else None
+            {"legacy_commands": legacy_deployed, "legacy_slot_count": count, "single_record": events}
+            if labels
+            else None
         ),
         "deployed_labels": {str(command_id): label for command_id, label in labels.items()},
     })

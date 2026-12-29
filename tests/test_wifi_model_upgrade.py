@@ -273,6 +273,7 @@ def test_apply_writes_the_new_model_and_keeps_the_legacy_fields() -> None:
     assert raw["wifi"]["deployed"] == {
         "legacy_commands": before["deployed_commands"],
         "legacy_slot_count": 10,
+        "single_record": False,
     }
     labels = raw["wifi"]["deployed_labels"]
     assert len(labels) == 20

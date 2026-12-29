@@ -974,6 +974,11 @@ def _wifi_events_state_payload(
         "record_needs_sync": bool(record_state.get("record_needs_sync")) or transport_switch_pending,
         "device_id": record_state.get("device_id"),
         "slot_count": record_state.get("slot_count"),
+        # The layout (one record per event once upgraded), its cap, and
+        # whether the record can be upgraded (plan 4.6).
+        "model": record_state.get("model"),
+        "capacity": record_state.get("capacity"),
+        "upgrade_available": bool(record_state.get("upgrade_available")),
         "requested_transport": record_state.get("requested_transport"),
         "deployed_transport": record_state.get("deployed_transport"),
         "transport_switch_pending": transport_switch_pending,
@@ -1136,6 +1141,10 @@ async def _ws_delete_wifi_event(hass: HomeAssistant, connection, msg: dict[str, 
         and result.get("wifi_device_id") is None
     ):
         await store.async_delete_hub_device(hub.entry_id, WIFI_EVENTS_DEVICE_KEY)
+    elif payload.get("model") == 2:
+        # One record per event: the sync above deleted the event's record
+        # itself, its references going with it (plan 4.6).
+        pass
     elif isinstance(result, dict) and isinstance(result.get("wifi_device_id"), int):
         # The sync re-labeled the freed slot's record to its placeholder
         # (full-table invariant keeps slot ids stable) — but references on

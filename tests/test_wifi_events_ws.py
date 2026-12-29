@@ -111,6 +111,7 @@ def test_ws_wifi_event_list_empty(monkeypatch):
     assert conn.error is None
     assert conn.result[1] == {
         "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
+        "model": 1, "capacity": 25, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,
@@ -550,6 +551,7 @@ def test_ws_wifi_event_clear_all_removes_orphaned_config(monkeypatch):
     assert conn.error is None
     assert conn.result[1] == {
         "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
+        "model": 1, "capacity": 25, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,
@@ -599,6 +601,7 @@ def test_ws_wifi_event_clear_all_without_record_is_idempotent(monkeypatch):
     assert conn.error is None
     assert conn.result[1] == {
         "events": [], "record_needs_sync": False, "device_id": None, "slot_count": 25,
+        "model": 1, "capacity": 25, "upgrade_available": False,
         "requested_transport": None, "deployed_transport": None,
         "transport_switch_pending": False, "mqtt_available": False,
         "delivery": None,

@@ -607,27 +607,31 @@ class WifiDeployMixin:
         payload = await store.async_get_hub_config(self.entry_id, device_key=device_key)
         if payload.get("model") == wifi_model.WIFI_MODEL:
             raise WifiSyncError("already_upgraded", "already_upgraded")
-        if is_wifi_events_device_key(str(payload.get("device_key") or device_key)):
-            raise KeyError(device_key)
+        events = is_wifi_events_device_key(str(payload.get("device_key") or device_key))
         dev_id = payload.get("deployed_device_id")
         hub_order: list[int] | None = None
         foreign: dict[int, list[dict[str, Any]]] | None = None
+        hub_labels: dict[int, str] | None = None
         if isinstance(dev_id, int):
             read = await self._async_read_upgrade_refs(store, int(dev_id), payload)
             if read is None:
                 raise WifiSyncError("hub_no_answer", "Failed reading the Wifi Device for its upgrade")
-            hub_order, foreign = read
+            hub_order, foreign, hub_labels = read
         try:
-            return store.plan_device_upgrade(self.entry_id, device_key, hub_order=hub_order, foreign_refs=foreign)
+            if events:
+                return store.plan_events_upgrade(self.entry_id, hub_order=hub_order, hub_labels=hub_labels)
+            return store.plan_device_upgrade(
+                self.entry_id, device_key, hub_order=hub_order, foreign_refs=foreign, hub_labels=hub_labels
+            )
         except ValueError as err:
             raise WifiSyncError("already_upgraded", str(err)) from err
 
     async def _async_read_upgrade_refs(
         self, store: Any, dev_id: int, payload: dict[str, Any]
-    ) -> tuple[list[int], dict[int, list[dict[str, Any]]]] | None:
-        """The deployed device's command order and the references outside
-        Wifi Commands to its records, from live reads; ``None`` when a read
-        came back incomplete."""
+    ) -> tuple[list[int], dict[int, list[dict[str, Any]]], dict[int, str]] | None:
+        """The deployed device's command order, the references outside Wifi
+        Commands to its records and the records' labels, from live reads;
+        ``None`` when a read came back incomplete."""
 
         activity_ids = sorted(int(a) for a in self.activities)
 
@@ -666,7 +670,12 @@ class WifiDeployMixin:
             else None
         )
         refs = foreign_record_refs(entries, device_entry, device_id=dev_id, owned=owned)
-        return command_order_of(device_entry), refs
+        labels = {
+            int(row["command_id"]): str(row.get("command_label") or row.get("name") or "")
+            for row in device_entry.get("commands") or []
+            if isinstance(row, dict) and row.get("command_id") is not None
+        }
+        return command_order_of(device_entry), refs, labels
 
     def _listener_port(self) -> int:
         from .runtime import _resolve_roku_listen_port  # local import: runtime imports hub
@@ -1347,12 +1356,11 @@ class WifiDeployMixin:
         async with self._command_sync_lock, self.async_write_batch():
             commands = list(command_payload.get("commands") or [])
             normalized_device_key = "".join(ch for ch in str(device_key or DEFAULT_WIFI_DEVICE_KEY).lower() if ch.isalnum()) or DEFAULT_WIFI_DEVICE_KEY
-            if (
-                command_payload.get("model") == wifi_model.WIFI_MODEL
-                and isinstance(command_payload.get("wifi"), dict)
-                and not is_wifi_events_device_key(normalized_device_key)
+            if command_payload.get("model") == wifi_model.WIFI_MODEL and isinstance(
+                command_payload.get("wifi"), dict
             ):
-                # One record per command (redesign plan R3c).
+                # One record per command (redesign plan R3c), the Wifi
+                # Events device after its upgrade included (plan 4.6).
                 return await self._async_sync_wifi_model_device(
                     command_payload=command_payload,
                     request_port=request_port,
@@ -1596,6 +1604,20 @@ class WifiDeployMixin:
 
         return self.version != HUB_VERSION_X2
 
+    @staticmethod
+    def _events_legacy_long_from(run: _DeployRun) -> int | None:
+        """For the Wifi Events device while the hub may still hold long
+        records of the two-record layout: the slot count above which a
+        record id is such a long record (its references fold onto the
+        event's own record). None otherwise."""
+
+        if not is_wifi_events_device_key(run.normalized_device_key):
+            return None
+        deployed = (run.model or {}).get("deployed")
+        if isinstance(deployed, dict) and "legacy_commands" in deployed:
+            return int(deployed.get("legacy_slot_count") or 0) or None
+        return None
+
     def _model_desired_snapshot(self, model: dict[str, Any], device_id: int, run: _DeployRun) -> ManagedWifiSnapshot:
         return desired_snapshot_from_wifi_model(
             model,
@@ -1752,7 +1774,10 @@ class WifiDeployMixin:
                 "[%s] in-place sync resuming an interrupted apply (command ids %s)",
                 self.entry_id, list(live.resumed),
             )
-        refs = foreign_record_refs(activity_entries, device_entry, device_id=dev_id, owned=owned)
+        events = is_wifi_events_device_key(key)
+        # Every reference to a Wifi Event comes from the activity editor, and
+        # removing an event removes them (plan 4.6): no D5 for that device.
+        refs = {} if events else foreign_record_refs(activity_entries, device_entry, device_id=dev_id, owned=owned)
         desired, kept, kept_reasons = self._keep_referenced_records(desired, baseline.slots, refs)
         if kept:
             _LOGGER.info(
@@ -1763,6 +1788,22 @@ class WifiDeployMixin:
         if plan.is_fallback:
             _LOGGER.info("[%s] in-place sync declined by planner: %s", self.entry_id, plan.fallback_reason)
             return None
+        long_from = self._events_legacy_long_from(run)
+        if long_from is not None and any(
+            step.kind == "command_delete" and int(step.payload.get("command_id") or 0) > long_from
+            for step in plan.steps
+        ):
+            # Long records of the two-record Wifi Events layout: their
+            # references move onto the event's own record before the
+            # deletes would cascade them away (single-record plan §3.3).
+            try:
+                retarget = wifi_events_retarget_steps(activity_entries, device_id=dev_id, slot_count=long_from)
+            except ValueError as err:
+                raise WifiSyncError(
+                    "inplace_failed", f"Could not move long-press assignments onto their Wifi Events: {err}"
+                ) from err
+            if retarget:
+                plan = replace(plan, steps=(*retarget, *plan.steps))
         if any(step.kind == "command_add" for step in plan.steps):
             plan = await self._async_fill_model_command_adds(
                 plan, dev_id=dev_id, live_ids=set(baseline.slots), legacy_slot_count=model.get("legacy_slot_count")
@@ -1934,6 +1975,8 @@ class WifiDeployMixin:
                         ordinal = desired.input_command_ids.index(input_cmd) + 1
                 activities[act_id] = WifiActivityRefs(activity_id=act_id, input_ordinal=ordinal)
             desired = replace(desired, activities=activities)
+            if is_wifi_events_device_key(key):
+                continue  # no D5 for the Wifi Events device (plan 4.6)
             desired, more, reasons = self._keep_referenced_records(
                 desired, old.slots, foreign_record_refs(act_entries, entry, device_id=old_id, owned=owned)
             )
@@ -1988,22 +2031,25 @@ class WifiDeployMixin:
                 run.kept_refs[old_id] = dispositions.keep
                 run.moved_favorites |= dispositions.carried_favorites
                 run.moved_bindings |= dispositions.carried_bindings
+            fold = self._events_legacy_long_from(run)
             referencing = sorted(
                 {
                     int((entry.get("device") or {}).get("device_id") or 0)
                     for entry in act_entries
                     for old_id in old_ids
-                    if retarget_device_refs(entry, old_device_id=old_id, new_device_id=new_id)[1]
+                    if retarget_device_refs(
+                        entry, old_device_id=old_id, new_device_id=new_id, fold_long_ids_at=fold
+                    )[1]
                 }
                 - {0}
             )
             run.pre_add_entries = act_entries
             run.old_device_ids = old_ids
             run.referencing_act_ids = referencing
-            run.fold_long_ids_at = None
+            run.fold_long_ids_at = fold
             if referencing:
                 await self._async_move_references_to_replacement(
-                    run, old_device_ids=old_ids, referencing_act_ids=referencing, fold_long_ids_at=None
+                    run, old_device_ids=old_ids, referencing_act_ids=referencing, fold_long_ids_at=fold
                 )
             self._set_command_sync_progress(
                 device_key=key, current_step=4, phase="deleting_device", message="Deleting existing managed Wifi Device"
