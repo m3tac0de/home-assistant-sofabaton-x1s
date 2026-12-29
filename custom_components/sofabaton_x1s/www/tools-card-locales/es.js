@@ -927,7 +927,7 @@ var TOOLS_CARD_STRINGS_ES = {
   },
   wifiCommands: {
     deployingTitle: "Desplegando Wifi Commands",
-    sectionSubtitle: "Usa Wifi Commands para ejecutar acciones de Home Assistant desde los botones de tu mando a distancia f\xEDsico. Elige un dispositivo Wifi para editar sus espacios de comando o a\xF1ade uno nuevo.",
+    sectionSubtitle: "Usa Wifi Commands para ejecutar acciones de Home Assistant desde los botones de tu mando a distancia f\xEDsico. Elige un dispositivo Wifi para editar sus comandos o a\xF1ade uno nuevo.",
     addDeviceButton: "A\xF1adir",
     addDevice: "A\xF1adir dispositivo Wifi",
     deleteDeviceAria: "Eliminar dispositivo Wifi",

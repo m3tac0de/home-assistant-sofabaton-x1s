@@ -1113,7 +1113,7 @@ export const TOOLS_CARD_STRINGS_EN = {
   wifiCommands: {
     deployingTitle: "Deploying Wifi Commands",
     sectionSubtitle:
-      "Use Wifi Commands to run Home Assistant Actions from buttons on your physical remote. Choose a Wifi Device to edit its command slots, or add a new one.",
+      "Use Wifi Commands to run Home Assistant Actions from buttons on your physical remote. Choose a Wifi Device to edit its commands, or add a new one.",
     addDeviceButton: "Add",
     addDevice: "Add Wifi Device",
     deleteDeviceAria: "Delete Wifi Device",

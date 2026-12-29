@@ -44,6 +44,8 @@ The first deployment can take several minutes and blocks hub interactions. The i
 
 The device page lists the commands in the order the remote and the Sofabaton app show them. To move a command, drag it by its handle, or select the handle and use the up and down arrow keys. The next Sync writes the new order.
 
+<img height="420" alt="A Wifi Device's page: power lines and its commands with their favorite, button press, activities and Action" src="images/wifi-commands-device.png" />
+
 ### Command options
 
 | Option           | Effect                                                                                                                                                                                                                                       |

@@ -931,7 +931,7 @@ var TOOLS_CARD_STRINGS_NL = {
   },
   wifiCommands: {
     deployingTitle: "Wifi Commands uitrollen",
-    sectionSubtitle: "Gebruik Wifi Commands om Home Assistant-acties uit te voeren met knoppen op je fysieke afstandsbediening. Kies een Wifi-apparaat om de commandoposities te bewerken of voeg een nieuw apparaat toe.",
+    sectionSubtitle: "Gebruik Wifi Commands om Home Assistant-acties uit te voeren met knoppen op je fysieke afstandsbediening. Kies een Wifi-apparaat om de commando's te bewerken of voeg een nieuw apparaat toe.",
     addDeviceButton: "Toevoegen",
     addDevice: "Wifi-apparaat toevoegen",
     deleteDeviceAria: "Wifi-apparaat verwijderen",

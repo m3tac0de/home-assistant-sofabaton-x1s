@@ -511,7 +511,7 @@ export const TOOLS_CARD_STRINGS_ZH_HANS = {
     incompatibleModels: (source: string, destination: string) => `此备份来自 Sofabaton ${source} Hub，无法恢复到 Sofabaton ${destination} Hub。`,
   },
   wifiCommands: { deployingTitle: "正在部署 Wifi Commands",
-    sectionSubtitle: "使用遥控器上的物理按键，通过 Wifi Commands 执行 Home Assistant 动作。请选择要编辑命令槽位的 Wifi 设备，或添加新设备。",
+    sectionSubtitle: "使用遥控器上的物理按键，通过 Wifi Commands 执行 Home Assistant 动作。请选择要编辑命令的 Wifi 设备，或添加新设备。",
     addDeviceButton: "添加", addDevice: "添加 Wifi 设备", deleteDeviceAria: "删除 Wifi 设备", emptyDevices: "尚未配置 Wifi 设备。请添加设备以开始分配命令槽位。",
     maximumDevices: "已达到设备数量上限", configuredSlots: (count: number) => `已配置 ${count} 个槽位`, unableSaveAction: "无法保存动作", hubEventActionsLoadFailed: "无法加载事件动作，因此暂时无法更改。", hubEventResetFailed: "动作未清除。请重试。", commandsLoadFailed: "无法加载此设备的命令，因此暂时无法更改。", commandsSaveFailed: "更改未保存。请重试。", retryLoad: "重试",
     hubCommandInProgress: "正在执行 Hub 命令…", idle: "空闲", unableLoadSyncStatus: "无法加载同步状态", noTargetEntity: "没有目标实体",

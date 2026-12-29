@@ -520,7 +520,7 @@ export const TOOLS_CARD_STRINGS_NL = {
     incompatibleModels: (source: string, destination: string) => `Deze back-up is gemaakt op een Sofabaton ${source}-hub en kan niet worden hersteld op een Sofabaton ${destination}-hub.`,
   },
   wifiCommands: { deployingTitle: "Wifi Commands uitrollen",
-    sectionSubtitle: "Gebruik Wifi Commands om Home Assistant-acties uit te voeren met knoppen op je fysieke afstandsbediening. Kies een Wifi-apparaat om de commandoposities te bewerken of voeg een nieuw apparaat toe.",
+    sectionSubtitle: "Gebruik Wifi Commands om Home Assistant-acties uit te voeren met knoppen op je fysieke afstandsbediening. Kies een Wifi-apparaat om de commando's te bewerken of voeg een nieuw apparaat toe.",
     addDeviceButton: "Toevoegen", addDevice: "Wifi-apparaat toevoegen", deleteDeviceAria: "Wifi-apparaat verwijderen", emptyDevices: "Nog geen Wifi-apparaten geconfigureerd. Voeg er een toe om commandoposities toe te wijzen.",
     maximumDevices: "Maximumaantal apparaten bereikt", configuredSlots: (count: number) => `${count} ${count === 1 ? "positie" : "posities"}`, unableSaveAction: "Actie kan niet worden opgeslagen", hubEventActionsLoadFailed: "De eventacties konden niet worden geladen en kunnen nu dus niet worden gewijzigd.", hubEventResetFailed: "De actie is niet gewist. Probeer het opnieuw.", commandsLoadFailed: "De commando's van dit apparaat konden niet worden geladen en kunnen nu dus niet worden gewijzigd.", commandsSaveFailed: "De wijziging is niet opgeslagen. Probeer het opnieuw.", retryLoad: "Opnieuw proberen",
     hubCommandInProgress: "Hubcommando wordt uitgevoerd…", idle: "Inactief", unableLoadSyncStatus: "Synchronisatiestatus kan niet worden geladen", noTargetEntity: "Geen doelentiteit",

@@ -3160,3 +3160,53 @@ at baseline. Listener logs `out/bench359-<hub>-listener.txt`.
   arrived 0.300 and 0.240 s apart. The X1 and X1S have a steady delay
   before the first repeat; the X2 does not, so the second call of an X2
   hold cannot be told from a double tap by timing.
+
+## ◇ Validated through Home Assistant: the one-record-per-command Wifi model (X1 + X1S + X2, 2026-12-29)
+
+`scripts/hub-bench/bench_360` to `bench_368` (Wifi Commands redesign R6,
+issue #343), driven over Home Assistant's WebSocket and REST APIs only;
+presses through `remote.send_command` and the `wifi_presses` feed, then
+Marcel at the remotes with `bench_365_r6_press_listener.py`. The X2 ran
+in a `J ` sandbox (activity and device deleted after, devices and
+activities compared with a snapshot from before).
+
+- **Upgrade from the 10-slot layout (X1S, X1).** A device made on the
+  0.7.4 build (slot 1 favorite + a button with long press on, a second
+  button, power, input, unused slots; on the X1S also a favorite set
+  outside Wifi Commands on an unused slot) upgraded in place: the device
+  keeps its id, the unused records and the long records with long press
+  off are deleted, the record the outside favorite points at stays, and
+  the long record becomes the long-press command's own record. Its old
+  callback path `/<i>/long` resolves to the new command, reported with
+  press type long. X1S 25.6 s, X1 119 s (17 single-record deletes).
+- **New devices.** A device created on the new model writes exactly its
+  records (ids = slot + 1). A button's short and long press share one
+  binding row; a long-press-only row has an all-zero short leg (device
+  0, command 0) on the activity page and the device page (X1, X1S); the
+  X2's device page gets no long-press rows. Reorder writes the command
+  order in place. A removed command's record is deleted and its button
+  leg cleared; a record something outside Wifi Commands points at stays
+  and is reported as kept, and its slot is not handed out again.
+- **Wifi Events (X1S).** The upgrade deletes the 24 placeholders and keeps
+  the events' records and references; events at ids 26 and 27 deploy and
+  fire.
+- **Physical presses.** Long press, long-press-only (short press silent,
+  also on the device page), short press, as expected on the X1, X1S and
+  X2 (MQTT). A held button over HTTP: X1S first repeat after 0.461 s,
+  then every 0.14-0.19 s; X1 0.439 s, then 0.18-0.22 s; both read short,
+  then hold. A double tap 0.22-0.24 s apart read short, short. Over MQTT
+  a held button arrives once.
+- **Finding (fixed in 2d8894e0, also in 0.7.4).** On the X1, whose Home
+  Assistant store had no Wifi Events record while the hub still had the
+  Wifi Events device, a new Wifi Device's first sync took that device as
+  its own: the last-resort "only managed device, only stored record"
+  match ignored the brand's key. It moved the device's favorites and
+  power steps, carried a referenced record over and deleted it. The
+  match and the startup reconcile now only adopt a device whose brand
+  carries no key.
+- **Going back to 0.7.4.** An upgraded device shows its configuration
+  from before the upgrade and needs a sync, and its presses run no
+  Action (they match no deployed record); a device made on the new model
+  shows no commands. 0.7.4 rewrites a hub's device records without the
+  new-model fields when it lists that hub's devices, and its next save
+  writes that out.

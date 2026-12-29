@@ -928,7 +928,7 @@ var TOOLS_CARD_STRINGS_FR = {
   },
   wifiCommands: {
     deployingTitle: "D\xE9ploiement de Wifi Commands",
-    sectionSubtitle: "Utilisez Wifi Commands pour ex\xE9cuter des actions Home Assistant depuis les touches de votre t\xE9l\xE9commande physique. Choisissez un appareil Wifi pour modifier ses emplacements de commande, ou ajoutez-en un nouveau.",
+    sectionSubtitle: "Utilisez Wifi Commands pour ex\xE9cuter des actions Home Assistant depuis les touches de votre t\xE9l\xE9commande physique. Choisissez un appareil Wifi pour modifier ses commandes, ou ajoutez-en un nouveau.",
     addDeviceButton: "Ajouter",
     addDevice: "Ajouter un appareil Wifi",
     deleteDeviceAria: "Supprimer l\u2019appareil Wifi",

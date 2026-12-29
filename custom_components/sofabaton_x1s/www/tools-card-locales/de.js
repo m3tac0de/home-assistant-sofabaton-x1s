@@ -928,7 +928,7 @@ var TOOLS_CARD_STRINGS_DE = {
   },
   wifiCommands: {
     deployingTitle: "Wifi Commands werden bereitgestellt",
-    sectionSubtitle: "Verwende Wifi Commands, um Home-Assistant-Aktionen mit Tasten deiner physischen Fernbedienung auszuf\xFChren. W\xE4hle ein WLAN-Ger\xE4t aus, um seine Befehlspl\xE4tze zu bearbeiten, oder f\xFCge ein neues hinzu.",
+    sectionSubtitle: "Verwende Wifi Commands, um Home-Assistant-Aktionen mit Tasten deiner physischen Fernbedienung auszuf\xFChren. W\xE4hle ein WLAN-Ger\xE4t aus, um seine Befehle zu bearbeiten, oder f\xFCge ein neues hinzu.",
     addDeviceButton: "Hinzuf\xFCgen",
     addDevice: "WLAN-Ger\xE4t hinzuf\xFCgen",
     deleteDeviceAria: "WLAN-Ger\xE4t l\xF6schen",
