@@ -16,8 +16,8 @@ import { localizeBackendProgress } from "../shared/utils/backend-state-localizat
 import { operationProgressStyles, renderOperationProgress } from "../components/operation-progress";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { backupTabStyles } from "./backup-tab-styles";
-import "../components/harmony-import";
-import type { HarmonyBundleDetail } from "../components/harmony-import";
+import { HarmonyImportController, RESTORE_ACCEPT, readPickedBackup } from "../components/harmony-import-state";
+import { harmonyRestoreStyles, renderHarmonyNote, renderHarmonyReading, renderHarmonyRows, renderRestoreFiles } from "./harmony-restore-view";
 import {
   type BackupEditTargetKind,
   sanitizeBundleName,
@@ -73,8 +73,6 @@ class SofabatonBackupTab extends LitElement {
     _restoreMode: { state: true },
     _restoreBundle: { state: true },
     _restoreFilename: { state: true },
-    _harmonyOpen: { state: true },
-    _restoreFromHarmony: { state: true },
     _restoreActivityIds: { state: true },
     _restoreManualDeviceIds: { state: true },
     _loadedBackupEntryId: { state: true },
@@ -91,7 +89,7 @@ class SofabatonBackupTab extends LitElement {
     _hubRenameError: { state: true },
   };
 
-  static styles = [secondaryTabStyles, operationProgressStyles, backupTabStyles];
+  static styles = [secondaryTabStyles, operationProgressStyles, backupTabStyles, harmonyRestoreStyles];
 
   hass: HassLike | null = null;
   hub: ControlPanelHubState | null = null;
@@ -119,10 +117,9 @@ class SofabatonBackupTab extends LitElement {
   private _restoreMode: "replace" | "merge" = "merge";
   private _restoreBundle: BackupBundlePayload | null = null;
   private _restoreFilename = "";
-  /** The Harmony import panel is open in the restore section (plan H5). */
-  private _harmonyOpen = false;
-  /** The restore bundle came from a Harmony import: merge only. */
-  private _restoreFromHarmony = false;
+  /** A picked Harmony backup (plan H5): converted for this hub, it takes the
+   *  place of ``_restoreBundle`` in the restore section and only ever merges. */
+  private readonly _harmony = new HarmonyImportController(() => this.requestUpdate());
   private _restoreActivityIds: number[] = [];
   private _restoreManualDeviceIds: number[] = [];
   private _progressUnsub: (() => void) | null = null;
@@ -208,6 +205,8 @@ class SofabatonBackupTab extends LitElement {
         this._resetRestoreBundleForHubSwitch();
       }
       this._restoreHubEntryId = nextEntryId;
+      // A Harmony backup is converted again when the hub's model differs.
+      this._pointHarmonyAtHub();
     }
     if (changed.has("cacheHub") && this.cacheHub && !this._backupDeviceIds.length) {
       this._backupDeviceIds = backupDeviceOptions(this.cacheHub).map((device) => device.id);
@@ -956,12 +955,14 @@ class SofabatonBackupTab extends LitElement {
   private _renderRestoreSectionContent() {
     const isRunning = this._isProgressRunning(this._restoreProgress);
     const isSuccess = String(this._restoreProgress?.status || "") === "success";
-    const activityOptions = bundleActivityOptions(this._restoreBundle);
-    const deviceOptions = bundleDeviceOptions(this._restoreBundle);
+    const harmony = this._harmony;
+    const source = this._restoreSource();
+    const activityOptions = bundleActivityOptions(source.bundle);
+    const deviceOptions = bundleDeviceOptions(source.bundle);
     const restoreSelection = reconcileRestoreSelection({
-      bundle: this._restoreBundle,
-      selectedActivityIds: this._restoreActivityIds,
-      manualSelectedDeviceIds: this._restoreManualDeviceIds,
+      bundle: source.bundle,
+      selectedActivityIds: source.activityIds,
+      manualSelectedDeviceIds: source.deviceIds,
     });
     const totalRestoreOptions = activityOptions.length + deviceOptions.length;
     const totalRestoreSelected = restoreSelection.selectedActivityIds.length + restoreSelection.selectedDeviceIds.length;
@@ -977,9 +978,18 @@ class SofabatonBackupTab extends LitElement {
                 ? TOOLS_CARD_STRINGS.backup.restoreRunningSubtitle
                 : isSuccess
                   ? TOOLS_CARD_STRINGS.backup.restoreFinishedSubtitle
-                  : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
+                  : harmony.result
+                    ? html`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting
+                      ? TOOLS_CARD_STRINGS.harmony.converting
+                      : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}`
+                    : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
             </div>
             ${this._restoreError ? this._renderStatus("error", "mdi:alert-circle-outline", this._restoreError) : nothing}
+            ${harmony.error && !isRunning && !isSuccess
+              ? this._renderStatus("error", "mdi:alert-circle-outline", harmony.error, harmony.session
+                ? html`<button class="backup-link-btn" type="button" ?disabled=${harmony.locked} @click=${() => void harmony.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>`
+                : nothing)
+              : nothing}
             ${isRunning && this._restoreProgress
               ? this._renderProgressCard(this._restoreProgress, "restore")
               : isSuccess
@@ -994,20 +1004,24 @@ class SofabatonBackupTab extends LitElement {
                   </div>
                 `
                 : nothing}
-            <input id="restore-file-input" type="file" accept=".json,application/json" @change=${this._handleFilePicked} />
-            ${!isRunning && !isSuccess && this._restoreBundle ? html`
+            <input id="restore-file-input" type="file" accept=${RESTORE_ACCEPT} @change=${this._handleFilePicked} />
+            ${!isRunning && !isSuccess && source.bundle ? html`
               <div class="restore-config-view">
                 <div class="backup-devices-head">
                   <div class="backup-devices-head-main">
                     <div class="backup-section-title">${TOOLS_CARD_STRINGS.backup.itemsToRestore}</div>
                     <div class="backup-selected-count">${TOOLS_CARD_STRINGS.backup.selectedCount(totalRestoreSelected)}</div>
                   </div>
-                  <button class="backup-link-btn" ?disabled=${this._restoreLocked()} @click=${allRestoreSelected ? this._clearRestoreSelection : this._selectAllRestoreItems}>
+                  <button class="backup-link-btn" ?disabled=${this._restoreLocked() || !totalRestoreOptions} @click=${allRestoreSelected ? this._clearRestoreSelection : this._selectAllRestoreItems}>
                     ${allRestoreSelected ? TOOLS_CARD_STRINGS.backup.deselectAll : TOOLS_CARD_STRINGS.backup.selectAll}
                   </button>
                 </div>
                 <div class="selection-card">
                   <div class="selection-list">
+                    ${harmony.result ? renderHarmonyRows(harmony, harmony.result, {
+                      locked: this._restoreLocked(),
+                      checkbox: (params) => this._renderCheckboxControl(params),
+                    }) : html`
                     ${activityOptions.length
                       ? html`
                         <div class="selection-group-header">${TOOLS_CARD_STRINGS.backup.activities}</div>
@@ -1059,11 +1073,10 @@ class SofabatonBackupTab extends LitElement {
                         })}
                       `
                       : html`<div class="selection-empty">${TOOLS_CARD_STRINGS.backup.noDevicesInFile}</div>`}
+                    `}
                   </div>
                 </div>
-                ${this._restoreFromHarmony ? html`
-                  <div class="backup-scope-group"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>
-                ` : html`
+                ${harmony.result ? renderHarmonyNote(harmony) : html`
                 <div class="backup-scope-group">
                   <div
                     class="selection-row"
@@ -1087,23 +1100,16 @@ class SofabatonBackupTab extends LitElement {
                 `}
                 <div class="restore-action-row">
                   <button class="primary-btn" ?disabled=${this._restoreActionDisabled(restoreSelection.selectedDeviceIds)} @click=${this._runRestore}>${TOOLS_CARD_STRINGS.backup.startRestore}</button>
-                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
+                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${source.filename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
                 </div>
               </div>
-            ` : !isRunning && !isSuccess && this._harmonyOpen && this.hub ? html`
-              <sofabaton-harmony-import
-                .backend=${this.hass ? this.api().harmonyBackend(this.hub.entry_id) : null}
-                .hubVersion=${String(this.hub.version || "")}
-                @harmony-bundle=${this._onHarmonyBundle}
-                @harmony-cancel=${() => { this._harmonyOpen = false; }}
-              ></sofabaton-harmony-import>
-            ` : !isRunning && !isSuccess ? html`
-              <div class="restore-action-row restore-choices">
-                <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
-                <button class="secondary-btn" ?disabled=${this._restoreLocked()} @click=${() => { this._harmonyOpen = true; this._restoreError = null; }}>
-                  ${TOOLS_CARD_STRINGS.harmony.importButton}
-                  <span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
-                </button>
+            ` : !isRunning && !isSuccess && harmony.step === "working" ? renderHarmonyReading(harmony.working)
+              : !isRunning && !isSuccess ? html`
+              <div class="restore-config-view">
+                <div class="restore-action-row">
+                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
+                </div>
+                ${renderRestoreFiles()}
               </div>
             ` : nothing}
         `,
@@ -1111,11 +1117,12 @@ class SofabatonBackupTab extends LitElement {
     `;
   }
 
-  private _renderStatus(tone: "warning" | "error" | "success", icon: string, message: string) {
+  private _renderStatus(tone: "warning" | "error" | "success", icon: string, message: string, action: unknown = nothing) {
     return html`
       <div class="status-box ${tone}">
         <span class="status-icon"><ha-icon icon=${icon}></ha-icon></span>
-        <span>${message}</span>
+        <span class="status-text">${message}</span>
+        ${action}
       </div>
     `;
   }
@@ -1245,6 +1252,7 @@ class SofabatonBackupTab extends LitElement {
   }
 
   private _selectAllRestoreItems = () => {
+    if (this._harmony.result) return this._harmony.selectAll(true);
     const activities = bundleActivityOptions(this._restoreBundle).map((activity) => activity.id);
     const devices = bundleDeviceOptions(this._restoreBundle).map((device) => device.id);
     this._restoreActivityIds = activities;
@@ -1252,6 +1260,7 @@ class SofabatonBackupTab extends LitElement {
   };
 
   private _clearRestoreSelection = () => {
+    if (this._harmony.result) return this._harmony.selectAll(false);
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
   };
@@ -1266,8 +1275,24 @@ class SofabatonBackupTab extends LitElement {
 
   private _restoreActionDisabled(selectedDeviceIds: number[]) {
     if (this._restoreLocked()) return true;
-    if (!this.hub || !this.hass || !this._restoreBundle) return true;
-    return selectedDeviceIds.length === 0 && this._restoreActivityIds.length === 0;
+    if (!this.hub || !this.hass) return true;
+    if (this._harmony.result) return !this._harmony.canRestore;
+    return !this._restoreBundle || (selectedDeviceIds.length === 0 && this._restoreActivityIds.length === 0);
+  }
+
+  /** What the restore list shows and Start restore sends: the Harmony import when
+   *  one is loaded, else the picked backup. */
+  private _restoreSource(): { bundle: BackupBundlePayload | null; activityIds: number[]; deviceIds: number[]; filename: string; mode: "replace" | "merge" } {
+    const harmony = this._harmony;
+    return harmony.result
+      ? { bundle: harmony.result.bundle, activityIds: [], deviceIds: harmony.selectedIds, filename: harmony.filename, mode: "merge" }
+      : { bundle: this._restoreBundle, activityIds: this._restoreActivityIds, deviceIds: this._restoreManualDeviceIds, filename: this._restoreFilename, mode: this._restoreMode };
+  }
+
+  private _pointHarmonyAtHub() {
+    if (!this.hub || !this.hass) return;
+    this._harmony.backend = this.api().harmonyBackend(this.hub.entry_id);
+    void this._harmony.setDestination(String(this.hub.version || ""));
   }
 
   private api() {
@@ -1299,14 +1324,15 @@ class SofabatonBackupTab extends LitElement {
   }
 
   private async _runRestore() {
-    if (!this.hub || !this._restoreBundle) return;
+    const source = this._restoreSource();
+    if (!this.hub || !source.bundle) return;
     const selection = reconcileRestoreSelection({
-      bundle: this._restoreBundle,
-      selectedActivityIds: this._restoreActivityIds,
-      manualSelectedDeviceIds: this._restoreManualDeviceIds,
+      bundle: source.bundle,
+      selectedActivityIds: source.activityIds,
+      manualSelectedDeviceIds: source.deviceIds,
     });
     const filtered = pruneBackupBundle({
-      bundle: this._restoreBundle,
+      bundle: source.bundle,
       selectedActivityIds: selection.selectedActivityIds,
       selectedDeviceIds: selection.selectedDeviceIds,
     });
@@ -1316,7 +1342,7 @@ class SofabatonBackupTab extends LitElement {
     const entryId = this.hub.entry_id;
     this.setHubCommandBusy?.(true, TOOLS_CARD_STRINGS.backup.startingRestore, entryId);
     try {
-      const start = await this.api().startBackupRestore(entryId, filtered, this._restoreMode);
+      const start = await this.api().startBackupRestore(entryId, filtered, source.mode);
       await this.refreshControlPanelState?.();
       await this._subscribeToOperation(start.operation_id, "restore", entryId);
     } catch (error) {
@@ -1409,46 +1435,26 @@ class SofabatonBackupTab extends LitElement {
     const input = event.currentTarget as HTMLInputElement | null;
     const file = input?.files?.[0];
     if (!file) return;
-    this._restoreError = null;
+    this._dropRestoreFile();
     try {
-      const text = await file.text();
-      const bundle = validateBackupBundle(JSON.parse(text));
+      const picked = await readPickedBackup(file);
+      if (picked.kind === "harmony") {
+        this._pointHarmonyAtHub();
+        await this._harmony.chooseFile(file);
+        return;
+      }
+      const bundle = validateBackupBundle(picked.document);
       assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
       this._restoreBundle = bundle;
       this._restoreFilename = file.name;
-      this._restoreFromHarmony = false;
-      this._harmonyOpen = false;
-      this._restoreMode = "merge";
       this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
       this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
     } catch (error) {
-      this._restoreBundle = null;
-      this._restoreFilename = "";
-      this._restoreActivityIds = [];
-      this._restoreManualDeviceIds = [];
       this._restoreError = formatError(error);
     } finally {
       if (input) input.value = "";
     }
   }
-
-  /** A converted Harmony backup goes to the restore picker, merge only. */
-  private _onHarmonyBundle = (event: CustomEvent<HarmonyBundleDetail>) => {
-    try {
-      const bundle = validateBackupBundle(event.detail.bundle);
-      assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
-      this._restoreBundle = bundle;
-      this._restoreFilename = event.detail.filename;
-      this._restoreFromHarmony = true;
-      this._harmonyOpen = false;
-      this._restoreMode = "merge";
-      this._restoreActivityIds = [];
-      this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
-      this._restoreError = null;
-    } catch (error) {
-      this._restoreError = formatError(error);
-    }
-  };
 
   private async _downloadLatestBackup() {
     const operationId = this._backupProgress?.operation_id;
@@ -1561,11 +1567,16 @@ class SofabatonBackupTab extends LitElement {
   private _resetRestoreBundleForHubSwitch() {
     this._restoreBundle = null;
     this._restoreFilename = "";
-    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
     this._restoreError = null;
+  }
+
+  /** Unload the picked file, whichever kind it was. */
+  private _dropRestoreFile() {
+    this._resetRestoreBundleForHubSwitch();
+    this._harmony.cancel();
   }
 
   private async _completeRestoreResult() {

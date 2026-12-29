@@ -1,6 +1,6 @@
-// Pure helpers for the Harmony import panel (plan H5): reason labels, summary
-// counts and the controller. Kept free of Lit so the HA card and the server
-// panel share them and tests can call them directly.
+// The Harmony import in the restore section (plan H5): telling a Harmony file from
+// a Sofabaton backup, the rows of the restore list and the controller. Kept free
+// of Lit so the HA card and the server panel share it and tests can call it directly.
 
 import type {
   HarmonyAccount,
@@ -9,6 +9,7 @@ import type {
   HarmonyConvertResponse,
   HarmonyDeviceReport,
   HarmonyImportBackend,
+  HarmonyNeed,
 } from "../shared/ha-context";
 import { buttonName } from "../tabs/backup-state";
 import { TOOLS_CARD_STRINGS } from "../strings";
@@ -93,12 +94,24 @@ export function commandCounts(device: HarmonyDeviceReport): { imported: number; 
   return { imported, total };
 }
 
-export function summaryCounts(account: HarmonyAccount): { ready: number; needs: number; skipped: number } {
-  return {
-    ready: account.summary.devices_imported,
-    needs: account.summary.devices_needing_answers,
-    skipped: account.summary.devices_skipped,
-  };
+/** A device's row in the restore list. ``index`` is its place in the backup, which
+ *  a new conversion keeps; ``id`` is its id in the bundle, which it may renumber. */
+export interface HarmonyReadyRow { index: number; id: number; device: HarmonyDeviceReport }
+export interface HarmonyNeedRow { index: number; need: HarmonyNeed }
+export interface HarmonySkippedRow { index: number; device: HarmonyDeviceReport }
+
+/** The restore list's three groups, in backup order. */
+export function harmonyRows(account: HarmonyAccount): { needs: HarmonyNeedRow[]; ready: HarmonyReadyRow[]; skipped: HarmonySkippedRow[] } {
+  const ready: HarmonyReadyRow[] = [];
+  const skipped: HarmonySkippedRow[] = [];
+  const waiting: number[] = [];
+  account.devices.forEach((device, index) => {
+    if (device.outcome === "imported") ready.push({ index, id: Number(device.source_device_id ?? 0), device });
+    else if (device.outcome === "needs") waiting.push(index);
+    else skipped.push({ index, device });
+  });
+  // The account lists its needs in the same order as the devices they belong to.
+  return { needs: account.needs.map((need, i) => ({ index: waiting[i] ?? -1, need })), ready, skipped };
 }
 
 /** Hub-side error code of a failed call (Home Assistant's WebSocket errors carry ``code``). */
@@ -111,17 +124,38 @@ export function joinList(items: readonly string[]): string {
   return items.join(TOOLS_CARD_STRINGS.backup.listSeparator);
 }
 
-/** What a host's restore picker takes over from the import. */
-export interface HarmonyBundleDetail {
-  bundle: HarmonyConvertResponse["bundle"];
-  filename: string;
-  account: HarmonyAccount;
-}
-
 export type HarmonyStep = "choose" | "working" | "review";
 
-/** The accepted files for the file picker. */
-export const HARMONY_ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+/** The files the restore section's picker takes: Sofabaton and Harmony backups. */
+export const RESTORE_ACCEPT = ".json,.tar,.tgz,.gz,application/json,application/x-tar,application/gzip";
+/** The same extensions as the file guide shows them. */
+export const RESTORE_EXTENSIONS = { sofabaton: ".json", harmony: ".tar · .tar.gz · .json" };
+
+export type PickedBackup = { kind: "harmony" } | { kind: "sofabaton"; document: unknown };
+
+/** Tell a Harmony backup from a Sofabaton one by its content. Throws a
+ *  user-facing error for a file that is neither. */
+export async function readPickedBackup(file: File): Promise<PickedBackup> {
+  const S = TOOLS_CARD_STRINGS;
+  const head = new Uint8Array(await file.slice(0, 262).arrayBuffer());
+  const gzip = head[0] === 0x1f && head[1] === 0x8b;
+  const tar = String.fromCharCode(...head.slice(257, 262)) === "ustar";
+  // An archive that lost its header still goes to the reader, which names the problem.
+  if (gzip || tar || /\.(tar|tgz|gz)$/i.test(file.name)) return { kind: "harmony" };
+  let document: unknown;
+  try {
+    document = JSON.parse(await file.text());
+  } catch {
+    throw new Error(S.harmony.unknownFile);
+  }
+  if (!document || typeof document !== "object" || Array.isArray(document)) throw new Error(S.harmony.unknownFile);
+  const fields = document as Record<string, unknown>;
+  if ("kind" in fields) return { kind: "sofabaton", document };
+  if (String(fields.format ?? "").startsWith("harmony-owner-bundle-v") || "DevicesWithFeatures" in fields) return { kind: "harmony" };
+  // harmony-ng's own format, which the reader refuses as well.
+  if (Array.isArray(fields.devices)) throw new Error(S.harmony.unsupportedFormat);
+  throw new Error(S.harmony.unknownFile);
+}
 
 /** The translated message for a failed call's code, or ``fallback``. */
 export function errorMessage(error: unknown, fallback: string): string {
@@ -143,8 +177,18 @@ export function errorMessage(error: unknown, fallback: string): string {
   }
 }
 
+/** The line under a device's name: its commands, inputs and address. */
+export function deviceSummary(device: HarmonyDeviceReport): string {
+  const S = TOOLS_CARD_STRINGS.harmony;
+  const counts = commandCounts(device);
+  if (!counts.imported) return S.noCommands;
+  const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported").length;
+  return [S.commandsSummary(counts.imported, counts.total), inputs ? S.inputsSummary(inputs) : "", device.ip ?? ""]
+    .filter(Boolean).join(" · ");
+}
+
 /** A device row's details: button assignments by physical button, inputs,
- *  skipped inputs, power and the address of a Roku or Sonos. */
+ *  skipped inputs and power. */
 export function deviceDetails(device: HarmonyDeviceReport, result: HarmonyConvertResponse) {
   const S = TOOLS_CARD_STRINGS.harmony;
   const payload = result.bundle.devices.find((item) => item.device?.device_id === device.source_device_id);
@@ -156,19 +200,18 @@ export function deviceDetails(device: HarmonyDeviceReport, result: HarmonyConver
   const power = device.power;
   const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled
     : power.style === "none" ? S.noPower : power.imported ? S.powerImported : S.powerNotImported;
-  const address = device.ip ? S.address(device.ip) : "";
-  return { keys, inputs, skipped, powerText, address };
+  return { keys, inputs, skipped, powerText };
 }
 
 /**
- * The Harmony import's behaviour, without a template: the HA card's element and
- * the server panel's view each render it in their own markup (L-A20) and call
- * these actions. ``onChange`` asks the host to re-render.
+ * The Harmony import's behaviour, without a template: the HA card's Backup tab and
+ * the server panel's view each show it as rows of their restore list, in their own
+ * markup (L-A20), and call these actions. ``onChange`` asks the host to re-render.
  *
  * The only thing the user supplies is the address of a Roku or Sonos the backup
  * names: "Find on network" looks it up by the backup's USN, or the user types it
- * and applies it with "Use this address". An address joins the conversion only
- * once applied; until then the device stays out of the restore.
+ * and applies it with "Use address". An address joins the conversion only once
+ * applied; until then the device stays out of the restore.
  */
 export class HarmonyImportController {
   backend: HarmonyImportBackend | null = null;
@@ -186,6 +229,14 @@ export class HarmonyImportController {
   error: string | null = null;
   copied = false;
   copyFailed = false;
+  /** Rows with their details open, by row index. */
+  opened: ReadonlySet<number> = new Set();
+  /** The row whose address was applied last, for the host to point out. */
+  added: number | null = null;
+  /** Unticked rows, by row index: applying an address renumbers the bundle's ids. */
+  private unticked: ReadonlySet<number> = new Set();
+  /** The need id behind a Roku's or Sonos's row, which it keeps once answered. */
+  private needIds: Record<number, string> = {};
   /** Addresses sent with the conversion, by need id. */
   private applied: Record<string, string> = {};
   private generation = 0;
@@ -203,10 +254,49 @@ export class HarmonyImportController {
       && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
   }
 
-  get canContinue(): boolean {
-    return !!this.result?.bundle.devices.length && !this.locked && !this.error
-      && this.matchesDestination(this.result)
-      && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  /** The conversion fits the hub and no typed address is left unapplied. */
+  get canRestore(): boolean {
+    return !!this.selectedIds.length && !this.locked && !this.error
+      && !!this.result && this.matchesDestination(this.result) && !this.unapplied;
+  }
+
+  /** The device whose typed address is not in the conversion, which holds up the restore. */
+  get unapplied(): HarmonyNeed | null {
+    return this.result?.account.needs.find(({ id }) => this.addresses[id]?.trim()) ?? null;
+  }
+
+  /** Whether a waiting device shows its address field: opened, or in use. */
+  addressOpen({ index, need }: HarmonyNeedRow): boolean {
+    return this.opened.has(index) || !!this.addresses[need.id] || !!this.notes[need.id] || this.finding === need.id;
+  }
+
+  /** The ticked devices' ids in the current bundle. */
+  get selectedIds(): number[] {
+    if (!this.result) return [];
+    return harmonyRows(this.result.account).ready.filter((row) => !this.unticked.has(row.index)).map((row) => row.id);
+  }
+
+  select(id: number, ticked: boolean) {
+    const row = this.result && harmonyRows(this.result.account).ready.find((item) => item.id === id);
+    if (!row) return;
+    const next = new Set(this.unticked);
+    if (ticked) next.delete(row.index);
+    else next.add(row.index);
+    this.unticked = next;
+    this.changed();
+  }
+
+  selectAll(ticked: boolean) {
+    if (!this.result) return;
+    this.unticked = new Set(ticked ? [] : harmonyRows(this.result.account).ready.map((row) => row.index));
+    this.changed();
+  }
+
+  toggleDetails(index: number) {
+    const next = new Set(this.opened);
+    if (!next.delete(index)) next.add(index);
+    this.opened = next;
+    this.changed();
   }
 
   async setDestination(model: string | null, hubChanged = false) {
@@ -236,6 +326,11 @@ export class HarmonyImportController {
     this.error = null;
     this.copied = false;
     this.copyFailed = false;
+    this.filename = "";
+    this.opened = new Set();
+    this.added = null;
+    this.unticked = new Set();
+    this.needIds = {};
     this.applied = {};
   }
 
@@ -272,16 +367,20 @@ export class HarmonyImportController {
     }
   }
 
-  /** Convert for the host's hub, with the applied addresses plus ``ip`` for need
-   *  ``id`` when given. A failed conversion keeps the previous result. */
-  async convert(id?: string, ip?: string) {
+  /** Convert for the host's hub with the applied addresses. */
+  convert(): Promise<void> {
+    return this.run(this.applied);
+  }
+
+  /** Convert with ``applied``, which holds a new address for need ``id`` when given.
+   *  A failed conversion keeps the previous result and addresses. */
+  private async run(applied: Record<string, string>, id?: string) {
     if (!this.backend || !this.session) return;
     if (!this.result) {
       this.step = "working";
       this.working = TOOLS_CARD_STRINGS.harmony.converting;
     }
     const generation = ++this.generation;
-    const applied = id && ip ? { ...this.applied, [id]: ip } : this.applied;
     this.converting = true;
     this.error = null;
     this.changed();
@@ -292,6 +391,10 @@ export class HarmonyImportController {
       this.result = result;
       this.applied = applied;
       this.step = "review";
+      const row = id === undefined ? undefined : Object.keys(this.needIds).find((index) => this.needIds[Number(index)] === id);
+      this.added = row === undefined ? null : Number(row);
+      if (this.added !== null) this.opened = new Set([...this.opened].filter((index) => index !== this.added));
+      for (const { index, need } of harmonyRows(result.account).needs) this.needIds[index] = need.id;
     } catch (error) {
       if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
@@ -334,7 +437,19 @@ export class HarmonyImportController {
       return;
     }
     this.note(id, "");
-    await this.convert(id, ip);
+    await this.run({ ...this.applied, [id]: ip }, id);
+  }
+
+  /** Whether the row's address was supplied here, so it can be changed. */
+  hasAddress(index: number): boolean {
+    return this.needIds[index] in this.applied;
+  }
+
+  /** Take back the address of a row: the device asks for it again, with the old one filled in. */
+  async changeAddress(index: number) {
+    if (!this.hasAddress(index)) return;
+    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    await this.run(rest);
   }
 
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
@@ -366,7 +481,7 @@ export class HarmonyImportController {
         this.changed();
       }
     }
-    if (match) await this.convert(id, match);
+    if (match) await this.run({ ...this.applied, [id]: match }, id);
   }
 
   async copyReport() {
@@ -381,12 +496,6 @@ export class HarmonyImportController {
       if (this.session === session) this.copyFailed = true;
     }
     this.changed();
-  }
-
-  /** The hand-over to the restore picker, once converted. */
-  bundleDetail(): HarmonyBundleDetail | null {
-    if (!this.result || !this.canContinue) return null;
-    return { bundle: this.result.bundle, filename: this.filename, account: this.result.account };
   }
 
   /** Close the import: the backend forgets the session. */

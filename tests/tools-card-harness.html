@@ -3993,9 +3993,9 @@
 
     // ── Harmony import phases ───────────────────────────────────────────────────
     //
-    // Each "Harmony import" scenario opens Backup → Restore → Import from Harmony
-    // and drives the real controller to one phase. The mock hass answers the
-    // import's calls from `scenario.harmony`:
+    // Each "Harmony import" scenario opens Backup → Restore, picks a Harmony backup
+    // with the section's own file picker and drives the real controller to one
+    // phase. The mock hass answers the import's calls from `scenario.harmony`:
     //   upload:   "ok" | "pending" | { status?, code? }
     //   convert:  a variant ("household", "setup", "skipped", "empty", "silent-sonos"),
     //             "pending", { code } (fails at once) or { failWithAnswers: { code } }
@@ -4138,12 +4138,17 @@
         if (!ip) continue;
         account.needs = account.needs.filter((n) => n.id !== need.id);
         const index = account.devices.findIndex((d) => d.harmony_name === need.device && d.outcome === "needs");
-        const id = Math.max(0, ...result.bundle.devices.map((p) => p.device.device_id)) + 1;
         const { bindings, ...shape } = clone(HARMONY_RESOLVED[need.device_class]);
         const report = { harmony_name: need.device, outcome: "imported", reason: need.device_class, name: need.device,
-          source_device_id: id, ip, ...shape };
-        if (index >= 0) account.devices[index] = report;
-        result.bundle.devices.push(harmonyPayload(id, need.device, need.device_class, { commands: shape.commands, bindings, ip }));
+          ip, ...shape };
+        account.devices[index] = report;
+        // As the backend does: ids follow the backup's order, so the devices after this one are renumbered.
+        const before = account.devices.slice(0, index).filter((d) => d.outcome === "imported").length;
+        result.bundle.devices.splice(before, 0, harmonyPayload(0, need.device, need.device_class, { commands: shape.commands, bindings, ip }));
+        account.devices.filter((d) => d.outcome === "imported").forEach((d, i) => {
+          d.source_device_id = i + 1;
+          result.bundle.devices[i].device.device_id = i + 1;
+        });
       }
       harmonySummary(account);
       return result;
@@ -4183,30 +4188,28 @@
 
     async function openHarmony(card) {
       const tab = await openBackupTab(card, "restore");
-      tab._restoreBundle = null;
-      tab._restoreFilename = "";
-      tab._restoreError = null;
-      tab._harmonyOpen = true;
-      tab.requestUpdate();
+      tab._dropRestoreFile();
+      tab._pointHarmonyAtHub();
       await tab.updateComplete;
-      const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
-      if (!panel) throw new Error("openHarmony: the import panel did not open");
-      await panel.updateComplete;
-      return { tab, panel, c: panel.controller };
+      return { tab, c: tab._harmony };
     }
 
     const harmonyFile = () => new File([new Uint8Array([0x1f, 0x8b])], "harmony-stock-backup.tar.gz");
 
+    /** Pick a file with the restore section's own picker. */
+    async function harmonyPick(h, file = harmonyFile()) {
+      await h.tab._handleFilePicked({ currentTarget: { files: [file], value: "" } });
+      return harmonySettle(h);
+    }
+
     async function harmonySettle(h) {
-      h.panel.requestUpdate();
-      await h.panel.updateComplete;
+      h.tab.requestUpdate();
+      await h.tab.updateComplete;
       return h;
     }
 
     async function harmonyReview(card) {
-      const h = await openHarmony(card);
-      await h.c.chooseFile(harmonyFile());
-      return harmonySettle(h);
+      return harmonyPick(await openHarmony(card));
     }
 
     async function harmonyAllSet(card) {
@@ -4214,6 +4217,11 @@
       await h.c.find(HARMONY_ROKU);
       h.c.setAddress(HARMONY_SONOS, "192.168.1.70");
       await h.c.use(HARMONY_SONOS);
+      return harmonySettle(h);
+    }
+
+    async function harmonyOpenDetails(h) {
+      h.c.result.account.devices.forEach((device, index) => { if (device.outcome === "imported") h.c.toggleDetails(index); });
       return harmonySettle(h);
     }
 
@@ -4227,22 +4235,21 @@
       harmonyScenario("choose", "1 · Choose a file", (card) => openHarmony(card)),
       harmonyScenario("uploading", "2 · Uploading", async (card) => {
         const h = await openHarmony(card);
-        void h.c.chooseFile(harmonyFile());
-        await harmonySettle(h);
+        void harmonyPick(h);
+        await new Promise((r) => setTimeout(r, 50));
       }, { upload: "pending" }),
       harmonyScenario("converting", "3 · Converting", async (card) => {
         const h = await openHarmony(card);
-        void h.c.chooseFile(harmonyFile());
+        void harmonyPick(h);
         await new Promise((r) => setTimeout(r, 50));
-        await harmonySettle(h);
       }, { convert: "pending" }),
-      harmonyScenario("review", "4 · Review: Roku and Sonos need an address", (card) => harmonyReview(card)),
+      harmonyScenario("review", "4 · Restore list: Roku and Sonos need an address", (card) => harmonyReview(card)),
       harmonyScenario("finding", "5 · Looking up the Roku", async (card) => {
         const h = await harmonyReview(card);
         void h.c.find(HARMONY_ROKU);
         await harmonySettle(h);
       }, { discover: "pending" }),
-      harmonyScenario("found", "6 · Roku found and applied", async (card) => {
+      harmonyScenario("found", "6 · Roku found and added", async (card) => {
         const h = await harmonyReview(card);
         await h.c.find(HARMONY_ROKU);
         await harmonySettle(h);
@@ -4258,62 +4265,43 @@
         await h.c.use(HARMONY_SONOS);
         await harmonySettle(h);
       }),
-      harmonyScenario("all-set", "9 · Everything set up, details open", async (card) => {
-        const h = await harmonyAllSet(card);
-        for (const details of h.panel.shadowRoot.querySelectorAll("details")) details.open = true;
+      harmonyScenario("all-set", "9 · Everything set up", (card) => harmonyAllSet(card)),
+      harmonyScenario("details", "10 · Details open", async (card) => harmonyOpenDetails(await harmonyAllSet(card))),
+      harmonyScenario("no-commands", "11 · A device with no commands", async (card) => harmonyOpenDetails(await harmonyReview(card)), { convert: "silent-sonos" }),
+      harmonyScenario("setup-only", "12 · Only setup left", (card) => harmonyReview(card), { convert: "setup" }),
+      harmonyScenario("nothing", "13 · Nothing importable", (card) => harmonyReview(card), { convert: "skipped" }),
+      harmonyScenario("empty", "14 · Empty backup", (card) => harmonyReview(card), { convert: "empty" }),
+      harmonyScenario("err-file", "15 · Error: neither a Sofabaton nor a Harmony backup", async (card) => {
+        await harmonyPick(await openHarmony(card), new File(["holiday notes"], "notes.json"));
       }),
-      harmonyScenario("no-commands", "10 · A device with no commands", async (card) => {
-        const h = await harmonyReview(card);
-        for (const details of h.panel.shadowRoot.querySelectorAll("details")) details.open = true;
-      }, { convert: "silent-sonos" }),
-      harmonyScenario("setup-only", "11 · Only setup left", (card) => harmonyReview(card), { convert: "setup" }),
-      harmonyScenario("nothing", "12 · Nothing importable", (card) => harmonyReview(card), { convert: "skipped" }),
-      harmonyScenario("empty", "13 · Empty backup", (card) => harmonyReview(card), { convert: "empty" }),
-      harmonyScenario("err-format", "14 · Error: not a Harmony backup", async (card) => {
-        const h = await openHarmony(card);
-        await h.c.chooseFile(harmonyFile());
-        await harmonySettle(h);
-      }, { upload: { code: "unrecognized_format" } }),
-      harmonyScenario("err-large", "15 · Error: file too large", async (card) => {
-        const h = await openHarmony(card);
-        await h.c.chooseFile(harmonyFile());
-        await harmonySettle(h);
-      }, { upload: { status: 413 } }),
-      harmonyScenario("err-model", "16 · Error: hub model not known yet", async (card) => {
-        const h = await openHarmony(card);
-        await h.c.chooseFile(harmonyFile());
-        await harmonySettle(h);
-      }, { convert: { code: "not_found" } }),
-      harmonyScenario("err-convert", "17 · Error: conversion failed", async (card) => {
+      harmonyScenario("err-format", "16 · Error: an archive without a Harmony backup", (card) => harmonyReview(card), { upload: { code: "unrecognized_format" } }),
+      harmonyScenario("err-large", "17 · Error: file too large", (card) => harmonyReview(card), { upload: { status: 413 } }),
+      harmonyScenario("err-model", "18 · Error: hub model not known yet", (card) => harmonyReview(card), { convert: { code: "not_found" } }),
+      harmonyScenario("err-convert", "19 · Error: the address could not be used", async (card) => {
         const h = await harmonyReview(card);
         h.c.setAddress(HARMONY_SONOS, "192.168.1.70");
         await h.c.use(HARMONY_SONOS);
         await harmonySettle(h);
       }, { convert: { failWithAnswers: { code: "unknown_error" } } }),
-      harmonyScenario("err-lookup", "18 · Error: lookup failed", async (card) => {
+      harmonyScenario("err-lookup", "20 · Error: lookup failed", async (card) => {
         const h = await harmonyReview(card);
         await h.c.find(HARMONY_ROKU);
         await harmonySettle(h);
       }, { discover: { code: "unknown_error" } }),
-      harmonyScenario("err-expired", "19 · Error: import expired", async (card) => {
+      harmonyScenario("err-expired", "21 · Error: import expired", async (card) => {
         const h = await harmonyReview(card);
         await h.c.find(HARMONY_ROKU);
         await harmonySettle(h);
       }, { discover: { code: "expired" } }),
-      harmonyScenario("copied", "20 · Report copied", async (card) => {
+      harmonyScenario("copied", "22 · Report copied", async (card) => {
         const h = await harmonyReview(card);
         h.c.copied = true;
         await harmonySettle(h);
       }),
-      harmonyScenario("copy-failed", "21 · Report copy fallback", async (card) => {
+      harmonyScenario("copy-failed", "23 · Report copy fallback", async (card) => {
         const h = await harmonyReview(card);
         h.c.copyFailed = true;
         await harmonySettle(h);
-      }),
-      harmonyScenario("handover", "22 · Restore list from Harmony", async (card) => {
-        const h = await harmonyAllSet(card);
-        h.panel._continue();
-        await h.tab.updateComplete;
       }),
     );
 

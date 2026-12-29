@@ -41,7 +41,6 @@ export const TOOLS_CARD_STRINGS_EN_GB = {
     },
   },
   harmony: {
-    intro: "Import supported devices, commands, power sequences and inputs. The importer assigns recognised commands to Sofabaton buttons. Activities aren’t imported. After restoring, recreate them under Hub → Activities → Add activity.",
     unrecognized: "This file isn’t a recognised Harmony backup.",
   },
   wifiCommands: {

@@ -3175,7 +3175,7 @@ test.describe("control panel, backup", () => {
     });
   }
 
-  test("Restore: Import from Harmony converts on the server and hands a merge-only bundle to the picker", async ({ page }) => {
+  test("Restore: the one picker takes a Harmony backup, converts it on the server and restores it as a merge", async ({ page }, testInfo) => {
     const state = { hubs: [LIVING], seen: [] };
     await mockServer(page, state);
     await snapshotRoute(page);
@@ -3190,7 +3190,7 @@ test.describe("control panel, backup", () => {
         activities: [] },
       account: { hub_version: "X1S",
         summary: { devices_imported: 1, devices_needing_answers: 1, devices_skipped: 0, commands_imported: 1, commands_not_imported: 0 },
-        devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }] },
+        devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", name: "Living Room TV", source_device_id: 1, commands: [{ harmony_name: "PowerOn", outcome: "imported", command_id: 1 }] },
           { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" }],
         needs: [{ id: "ip:uuid:roku:ecp:mock", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" }] },
       report: { devices: 2 },
@@ -3201,7 +3201,7 @@ test.describe("control panel, backup", () => {
       converts.push(request);
       const ip = request.answers[converted.account.needs[0].id]?.ip;
       if (!ip) return json(route, 200, converted);
-      // The setup card disappears as soon as the server resolves the address.
+      // The address request goes as soon as the server resolves the address.
       const resolved = structuredClone(converted);
       const account = resolved.account;
       account.needs = [];
@@ -3216,28 +3216,42 @@ test.describe("control panel, backup", () => {
     await page.route(`**${API}/harmony/discover`, (route) => json(route, 200, { target_id: "ip:uuid:roku:ecp:mock", match: "192.168.1.61" }));
     await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
     const view = page.locator("sb-panel-backup");
-    await view.locator("#harmony-import-btn").click();
-    const panel = view.locator("#harmony-import");
-    await expect(panel).toContainText("Import a Logitech Harmony Hub backup");
-    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
-    await expect(panel).toContainText("Converted for your X1S hub.");
-    await expect(panel).toContainText("Roku Express");
-    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (1)", "Setup required (1)"]);
+    await expect(view.locator("#restore-files")).toContainText("Logitech Harmony Hub backup");
+    await page.screenshot({ path: shot(testInfo, "backup-restore-files") });
+    await view.locator("#restore-file-input").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from([0x1f, 0x8b, 8, 0]) });
+    const list = view.locator("#restore-list");
+    await expect(view).toContainText("Converted from Harmony for your X1S hub");
+    await expect(view.locator("#restore-files")).toHaveCount(0);
     expect(converts.at(-1)).toEqual({ session_id: "s1", answers: {} });
-    await panel.locator("button", { hasText: "Find on network" }).click();
-    await expect(panel.locator(".harmony-chip")).toHaveText(["Included in restore (2)"]);
-    await expect(panel.locator(".harmony-device").filter({ hasText: "Roku Express" })).toContainText("IP address: 192.168.1.61");
-    await expect(panel.getByText("Find on network")).toHaveCount(0);
+    const roku = list.locator(".harmony-need");
+    await expect(roku).toContainText("Roku Express");
+    await expect(view.locator("#restore-selected-count")).toContainText("1");
+    await roku.locator("button", { hasText: "Add address" }).click();
+    expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: shot(testInfo, "backup-restore-harmony-address") });
+    await roku.locator("button", { hasText: "Find on network" }).click();
+    await expect(roku).toHaveCount(0);
     expect(converts.at(-1)).toEqual({ session_id: "s1", answers: { "ip:uuid:roku:ecp:mock": { ip: "192.168.1.61" } } });
-    await panel.locator("button", { hasText: "Continue to restore" }).click();
-    await expect(view.locator("#restore-from-harmony")).toContainText("creates a duplicate");
-    await expect(view.locator("#restore-list")).toContainText("Roku Express");
+    const added = list.locator(".harmony-ready").filter({ hasText: "Roku Express" });
+    await expect(added).toContainText("1 command · 192.168.1.61");
+    await expect(added.locator("input[type=checkbox]")).toBeChecked();
+    await added.locator(".harmony-expand").click();
+    await expect(list.locator(".harmony-facts")).toContainText("192.168.1.61");
+    // A Harmony import only adds, so there is nothing to erase.
+    await expect(view.locator("#restore-from-harmony")).toContainText("only adds devices");
+    await page.screenshot({ path: shot(testInfo, "backup-restore-harmony") });
     await expect(view.locator("#restore-erase-row")).toHaveCount(0);
-    await expect(view.locator("#restore-list")).toContainText("Living Room TV");
+    await list.locator(".harmony-ready").filter({ hasText: "Living Room TV" }).click();
+    await expect(view.locator("#restore-selected-count")).toContainText("1");
+    let body = null;
+    await page.route(`${HUB}/restore`, (route) => { body = route.request().postDataJSON(); return json(route, 409, { code: "hub_job_running" }); });
+    await view.locator("#restore-start").click();
+    await expect.poll(() => body?.replace).toBe(false);
+    expect(JSON.stringify(body)).toContain("Roku Express");
+    expect(JSON.stringify(body)).not.toContain("Living Room TV");
   });
 
-  test("Restore: a long Harmony review scrolls down to its last device and actions", async ({ page }) => {
+  test("Restore: a long Harmony list scrolls to its last row while Start restore stays in the panel", async ({ page }) => {
     const state = { hubs: [LIVING], seen: [] };
     await mockServer(page, state);
     await snapshotRoute(page);
@@ -3261,28 +3275,23 @@ test.describe("control panel, backup", () => {
     await page.route(`${HUB}/harmony/convert`, (route) => json(route, 200, converted));
     await page.goto(`${PAGE}#/e26a44861b45/backup/restore`);
     const view = page.locator("sb-panel-backup");
-    await view.locator("#harmony-import-btn").click();
-    const panel = view.locator("#harmony-import");
-    await panel.locator("#harmony-file").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from("harmony") });
-    await expect(panel).toContainText("Device 14");
+    await view.locator("#restore-file-input").setInputFiles({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from([0x1f, 0x8b, 8, 0]) });
+    const list = view.locator("#restore-list");
+    await expect(list).toContainText("Device 14");
+    for (const expand of await list.locator(".harmony-expand").all()) await expand.click();
     // The list scrolls inside the panel's frame instead of running out of it.
-    const inFrame = (selector) => view.evaluate((el, sel) => {
-      const frame = el.shadowRoot.querySelector(".backup-panel").getBoundingClientRect();
-      const node = el.shadowRoot.querySelector(sel).getBoundingClientRect();
-      return node.top >= frame.top - 1 && node.bottom <= frame.bottom + 1;
-    }, selector);
-    expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
-    expect(await inFrame("#harmony-import")).toBe(true);
-    const last = panel.locator(".harmony-device").last();
-    await last.scrollIntoViewIfNeeded();
-    await expect(last).toBeInViewport();
-    expect(await inFrame("#harmony-import .harmony-device:last-of-type")).toBe(true);
-    const proceed = panel.locator("#harmony-continue");
-    await proceed.scrollIntoViewIfNeeded();
-    await expect(proceed).toBeInViewport();
-    expect(await inFrame("#harmony-continue")).toBe(true);
-    await proceed.click();
-    await expect(view.locator("#restore-from-harmony")).toBeVisible();
+    const inFrame = (locator) => locator.evaluate((node) => {
+      const frame = node.getRootNode().querySelector(".backup-panel").getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1;
+    });
+    const report = list.locator(".harmony-report");
+    await report.scrollIntoViewIfNeeded();
+    await expect(report).toBeInViewport();
+    expect(await inFrame(report)).toBe(true);
+    const start = view.locator("#restore-start");
+    await expect(start).toBeEnabled();
+    expect(await inFrame(start)).toBe(true);
   });
 
   test("a hub below the firmware floor shows the card's block on every backup section", async ({ page }) => {

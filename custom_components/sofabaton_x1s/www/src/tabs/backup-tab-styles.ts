@@ -1284,6 +1284,7 @@ export const backupTabStyles = css`
       background: color-mix(in srgb, var(--warning-color, #f59e0b) 5%, var(--ha-card-background, var(--card-background-color)));
     }
     .status-icon { display: inline-flex; color: inherit; flex: 0 0 auto; }
+    .status-text { flex: 1 1 auto; min-width: 0; }
     .status-icon ha-icon { --mdc-icon-size: 18px; }
 
     .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
@@ -1404,14 +1405,6 @@ export const backupTabStyles = css`
       min-width: 0;
     }
     .restore-action-row .primary-btn { flex: 0 0 auto; }
-    .restore-action-row.restore-choices { flex-wrap: wrap; }
-    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
-    .restore-choices button { max-width: 100%; }
-    .harmony .restore-action-row { flex-wrap: wrap; }
-    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
-    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
-    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
-    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
     .filename-btn {
       flex: 1 1 0;
       min-width: 0;
@@ -1552,6 +1545,6 @@ export const backupTabStyles = css`
       margin-inline-start: 6px;
       border-radius: 999px;
       border: 1px solid color-mix(in srgb, var(--primary-color) 60%, var(--divider-color));
-      color: var(--primary-color);
+      color: var(--sb-accent-text, var(--primary-color));
     }
 `;

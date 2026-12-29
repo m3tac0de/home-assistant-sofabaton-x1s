@@ -27,7 +27,7 @@ platforms and build your own integrations.
 | Edit devices, commands and IR payloads | **Hub → Devices** |
 | Change activity buttons, favorites, macros, power sequences and inputs | **Hub → Activities** |
 | Create, edit or restore a backup | **Backup → Make / Edit / Restore** |
-| Import devices from a Logitech Harmony Hub backup (beta) | **Backup → Restore → Import from Harmony**; see [Import from Harmony](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/managing-hubs.md#import-from-harmony-beta) |
+| Import devices from a Logitech Harmony Hub backup (beta) | **Backup → Restore**, with the Harmony backup as the file; see [Import from Harmony](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/managing-hubs.md#import-from-harmony-beta) |
 | Control equipment and customize your web remote | **Remote → Card / Layout** |
 | Set up remote buttons for an integration to use | **Wifi Commands** |
 | Show a hub in Apple Home as a TV, or Wifi Commands as Apple Home buttons (beta) | **Hub settings → Apple Home** in the cog menu, or **Wifi Commands**; see [Apple Home](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/blob/main/sofabaton-x-server/docs/apple-home.md) |

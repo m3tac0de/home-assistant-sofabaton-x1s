@@ -3936,32 +3936,21 @@ var TOOLS_CARD_STRINGS_EN = {
     undo: "Undo"
   },
   harmony: {
-    importButton: "Import from Harmony",
     beta: "Beta",
-    title: "Import a Logitech Harmony Hub backup",
-    intro: "Import supported devices, commands, power sequences and inputs. The importer assigns recognized commands to Sofabaton buttons. Activities aren\u2019t imported. After restoring, recreate them under Hub \u2192 Activities \u2192 Add activity.",
-    accepted: "Choose a harmony-ng stock backup (.tar or .tar.gz), a Melodious owner bundle (.json) or a Harmony DeviceList.json file.",
-    privacy: "Home Assistant receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
-    chooseFile: "Choose Harmony backup",
-    chooseAnother: "Choose another file",
-    cancel: "Cancel",
+    filesTitle: "Files you can use",
+    sofabatonFile: "Sofabaton backup",
+    sofabatonFileHelp: "Activities and devices from a backup you made here.",
+    harmonyFile: "Logitech Harmony Hub backup",
+    harmonyFileHelp: "Devices with their commands, power sequences and inputs. Activities aren\u2019t imported. Use a harmony-ng stock backup, a Melodious owner bundle or a Harmony DeviceList.json file.",
+    privacy: "Home Assistant converts the file, discards it and ignores the Wifi passwords and account keys in it.",
     uploading: "Reading the backup\u2026",
     converting: "Converting for this hub\u2026",
     uploadUnavailable: "Uploading files is not available here.",
     uploadFailed: "The backup could not be read.",
-    convertedFor: (model) => `Converted for your ${model} hub.`,
-    readyChip: (count) => `Included in restore (${count})`,
-    needsChip: (count) => `Setup required (${count})`,
-    skippedChip: (count) => `Skipped (${count})`,
-    statusReady: "Included in restore",
-    statusNeeds: "Setup required",
-    statusSkipped: "Skipped",
-    commandsCount: (imported, total) => `Commands (${imported}/${total})`,
-    needIp: "If the device is found on the network, its address is applied automatically. Otherwise, enter its IPv4 address and choose \u201CUse this address\u201D.",
-    manualIp: "Enter the device\u2019s IPv4 address and choose \u201CUse this address\u201D.",
-    pendingIp: "Apply or clear this address before continuing.",
-    clearAddress: "Clear address",
-    applyFailed: (device) => `Couldn\u2019t apply this address. ${device} won\u2019t be restored. Choose \u201CUse this address\u201D to try again.`,
+    needIp: "Look it up on the network or enter its IP address to include it.",
+    manualIp: "Enter its IP address to include it.",
+    pendingIp: "Choose \u201CUse address\u201D, or empty the field to leave this device out.",
+    applyFailed: (device) => `Couldn\u2019t use this address. Try again, or empty the field to leave ${device} out.`,
     modelFailed: (target, previous) => `Couldn\u2019t convert this backup for your ${target} hub. You\u2019re still viewing the ${previous} conversion. Retry before continuing.`,
     reasonSpeakerId: "The backup lacks the Sonos speaker identifier needed for this input. Entering an IP address alone won\u2019t restore it.",
     reasonUnknownAction: "Harmony import doesn\u2019t support this network command.",
@@ -3970,15 +3959,14 @@ var TOOLS_CARD_STRINGS_EN = {
     foundAt: (ip) => `Found at ${ip}.`,
     notFound: "Couldn\u2019t find this device on the network. Enter its IP address.",
     ipLabel: "IP address",
-    useAddress: "Use this address",
+    useAddress: "Use address",
     invalidIp: "Enter an IPv4 address such as 192.168.1.20.",
-    details: "Details",
-    notImported: "Commands omitted:",
-    power: "Power control:",
-    powerImported: "imported",
-    powerNotImported: "a required command couldn\u2019t be imported",
-    inputs: "Inputs:",
-    buttons: "Button assignments:",
+    notImported: "Commands not imported",
+    power: "Power control",
+    powerImported: "Imported",
+    powerNotImported: "A required command couldn\u2019t be imported",
+    inputs: "Inputs",
+    buttons: "Button assignments",
     reasonUnknownProtocol: "Unknown IR format. After restoring, use Learn in the device editor to add these IR commands.",
     reasonBluetooth: "Harmony import skips Bluetooth commands.",
     reasonRadio: "Harmony import skips RF commands.",
@@ -3993,15 +3981,13 @@ var TOOLS_CARD_STRINGS_EN = {
     reasonOther: "This item isn\u2019t supported by Harmony import.",
     copyReport: "Copy diagnostic report",
     reportCopied: "Report copied.",
-    continueToRestore: "Continue to restore",
-    fromHarmony: "From Harmony. Restoring adds the selected devices and keeps existing devices and activities. Selecting a previously imported device creates a duplicate.",
-    serverPrivacy: "The Sofabaton server receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
-    reviewHelp: "Only included devices appear in the next step. Choose which ones to restore there.",
+    fromHarmony: "Restoring only adds devices to the hub. One you imported before is added again.",
+    serverPrivacy: "The Sofabaton server converts the file, discards it and ignores the Wifi passwords and account keys in it.",
     empty: "No devices found in this backup. Choose another file.",
     noneSupported: "None of these devices can be imported. Choose another file.",
     setupFirst: "Set up at least one device to continue.",
     noCommands: "No commands will be restored for this device.",
-    noPower: "no power commands in the backup",
+    noPower: "No power commands in the backup",
     inputSkipped: (name, reason) => `Input skipped: ${name} (${reason})`,
     reasonNoInput: "no command assigned",
     reasonMissingInput: "command missing from backup",
@@ -4022,7 +4008,17 @@ var TOOLS_CARD_STRINGS_EN = {
     discoveryFailed: "Network search failed. Try again or enter the IP address.",
     accessDenied: "Access denied. Sign in with permission to perform this action.",
     assignment: (button, command) => `${button} \u2192 ${command}`,
-    address: (ip) => `IP address: ${ip}`
+    unknownFile: "This file isn\u2019t a Sofabaton or Harmony backup.",
+    listSubtitle: (model) => `Converted from Harmony for your ${model} hub, without activities.`,
+    needsGroup: "Needs an IP address",
+    skippedGroup: "Not imported",
+    leftOut: "Not included yet.",
+    addAddress: "Add address",
+    commandsSummary: (imported, total) => `${imported === total ? "" : `${imported} of `}${total} ${total === 1 ? "command" : "commands"}`,
+    inputsSummary: (count) => `${count} ${count === 1 ? "input" : "inputs"}`,
+    detailsFor: (device) => `Details of ${device}`,
+    changeAddress: "Change",
+    reportTitle: "Something missing?"
   }
 };
 var TRANSLATIONS = {};
@@ -10975,6 +10971,7 @@ var backupTabStyles = i`
       background: color-mix(in srgb, var(--warning-color, #f59e0b) 5%, var(--ha-card-background, var(--card-background-color)));
     }
     .status-icon { display: inline-flex; color: inherit; flex: 0 0 auto; }
+    .status-text { flex: 1 1 auto; min-width: 0; }
     .status-icon ha-icon { --mdc-icon-size: 18px; }
 
     .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
@@ -11095,14 +11092,6 @@ var backupTabStyles = i`
       min-width: 0;
     }
     .restore-action-row .primary-btn { flex: 0 0 auto; }
-    .restore-action-row.restore-choices { flex-wrap: wrap; }
-    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
-    .restore-choices button { max-width: 100%; }
-    .harmony .restore-action-row { flex-wrap: wrap; }
-    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
-    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
-    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
-    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
     .filename-btn {
       flex: 1 1 0;
       min-width: 0;
@@ -11243,7 +11232,7 @@ var backupTabStyles = i`
       margin-inline-start: 6px;
       border-radius: 999px;
       border: 1px solid color-mix(in srgb, var(--primary-color) 60%, var(--divider-color));
-      color: var(--primary-color);
+      color: var(--sb-accent-text, var(--primary-color));
     }
 `;
 
@@ -13996,12 +13985,16 @@ function commandCounts(device) {
   }
   return { imported, total };
 }
-function summaryCounts(account) {
-  return {
-    ready: account.summary.devices_imported,
-    needs: account.summary.devices_needing_answers,
-    skipped: account.summary.devices_skipped
-  };
+function harmonyRows(account) {
+  const ready = [];
+  const skipped = [];
+  const waiting = [];
+  account.devices.forEach((device, index) => {
+    if (device.outcome === "imported") ready.push({ index, id: Number(device.source_device_id ?? 0), device });
+    else if (device.outcome === "needs") waiting.push(index);
+    else skipped.push({ index, device });
+  });
+  return { needs: account.needs.map((need, i7) => ({ index: waiting[i7] ?? -1, need })), ready, skipped };
 }
 function errorCode(error) {
   return error && typeof error === "object" && "code" in error ? String(error.code) : "";
@@ -14009,7 +14002,27 @@ function errorCode(error) {
 function joinList(items) {
   return items.join(TOOLS_CARD_STRINGS.backup.listSeparator);
 }
-var HARMONY_ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+var RESTORE_ACCEPT = ".json,.tar,.tgz,.gz,application/json,application/x-tar,application/gzip";
+var RESTORE_EXTENSIONS = { sofabaton: ".json", harmony: ".tar \xB7 .tar.gz \xB7 .json" };
+async function readPickedBackup(file) {
+  const S6 = TOOLS_CARD_STRINGS;
+  const head = new Uint8Array(await file.slice(0, 262).arrayBuffer());
+  const gzip = head[0] === 31 && head[1] === 139;
+  const tar = String.fromCharCode(...head.slice(257, 262)) === "ustar";
+  if (gzip || tar || /\.(tar|tgz|gz)$/i.test(file.name)) return { kind: "harmony" };
+  let document2;
+  try {
+    document2 = JSON.parse(await file.text());
+  } catch {
+    throw new Error(S6.harmony.unknownFile);
+  }
+  if (!document2 || typeof document2 !== "object" || Array.isArray(document2)) throw new Error(S6.harmony.unknownFile);
+  const fields = document2;
+  if ("kind" in fields) return { kind: "sofabaton", document: document2 };
+  if (String(fields.format ?? "").startsWith("harmony-owner-bundle-v") || "DevicesWithFeatures" in fields) return { kind: "harmony" };
+  if (Array.isArray(fields.devices)) throw new Error(S6.harmony.unsupportedFormat);
+  throw new Error(S6.harmony.unknownFile);
+}
 function errorMessage(error, fallback) {
   const S6 = TOOLS_CARD_STRINGS.harmony;
   switch (errorCode(error)) {
@@ -14039,6 +14052,13 @@ function errorMessage(error, fallback) {
       return fallback;
   }
 }
+function deviceSummary(device) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const counts = commandCounts(device);
+  if (!counts.imported) return S6.noCommands;
+  const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported").length;
+  return [S6.commandsSummary(counts.imported, counts.total), inputs ? S6.inputsSummary(inputs) : "", device.ip ?? ""].filter(Boolean).join(" \xB7 ");
+}
 function deviceDetails(device, result) {
   const S6 = TOOLS_CARD_STRINGS.harmony;
   const payload = result.bundle.devices.find((item) => item.device?.device_id === device.source_device_id);
@@ -14047,8 +14067,7 @@ function deviceDetails(device, result) {
   const skipped = (device.inputs ?? []).filter((i7) => i7.outcome !== "imported").map((i7) => S6.inputSkipped(i7.harmony_name, reasonText(i7.outcome)));
   const power = device.power;
   const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled : power.style === "none" ? S6.noPower : power.imported ? S6.powerImported : S6.powerNotImported;
-  const address = device.ip ? S6.address(device.ip) : "";
-  return { keys, inputs, skipped, powerText, address };
+  return { keys, inputs, skipped, powerText };
 }
 var HarmonyImportController = class {
   constructor(onChange = () => void 0) {
@@ -14068,6 +14087,14 @@ var HarmonyImportController = class {
     this.error = null;
     this.copied = false;
     this.copyFailed = false;
+    /** Rows with their details open, by row index. */
+    this.opened = /* @__PURE__ */ new Set();
+    /** The row whose address was applied last, for the host to point out. */
+    this.added = null;
+    /** Unticked rows, by row index: applying an address renumbers the bundle's ids. */
+    this.unticked = /* @__PURE__ */ new Set();
+    /** The need id behind a Roku's or Sonos's row, which it keeps once answered. */
+    this.needIds = {};
     /** Addresses sent with the conversion, by need id. */
     this.applied = {};
     this.generation = 0;
@@ -14082,8 +14109,42 @@ var HarmonyImportController = class {
     const model = result.hub_version.toUpperCase();
     return (!this.targetModel || model === this.targetModel) && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
   }
-  get canContinue() {
-    return !!this.result?.bundle.devices.length && !this.locked && !this.error && this.matchesDestination(this.result) && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  /** The conversion fits the hub and no typed address is left unapplied. */
+  get canRestore() {
+    return !!this.selectedIds.length && !this.locked && !this.error && !!this.result && this.matchesDestination(this.result) && !this.unapplied;
+  }
+  /** The device whose typed address is not in the conversion, which holds up the restore. */
+  get unapplied() {
+    return this.result?.account.needs.find(({ id }) => this.addresses[id]?.trim()) ?? null;
+  }
+  /** Whether a waiting device shows its address field: opened, or in use. */
+  addressOpen({ index, need }) {
+    return this.opened.has(index) || !!this.addresses[need.id] || !!this.notes[need.id] || this.finding === need.id;
+  }
+  /** The ticked devices' ids in the current bundle. */
+  get selectedIds() {
+    if (!this.result) return [];
+    return harmonyRows(this.result.account).ready.filter((row) => !this.unticked.has(row.index)).map((row) => row.id);
+  }
+  select(id, ticked) {
+    const row = this.result && harmonyRows(this.result.account).ready.find((item) => item.id === id);
+    if (!row) return;
+    const next = new Set(this.unticked);
+    if (ticked) next.delete(row.index);
+    else next.add(row.index);
+    this.unticked = next;
+    this.changed();
+  }
+  selectAll(ticked) {
+    if (!this.result) return;
+    this.unticked = new Set(ticked ? [] : harmonyRows(this.result.account).ready.map((row) => row.index));
+    this.changed();
+  }
+  toggleDetails(index) {
+    const next = new Set(this.opened);
+    if (!next.delete(index)) next.add(index);
+    this.opened = next;
+    this.changed();
   }
   async setDestination(model, hubChanged = false) {
     const target = (model ?? "").trim().toUpperCase();
@@ -14111,6 +14172,11 @@ var HarmonyImportController = class {
     this.error = null;
     this.copied = false;
     this.copyFailed = false;
+    this.filename = "";
+    this.opened = /* @__PURE__ */ new Set();
+    this.added = null;
+    this.unticked = /* @__PURE__ */ new Set();
+    this.needIds = {};
     this.applied = {};
   }
   /** The session is gone (expired, or the host restarted): start again from the file. */
@@ -14144,16 +14210,19 @@ var HarmonyImportController = class {
       this.changed();
     }
   }
-  /** Convert for the host's hub, with the applied addresses plus ``ip`` for need
-   *  ``id`` when given. A failed conversion keeps the previous result. */
-  async convert(id, ip) {
+  /** Convert for the host's hub with the applied addresses. */
+  convert() {
+    return this.run(this.applied);
+  }
+  /** Convert with ``applied``, which holds a new address for need ``id`` when given.
+   *  A failed conversion keeps the previous result and addresses. */
+  async run(applied, id) {
     if (!this.backend || !this.session) return;
     if (!this.result) {
       this.step = "working";
       this.working = TOOLS_CARD_STRINGS.harmony.converting;
     }
     const generation = ++this.generation;
-    const applied = id && ip ? { ...this.applied, [id]: ip } : this.applied;
     this.converting = true;
     this.error = null;
     this.changed();
@@ -14164,6 +14233,10 @@ var HarmonyImportController = class {
       this.result = result;
       this.applied = applied;
       this.step = "review";
+      const row = id === void 0 ? void 0 : Object.keys(this.needIds).find((index) => this.needIds[Number(index)] === id);
+      this.added = row === void 0 ? null : Number(row);
+      if (this.added !== null) this.opened = new Set([...this.opened].filter((index) => index !== this.added));
+      for (const { index, need } of harmonyRows(result.account).needs) this.needIds[index] = need.id;
     } catch (error) {
       if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
@@ -14201,7 +14274,17 @@ var HarmonyImportController = class {
       return;
     }
     this.note(id, "");
-    await this.convert(id, ip);
+    await this.run({ ...this.applied, [id]: ip }, id);
+  }
+  /** Whether the row's address was supplied here, so it can be changed. */
+  hasAddress(index) {
+    return this.needIds[index] in this.applied;
+  }
+  /** Take back the address of a row: the device asks for it again, with the old one filled in. */
+  async changeAddress(index) {
+    if (!this.hasAddress(index)) return;
+    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    await this.run(rest);
   }
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
   async find(id) {
@@ -14232,7 +14315,7 @@ var HarmonyImportController = class {
         this.changed();
       }
     }
-    if (match) await this.convert(id, match);
+    if (match) await this.run({ ...this.applied, [id]: match }, id);
   }
   async copyReport() {
     if (!this.result) return;
@@ -14247,11 +14330,6 @@ var HarmonyImportController = class {
     }
     this.changed();
   }
-  /** The hand-over to the restore picker, once converted. */
-  bundleDetail() {
-    if (!this.result || !this.canContinue) return null;
-    return { bundle: this.result.bundle, filename: this.filename, account: this.result.account };
-  }
   /** Close the import: the backend forgets the session. */
   cancel() {
     if (this.backend && this.session) void this.backend.forget(this.session).catch(() => void 0);
@@ -14261,197 +14339,208 @@ var HarmonyImportController = class {
   }
 };
 
-// custom_components/sofabaton_x1s/www/src/components/harmony-import.ts
-var SofabatonHarmonyImport = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.backend = null;
-    this.hubVersion = "";
-    this.controller = new HarmonyImportController(() => this.requestUpdate());
-    this._onFile = (event) => {
-      const input = event.currentTarget;
-      const file = input?.files?.[0];
-      if (input) input.value = "";
-      void this.controller.chooseFile(file);
-    };
-    this._continue = () => {
-      const detail = this.controller.bundleDetail();
-      if (!detail) return;
-      this.dispatchEvent(new CustomEvent("harmony-bundle", { detail, bubbles: true, composed: true }));
-    };
-    this._cancel = () => {
-      this.controller.cancel();
-      this.dispatchEvent(new CustomEvent("harmony-cancel", { bubbles: true, composed: true }));
-    };
+// custom_components/sofabaton_x1s/www/src/tabs/harmony-restore-view.ts
+var harmonyRestoreStyles = i`
+  .restore-config-view .restore-files { flex: 0 1 auto; }
+  .restore-files .selection-row, .selection-row.is-static { cursor: default; }
+  .restore-files .selection-row { align-items: flex-start; }
+  .restore-files .selection-label .beta-badge { white-space: nowrap; }
+  .restore-row-icon { flex: 0 0 auto; width: 20px; display: inline-flex; justify-content: center; color: var(--secondary-text-color); }
+  .restore-row-icon ha-icon { --mdc-icon-size: 20px; }
+  .restore-files .restore-row-icon { color: var(--primary-color); }
+  .restore-extensions { color: var(--secondary-text-color); font-size: 12px; font-weight: 600; }
+
+  .restore-reading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 110px; padding: 18px; font-size: 13px; font-weight: 600; color: var(--primary-text-color); }
+  .restore-reading ha-icon { --mdc-icon-size: 24px; color: var(--primary-color); animation: restore-spin 0.9s linear infinite; }
+  @keyframes restore-spin { to { transform: rotate(360deg); } }
+
+  .selection-group-header .group-count { margin-inline-start: 6px; font-weight: 600; }
+  .harmony-sub { overflow-wrap: anywhere; }
+  .harmony-sub.is-error { color: color-mix(in srgb, var(--error-color, #db4437) 60%, var(--primary-text-color)); }
+
+  .harmony-need { cursor: default; }
+  .harmony-need.is-open { align-items: flex-start; }
+  .harmony-need .restore-row-icon { color: var(--warning-color, #f59e0b); }
+  .harmony-address { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+  .harmony-address .decoded-field-input { flex: 1 1 140px; width: auto; min-width: 0; max-width: 220px; }
+  .harmony-need .secondary-btn, .harmony-report .secondary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+  .harmony-need .secondary-btn ha-icon { --mdc-icon-size: 16px; }
+
+  .harmony-expand { flex: 0 0 auto; width: 32px; height: 32px; margin: -4px -6px -4px 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--backup-radius-sm); background: transparent; color: var(--secondary-text-color); cursor: pointer; }
+  .harmony-expand:hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); color: var(--primary-text-color); }
+  .harmony-expand ha-icon { --mdc-icon-size: 20px; transition: transform 120ms ease; }
+  .harmony-expand[aria-expanded="true"] ha-icon { transform: rotate(180deg); }
+  .harmony-ready.is-added { animation: harmony-added 1.8s ease-out; }
+  @keyframes harmony-added { from { background: color-mix(in srgb, var(--primary-color) 26%, transparent); } }
+
+  .harmony-facts { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 14px; margin: 0; padding: 4px 14px 14px 44px; font-size: 12px; line-height: 1.45; }
+  .harmony-facts dt { color: var(--secondary-text-color); font-weight: 600; }
+  .harmony-facts dd { margin: 0; color: var(--primary-text-color); overflow-wrap: anywhere; }
+  .harmony-facts .harmony-why { display: block; color: var(--secondary-text-color); }
+  .harmony-facts dd > div + div { margin-top: 6px; }
+  .harmony-facts .harmony-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: -4px; }
+  .harmony-chip { padding: 1px 8px; border: 1px solid var(--divider-color); border-radius: 999px; background: var(--ha-card-background, var(--card-background-color)); }
+
+  .harmony-report { flex-wrap: wrap; }
+  .harmony-report .selection-main { flex: 1 1 220px; }
+  .harmony-report textarea { flex: 1 1 100%; box-sizing: border-box; min-height: 8em; white-space: pre-wrap; }
+  .restore-note { display: flex; align-items: flex-start; gap: 8px; color: var(--secondary-text-color); font-size: 12px; line-height: 1.45; }
+  .restore-note ha-icon { --mdc-icon-size: 16px; flex: 0 0 auto; }
+  .restore-note.is-blocked { color: var(--primary-text-color); }
+  .restore-note.is-blocked ha-icon { color: var(--warning-color, #f59e0b); }
+  .backup-drawer-sub .beta-badge { margin-inline: 0 6px; }
+
+  @container sofabaton-card (max-width: 460px) {
+    .harmony-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-inline-start: 44px; }
+    .harmony-facts dd { margin-bottom: 8px; }
+    .harmony-address .decoded-field-input { max-width: none; }
   }
-  willUpdate(changed) {
-    if (changed.has("backend")) this.controller.backend = this.backend;
-    if (changed.has("hubVersion")) void this.controller.setDestination(this.hubVersion);
+  @media (prefers-reduced-motion: reduce) {
+    .harmony-ready.is-added { animation: none; }
+    .restore-reading ha-icon { animation-duration: 3s; }
   }
-  _pick() {
-    this.renderRoot.querySelector("#harmony-file")?.click();
-  }
-  render() {
-    const S6 = TOOLS_CARD_STRINGS.harmony;
-    const c4 = this.controller;
-    return b2`
-      <div class="harmony">
-        <div class="harmony-head">
-          <span class="harmony-title">${S6.title}</span>
-          <span class="beta-badge">${S6.beta}</span>
+`;
+function renderRestoreFiles() {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  return b2`
+    <div class="selection-card restore-files">
+      <div class="selection-list">
+        <div class="selection-group-header">${S6.filesTitle}</div>
+        <div class="selection-row">
+          <span class="restore-row-icon"><ha-icon icon="mdi:remote"></ha-icon></span>
+          <span class="selection-main">
+            <span class="selection-label">${S6.sofabatonFile}</span>
+            <span class="selection-sub">${S6.sofabatonFileHelp}</span>
+            <span class="restore-extensions">${RESTORE_EXTENSIONS.sofabaton}</span>
+          </span>
         </div>
-        ${c4.error ? b2`<div class="harmony-note error" role="alert">${c4.error}</div>
-          ${c4.session ? b2`<button class="secondary-btn" type="button" @click=${() => void c4.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A}` : A}
-        <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${this._onFile} />
-        ${c4.step === "choose" ? this._renderChoose() : A}
-        ${c4.step === "working" ? b2`<p class="harmony-text">${c4.working}</p>` : A}
-        ${c4.step === "review" && c4.result ? this._renderReview(c4.result) : A}
-      </div>
-    `;
-  }
-  _renderChoose() {
-    const S6 = TOOLS_CARD_STRINGS.harmony;
-    return b2`
-      <p class="harmony-text">${S6.intro}</p>
-      <p class="harmony-text">${S6.accepted}</p>
-      <p class="harmony-text">${S6.privacy}</p>
-      <div class="restore-action-row">
-        <button class="primary-btn" ?disabled=${!this.backend} @click=${this._pick}>${S6.chooseFile}</button>
-        <button class="secondary-btn" @click=${this._cancel}>${S6.cancel}</button>
-      </div>
-    `;
-  }
-  _renderReview(result) {
-    const S6 = TOOLS_CARD_STRINGS.harmony;
-    const c4 = this.controller;
-    const counts = summaryCounts(result.account);
-    const devices = result.account.devices;
-    return b2`
-      ${c4.error ? A : b2`<p class="harmony-text">${c4.converting ? S6.converting : S6.convertedFor(result.hub_version)}</p>`}
-      <div class="harmony-chips">
-        <span class="harmony-chip">${S6.readyChip(counts.ready)}</span>
-        ${counts.needs ? b2`<span class="harmony-chip">${S6.needsChip(counts.needs)}</span>` : A}
-        ${counts.skipped ? b2`<span class="harmony-chip">${S6.skippedChip(counts.skipped)}</span>` : A}
-      </div>
-      ${!devices.length ? b2`<p class="harmony-text">${S6.empty}</p>` : b2`<p class="harmony-text">${counts.ready ? S6.reviewHelp : counts.needs ? S6.setupFirst : S6.noneSupported}</p>`}
-      ${c4.error ? A : result.account.needs.map((need) => this._renderNeed(need))}
-      <div class="harmony-card">
-        ${result.account.devices.map((device) => this._renderDevice(device, result))}
-      </div>
-      <p class="harmony-note">${S6.reportPrivacy}</p>
-      <div class="restore-action-row">
-        <button class="primary-btn" ?disabled=${!c4.canContinue} @click=${this._continue}>${S6.continueToRestore}</button>
-        <button class="secondary-btn" @click=${() => void c4.copyReport()}>${S6.copyReport}</button>
-        <button class="secondary-btn" @click=${this._pick}>${S6.chooseAnother}</button>
-        <button class="secondary-btn" @click=${this._cancel}>${S6.cancel}</button>
-      </div>
-      ${c4.copyFailed ? b2`<div role="alert" class="harmony-note">${S6.copyFailed}</div>
-        <textarea readonly aria-label=${S6.copyReport} .value=${c4.reportText} @focus=${(e5) => e5.target.select()}></textarea>` : A}
-      ${c4.copied ? b2`<div class="harmony-note">${S6.reportCopied}</div>` : A}
-    `;
-  }
-  _renderNeed(need) {
-    const S6 = TOOLS_CARD_STRINGS.harmony;
-    const c4 = this.controller;
-    const pending = !!c4.addresses[need.id]?.trim();
-    const note = c4.notes[need.id] || (pending && !c4.locked ? S6.pendingIp : "");
-    return b2`
-      <div class="harmony-card">
-        <div class="harmony-card-title">${need.device}</div>
-        <p class="harmony-text">${need.ssdp_target ? S6.needIp : S6.manualIp}</p>
-        ${need.ssdp_target ? b2`
-          <div class="harmony-row">
-            <button class="secondary-btn" ?disabled=${c4.locked} @click=${() => void c4.find(need.id)}>
-              ${c4.finding === need.id ? S6.finding : S6.findOnNetwork}
-            </button>
-          </div>
-        ` : A}
-        <div class="harmony-row">
-          <input ?disabled=${c4.locked} type="text" aria-label=${S6.ipLabel} placeholder=${S6.ipLabel} .value=${c4.addresses[need.id] ?? ""}
-            @input=${(event) => c4.setAddress(need.id, event.target.value)} />
-          <button class="secondary-btn" ?disabled=${c4.locked} @click=${() => void c4.use(need.id)}>${S6.useAddress}</button>
-          ${pending ? b2`<button class="secondary-btn" type="button" ?disabled=${c4.locked} @click=${() => c4.setAddress(need.id, "")}>${S6.clearAddress}</button>` : A}
+        <div class="selection-row">
+          <span class="restore-row-icon"><ha-icon icon="mdi:import"></ha-icon></span>
+          <span class="selection-main">
+            <span class="selection-label">${S6.harmonyFile}<span class="beta-badge">${S6.beta}</span></span>
+            <span class="selection-sub">${S6.harmonyFileHelp}</span>
+            <span class="selection-sub">${S6.privacy}</span>
+            <span class="restore-extensions">${RESTORE_EXTENSIONS.harmony}</span>
+          </span>
         </div>
-        ${note ? b2`<div class="harmony-note" role="status">${note}</div>` : A}
       </div>
-    `;
-  }
-  _renderDevice(device, result) {
-    const S6 = TOOLS_CARD_STRINGS.harmony;
-    const status = device.outcome === "imported" ? S6.statusReady : device.outcome === "needs" ? S6.statusNeeds : S6.statusSkipped;
-    const counts = commandCounts(device);
-    const groups = notImportedGroups(device.commands);
-    const { keys, inputs, skipped, powerText, address } = deviceDetails(device, result);
-    const included = device.outcome === "imported";
-    const detail = included && (groups.length || powerText || inputs.length || skipped.length || keys.length);
+    </div>
+  `;
+}
+function renderHarmonyReading(message) {
+  return b2`<div class="selection-card restore-reading" role="status"><ha-icon icon="mdi:loading"></ha-icon><span>${message}</span></div>`;
+}
+function renderNeed(c4, row, host) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const { index, need } = row;
+  const locked = host.locked || c4.locked;
+  const typed = !!c4.addresses[need.id]?.trim();
+  const note = c4.notes[need.id] || (typed && !c4.locked ? S6.pendingIp : "");
+  if (!c4.addressOpen(row)) {
     return b2`
-      <div class="harmony-device">
-        <div class="harmony-device-head">
-          <span>${device.name || device.harmony_name}</span>
-          <span class="harmony-status">${status}</span>
-        </div>
-        ${included ? b2`<span class="harmony-note">${S6.commandsCount(counts.imported, counts.total)}</span>
-          ${!counts.imported ? b2`<strong class="harmony-note error">${S6.noCommands}</strong>` : A}
-          ${address ? b2`<span class="harmony-note">${address}</span>` : A}` : A}
-        ${device.outcome === "skipped" ? b2`<div class="harmony-note">${reasonText(device.reason)}</div>` : A}
-        ${detail ? b2`
-          <details>
-            <summary>${S6.details}</summary>
-            <ul>
-              ${groups.map((group) => b2`<li>${S6.notImported} ${joinList(group.names)}<br />${group.reason}</li>`)}
-              ${powerText ? b2`<li>${S6.power} ${powerText}</li>` : A}
-              ${inputs.length ? b2`<li>${S6.inputs} ${joinList(inputs)}</li>` : A}
-              ${skipped.map((line) => b2`<li>${line}</li>`)}
-              ${keys.length ? b2`<li>${S6.buttons} ${joinList(keys)}</li>` : A}
-            </ul>
-          </details>
-        ` : A}
+      <div class="selection-row harmony-need">
+        <span class="restore-row-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>
+        <span class="selection-main">
+          <span class="selection-label">${need.device}</span>
+          <span class="selection-sub">${S6.leftOut}</span>
+        </span>
+        <button class="secondary-btn" type="button" aria-label=${`${S6.addAddress}: ${need.device}`} ?disabled=${locked} @click=${() => c4.toggleDetails(index)}>${S6.addAddress}</button>
       </div>
     `;
   }
-};
-SofabatonHarmonyImport.properties = {
-  backend: { attribute: false },
-  hubVersion: { attribute: false }
-};
-SofabatonHarmonyImport.styles = [
-  backupTabStyles,
-  i`
-      /* backupTabStyles sizes the Backup tab's own host to the space left over
-         (flex: 1, overflow hidden). The import sits inside the tab's scrolling
-         restore body, so it takes its natural height and that body scrolls it. */
-      :host { display: block; flex: 0 0 auto; min-height: auto; overflow: visible; }
-      .harmony { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; }
-      .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      .harmony-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }
-      .harmony-text { color: var(--secondary-text-color); font-size: 13px; line-height: 1.45; margin: 0; }
-      .harmony-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-      .harmony-chip {
-        font-size: 12px; padding: 2px 10px; border-radius: 999px;
-        background: color-mix(in srgb, var(--primary-color) 10%, var(--ha-card-background, var(--card-background-color)));
-        color: var(--primary-text-color);
-      }
-      .harmony-card {
-        border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px;
-      }
-      .harmony-card-title { font-weight: 600; color: var(--primary-text-color); }
-      .harmony-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      .harmony-row input[type="text"] {
-        min-width: 150px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
-        background: var(--ha-card-background, var(--card-background-color)); color: var(--primary-text-color);
-      }
-      .harmony-device { border-top: 1px solid var(--divider-color); padding-top: 8px; display: grid; gap: 4px; }
-      .harmony-device-head { display: flex; justify-content: space-between; gap: 8px; color: var(--primary-text-color); }
-      .harmony-status { font-size: 12px; color: var(--secondary-text-color); }
-      details summary { cursor: pointer; color: var(--secondary-text-color); font-size: 12px; }
-      details ul { margin: 4px 0; padding-inline-start: 18px; color: var(--secondary-text-color); font-size: 12px; }
-      .harmony-note { font-size: 12px; color: var(--secondary-text-color); }
-      .harmony-note.error { color: var(--error-color); }
-      input[type="file"] { display: none; }
-    `
-];
-if (!customElements.get("sofabaton-harmony-import")) {
-  customElements.define("sofabaton-harmony-import", SofabatonHarmonyImport);
+  return b2`
+    <div class="selection-row harmony-need is-open">
+      <span class="restore-row-icon"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>
+      <div class="selection-main">
+        <span class="selection-label">${need.device}</span>
+        <span class="selection-sub" role="status">${note || (need.ssdp_target ? S6.needIp : S6.manualIp)}</span>
+        <div class="harmony-address">
+          <input class="decoded-field-input" type="text" autocomplete="off" spellcheck="false" ?disabled=${locked}
+            aria-label=${`${S6.ipLabel}: ${need.device}`} placeholder=${S6.ipLabel} .value=${c4.addresses[need.id] ?? ""}
+            @input=${(event) => c4.setAddress(need.id, event.target.value)}
+            @keydown=${(event) => {
+    if (event.key === "Enter") void c4.use(need.id);
+  }} />
+          <button class="secondary-btn" type="button" ?disabled=${locked || !typed} @click=${() => void c4.use(need.id)}>${S6.useAddress}</button>
+          ${need.ssdp_target ? b2`
+            <button class="secondary-btn" type="button" ?disabled=${locked} @click=${() => void c4.find(need.id)}>
+              <ha-icon icon="mdi:magnify"></ha-icon>${c4.finding === need.id ? S6.finding : S6.findOnNetwork}
+            </button>` : A}
+        </div>
+      </div>
+    </div>
+  `;
+}
+function renderFacts(c4, { index, device }, result, host) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const groups = notImportedGroups(device.commands);
+  const { keys, inputs, skipped, powerText } = deviceDetails(device, result);
+  return b2`
+    <dl class="harmony-facts" id=${`harmony-facts-${index}`}>
+      ${device.ip ? b2`<dt>${S6.ipLabel}</dt><dd>${device.ip}
+        ${c4.hasAddress(index) ? b2`<button class="backup-link-btn" type="button" ?disabled=${host.locked || c4.locked} @click=${() => void c4.changeAddress(index)}>${S6.changeAddress}</button>` : A}</dd>` : A}
+      ${groups.length ? b2`<dt>${S6.notImported}</dt><dd>${groups.map((group) => b2`<div>${joinList(group.names)}<span class="harmony-why">${group.reason}</span></div>`)}</dd>` : A}
+      ${powerText ? b2`<dt>${S6.power}</dt><dd>${powerText}</dd>` : A}
+      ${inputs.length || skipped.length ? b2`<dt>${S6.inputs}</dt><dd>${joinList(inputs)}${skipped.map((line) => b2`<span class="harmony-why">${line}</span>`)}</dd>` : A}
+      ${keys.length ? b2`<dt>${S6.buttons}</dt><dd class="harmony-chips">${keys.map((key) => b2`<span class="harmony-chip">${key}</span>`)}</dd>` : A}
+    </dl>
+  `;
+}
+function renderReady(c4, row, result, host, checked) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const name = row.device.name || row.device.harmony_name;
+  const open = c4.opened.has(row.index);
+  return b2`
+    <div class="selection-row harmony-ready ${c4.added === row.index ? "is-added" : ""}" @click=${() => {
+    if (!host.locked) c4.select(row.id, !checked);
+  }}>
+      ${host.checkbox({ checked, disabled: host.locked, onChange: (next) => c4.select(row.id, next) })}
+      <span class="selection-main">
+        <span class="selection-label">${name}</span>
+        <span class="selection-sub harmony-sub ${commandCounts(row.device).imported ? "" : "is-error"}">${deviceSummary(row.device)}</span>
+      </span>
+      <button class="harmony-expand" type="button" aria-expanded=${open ? "true" : "false"} aria-controls=${`harmony-facts-${row.index}`} aria-label=${S6.detailsFor(name)}
+        @click=${(event) => {
+    event.stopPropagation();
+    c4.toggleDetails(row.index);
+  }}><ha-icon icon="mdi:chevron-down"></ha-icon></button>
+    </div>
+    ${open ? renderFacts(c4, row, result, host) : A}
+  `;
+}
+function renderHarmonyRows(c4, result, host) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  const { needs, ready, skipped } = harmonyRows(result.account);
+  const selected = c4.selectedIds;
+  const header = (title, count) => b2`<div class="selection-group-header">${title}<span class="group-count">(${count})</span></div>`;
+  return b2`
+    ${needs.length && !c4.error ? b2`${header(S6.needsGroup, needs.length)}${needs.map((row) => renderNeed(c4, row, host))}` : A}
+    ${ready.length ? b2`${header(TOOLS_CARD_STRINGS.backup.devices, ready.length)}${ready.map((row) => renderReady(c4, row, result, host, selected.includes(row.id)))}` : b2`<div class="selection-empty">${!result.account.devices.length ? S6.empty : needs.length ? S6.setupFirst : S6.noneSupported}</div>`}
+    ${skipped.length ? b2`${header(S6.skippedGroup, skipped.length)}${skipped.map(({ device }) => b2`
+      <div class="selection-row is-static harmony-skipped">
+        <span class="restore-row-icon"><ha-icon icon="mdi:minus-circle-outline"></ha-icon></span>
+        <span class="selection-main">
+          <span class="selection-label">${device.name || device.harmony_name}</span>
+          <span class="selection-sub">${reasonText(device.reason)}</span>
+        </span>
+      </div>`)}` : A}
+    ${result.account.devices.length ? b2`
+      <div class="selection-row is-static harmony-report">
+        <span class="selection-main">
+          <span class="selection-label">${S6.reportTitle}</span>
+          <span class="selection-sub" role="status">${c4.copied ? b2`<strong>${S6.reportCopied}</strong> ` : A}${S6.reportPrivacy}</span>
+        </span>
+        <button class="secondary-btn" type="button" @click=${() => void c4.copyReport()}>${S6.copyReport}</button>
+        ${c4.copyFailed ? b2`<span class="selection-sub" role="alert">${S6.copyFailed}</span>
+          <textarea class="decoded-field-input" readonly aria-label=${S6.copyReport} .value=${c4.reportText} @focus=${(e5) => e5.target.select()}></textarea>` : A}
+      </div>` : A}
+  `;
+}
+function renderHarmonyNote(c4) {
+  const S6 = TOOLS_CARD_STRINGS.harmony;
+  if (!c4.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
+  const blocked = c4.locked ? null : c4.unapplied;
+  return blocked ? b2`<div class="restore-note is-blocked"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><strong>${blocked.device}</strong> · ${S6.pendingIp}</span></div>` : b2`<div class="restore-note"><ha-icon icon="mdi:information-outline"></ha-icon><span>${S6.fromHarmony}</span></div>`;
 }
 
 // custom_components/sofabaton_x1s/www/src/tabs/activity-editor.ts
@@ -21284,10 +21373,9 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     this._restoreMode = "merge";
     this._restoreBundle = null;
     this._restoreFilename = "";
-    /** The Harmony import panel is open in the restore section (plan H5). */
-    this._harmonyOpen = false;
-    /** The restore bundle came from a Harmony import: merge only. */
-    this._restoreFromHarmony = false;
+    /** A picked Harmony backup (plan H5): converted for this hub, it takes the
+     *  place of ``_restoreBundle`` in the restore section and only ever merges. */
+    this._harmony = new HarmonyImportController(() => this.requestUpdate());
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._progressUnsub = null;
@@ -21456,35 +21544,20 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
       this._backupDeviceIds = this._backupDeviceIds.length === allIds.length ? [] : allIds;
     };
     this._selectAllRestoreItems = () => {
+      if (this._harmony.result) return this._harmony.selectAll(true);
       const activities = bundleActivityOptions(this._restoreBundle).map((activity) => activity.id);
       const devices = bundleDeviceOptions(this._restoreBundle).map((device) => device.id);
       this._restoreActivityIds = activities;
       this._restoreManualDeviceIds = devices;
     };
     this._clearRestoreSelection = () => {
+      if (this._harmony.result) return this._harmony.selectAll(false);
       this._restoreActivityIds = [];
       this._restoreManualDeviceIds = [];
     };
     // The offline editor still has Home Assistant, so foreign IR codes
     // (Unfolded Circle HEX) convert here exactly as in the live editor.
     this._convertForeignPayload = (text, format) => this.api().convertIrPayload(text, format);
-    /** A converted Harmony backup goes to the restore picker, merge only. */
-    this._onHarmonyBundle = (event) => {
-      try {
-        const bundle = validateBackupBundle(event.detail.bundle);
-        assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
-        this._restoreBundle = bundle;
-        this._restoreFilename = event.detail.filename;
-        this._restoreFromHarmony = true;
-        this._harmonyOpen = false;
-        this._restoreMode = "merge";
-        this._restoreActivityIds = [];
-        this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
-        this._restoreError = null;
-      } catch (error) {
-        this._restoreError = formatError(error);
-      }
-    };
     this._resetBackupComposer = () => {
       this._backupError = null;
       this._backupProgress = null;
@@ -21523,6 +21596,7 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
         this._resetRestoreBundleForHubSwitch();
       }
       this._restoreHubEntryId = nextEntryId;
+      this._pointHarmonyAtHub();
     }
     if (changed.has("cacheHub") && this.cacheHub && !this._backupDeviceIds.length) {
       this._backupDeviceIds = backupDeviceOptions(this.cacheHub).map((device) => device.id);
@@ -22010,12 +22084,14 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
   _renderRestoreSectionContent() {
     const isRunning = this._isProgressRunning(this._restoreProgress);
     const isSuccess = String(this._restoreProgress?.status || "") === "success";
-    const activityOptions = bundleActivityOptions(this._restoreBundle);
-    const deviceOptions = bundleDeviceOptions(this._restoreBundle);
+    const harmony = this._harmony;
+    const source = this._restoreSource();
+    const activityOptions = bundleActivityOptions(source.bundle);
+    const deviceOptions = bundleDeviceOptions(source.bundle);
     const restoreSelection = reconcileRestoreSelection({
-      bundle: this._restoreBundle,
-      selectedActivityIds: this._restoreActivityIds,
-      manualSelectedDeviceIds: this._restoreManualDeviceIds
+      bundle: source.bundle,
+      selectedActivityIds: source.activityIds,
+      manualSelectedDeviceIds: source.deviceIds
     });
     const totalRestoreOptions = activityOptions.length + deviceOptions.length;
     const totalRestoreSelected = restoreSelection.selectedActivityIds.length + restoreSelection.selectedDeviceIds.length;
@@ -22026,9 +22102,10 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
       contentClassName: "restore-body",
       content: b2`
             <div class="backup-drawer-sub">
-              ${isRunning ? TOOLS_CARD_STRINGS.backup.restoreRunningSubtitle : isSuccess ? TOOLS_CARD_STRINGS.backup.restoreFinishedSubtitle : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
+              ${isRunning ? TOOLS_CARD_STRINGS.backup.restoreRunningSubtitle : isSuccess ? TOOLS_CARD_STRINGS.backup.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
             </div>
             ${this._restoreError ? this._renderStatus("error", "mdi:alert-circle-outline", this._restoreError) : A}
+            ${harmony.error && !isRunning && !isSuccess ? this._renderStatus("error", "mdi:alert-circle-outline", harmony.error, harmony.session ? b2`<button class="backup-link-btn" type="button" ?disabled=${harmony.locked} @click=${() => void harmony.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A) : A}
             ${isRunning && this._restoreProgress ? this._renderProgressCard(this._restoreProgress, "restore") : isSuccess ? b2`
                   <div class="backup-complete-card">
                     <div class="backup-complete-icon"><ha-icon icon="mdi:check-decagram-outline"></ha-icon></div>
@@ -22039,20 +22116,24 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
                     </div>
                   </div>
                 ` : A}
-            <input id="restore-file-input" type="file" accept=".json,application/json" @change=${this._handleFilePicked} />
-            ${!isRunning && !isSuccess && this._restoreBundle ? b2`
+            <input id="restore-file-input" type="file" accept=${RESTORE_ACCEPT} @change=${this._handleFilePicked} />
+            ${!isRunning && !isSuccess && source.bundle ? b2`
               <div class="restore-config-view">
                 <div class="backup-devices-head">
                   <div class="backup-devices-head-main">
                     <div class="backup-section-title">${TOOLS_CARD_STRINGS.backup.itemsToRestore}</div>
                     <div class="backup-selected-count">${TOOLS_CARD_STRINGS.backup.selectedCount(totalRestoreSelected)}</div>
                   </div>
-                  <button class="backup-link-btn" ?disabled=${this._restoreLocked()} @click=${allRestoreSelected ? this._clearRestoreSelection : this._selectAllRestoreItems}>
+                  <button class="backup-link-btn" ?disabled=${this._restoreLocked() || !totalRestoreOptions} @click=${allRestoreSelected ? this._clearRestoreSelection : this._selectAllRestoreItems}>
                     ${allRestoreSelected ? TOOLS_CARD_STRINGS.backup.deselectAll : TOOLS_CARD_STRINGS.backup.selectAll}
                   </button>
                 </div>
                 <div class="selection-card">
                   <div class="selection-list">
+                    ${harmony.result ? renderHarmonyRows(harmony, harmony.result, {
+        locked: this._restoreLocked(),
+        checkbox: (params) => this._renderCheckboxControl(params)
+      }) : b2`
                     ${activityOptions.length ? b2`
                         <div class="selection-group-header">${TOOLS_CARD_STRINGS.backup.activities}</div>
                         ${activityOptions.map((activity) => b2`
@@ -22100,11 +22181,10 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
                           `;
       })}
                       ` : b2`<div class="selection-empty">${TOOLS_CARD_STRINGS.backup.noDevicesInFile}</div>`}
+                    `}
                   </div>
                 </div>
-                ${this._restoreFromHarmony ? b2`
-                  <div class="backup-scope-group"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>
-                ` : b2`
+                ${harmony.result ? renderHarmonyNote(harmony) : b2`
                 <div class="backup-scope-group">
                   <div
                     class="selection-row"
@@ -22128,39 +22208,27 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
                 `}
                 <div class="restore-action-row">
                   <button class="primary-btn" ?disabled=${this._restoreActionDisabled(restoreSelection.selectedDeviceIds)} @click=${this._runRestore}>${TOOLS_CARD_STRINGS.backup.startRestore}</button>
-                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
+                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${source.filename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
                 </div>
               </div>
-            ` : !isRunning && !isSuccess && this._harmonyOpen && this.hub ? b2`
-              <sofabaton-harmony-import
-                .backend=${this.hass ? this.api().harmonyBackend(this.hub.entry_id) : null}
-                .hubVersion=${String(this.hub.version || "")}
-                @harmony-bundle=${this._onHarmonyBundle}
-                @harmony-cancel=${() => {
-        this._harmonyOpen = false;
-      }}
-              ></sofabaton-harmony-import>
-            ` : !isRunning && !isSuccess ? b2`
-              <div class="restore-action-row restore-choices">
-                <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${this._restoreFilename || TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
-                <button class="secondary-btn" ?disabled=${this._restoreLocked()} @click=${() => {
-        this._harmonyOpen = true;
-        this._restoreError = null;
-      }}>
-                  ${TOOLS_CARD_STRINGS.harmony.importButton}
-                  <span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
-                </button>
+            ` : !isRunning && !isSuccess && harmony.step === "working" ? renderHarmonyReading(harmony.working) : !isRunning && !isSuccess ? b2`
+              <div class="restore-config-view">
+                <div class="restore-action-row">
+                  <button class="secondary-btn filename-btn" ?disabled=${this._restoreLocked()} @click=${this._openFilePicker}>${TOOLS_CARD_STRINGS.backup.chooseBackupFile}</button>
+                </div>
+                ${renderRestoreFiles()}
               </div>
             ` : A}
         `
     })}
     `;
   }
-  _renderStatus(tone, icon, message) {
+  _renderStatus(tone, icon, message, action = A) {
     return b2`
       <div class="status-box ${tone}">
         <span class="status-icon"><ha-icon icon=${icon}></ha-icon></span>
-        <span>${message}</span>
+        <span class="status-text">${message}</span>
+        ${action}
       </div>
     `;
   }
@@ -22272,8 +22340,20 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
   }
   _restoreActionDisabled(selectedDeviceIds) {
     if (this._restoreLocked()) return true;
-    if (!this.hub || !this.hass || !this._restoreBundle) return true;
-    return selectedDeviceIds.length === 0 && this._restoreActivityIds.length === 0;
+    if (!this.hub || !this.hass) return true;
+    if (this._harmony.result) return !this._harmony.canRestore;
+    return !this._restoreBundle || selectedDeviceIds.length === 0 && this._restoreActivityIds.length === 0;
+  }
+  /** What the restore list shows and Start restore sends: the Harmony import when
+   *  one is loaded, else the picked backup. */
+  _restoreSource() {
+    const harmony = this._harmony;
+    return harmony.result ? { bundle: harmony.result.bundle, activityIds: [], deviceIds: harmony.selectedIds, filename: harmony.filename, mode: "merge" } : { bundle: this._restoreBundle, activityIds: this._restoreActivityIds, deviceIds: this._restoreManualDeviceIds, filename: this._restoreFilename, mode: this._restoreMode };
+  }
+  _pointHarmonyAtHub() {
+    if (!this.hub || !this.hass) return;
+    this._harmony.backend = this.api().harmonyBackend(this.hub.entry_id);
+    void this._harmony.setDestination(String(this.hub.version || ""));
   }
   api() {
     if (!this.hass) throw new Error(TOOLS_CARD_STRINGS.common.homeAssistantUnavailable);
@@ -22297,14 +22377,15 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     }
   }
   async _runRestore() {
-    if (!this.hub || !this._restoreBundle) return;
+    const source = this._restoreSource();
+    if (!this.hub || !source.bundle) return;
     const selection = reconcileRestoreSelection({
-      bundle: this._restoreBundle,
-      selectedActivityIds: this._restoreActivityIds,
-      manualSelectedDeviceIds: this._restoreManualDeviceIds
+      bundle: source.bundle,
+      selectedActivityIds: source.activityIds,
+      manualSelectedDeviceIds: source.deviceIds
     });
     const filtered = pruneBackupBundle({
-      bundle: this._restoreBundle,
+      bundle: source.bundle,
       selectedActivityIds: selection.selectedActivityIds,
       selectedDeviceIds: selection.selectedDeviceIds
     });
@@ -22314,7 +22395,7 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     const entryId = this.hub.entry_id;
     this.setHubCommandBusy?.(true, TOOLS_CARD_STRINGS.backup.startingRestore, entryId);
     try {
-      const start = await this.api().startBackupRestore(entryId, filtered, this._restoreMode);
+      const start = await this.api().startBackupRestore(entryId, filtered, source.mode);
       await this.refreshControlPanelState?.();
       await this._subscribeToOperation(start.operation_id, "restore", entryId);
     } catch (error) {
@@ -22393,23 +22474,21 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
     const input = event.currentTarget;
     const file = input?.files?.[0];
     if (!file) return;
-    this._restoreError = null;
+    this._dropRestoreFile();
     try {
-      const text = await file.text();
-      const bundle = validateBackupBundle(JSON.parse(text));
+      const picked = await readPickedBackup(file);
+      if (picked.kind === "harmony") {
+        this._pointHarmonyAtHub();
+        await this._harmony.chooseFile(file);
+        return;
+      }
+      const bundle = validateBackupBundle(picked.document);
       assertBackupBundleRestoreCompatible(bundle, this.hub?.version);
       this._restoreBundle = bundle;
       this._restoreFilename = file.name;
-      this._restoreFromHarmony = false;
-      this._harmonyOpen = false;
-      this._restoreMode = "merge";
       this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
       this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
     } catch (error) {
-      this._restoreBundle = null;
-      this._restoreFilename = "";
-      this._restoreActivityIds = [];
-      this._restoreManualDeviceIds = [];
       this._restoreError = formatError(error);
     } finally {
       if (input) input.value = "";
@@ -22492,11 +22571,15 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
   _resetRestoreBundleForHubSwitch() {
     this._restoreBundle = null;
     this._restoreFilename = "";
-    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
     this._restoreError = null;
+  }
+  /** Unload the picked file, whichever kind it was. */
+  _dropRestoreFile() {
+    this._resetRestoreBundleForHubSwitch();
+    this._harmony.cancel();
   }
   async _completeRestoreResult() {
     const operationId = String(this._restoreProgress?.operation_id || "").trim();
@@ -22596,8 +22679,6 @@ _SofabatonBackupTab.properties = {
   _restoreMode: { state: true },
   _restoreBundle: { state: true },
   _restoreFilename: { state: true },
-  _harmonyOpen: { state: true },
-  _restoreFromHarmony: { state: true },
   _restoreActivityIds: { state: true },
   _restoreManualDeviceIds: { state: true },
   _loadedBackupEntryId: { state: true },
@@ -22613,7 +22694,7 @@ _SofabatonBackupTab.properties = {
   _hubRenameDraft: { state: true },
   _hubRenameError: { state: true }
 };
-_SofabatonBackupTab.styles = [secondaryTabStyles, operationProgressStyles, backupTabStyles];
+_SofabatonBackupTab.styles = [secondaryTabStyles, operationProgressStyles, backupTabStyles, harmonyRestoreStyles];
 _SofabatonBackupTab._EDIT_SESSION_TTL_MS = 60 * 60 * 1e3;
 _SofabatonBackupTab._EDIT_SESSION_KEY_PREFIX = "sofabaton.backup-edit-session.v1.";
 var SofabatonBackupTab = _SofabatonBackupTab;

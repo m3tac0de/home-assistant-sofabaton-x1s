@@ -113,9 +113,10 @@ new Device ids assigned by the destination hub.
 
 ## ◇ Import from Harmony (Beta)
 
-Use **Backup → Restore → Import from Harmony** to bring supported devices,
-commands, power sequences and inputs from a Logitech Harmony Hub backup to
-your Sofabaton hub. The importer assigns recognized commands to Sofabaton
+Pick a Logitech Harmony Hub backup in **Backup → Restore** to bring its
+supported devices, commands, power sequences and inputs to your Sofabaton
+hub. It's the same file picker you use for a Sofabaton backup; the Control
+Panel recognizes the file by its content. The importer assigns recognized commands to Sofabaton
 buttons for your hub model. It skips custom Harmony button layouts and
 activities.
 
@@ -136,36 +137,37 @@ If it expires, choose the file again.
 
 ### Import the devices
 
-1. Select the destination hub, open **Backup → Restore → Import from Harmony**
-   and choose the file. Changing to a different hub model during review
-   converts the file again. If conversion fails, the previous result is
-   for reference only. Choose **Retry** before continuing. Changing hubs
-   in the restore list clears the file.
-2. Check each device's command count. Open **Details** to review button
+1. Select the destination hub, open **Backup → Restore** and choose the
+   Harmony backup. Its devices appear in the list of items to restore.
+2. Check each device's command count, and open its details for button
    assignments, power control, inputs and reasons for omissions. A device
    with zero imported commands can still be restored, but you will need to
-   add commands before you can use it.
-3. Set up the [Roku and Sonos](#roku-and-sonos) devices you want to include.
-4. Choose **Continue to restore**. Only devices marked **Included in restore**
-   appear in the list. Devices marked **Setup required** or **Skipped** stay
-   out of this restore.
-5. Select the devices to restore. A Harmony import always merges with your
+   add commands before you can use it. Devices that can't be imported are
+   listed at the end with the reason.
+3. Add an address for the [Roku and Sonos](#roku-and-sonos) devices you
+   want to include.
+4. Select the devices to restore. A Harmony import always merges with your
    existing devices and activities. **Deselect any devices you already
    imported.** Selecting them again creates duplicates.
-6. Choose **Start restore**. Test a few commands, both power sequences and
+5. Choose **Start restore**. Test a few commands, both power sequences and
    input selection. Recreate your activities under **Hub → Activities → Add activity**.
+
+You can switch hubs with the list open. A different hub model converts the
+file again; if that fails, choose **Retry** before restoring.
 
 ### Roku and Sonos
 
-Set up each Roku or Sonos device you want to restore. If **Find on network**
-is available, choose it to look up the device using the network identifier
-in your backup. A match applies the address automatically. If the button is
+Roku and Sonos devices are controlled over your network, so they stay out of
+the restore until they have an address. Choose **Add address** on the device.
+If **Find on network** is available, it looks up the device using the network
+identifier in your backup and applies a match automatically. If the button is
 missing or the lookup finds no match, enter the device's IPv4 address and
-choose **Use this address**. Check for **Included in restore**.
+choose **Use address**. The device then joins the list, ready to restore.
 
-Apply any address you entered or choose **Clear address** to continue
-without that device. If the backup lacks the Sonos speaker identifier,
-an IPv4 address can enable playback commands but can't restore the TV input.
+To continue without a device, leave its address empty. An address that you
+typed but didn't apply holds up the restore. If the backup lacks the Sonos
+speaker identifier, an IPv4 address can enable playback commands but can't
+restore the TV input.
 
 ### What comes over
 
@@ -190,7 +192,7 @@ Sofabaton app, which pairs with the bridge itself.
 
 ### Report a problem
 
-During review, choose **Copy diagnostic report**. The report includes counts,
+Choose **Copy diagnostic report** at the end of the list. The report includes counts,
 makes, models, device types and protocol names. It omits your device and
 command names, command codes and network addresses. Review the report before
 pasting it into a [GitHub issue](https://github.com/m3tac0de/home-assistant-sofabaton-x1s/issues)

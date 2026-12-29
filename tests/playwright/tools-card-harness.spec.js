@@ -171,73 +171,96 @@ test.describe("tools-card browser harness", () => {
     await expect(page.locator(".dialog-title").last()).toContainText("<b>客厅</b>，长按");
   });
 
-  test("Harmony chooser and review actions fit a 360 px card in every supported locale", async ({ page }) => {
+  test("the Harmony restore list fits a 360 px card in every supported locale", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html?width=360");
     const languages = await page.evaluate(() => window.__toolsCardHarness.supportedLanguages);
     for (const language of languages) {
-      const clipped = await page.evaluate(async (lang) => {
+      const outside = await page.evaluate(async (lang) => {
         const h = window.__toolsCardHarness;
         await h.setLanguage(lang);
-        await h.loadScenario("restore-selection");
-        const card = h.getCard().shadowRoot;
-        const tab = card.querySelector("sofabaton-backup-tab");
-        tab._restoreBundle = null;
-        tab._restoreFilename = "";
-        tab.requestUpdate();
-        await tab.updateComplete;
-        const bounds = card.querySelector("ha-card").getBoundingClientRect();
         const failures = [];
-        function check(root) {
-          for (const node of root.querySelectorAll(".restore-action-row button, .harmony, .harmony-row button")) {
+        // The file guide, a typed address that failed, and the opened device details.
+        for (const scenario of ["harmony-choose", "harmony-err-convert", "harmony-details"]) {
+          await h.loadScenario(scenario);
+          const card = h.getCard().shadowRoot;
+          const root = card.querySelector("sofabaton-backup-tab").shadowRoot;
+          const bounds = card.querySelector("ha-card").getBoundingClientRect();
+          const nodes = root.querySelectorAll(".restore-body *");
+          if (!root.querySelector(".restore-files, .harmony-ready")) failures.push(`${scenario}: no rows`);
+          for (const node of nodes) {
             const rect = node.getBoundingClientRect();
-            if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || node.scrollWidth > node.clientWidth + 1) {
-              failures.push(node.innerText.slice(0, 60));
-            }
+            if (!rect.width) continue;
+            if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1) failures.push(`${scenario}: ${node.className || node.tagName}`);
+          }
+          for (const node of root.querySelectorAll(".restore-body button:not(.filename-btn), .selection-row, .harmony-address, .harmony-facts")) {
+            if (node.scrollWidth > node.clientWidth + 1) failures.push(`${scenario}: ${node.className} ${node.innerText?.slice(0, 40)}`);
           }
         }
-        check(tab.shadowRoot);
-        tab.shadowRoot.querySelector(".restore-action-row").lastElementChild.click();
-        await tab.updateComplete;
-        const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
-        await panel.updateComplete;
-        check(panel.shadowRoot);
-        const c = panel.controller;
-        c.result = {
-          hub_version: "X1S",
-          bundle: { devices: [{ device: { device_id: 1 } }] },
-          account: {
-            summary: { devices_imported: 1, devices_needing_answers: 2, devices_skipped: 0 },
-            devices: [{ harmony_name: "Living Room TV", outcome: "imported", reason: "ir", source_device_id: 1 },
-              { harmony_name: "Roku Express", outcome: "needs", reason: "wifi_roku" },
-              { harmony_name: "Sonos", outcome: "needs", reason: "wifi_sonos" }],
-            needs: [{ id: "ip:uuid:roku:ecp:1", kind: "device_ip", device: "Roku Express", device_class: "wifi_roku", ssdp_target: "roku:ecp" },
-              { id: "ip:device:9", kind: "device_ip", device: "Sonos", device_class: "wifi_sonos" }],
-          },
-        };
-        c.step = "review";
-        c.setAddress("ip:device:9", "192.0.2.70");
-        await panel.updateComplete;
-        check(panel.shadowRoot);
         return failures;
       }, language);
-      expect(clipped, language).toEqual([]);
+      expect(outside, language).toEqual([]);
     }
   });
 
-  test("Harmony address errors stay beside the device until cleared, and a model change requires a successful retry", async ({ page }) => {
+  test("the one restore picker takes a Harmony backup and a Sofabaton backup", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=520");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("harmony-choose"));
+    const tab = page.locator("sofabaton-backup-tab");
+    const pick = async (file) => {
+      // The button carries the picked file's name afterwards.
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tab.locator(".filename-btn").click()]);
+      await chooser.setFiles(file);
+    };
+    await expect(tab.locator(".restore-files .selection-row")).toHaveCount(2);
+    await expect(tab.getByRole("button", { name: /harmony/i })).toHaveCount(0);
+
+    await pick({ name: "stock.tar.gz", mimeType: "application/gzip", buffer: Buffer.from([0x1f, 0x8b, 8, 0]) });
+    await expect(tab.locator(".harmony-need")).toHaveCount(2);
+    await expect(tab.locator(".restore-files")).toHaveCount(0);
+    await expect(tab.getByText("Erase existing devices and activities")).toHaveCount(0);
+
+    // Ticks stay with their device when a found address renumbers the devices after it.
+    const row = (name) => tab.locator(".harmony-ready").filter({ has: page.locator(".selection-label", { hasText: name }) });
+    await row("AV Receiver").click();
+    await expect(row("AV Receiver").getByRole("checkbox")).not.toBeChecked();
+    const roku = tab.locator(".harmony-need").filter({ hasText: "Roku Express" });
+    await roku.getByRole("button", { name: "Add address" }).click();
+    await roku.getByRole("button", { name: "Find on network" }).click();
+    await expect(tab.locator(".harmony-need")).toHaveCount(1);
+    await expect(row("Roku Express").getByRole("checkbox")).toBeChecked();
+    await expect(row("AV Receiver").getByRole("checkbox")).not.toBeChecked();
+
+    await row("Roku Express").getByRole("button", { name: /Roku Express/ }).click();
+    await expect(tab.locator(".harmony-facts")).toContainText("192.168.1.61");
+
+    const backup = { kind: "hub_bundle", schema_version: 5, hub: { version: "X1S" }, activities: [],
+      devices: [{ kind: "device_backup", schema_version: 4, device: { device_id: 7, name: "Garden Radio", device_class: "ir" }, commands: [] }] };
+    await pick({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+    await expect(tab.getByText("Garden Radio")).toBeVisible();
+    await expect(tab.locator(".harmony-ready, .harmony-need")).toHaveCount(0);
+
+    await pick({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("holiday notes") });
+    await expect(tab.locator(".status-row.error, .status-text").first()).toBeVisible();
+    await expect(tab.locator(".restore-files")).toBeVisible();
+    await expect(tab.getByText("Garden Radio")).toHaveCount(0);
+  });
+
+  test("Harmony address errors stay beside the device, and a model change requires a successful retry", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html?width=360");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("harmony-err-convert"));
-    const panel = page.locator("sofabaton-harmony-import");
-    const sonos = panel.locator(".harmony-card").filter({ has: page.locator(".harmony-card-title", { hasText: "Sonos" }) });
-    const proceed = panel.getByRole("button", { name: "Continue to restore" });
-    await expect(sonos.getByRole("status")).toContainText("Sonos won’t be restored");
-    await expect(proceed).toBeDisabled();
-    await sonos.getByRole("button", { name: "Clear address" }).click();
-    await expect(proceed).toBeEnabled();
-    await panel.evaluate((element) => {
-      const current = element.controller.result;
+    const tab = page.locator("sofabaton-backup-tab");
+    const sonos = tab.locator(".harmony-need").filter({ hasText: "Sonos" });
+    const start = tab.getByRole("button", { name: "Start restore" });
+    await expect(sonos.getByRole("status")).toContainText("Couldn’t use this address");
+    await expect(start).toBeDisabled();
+    await expect(tab.locator(".restore-note")).toContainText("Sonos");
+    await sonos.getByRole("textbox").fill("");
+    await expect(start).toBeEnabled();
+    await tab.evaluate((element) => {
+      const c = element._harmony;
+      const current = c.result;
       let attempts = 0;
-      element.backend = {
+      c.backend = {
         async convert() {
           if (++attempts === 1) throw new Error();
           const result = structuredClone(current);
@@ -245,36 +268,39 @@ test.describe("tools-card browser harness", () => {
           return result;
         },
       };
-      element.hubVersion = "X2";
+      void c.setDestination("X2");
     });
-    await expect(panel.getByRole("alert")).toContainText("You’re still viewing the X1S conversion");
-    await expect(proceed).toBeDisabled();
-    await panel.getByRole("button", { name: "Retry" }).click();
-    await expect(panel.getByRole("alert")).toHaveCount(0);
-    await expect(panel).toContainText("Converted for your X2 hub");
-    await expect(proceed).toBeEnabled();
+    await expect(tab.getByText("still viewing the X1S conversion")).toBeVisible();
+    await expect(start).toBeDisabled();
+    await tab.getByRole("button", { name: "Retry" }).click();
+    await expect(tab.getByText("still viewing the X1S conversion")).toHaveCount(0);
+    await expect(tab).toContainText("Converted from Harmony for your X2 hub");
+    await expect(start).toBeEnabled();
   });
 
-  test("a long Harmony review scrolls in the restore body down to its last device and actions", async ({ page }) => {
-    await page.goto("/tests/tools-card-harness.html?scenario=harmony-all-set&width=360");
-    await expect(page.locator("#active-scenario-name")).toHaveText(/Everything set up/);
-    const result = await page.evaluate(async () => {
-      await new Promise((r) => setTimeout(r, 300));
-      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-backup-tab");
-      const panel = tab.shadowRoot.querySelector("sofabaton-harmony-import");
-      const body = tab.shadowRoot.querySelector(".restore-body");
-      const rows = panel.shadowRoot.querySelectorAll(".harmony-device");
-      const actions = panel.shadowRoot.querySelector(".restore-action-row");
-      const overflows = body.scrollHeight > body.clientHeight + 1;
-      body.scrollTop = body.scrollHeight;
-      await new Promise((r) => setTimeout(r, 50));
-      const inside = (el) => {
-        const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
-        return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
-      };
-      return { overflows, clipped: panel.scrollHeight > panel.clientHeight + 1, last: inside(rows[rows.length - 1]), actions: inside(actions) };
+  test("a long Harmony list scrolls to its last row while Start restore stays in view", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?scenario=harmony-details&width=360");
+    const tab = page.locator("sofabaton-backup-tab");
+    const list = tab.locator(".selection-card").filter({ has: page.locator(".harmony-ready") });
+    const start = tab.getByRole("button", { name: "Start restore" });
+    await expect(tab.locator(".harmony-facts").first()).toBeVisible();
+    const inside = (locator) => locator.evaluate((node) => {
+      const card = window.__toolsCardHarness.getCard().shadowRoot.querySelector("ha-card").getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return rect.top >= card.top - 1 && rect.bottom <= card.bottom + 1;
     });
-    expect(result).toEqual({ overflows: true, clipped: false, last: true, actions: true });
+    expect(await inside(start)).toBe(true);
+    const scroller = await list.evaluate((node) => {
+      const box = [node, ...node.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(el).overflowY));
+      if (!box) return false;
+      box.scrollTop = box.scrollHeight;
+      return true;
+    });
+    expect(scroller).toBe(true);
+    const report = tab.locator(".harmony-report");
+    expect(await inside(report)).toBe(true);
+    expect(await report.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(await start.evaluate((node) => node.getBoundingClientRect().top + 1));
+    expect(await inside(start)).toBe(true);
   });
 
   test("compact controls do not clip at narrow width in any supported locale", async ({ page }) => {

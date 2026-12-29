@@ -8624,6 +8624,7 @@ var mdiHulu = "M19.5,12.8V22H14.7V13.9C14.7,13.2 14.1,12.6 13.4,12.6H10.5C9.8,12
 var mdiHumanGreeting = "M12 2C13.1 2 14 2.9 14 4S13.1 6 12 6 10 5.1 10 4 10.9 2 12 2M15.9 8.1C15.5 7.7 14.8 7 13.5 7H11C8.2 7 6 4.8 6 2H4C4 5.2 6.1 7.8 9 8.7V22H11V16H13V22H15V10.1L19 14L20.4 12.6L15.9 8.1Z";
 var mdiImage = "M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z";
 var mdiImageMultiple = "M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6";
+var mdiImport = "M14,12L10,8V11H2V13H10V16M20,18V6C20,4.89 19.1,4 18,4H6A2,2 0 0,0 4,6V9H6V6H18V18H6V15H4V18A2,2 0 0,0 6,20H18A2,2 0 0,0 20,18Z";
 var mdiInformation = "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z";
 var mdiInformationOutline = "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z";
 var mdiInvertColors = "M12,19.58V19.58C10.4,19.58 8.89,18.96 7.76,17.83C6.62,16.69 6,15.19 6,13.58C6,12 6.62,10.47 7.76,9.34L12,5.1M17.66,7.93L12,2.27V2.27L6.34,7.93C3.22,11.05 3.22,16.12 6.34,19.24C7.9,20.8 9.95,21.58 12,21.58C14.05,21.58 16.1,20.8 17.66,19.24C20.78,16.12 20.78,11.05 17.66,7.93Z";
@@ -8662,6 +8663,7 @@ var mdiMicrowave = "M4,5A2,2 0 0,0 2,7V17A2,2 0 0,0 4,19H20A2,2 0 0,0 22,17V7A2,
 var mdiMinus = "M19,13H5V11H19V13Z";
 var mdiMinusBox = "M17,13H7V11H17M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3Z";
 var mdiMinusCircle = "M17,13H7V11H17M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z";
+var mdiMinusCircleOutline = "M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M7,13H17V11H7";
 var mdiMonitor = "M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z";
 var mdiMotionSensor = "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z";
 var mdiMovie = "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z";
@@ -14665,32 +14667,21 @@ var TOOLS_CARD_STRINGS_EN = {
     undo: "Undo"
   },
   harmony: {
-    importButton: "Import from Harmony",
     beta: "Beta",
-    title: "Import a Logitech Harmony Hub backup",
-    intro: "Import supported devices, commands, power sequences and inputs. The importer assigns recognized commands to Sofabaton buttons. Activities aren\u2019t imported. After restoring, recreate them under Hub \u2192 Activities \u2192 Add activity.",
-    accepted: "Choose a harmony-ng stock backup (.tar or .tar.gz), a Melodious owner bundle (.json) or a Harmony DeviceList.json file.",
-    privacy: "Home Assistant receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
-    chooseFile: "Choose Harmony backup",
-    chooseAnother: "Choose another file",
-    cancel: "Cancel",
+    filesTitle: "Files you can use",
+    sofabatonFile: "Sofabaton backup",
+    sofabatonFileHelp: "Activities and devices from a backup you made here.",
+    harmonyFile: "Logitech Harmony Hub backup",
+    harmonyFileHelp: "Devices with their commands, power sequences and inputs. Activities aren\u2019t imported. Use a harmony-ng stock backup, a Melodious owner bundle or a Harmony DeviceList.json file.",
+    privacy: "Home Assistant converts the file, discards it and ignores the Wifi passwords and account keys in it.",
     uploading: "Reading the backup\u2026",
     converting: "Converting for this hub\u2026",
     uploadUnavailable: "Uploading files is not available here.",
     uploadFailed: "The backup could not be read.",
-    convertedFor: (model) => `Converted for your ${model} hub.`,
-    readyChip: (count) => `Included in restore (${count})`,
-    needsChip: (count) => `Setup required (${count})`,
-    skippedChip: (count) => `Skipped (${count})`,
-    statusReady: "Included in restore",
-    statusNeeds: "Setup required",
-    statusSkipped: "Skipped",
-    commandsCount: (imported, total) => `Commands (${imported}/${total})`,
-    needIp: "If the device is found on the network, its address is applied automatically. Otherwise, enter its IPv4 address and choose \u201CUse this address\u201D.",
-    manualIp: "Enter the device\u2019s IPv4 address and choose \u201CUse this address\u201D.",
-    pendingIp: "Apply or clear this address before continuing.",
-    clearAddress: "Clear address",
-    applyFailed: (device) => `Couldn\u2019t apply this address. ${device} won\u2019t be restored. Choose \u201CUse this address\u201D to try again.`,
+    needIp: "Look it up on the network or enter its IP address to include it.",
+    manualIp: "Enter its IP address to include it.",
+    pendingIp: "Choose \u201CUse address\u201D, or empty the field to leave this device out.",
+    applyFailed: (device) => `Couldn\u2019t use this address. Try again, or empty the field to leave ${device} out.`,
     modelFailed: (target, previous) => `Couldn\u2019t convert this backup for your ${target} hub. You\u2019re still viewing the ${previous} conversion. Retry before continuing.`,
     reasonSpeakerId: "The backup lacks the Sonos speaker identifier needed for this input. Entering an IP address alone won\u2019t restore it.",
     reasonUnknownAction: "Harmony import doesn\u2019t support this network command.",
@@ -14699,15 +14690,14 @@ var TOOLS_CARD_STRINGS_EN = {
     foundAt: (ip) => `Found at ${ip}.`,
     notFound: "Couldn\u2019t find this device on the network. Enter its IP address.",
     ipLabel: "IP address",
-    useAddress: "Use this address",
+    useAddress: "Use address",
     invalidIp: "Enter an IPv4 address such as 192.168.1.20.",
-    details: "Details",
-    notImported: "Commands omitted:",
-    power: "Power control:",
-    powerImported: "imported",
-    powerNotImported: "a required command couldn\u2019t be imported",
-    inputs: "Inputs:",
-    buttons: "Button assignments:",
+    notImported: "Commands not imported",
+    power: "Power control",
+    powerImported: "Imported",
+    powerNotImported: "A required command couldn\u2019t be imported",
+    inputs: "Inputs",
+    buttons: "Button assignments",
     reasonUnknownProtocol: "Unknown IR format. After restoring, use Learn in the device editor to add these IR commands.",
     reasonBluetooth: "Harmony import skips Bluetooth commands.",
     reasonRadio: "Harmony import skips RF commands.",
@@ -14722,15 +14712,13 @@ var TOOLS_CARD_STRINGS_EN = {
     reasonOther: "This item isn\u2019t supported by Harmony import.",
     copyReport: "Copy diagnostic report",
     reportCopied: "Report copied.",
-    continueToRestore: "Continue to restore",
-    fromHarmony: "From Harmony. Restoring adds the selected devices and keeps existing devices and activities. Selecting a previously imported device creates a duplicate.",
-    serverPrivacy: "The Sofabaton server receives the file for conversion. It temporarily keeps the extracted device data, discards the uploaded file and ignores Wifi passwords and account keys in the backup.",
-    reviewHelp: "Only included devices appear in the next step. Choose which ones to restore there.",
+    fromHarmony: "Restoring only adds devices to the hub. One you imported before is added again.",
+    serverPrivacy: "The Sofabaton server converts the file, discards it and ignores the Wifi passwords and account keys in it.",
     empty: "No devices found in this backup. Choose another file.",
     noneSupported: "None of these devices can be imported. Choose another file.",
     setupFirst: "Set up at least one device to continue.",
     noCommands: "No commands will be restored for this device.",
-    noPower: "no power commands in the backup",
+    noPower: "No power commands in the backup",
     inputSkipped: (name, reason) => `Input skipped: ${name} (${reason})`,
     reasonNoInput: "no command assigned",
     reasonMissingInput: "command missing from backup",
@@ -14751,7 +14739,17 @@ var TOOLS_CARD_STRINGS_EN = {
     discoveryFailed: "Network search failed. Try again or enter the IP address.",
     accessDenied: "Access denied. Sign in with permission to perform this action.",
     assignment: (button, command) => `${button} \u2192 ${command}`,
-    address: (ip) => `IP address: ${ip}`
+    unknownFile: "This file isn\u2019t a Sofabaton or Harmony backup.",
+    listSubtitle: (model) => `Converted from Harmony for your ${model} hub, without activities.`,
+    needsGroup: "Needs an IP address",
+    skippedGroup: "Not imported",
+    leftOut: "Not included yet.",
+    addAddress: "Add address",
+    commandsSummary: (imported, total) => `${imported === total ? "" : `${imported} of `}${total} ${total === 1 ? "command" : "commands"}`,
+    inputsSummary: (count) => `${count} ${count === 1 ? "input" : "inputs"}`,
+    detailsFor: (device) => `Details of ${device}`,
+    changeAddress: "Change",
+    reportTitle: "Something missing?"
   }
 };
 var currentLanguage2 = "en";
@@ -20560,12 +20558,16 @@ function commandCounts(device) {
   }
   return { imported, total };
 }
-function summaryCounts(account) {
-  return {
-    ready: account.summary.devices_imported,
-    needs: account.summary.devices_needing_answers,
-    skipped: account.summary.devices_skipped
-  };
+function harmonyRows(account) {
+  const ready = [];
+  const skipped = [];
+  const waiting = [];
+  account.devices.forEach((device, index) => {
+    if (device.outcome === "imported") ready.push({ index, id: Number(device.source_device_id ?? 0), device });
+    else if (device.outcome === "needs") waiting.push(index);
+    else skipped.push({ index, device });
+  });
+  return { needs: account.needs.map((need, i8) => ({ index: waiting[i8] ?? -1, need })), ready, skipped };
 }
 function errorCode(error) {
   return error && typeof error === "object" && "code" in error ? String(error.code) : "";
@@ -20573,7 +20575,27 @@ function errorCode(error) {
 function joinList(items) {
   return items.join(TOOLS_CARD_STRINGS.backup.listSeparator);
 }
-var HARMONY_ACCEPT = ".tar,.tgz,.gz,.json,application/json,application/x-tar,application/gzip";
+var RESTORE_ACCEPT = ".json,.tar,.tgz,.gz,application/json,application/x-tar,application/gzip";
+var RESTORE_EXTENSIONS = { sofabaton: ".json", harmony: ".tar \xB7 .tar.gz \xB7 .json" };
+async function readPickedBackup(file) {
+  const S8 = TOOLS_CARD_STRINGS;
+  const head = new Uint8Array(await file.slice(0, 262).arrayBuffer());
+  const gzip = head[0] === 31 && head[1] === 139;
+  const tar = String.fromCharCode(...head.slice(257, 262)) === "ustar";
+  if (gzip || tar || /\.(tar|tgz|gz)$/i.test(file.name)) return { kind: "harmony" };
+  let document2;
+  try {
+    document2 = JSON.parse(await file.text());
+  } catch {
+    throw new Error(S8.harmony.unknownFile);
+  }
+  if (!document2 || typeof document2 !== "object" || Array.isArray(document2)) throw new Error(S8.harmony.unknownFile);
+  const fields = document2;
+  if ("kind" in fields) return { kind: "sofabaton", document: document2 };
+  if (String(fields.format ?? "").startsWith("harmony-owner-bundle-v") || "DevicesWithFeatures" in fields) return { kind: "harmony" };
+  if (Array.isArray(fields.devices)) throw new Error(S8.harmony.unsupportedFormat);
+  throw new Error(S8.harmony.unknownFile);
+}
 function errorMessage(error, fallback) {
   const S8 = TOOLS_CARD_STRINGS.harmony;
   switch (errorCode(error)) {
@@ -20603,6 +20625,13 @@ function errorMessage(error, fallback) {
       return fallback;
   }
 }
+function deviceSummary(device) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const counts = commandCounts(device);
+  if (!counts.imported) return S8.noCommands;
+  const inputs = (device.inputs ?? []).filter((input) => input.outcome === "imported").length;
+  return [S8.commandsSummary(counts.imported, counts.total), inputs ? S8.inputsSummary(inputs) : "", device.ip ?? ""].filter(Boolean).join(" \xB7 ");
+}
 function deviceDetails(device, result) {
   const S8 = TOOLS_CARD_STRINGS.harmony;
   const payload = result.bundle.devices.find((item) => item.device?.device_id === device.source_device_id);
@@ -20611,8 +20640,7 @@ function deviceDetails(device, result) {
   const skipped = (device.inputs ?? []).filter((i8) => i8.outcome !== "imported").map((i8) => S8.inputSkipped(i8.harmony_name, reasonText(i8.outcome)));
   const power = device.power;
   const powerText = !power ? "" : power.style === "always_on" ? TOOLS_CARD_STRINGS.backup.powerControlDisabled : power.style === "none" ? S8.noPower : power.imported ? S8.powerImported : S8.powerNotImported;
-  const address = device.ip ? S8.address(device.ip) : "";
-  return { keys, inputs, skipped, powerText, address };
+  return { keys, inputs, skipped, powerText };
 }
 var HarmonyImportController = class {
   constructor(onChange = () => void 0) {
@@ -20632,6 +20660,14 @@ var HarmonyImportController = class {
     this.error = null;
     this.copied = false;
     this.copyFailed = false;
+    /** Rows with their details open, by row index. */
+    this.opened = /* @__PURE__ */ new Set();
+    /** The row whose address was applied last, for the host to point out. */
+    this.added = null;
+    /** Unticked rows, by row index: applying an address renumbers the bundle's ids. */
+    this.unticked = /* @__PURE__ */ new Set();
+    /** The need id behind a Roku's or Sonos's row, which it keeps once answered. */
+    this.needIds = {};
     /** Addresses sent with the conversion, by need id. */
     this.applied = {};
     this.generation = 0;
@@ -20646,8 +20682,42 @@ var HarmonyImportController = class {
     const model = result.hub_version.toUpperCase();
     return (!this.targetModel || model === this.targetModel) && (!result.bundle.hub?.version || result.bundle.hub.version.toUpperCase() === model);
   }
-  get canContinue() {
-    return !!this.result?.bundle.devices.length && !this.locked && !this.error && this.matchesDestination(this.result) && !this.result.account.needs.some(({ id }) => this.addresses[id]?.trim());
+  /** The conversion fits the hub and no typed address is left unapplied. */
+  get canRestore() {
+    return !!this.selectedIds.length && !this.locked && !this.error && !!this.result && this.matchesDestination(this.result) && !this.unapplied;
+  }
+  /** The device whose typed address is not in the conversion, which holds up the restore. */
+  get unapplied() {
+    return this.result?.account.needs.find(({ id }) => this.addresses[id]?.trim()) ?? null;
+  }
+  /** Whether a waiting device shows its address field: opened, or in use. */
+  addressOpen({ index, need }) {
+    return this.opened.has(index) || !!this.addresses[need.id] || !!this.notes[need.id] || this.finding === need.id;
+  }
+  /** The ticked devices' ids in the current bundle. */
+  get selectedIds() {
+    if (!this.result) return [];
+    return harmonyRows(this.result.account).ready.filter((row) => !this.unticked.has(row.index)).map((row) => row.id);
+  }
+  select(id, ticked) {
+    const row = this.result && harmonyRows(this.result.account).ready.find((item) => item.id === id);
+    if (!row) return;
+    const next = new Set(this.unticked);
+    if (ticked) next.delete(row.index);
+    else next.add(row.index);
+    this.unticked = next;
+    this.changed();
+  }
+  selectAll(ticked) {
+    if (!this.result) return;
+    this.unticked = new Set(ticked ? [] : harmonyRows(this.result.account).ready.map((row) => row.index));
+    this.changed();
+  }
+  toggleDetails(index) {
+    const next = new Set(this.opened);
+    if (!next.delete(index)) next.add(index);
+    this.opened = next;
+    this.changed();
   }
   async setDestination(model, hubChanged = false) {
     const target = (model ?? "").trim().toUpperCase();
@@ -20675,6 +20745,11 @@ var HarmonyImportController = class {
     this.error = null;
     this.copied = false;
     this.copyFailed = false;
+    this.filename = "";
+    this.opened = /* @__PURE__ */ new Set();
+    this.added = null;
+    this.unticked = /* @__PURE__ */ new Set();
+    this.needIds = {};
     this.applied = {};
   }
   /** The session is gone (expired, or the host restarted): start again from the file. */
@@ -20708,16 +20783,19 @@ var HarmonyImportController = class {
       this.changed();
     }
   }
-  /** Convert for the host's hub, with the applied addresses plus ``ip`` for need
-   *  ``id`` when given. A failed conversion keeps the previous result. */
-  async convert(id, ip) {
+  /** Convert for the host's hub with the applied addresses. */
+  convert() {
+    return this.run(this.applied);
+  }
+  /** Convert with ``applied``, which holds a new address for need ``id`` when given.
+   *  A failed conversion keeps the previous result and addresses. */
+  async run(applied, id) {
     if (!this.backend || !this.session) return;
     if (!this.result) {
       this.step = "working";
       this.working = TOOLS_CARD_STRINGS.harmony.converting;
     }
     const generation = ++this.generation;
-    const applied = id && ip ? { ...this.applied, [id]: ip } : this.applied;
     this.converting = true;
     this.error = null;
     this.changed();
@@ -20728,6 +20806,10 @@ var HarmonyImportController = class {
       this.result = result;
       this.applied = applied;
       this.step = "review";
+      const row = id === void 0 ? void 0 : Object.keys(this.needIds).find((index) => this.needIds[Number(index)] === id);
+      this.added = row === void 0 ? null : Number(row);
+      if (this.added !== null) this.opened = new Set([...this.opened].filter((index) => index !== this.added));
+      for (const { index, need } of harmonyRows(result.account).needs) this.needIds[index] = need.id;
     } catch (error) {
       if (generation !== this.generation) return;
       if (errorCode(error) === "expired") {
@@ -20765,7 +20847,17 @@ var HarmonyImportController = class {
       return;
     }
     this.note(id, "");
-    await this.convert(id, ip);
+    await this.run({ ...this.applied, [id]: ip }, id);
+  }
+  /** Whether the row's address was supplied here, so it can be changed. */
+  hasAddress(index) {
+    return this.needIds[index] in this.applied;
+  }
+  /** Take back the address of a row: the device asks for it again, with the old one filled in. */
+  async changeAddress(index) {
+    if (!this.hasAddress(index)) return;
+    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    await this.run(rest);
   }
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
   async find(id) {
@@ -20796,7 +20888,7 @@ var HarmonyImportController = class {
         this.changed();
       }
     }
-    if (match) await this.convert(id, match);
+    if (match) await this.run({ ...this.applied, [id]: match }, id);
   }
   async copyReport() {
     if (!this.result) return;
@@ -20810,11 +20902,6 @@ var HarmonyImportController = class {
       if (this.session === session) this.copyFailed = true;
     }
     this.changed();
-  }
-  /** The hand-over to the restore picker, once converted. */
-  bundleDetail() {
-    if (!this.result || !this.canContinue) return null;
-    return { bundle: this.result.bundle, filename: this.filename, account: this.result.account };
   }
   /** Close the import: the backend forgets the session. */
   cancel() {
@@ -20846,152 +20933,99 @@ function harmonyBackend(api, hubId) {
   };
 }
 
-// server-panel/src/views/harmony-import-view.ts
-var HARMONY_IMPORT_CSS = i`
-  .harmony { display: grid; gap: 12px; align-content: start; }
-  .harmony-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .harmony-title { font-size: 14px; font-weight: 700; color: var(--sbp-text); }
-  .harmony-text { color: var(--sbp-muted); font-size: 13px; line-height: 1.45; margin: 0; }
-  .harmony-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .harmony-chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; color: var(--sbp-text);
-    background: color-mix(in srgb, var(--sbp-accent) 10%, var(--sbp-panel)); }
-  .harmony-card { border: 1px solid var(--sbp-line); border-radius: var(--sbp-radius); padding: 10px 12px; display: grid; gap: 8px; }
-  .harmony-card-title { font-weight: 600; color: var(--sbp-text); }
-  .harmony-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .harmony-row input[type="text"] { width: auto; min-width: 150px; }
-  .harmony-device { border-top: 1px solid var(--sbp-line); padding-top: 8px; display: grid; gap: 4px; }
-  .harmony-device-head { display: flex; justify-content: space-between; gap: 8px; color: var(--sbp-text); }
-  .harmony-status { font-size: 12px; color: var(--sbp-muted); }
-  .harmony details summary { cursor: pointer; color: var(--sbp-muted); font-size: 12px; }
-  .harmony details ul { margin: 4px 0; padding-inline-start: 18px; color: var(--sbp-muted); font-size: 12px; }
-  .harmony-note { font-size: 12px; color: var(--sbp-muted); }
-  .harmony-note.error { color: var(--sbp-err); }
-  #harmony-file { display: none; }
-`;
-function renderNeed(c7, need) {
-  const S8 = TOOLS_CARD_STRINGS.harmony;
-  const pending = !!c7.addresses[need.id]?.trim();
-  const note = c7.notes[need.id] || (pending && !c7.locked ? S8.pendingIp : "");
-  return b2`
-    <div class="harmony-card">
-      <div class="harmony-card-title">${need.device}</div>
-      <p class="harmony-text">${need.ssdp_target ? S8.needIp : S8.manualIp}</p>
-      ${need.ssdp_target ? b2`
-        <div class="harmony-row">
-          <button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => void c7.find(need.id)}>
-            ${c7.finding === need.id ? S8.finding : S8.findOnNetwork}
-          </button>
-        </div>` : A}
-      <div class="harmony-row">
-        <input ?disabled=${c7.locked} type="text" aria-label=${S8.ipLabel} placeholder=${S8.ipLabel} .value=${c7.addresses[need.id] ?? ""}
-          @input=${(event) => c7.setAddress(need.id, event.target.value)} />
-        <button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => void c7.use(need.id)}>${S8.useAddress}</button>
-        ${pending ? b2`<button class="secondary-btn" type="button" ?disabled=${c7.locked} @click=${() => c7.setAddress(need.id, "")}>${S8.clearAddress}</button>` : A}
-      </div>
-      ${note ? b2`<div class="harmony-note" role="status">${note}</div>` : A}
-    </div>`;
+// custom_components/sofabaton_x1s/www/src/tabs/bundle-rebase.ts
+function isPlainObject4(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
 }
-function renderDevice(device, result) {
-  const S8 = TOOLS_CARD_STRINGS.harmony;
-  const status = device.outcome === "imported" ? S8.statusReady : device.outcome === "needs" ? S8.statusNeeds : S8.statusSkipped;
-  const counts = commandCounts(device);
-  const groups = notImportedGroups(device.commands);
-  const { keys, inputs, skipped, powerText, address } = deviceDetails(device, result);
-  const included = device.outcome === "imported";
-  const detail = included && (groups.length || powerText || inputs.length || skipped.length || keys.length);
-  return b2`
-    <div class="harmony-device">
-      <div class="harmony-device-head">
-        <span>${device.name || device.harmony_name}</span>
-        <span class="harmony-status">${status}</span>
-      </div>
-      ${included ? b2`<span class="harmony-note">${S8.commandsCount(counts.imported, counts.total)}</span>
-        ${!counts.imported ? b2`<strong class="harmony-note error">${S8.noCommands}</strong>` : A}
-        ${address ? b2`<span class="harmony-note">${address}</span>` : A}` : A}
-      ${device.outcome === "skipped" ? b2`<div class="harmony-note">${reasonText(device.reason)}</div>` : A}
-      ${detail ? b2`
-        <details>
-          <summary>${S8.details}</summary>
-          <ul>
-            ${groups.map((group) => b2`<li>${S8.notImported} ${joinList(group.names)}<br />${group.reason}</li>`)}
-            ${powerText ? b2`<li>${S8.power} ${powerText}</li>` : A}
-            ${inputs.length ? b2`<li>${S8.inputs} ${joinList(inputs)}</li>` : A}
-            ${skipped.map((line) => b2`<li>${line}</li>`)}
-            ${keys.length ? b2`<li>${S8.buttons} ${joinList(keys)}</li>` : A}
-          </ul>
-        </details>` : A}
-    </div>`;
+function same(a4, b3) {
+  if (a4 === b3) return true;
+  if (a4 === void 0 || b3 === void 0) return false;
+  return JSON.stringify(a4) === JSON.stringify(b3);
 }
-function renderReview(c7, result, on) {
-  const S8 = TOOLS_CARD_STRINGS.harmony;
-  const counts = summaryCounts(result.account);
-  const devices = result.account.devices;
-  return b2`
-    ${c7.error ? A : b2`<p class="harmony-text">${c7.converting ? S8.converting : S8.convertedFor(result.hub_version)}</p>`}
-    <div class="harmony-chips">
-      <span class="harmony-chip">${S8.readyChip(counts.ready)}</span>
-      ${counts.needs ? b2`<span class="harmony-chip">${S8.needsChip(counts.needs)}</span>` : A}
-      ${counts.skipped ? b2`<span class="harmony-chip">${S8.skippedChip(counts.skipped)}</span>` : A}
-    </div>
-    ${!devices.length ? b2`<p class="harmony-text">${S8.empty}</p>` : b2`<p class="harmony-text">${counts.ready ? S8.reviewHelp : counts.needs ? S8.setupFirst : S8.noneSupported}</p>`}
-    ${c7.error ? A : result.account.needs.map((need) => renderNeed(c7, need))}
-    <div class="harmony-card">${result.account.devices.map((device) => renderDevice(device, result))}</div>
-    <p class="harmony-note">${S8.reportPrivacy}</p>
-    <div class="restore-action-row harmony-row">
-      <button class="primary-btn" id="harmony-continue" type="button" ?disabled=${!c7.canContinue} @click=${on.continue}>${S8.continueToRestore}</button>
-      <button class="secondary-btn" type="button" @click=${() => void c7.copyReport()}>${S8.copyReport}</button>
-      <button class="secondary-btn" type="button" @click=${on.pick}>${S8.chooseAnother}</button>
-      <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
-    </div>
-    ${c7.copyFailed ? b2`<div role="alert" class="harmony-note">${S8.copyFailed}</div>
-      <textarea readonly aria-label=${S8.copyReport} .value=${c7.reportText} @focus=${(e6) => e6.target.select()}></textarea>` : A}
-    ${c7.copied ? b2`<div class="harmony-note">${S8.reportCopied}</div>` : A}
-  `;
+function clone(value) {
+  return value === void 0 ? value : structuredClone(value);
 }
-function renderHarmonyImport(c7, on) {
-  const S8 = TOOLS_CARD_STRINGS.harmony;
-  return b2`
-    <div class="harmony" id="harmony-import">
-      <div class="harmony-head">
-        <span class="harmony-title">${S8.title}</span>
-        <span class="beta-badge">${S8.beta}</span>
-      </div>
-      ${c7.error ? b2`<div class="harmony-note error" role="alert">${c7.error}</div>
-        ${c7.session ? b2`<button class="secondary-btn" type="button" @click=${() => void c7.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A}` : A}
-      <input id="harmony-file" type="file" accept=${HARMONY_ACCEPT} @change=${on.onFile} />
-      ${c7.step === "choose" ? b2`
-        <p class="harmony-text">${S8.intro}</p>
-        <p class="harmony-text">${S8.accepted}</p>
-        <p class="harmony-text">${S8.serverPrivacy}</p>
-        <div class="restore-action-row">
-          <button class="primary-btn" type="button" ?disabled=${!c7.backend} @click=${on.pick}>${S8.chooseFile}</button>
-          <button class="secondary-btn" type="button" @click=${on.cancel}>${S8.cancel}</button>
-        </div>` : A}
-      ${c7.step === "working" ? b2`<p class="harmony-text">${c7.working}</p>` : A}
-      ${c7.step === "review" && c7.result ? renderReview(c7, c7.result, on) : A}
-    </div>
-  `;
+function idKey(value) {
+  const id = Number(value);
+  return value != null && Number.isFinite(id) ? String(id) : null;
 }
-
-// server-panel/src/components/firmware-block.ts
-var FIRMWARE_BLOCK_STRINGS = {
-  body: (installed, required) => `This hub is running firmware version ${installed}. Version ${required} or newer is required for features that change the hub configuration, because older firmware accepts the writes and silently discards them. Update the hub using the Sofabaton app. This tab becomes available automatically after the hub reports the updated firmware version.`
+var LIST_ROW_KEYS = {
+  commands: (row) => idKey(row.command_id),
+  button_bindings: (row) => idKey(row.button_id),
+  macros: (row) => idKey(row.button_id),
+  favorite_slots: (row) => {
+    const device = idKey(row.device_id);
+    const command = idKey(row.command_id);
+    return device && command ? `${device}:${command}` : null;
+  }
 };
-var FIRMWARE_BLOCK_CSS = i`
-  .firmware-block { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; text-align: center; color: var(--sbp-muted); line-height: 1.55; }
-  .firmware-block-icon { color: var(--sbp-muted); }
-  .firmware-block-icon .mdi { width: 40px; height: 40px; }
-  .firmware-block-title { color: var(--sbp-text); font-size: 16px; font-weight: 700; }
-  .firmware-block-body { max-width: 420px; font-size: 13px; }
-`;
-function renderFirmwareBlock(floor, title, id) {
-  return b2`
-    <div class="firmware-block" id=${id} role="status">
-      <div class="firmware-block-icon"><svg class="mdi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${mdiChip}></path></svg></div>
-      <div class="firmware-block-title">${title}</div>
-      <div class="firmware-block-body">${FIRMWARE_BLOCK_STRINGS.body(floor.installed, floor.required)}</div>
-    </div>
-  `;
+var ENTITY_ROW_KEY = (row) => isPlainObject4(row.device) ? idKey(row.device.device_id) : null;
+function keyedRows(list, key) {
+  if (list === void 0 || list === null) return /* @__PURE__ */ new Map();
+  if (!Array.isArray(list)) return null;
+  const rows = /* @__PURE__ */ new Map();
+  const seen = /* @__PURE__ */ new Map();
+  for (const row of list) {
+    if (!isPlainObject4(row)) return null;
+    const base = key(row);
+    if (base == null) return null;
+    const n7 = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n7);
+    rows.set(n7 === 1 ? base : `${base}#${n7}`, row);
+  }
+  return rows;
+}
+function mergeKeyedList(base, mine, theirs, key, overlap) {
+  if (same(mine, base)) return clone(theirs);
+  if (same(theirs, base) || same(mine, theirs)) return mine;
+  const baseRows = keyedRows(base, key);
+  const mineRows = keyedRows(mine, key);
+  const theirRows = keyedRows(theirs, key);
+  if (!baseRows || !mineRows || !theirRows) return mergeWhole(base, mine, theirs, overlap);
+  const out = [];
+  for (const [rowKey, row] of mineRows) {
+    const merged = mergeValue(baseRows.get(rowKey), row, theirRows.get(rowKey), overlap);
+    if (merged !== void 0) out.push(merged);
+  }
+  for (const [rowKey, row] of theirRows) {
+    if (mineRows.has(rowKey)) continue;
+    const merged = mergeValue(baseRows.get(rowKey), void 0, row, overlap);
+    if (merged !== void 0) out.push(merged);
+  }
+  return out;
+}
+function mergeWhole(base, mine, theirs, overlap) {
+  if (same(mine, base)) return clone(theirs);
+  if (same(theirs, base) || same(mine, theirs)) return mine;
+  overlap.hit = true;
+  return mine;
+}
+function mergeValue(base, mine, theirs, overlap) {
+  if (same(mine, base)) return clone(theirs);
+  if (same(theirs, base) || same(mine, theirs)) return mine;
+  if (isPlainObject4(base) && isPlainObject4(mine) && isPlainObject4(theirs)) {
+    const out = {};
+    for (const key of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const rowKey = LIST_ROW_KEYS[key];
+      const value = rowKey ? mergeKeyedList(base[key], mine[key], theirs[key], rowKey, overlap) : mergeValue(base[key], mine[key], theirs[key], overlap);
+      if (value !== void 0) out[key] = value;
+    }
+    return out;
+  }
+  overlap.hit = true;
+  return mine;
+}
+function rebaseBundle(base, mine, theirs) {
+  const overlap = { hit: false };
+  const out = {};
+  const b3 = base;
+  const m3 = mine;
+  const t5 = theirs;
+  for (const key of /* @__PURE__ */ new Set([...Object.keys(t5), ...Object.keys(m3)])) {
+    const value = key === "devices" || key === "activities" ? mergeKeyedList(b3[key], m3[key], t5[key], ENTITY_ROW_KEY, overlap) : mergeValue(b3[key], m3[key], t5[key], overlap);
+    if (value !== void 0) out[key] = value;
+  }
+  return { bundle: out, overlap: overlap.hit };
 }
 
 // server-panel/src/components/operation-progress.ts
@@ -21035,6 +21069,975 @@ function renderOperationProgress(view) {
 }
 function jobStepMessage(job) {
   return jobStepText(job);
+}
+
+// custom_components/sofabaton_x1s/www/src/shared/hub-names.ts
+var WIFI_NAME_MAX = 20;
+var ENTITY_NAME_MAX = 30;
+function hubSupportsUnicodeNames(hubVersion) {
+  const version = String(hubVersion ?? "").toUpperCase();
+  return version.includes("X2") || version.includes("X1S");
+}
+function stripUnstorableNameChars(hubVersion, value) {
+  const pattern = hubSupportsUnicodeNames(hubVersion) ? /[^\p{L}\p{N}\p{M} !-\/:-@\[-`{-~]+/gu : /[^A-Za-z0-9 ]+/g;
+  return String(value ?? "").replace(pattern, "");
+}
+function sanitizeWifiName(hubVersion, value) {
+  return stripUnstorableNameChars(hubVersion, value).slice(0, WIFI_NAME_MAX);
+}
+function sanitizeEntityName(hubVersion, value) {
+  return stripUnstorableNameChars(hubVersion, value).slice(0, ENTITY_NAME_MAX);
+}
+
+// server-panel/src/views/entity-editor-state.ts
+function rowsOf(bundle, kind) {
+  return (kind === "device" ? bundle?.devices : bundle?.activities) ?? [];
+}
+function idOf(entry) {
+  return Number(entry?.device?.device_id ?? -1);
+}
+function entityElement(bundle, kind, entityId) {
+  return rowsOf(bundle, kind).find((entry) => idOf(entry) === Number(entityId)) ?? null;
+}
+function withEntityElement(bundle, kind, entityId, element) {
+  const id = Number(entityId);
+  const swap = (rows) => (rows ?? []).map((entry) => idOf(entry) === id ? element : entry);
+  return kind === "device" ? { ...bundle, devices: swap(bundle.devices) } : { ...bundle, activities: swap(bundle.activities) };
+}
+function entityListSub(kind) {
+  return kind === "device" ? "devices" : "activities";
+}
+function entityDraftScope(kind, entityId) {
+  return `hub/${entityListSub(kind)}/${Number(entityId)}`;
+}
+function entityDraftData(draft, kind, entityId) {
+  if (!draft || draft.scope !== entityDraftScope(kind, entityId)) return null;
+  const data = draft.data;
+  const element = data?.element;
+  if (!element || typeof element !== "object" || idOf(element) !== Number(entityId)) return null;
+  const devices = Array.isArray(data?.devices) ? data.devices.filter((entry) => entry && typeof entry === "object" && idOf(entry) > 0) : [];
+  return devices.length ? { element, devices } : { element };
+}
+function touchedDevices(working, baseline) {
+  const before = new Map((baseline?.devices ?? []).map((entry) => [idOf(entry), JSON.stringify(entry)]));
+  return (working?.devices ?? []).filter((entry) => before.has(idOf(entry)) && before.get(idOf(entry)) !== JSON.stringify(entry));
+}
+function withDraftData(bundle, kind, entityId, data) {
+  let next = withEntityElement(bundle, kind, entityId, data.element);
+  for (const device of data.devices ?? []) next = withEntityElement(next, "device", idOf(device), device);
+  return next;
+}
+function entityDraftBase(draft, kind, entityId) {
+  if (!draft || draft.base === void 0) return null;
+  return entityDraftData({ ...draft, data: draft.base }, kind, entityId);
+}
+function draftSlot(working, baseline, kind, entityId) {
+  const element = entityElement(working, kind, entityId);
+  const before = entityElement(baseline, kind, entityId);
+  if (!element || !before) return null;
+  const devices = kind === "activity" ? touchedDevices(working, baseline) : [];
+  const baseDevices = devices.map((device) => entityElement(baseline, "device", idOf(device))).filter((row) => row !== null);
+  return {
+    data: devices.length ? { element, devices } : { element },
+    base: baseDevices.length ? { element: before, devices: baseDevices } : { element: before }
+  };
+}
+function rebaseDraftOnto(fresh, kind, entityId, data, base) {
+  const mine = withDraftData(fresh, kind, entityId, data);
+  if (!base) {
+    const changed = JSON.stringify(entityElement(mine, kind, entityId)) !== JSON.stringify(entityElement(fresh, kind, entityId)) || (data.devices ?? []).some((device) => JSON.stringify(device) !== JSON.stringify(entityElement(fresh, "device", idOf(device))));
+    return { bundle: mine, overlap: changed };
+  }
+  return rebaseBundle(withDraftData(fresh, kind, entityId, base), mine, fresh);
+}
+
+// server-panel/src/views/device-editor-state.ts
+function snapshotAsBundle(snapshot) {
+  const doc = snapshot;
+  return {
+    ...doc,
+    kind: typeof doc.kind === "string" ? doc.kind : "hub_bundle",
+    schema_version: typeof doc.schema_version === "number" ? doc.schema_version : 1,
+    devices: Array.isArray(doc.devices) ? doc.devices : [],
+    activities: Array.isArray(doc.activities) ? doc.activities : []
+  };
+}
+function elementsEqual(a4, b3) {
+  return JSON.stringify(a4) === JSON.stringify(b3);
+}
+var sanitizeName = sanitizeEntityName;
+function wifiEventsSlotCount2(openedElement) {
+  return wifiEventsSlotCount(openedElement);
+}
+function isLongRecord(openedElement, commandId) {
+  return isWifiEventsLongRecord(commandId, wifiEventsSlotCount2(openedElement));
+}
+
+// server-panel/src/views/entity-editor-base.ts
+function icon2(path, cls = "") {
+  return b2`<svg class="mdi ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${path}></path></svg>`;
+}
+var SbPanelEntityEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.ctx = null;
+    /** The loaded backup file this editor works on instead of the hub's snapshot (offline mode). */
+    this.offlineBundle = null;
+    /** The host's "edited since the file was loaded" flag; drives the Unsaved chip. */
+    this.offlineDirty = false;
+    this._stage = "loading";
+    this._snapshot = null;
+    this._baseline = null;
+    this._working = null;
+    this._callbackDeviceId = null;
+    this._exitConfirm = null;
+    this._syncing = false;
+    this._syncFailed = null;
+    this._refreshing = false;
+    this._deleting = false;
+    this._deleteError = null;
+    this._notice = null;
+    /** An edit of the user's was also changed elsewhere; the user's version was kept. */
+    this._changedElsewhere = false;
+    /** The cache version the snapshot came from (cache-follow.ts). */
+    this._loadedVersion = null;
+    this._following = false;
+    /** A job on the hub held this editor back; it follows once that work has settled. */
+    this._heldForWork = false;
+    this._settleTimer = null;
+    this._follow = new Coalescer(() => void this._followCache(), { debounceMs: FOLLOW_DEBOUNCE_MS, maxWaitMs: FOLLOW_MAX_WAIT_MS });
+    this._loadedKey = null;
+    this._loadSeq = 0;
+    /** The hub's gate when the last load started; anything but "pass" asks for another once it passes. */
+    this._loadedGate = null;
+    this._requestClose = () => {
+      this.askToLeave(() => this._goToList());
+    };
+    this._goToList = () => {
+      if (this._offline) {
+        this.dispatchEvent(new CustomEvent("sb-editor-close", { bubbles: true, composed: true }));
+        return;
+      }
+      this.dispatchEvent(new CustomEvent("sb-navigate", { bubbles: true, composed: true, detail: { tab: "hub", sub: entityListSub(this.entityKind) } }));
+    };
+    this._leaveWithoutSync = () => {
+      const then = this._exitConfirm?.then;
+      this._exitConfirm = null;
+      const hubId = this._hub?.hub_id;
+      if (hubId) this.store.discardDraft(hubId);
+      if (this._baseline) this._working = structuredClone(this._baseline);
+      this._changedElsewhere = false;
+      then?.();
+    };
+    this._syncAndLeave = () => {
+      const then = this._exitConfirm?.then;
+      this._exitConfirm = null;
+      void this._sync().then((ok2) => {
+        if (ok2) then?.();
+      });
+    };
+    this._retrySync = () => {
+      this._stage = "editing";
+      this._syncFailed = null;
+      if (!this._differs) return;
+      void this._sync();
+    };
+    this._keepEditing = () => {
+      this._stage = "editing";
+      this._syncFailed = null;
+    };
+  }
+  /** A write that must land before the entity's own (the activity editor's Wifi Events phase); false stops the sync. */
+  async _beforeSync(_hubId) {
+    return true;
+  }
+  // -- lifecycle ---------------------------------------------------------------------------------------
+  get _offline() {
+    return this.offlineBundle !== null;
+  }
+  willUpdate(_changed) {
+    if (!this._offline) return;
+    const key = `offline:${this.entityId ?? ""}`;
+    if (key !== this._loadedKey) {
+      this._loadedKey = key;
+      this._exitConfirm = null;
+      this._syncFailed = null;
+      this._notice = null;
+      this._resetView();
+    }
+    this._snapshot = null;
+    this._callbackDeviceId = null;
+    this._baseline = this.offlineBundle;
+    this._working = this.offlineBundle;
+    this._stage = this.entityId != null && entityElement(this.offlineBundle, this.entityKind, this.entityId) ? "editing" : "missing";
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._follow.cancel();
+    this._clearSettle();
+  }
+  updated(changed) {
+    if (this._offline) return;
+    const key = `${this.ctx?.hub?.hub_id ?? ""}:${this.entityId ?? ""}`;
+    if (key !== this._loadedKey) {
+      this._loadedKey = key;
+      this._reset();
+      if (this.ctx?.hub && this.entityId != null) void this._load();
+    } else if (changed.has("ctx") && this._stage === "missing" && this.ctx?.gate === "pass" && this._loadedGate !== "pass") {
+      this._stage = "loading";
+      this._notice = null;
+      void this._load();
+    } else if (changed.has("ctx") && this._stage === "guard_firmware" && !firmwareFloor(this._hub)) {
+      this._stage = "loading";
+      void this._load();
+    } else if (changed.has("ctx") && this._stage === "editing" && this._dirty && !this.ctx?.runtime?.draft) {
+      this._working = this._baseline ? structuredClone(this._baseline) : null;
+      this._changedElsewhere = false;
+    }
+    if (changed.has("ctx")) this._maybeFollowCache();
+  }
+  _reset() {
+    this._stage = "loading";
+    this._snapshot = null;
+    this._baseline = null;
+    this._working = null;
+    this._exitConfirm = null;
+    this._syncing = false;
+    this._refreshing = false;
+    this._deleting = false;
+    this._syncFailed = null;
+    this._deleteError = null;
+    this._notice = null;
+    this._changedElsewhere = false;
+    this._loadedVersion = null;
+    this._follow.cancel();
+    this._heldForWork = false;
+    this._clearSettle();
+    this._resetView();
+  }
+  /** True while the element still shows the entity a job started on: the
+   *  cached element is reused for every entity, and a job's continuation
+   *  must not act on the next one (CR-F5b-1). */
+  _stillOn(key) {
+    return this._loadedKey === key;
+  }
+  /** A job this editor did not start holds the hub (the card's `hubCommandBusy`): Sync and Delete wait for it. */
+  get _hubBusy() {
+    return !this._offline && this.ctx !== null && !this.ctx.free;
+  }
+  get _hub() {
+    return this.ctx?.hub ?? null;
+  }
+  get _hubVersion() {
+    if (this._offline) return this._working?.hub?.version ?? null;
+    return this._hub?.status?.hub_version ?? this._hub?.config?.hub_version ?? this._working?.hub?.version ?? null;
+  }
+  // -- loading: the snapshot, the callback device; the firmware floor is the server's verdict on the hub ---
+  async _load(options = {}) {
+    const hubId = this._hub?.hub_id;
+    const entityId = this.entityId;
+    const kind = this.entityKind;
+    if (!hubId || entityId == null) return;
+    const seq = ++this._loadSeq;
+    this._loadedGate = this.ctx?.gate ?? null;
+    const versionAtStart = this.ctx?.hub?.cache ?? null;
+    let snapshot;
+    let callback;
+    try {
+      [snapshot, callback] = await Promise.all([
+        this.api.snapshot(hubId),
+        this.api.request("GET", `hubs/${encodeURIComponent(hubId)}/callback-device`).catch(() => null)
+      ]);
+    } catch (err) {
+      if (seq !== this._loadSeq) return;
+      this._notice = String(err);
+      this._stage = "missing";
+      this._loadedGate = null;
+      return;
+    }
+    if (seq !== this._loadSeq) return;
+    this._callbackDeviceId = callback?.ok && callback.body && typeof callback.body.device_id === "number" ? callback.body.device_id : null;
+    if (!snapshot.ok || !snapshot.body) {
+      this._notice = problemText(snapshot);
+      this._stage = "missing";
+      return;
+    }
+    this._snapshot = snapshot.body;
+    this._loadedVersion = loadedVersion(versionAtStart, snapshot.body);
+    if (firmwareFloor(this._hub)) {
+      this._stage = "guard_firmware";
+      return;
+    }
+    const bundle = snapshotAsBundle(snapshot.body);
+    const element = entityElement(bundle, kind, entityId);
+    if (!element) {
+      this._stage = "missing";
+      return;
+    }
+    if (element.complete === false) {
+      this._baseline = bundle;
+      this._working = null;
+      this._stage = "needs_refresh";
+      return;
+    }
+    this._baseline = bundle;
+    this._stage = "editing";
+    this._syncFailed = null;
+    if (options.keepDraft === false) this._changedElsewhere = false;
+    const draft = options.keepDraft !== false ? this.ctx?.runtime?.draft ?? null : null;
+    const data = entityDraftData(draft, kind, entityId);
+    if (!draft || !data) {
+      this._working = structuredClone(bundle);
+      return;
+    }
+    if (draft.snapshotId === snapshot.body.snapshot_id) {
+      this._working = withDraftData(bundle, kind, entityId, data);
+      return;
+    }
+    const carried = rebaseDraftOnto(bundle, kind, entityId, data, entityDraftBase(draft, kind, entityId));
+    this._working = structuredClone(bundle);
+    if (carried.overlap) this._changedElsewhere = true;
+    this._commit(carried.bundle);
+  }
+  // -- following the cache ---------------------------------------------------------------------------
+  /** A newer cache version than the snapshot held: read it again soon (coalesced). Never mid sync, delete or reload: those end in their own read.
+   *  Nor while a job runs on the hub: the next hub update after its end (updated() re-checks on every one) brings the follow. */
+  _maybeFollowCache() {
+    if (this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
+    if (activeJob(this._hub)) {
+      this._heldForWork = true;
+      this._clearSettle();
+      return;
+    }
+    if (this._heldForWork) {
+      this._clearSettle();
+      this._settleTimer = setTimeout(() => this._settled(), FOLLOW_SETTLE_MS);
+      return;
+    }
+    if (!needsReload(this._loadedVersion, this.ctx?.hub?.cache)) return;
+    this._follow.poke();
+  }
+  /** The held work has settled: follow once, straight onto the current version. */
+  _settled() {
+    this._settleTimer = null;
+    this._heldForWork = false;
+    if (this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
+    if (activeJob(this._hub)) {
+      this._heldForWork = true;
+      return;
+    }
+    if (!needsReload(this._loadedVersion, this.ctx?.hub?.cache)) return;
+    this._follow.cancel();
+    void this._followCache();
+  }
+  _clearSettle() {
+    if (this._settleTimer !== null) clearTimeout(this._settleTimer);
+    this._settleTimer = null;
+  }
+  async _followCache() {
+    const hubId = this._hub?.hub_id;
+    if (!hubId || this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
+    if (activeJob(this._hub)) return;
+    const key = this._loadedKey;
+    const versionAtStart = this.ctx?.hub?.cache ?? null;
+    this._following = true;
+    let read = false;
+    try {
+      const response = await this.api.snapshot(hubId);
+      if (!this._stillOn(key) || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
+      if (activeJob(this._hub)) return;
+      if (!response.ok || !response.body) return;
+      read = true;
+      const outcome = this._adoptSnapshot(response.body, versionAtStart);
+      if (outcome === "gone") {
+        if (!this._differs) {
+          this._goToList();
+        } else {
+          this.store.discardDraft(hubId);
+          this._notice = null;
+          this._stage = "missing";
+        }
+      }
+    } catch {
+    } finally {
+      this._following = false;
+      if (read && this._stillOn(key)) this._maybeFollowCache();
+    }
+  }
+  /**
+   * Make a fresh snapshot the baseline and carry the user's edits over to it.
+   * "same": nothing moved; "gone": the entity is not in it any more;
+   * "incomplete": its detail is being read again (the next version brings it);
+   * "rebased" / "clean": adopted, with or without edits left to sync.
+   */
+  _adoptSnapshot(doc, versionAtStart) {
+    const entityId = this.entityId;
+    if (entityId == null || !this._baseline || !this._working) return "same";
+    this._loadedVersion = loadedVersion(versionAtStart, doc);
+    if (this._snapshot && doc.snapshot_id === this._snapshot.snapshot_id) return "same";
+    const fresh = snapshotAsBundle(doc);
+    const element = entityElement(fresh, this.entityKind, entityId);
+    if (!element) return "gone";
+    if (element.complete === false) return "incomplete";
+    const dirty = this._differs;
+    this._snapshot = doc;
+    if (!dirty) {
+      this._baseline = fresh;
+      this._working = structuredClone(fresh);
+      return "clean";
+    }
+    const { bundle, overlap } = rebaseBundle(this._baseline, this._working, fresh);
+    this._baseline = fresh;
+    if (overlap) this._changedElsewhere = true;
+    this._commit(bundle);
+    return this._differs ? "rebased" : "clean";
+  }
+  /** Read the current snapshot and carry the edits over (a refused or failed sync); the outcome, or null when the read failed. */
+  async _rebaseOntoCurrent(hubId, key) {
+    const versionAtStart = this.ctx?.hub?.cache ?? null;
+    try {
+      const response = await this.api.snapshot(hubId);
+      if (!this._stillOn(key) || !response.ok || !response.body) return null;
+      return this._adoptSnapshot(response.body, versionAtStart);
+    } catch {
+      return null;
+    }
+  }
+  // -- the working copy ------------------------------------------------------------------------------------
+  get _workingEntity() {
+    return this.entityId != null ? entityElement(this._working, this.entityKind, this.entityId) : null;
+  }
+  get _baselineEntity() {
+    return this.entityId != null ? entityElement(this._baseline, this.entityKind, this.entityId) : null;
+  }
+  /** Device elements the edit touched: only an activity edit reaches into devices (Set input). */
+  _touchedDevices(working = this._working) {
+    return this.entityKind === "activity" ? touchedDevices(working, this._baseline) : [];
+  }
+  /** Dirty is JSON inequality of the entity's element, as on the card (whole-bundle compare there). */
+  get _dirty() {
+    if (this._offline) return this.offlineDirty;
+    if (this._stage !== "editing") return false;
+    return this._differs;
+  }
+  /** The working copy holds edits the hub does not have, whatever the stage (a failed sync's included). */
+  get _differs() {
+    if (!this._working || !this._baseline) return false;
+    return !elementsEqual(this._workingEntity, this._baselineEntity) || this._touchedDevices().length > 0;
+  }
+  /** The card's `_commitEditBundleEdit`: replace the working bundle, mirror the edit into the draft slot. */
+  _commit(next) {
+    if (this._offline) {
+      this._working = next;
+      this.dispatchEvent(new CustomEvent("sb-bundle-change", { bubbles: true, composed: true, detail: { bundle: next } }));
+      return;
+    }
+    const hubId = this._hub?.hub_id;
+    const entityId = this.entityId;
+    if (!hubId || entityId == null || !this._snapshot) return;
+    this._working = next;
+    const element = entityElement(next, this.entityKind, entityId);
+    const devices = this._touchedDevices(next);
+    const slot = element && (!elementsEqual(element, this._baselineEntity) || devices.length) ? draftSlot(next, this._baseline, this.entityKind, entityId) : null;
+    if (slot) {
+      this.store.setDraft(hubId, {
+        scope: entityDraftScope(this.entityKind, entityId),
+        snapshotId: this._snapshot.snapshot_id,
+        data: slot.data,
+        base: slot.base
+      });
+    } else {
+      this.store.discardDraft(hubId);
+    }
+  }
+  /** For the shell: leaving with unsynced edits goes through the card's dialog (device editor plan, decision 3). */
+  hasUnsyncedChanges() {
+    return !this._offline && this._dirty;
+  }
+  askToLeave(then) {
+    if (!this.hasUnsyncedChanges()) {
+      then();
+      return;
+    }
+    if (this._syncing || this._deleting) {
+      this._dockError("Wait for the sync to finish before leaving.");
+      return;
+    }
+    this._exitConfirm = { then };
+  }
+  /** A failure shown in the bottom dock (the shell's sb-message) where it is always in view. */
+  _dockError(text) {
+    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok: false } }));
+  }
+  /** The offset the sticky top dock and the sticky header take from the viewport's top. */
+  _stickyOffset() {
+    const dock = parseFloat(getComputedStyle(this).getPropertyValue("--top-dock-height")) || 0;
+    const header = this.renderRoot.querySelector(".sticky-header")?.getBoundingClientRect().height ?? 0;
+    return dock + header;
+  }
+  // -- sync: the single-entity PUT with If-Match, followed as a job ------------------------------------------
+  _failSync(stale, message) {
+    this._syncFailed = { stale, message };
+    this._stage = "sync_failed";
+    return false;
+  }
+  /** A started job followed to its end; the failure text when it did not finish, null when it did. */
+  async _followToEnd(hubId, started) {
+    if (started.status === 412) return { stale: true, message: problemText(started) };
+    if (started.status !== 202 || !started.body) {
+      this.store.noteResponse(hubId, started);
+      return { stale: false, message: problemText(started) };
+    }
+    const job = await this.api.followJob(hubId, started.body.job_id);
+    if (job && job.status === "done") return null;
+    const message = jobOutcomeText(job) ?? "Did not finish";
+    const stale = Boolean(job?.error && /stale|outdated/i.test(`${job.error.type} ${job.error.detail ?? ""}`));
+    return { stale, message };
+  }
+  async _sync() {
+    const hubId = this._hub?.hub_id;
+    const entityId = this.entityId;
+    if (!hubId || entityId == null || !this._workingEntity || !this._snapshot || this._syncing) return false;
+    if (!this._dirty) return true;
+    const key = this._loadedKey;
+    this._syncing = true;
+    this._syncFailed = null;
+    this._deleteError = null;
+    this._changedElsewhere = false;
+    this._follow.cancel();
+    this._heldForWork = false;
+    this._clearSettle();
+    try {
+      if (!await this._beforeSync(hubId)) return false;
+      let failed = null;
+      for (let attempt = 0; ; attempt++) {
+        if (!this._stillOn(key)) return false;
+        const element = this._workingEntity;
+        const snapshot = this._snapshot;
+        if (!element || !snapshot) return false;
+        const started = await this._startSync(hubId, entityId, element, this._touchedDevices(), snapshot.snapshot_id);
+        if (started.status === 412 && attempt === 0 && this._stillOn(key)) {
+          const outcome = await this._rebaseOntoCurrent(hubId, key);
+          if (outcome === "rebased") continue;
+          if (outcome === "clean") break;
+          if (outcome === "gone") return this._failSync(false, this.frameStrings.missingBody);
+        }
+        failed = await this._followToEnd(hubId, started);
+        break;
+      }
+      if (!this._stillOn(key)) return !failed;
+      if (failed) {
+        this._failSync(failed.stale, failed.message);
+        await this._rebaseOntoCurrent(hubId, key);
+        return false;
+      }
+      this._exitConfirm = null;
+      this.store.discardDraft(hubId);
+      await this._load({ keepDraft: false });
+      return true;
+    } catch (err) {
+      return this._stillOn(key) ? this._failSync(false, String(err)) : false;
+    } finally {
+      if (this._stillOn(key)) {
+        this._syncing = false;
+        this._maybeFollowCache();
+      }
+    }
+  }
+  /** The dock's Sync button: the header's sync, or the retry while a failed sync is on screen. */
+  syncFromDock() {
+    if (this._stage === "sync_failed") this._retrySync();
+    else if (this._stage === "editing") void this._sync();
+  }
+  _failBeforeSync(stale, message) {
+    return this._failSync(stale, message);
+  }
+  /** "Reload from hub": read this entity from the hub as a job, then re-open it; the local edit is discarded. */
+  async _reloadFromHub() {
+    const hubId = this._hub?.hub_id;
+    const entityId = this.entityId;
+    if (!hubId || entityId == null || this._refreshing) return;
+    const key = this._loadedKey;
+    this._refreshing = true;
+    try {
+      this.store.discardDraft(hubId);
+      const scope = this.entityKind === "device" ? { device_id: entityId } : { activity_id: entityId };
+      const started = await this.api.refreshSnapshot(hubId, scope);
+      if (started.status === 202 && started.body) await this.api.followJob(hubId, started.body.job_id);
+      else this.store.noteResponse(hubId, started);
+    } finally {
+      if (this._stillOn(key)) this._refreshing = false;
+    }
+    if (this._stillOn(key)) {
+      await this._load({ keepDraft: false });
+      if (this._stillOn(key)) this._maybeFollowCache();
+    }
+  }
+  // -- delete the entity (immediate, a job) ---------------------------------------------------------------------
+  async _deleteEntity() {
+    if (this._offline) {
+      const id = this.entityId;
+      if (id == null || !this._working) return;
+      this._commit(applyBundleDelete(this._working, this.entityKind === "device" ? { kind: "device", deviceId: id } : { kind: "activity", activityId: id }));
+      this._goToList();
+      return;
+    }
+    const hubId = this._hub?.hub_id;
+    const entityId = this.entityId;
+    if (!hubId || entityId == null || this._deleting) return;
+    const key = this._loadedKey;
+    this._deleting = true;
+    this._deleteError = null;
+    try {
+      const started = await this._startDelete(hubId, entityId);
+      if (!this._stillOn(key)) return;
+      if (started.status !== 202 || !started.body) {
+        this.store.noteResponse(hubId, started);
+        this._deleteError = `Delete refused: ${problemText(started)}`;
+        return;
+      }
+      const job = await this.api.followJob(hubId, started.body.job_id);
+      if (!this._stillOn(key)) return;
+      if (!job || job.status !== "done") {
+        this._deleteError = `Delete failed: ${job?.error?.detail || jobOutcomeText(job)}`;
+        return;
+      }
+      this.store.discardDraft(hubId);
+      this._goToList();
+    } catch (err) {
+      if (this._stillOn(key)) this._deleteError = `Delete failed: ${String(err)}`;
+    } finally {
+      if (this._stillOn(key)) this._deleting = false;
+    }
+  }
+  // -- render ---------------------------------------------------------------------------------------------------
+  render() {
+    const S8 = this.frameStrings;
+    if (!this._hub && !this._offline || this.entityId == null) return b2`<div class="panel"><div class="hint">Pick a hub above.</div></div>`;
+    const C6 = TOOLS_CARD_STRINGS.activities;
+    if (this._deleting) return this._renderProgress("editor-deleting", C6.deletingTitle(this.entityKind), C6.deletingMessage(this.entityKind));
+    if (this._syncing) return this._renderProgress("editor-syncing", C6.syncingTitle, jobStepMessage(activeJob(this._hub)) || C6.syncingMessage);
+    switch (this._stage) {
+      case "loading":
+        return b2`<div class="panel"><div class="capture-error"><div class="guard-sub">${S8.loading}</div></div></div>`;
+      case "guard_firmware": {
+        const floor = firmwareFloor(this._hub);
+        return this._renderGuard(mdiChip, S8.firmwareUnsupportedTitle, S8.firmwareUnsupportedBody(floor?.installed ?? "?", floor?.required ?? "?"), b2`<button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-firmware");
+      }
+      case "needs_refresh":
+        return this._renderGuard(mdiDatabaseRefreshOutline, S8.needsRefreshTitle, S8.needsRefreshBody, b2`
+          <button class="btn btn-primary" id="editor-refresh" ?disabled=${this._refreshing} @click=${() => void this._reloadFromHub()}>${this._refreshing ? "Refreshing\u2026" : S8.refreshEntity}</button>
+          <button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-refresh");
+      case "missing":
+        return this._renderGuard(mdiAlertCircleOutline, S8.missingTitle, this._notice ?? S8.missingBody, b2`<button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-missing");
+      case "sync_failed": {
+        const failed = this._syncFailed;
+        const stale = Boolean(failed?.stale);
+        return this._renderGuard(stale ? mdiSyncAlert : mdiAlertCircleOutline, stale ? S8.syncStaleTitle : S8.syncFailedTitle, stale ? S8.syncStaleBody : failed?.message ?? "", b2`
+          ${stale ? A : b2`<button class="btn btn-primary" id="editor-retry" @click=${this._retrySync}>${S8.syncRetry}</button>`}
+          <button class="btn" id="editor-reload" ?disabled=${this._refreshing} @click=${() => void this._reloadFromHub()}>${this._refreshing ? "Reloading\u2026" : S8.syncReload}</button>
+          <button class="btn" id="editor-keep-editing" @click=${this._keepEditing}>${S8.syncKeepEditing}</button>`, "sync-failed");
+      }
+      default:
+        return this._renderEditing();
+    }
+  }
+  _renderProgress(id, title, message) {
+    return b2`<div class="tab-panel">${renderOperationProgress({ id, mode: "restore", title, message })}</div>`;
+  }
+  /** The lines over the editor: the card's delete-error banner (a failed delete
+   *  re-opens the editor with the reason on top) and the card's one line when
+   *  an edit of the user's was also changed elsewhere (no button). */
+  _renderEditorBanners() {
+    return b2`
+      ${this._deleteError ? b2`<div class="notice-banner notice-banner--error" id="editor-delete-error" role="alert">${icon2(mdiAlertCircleOutline)}<span>${this._deleteError}</span><button class="notice-banner-btn" type="button" @click=${() => {
+      this._deleteError = null;
+    }}>Dismiss</button></div>` : A}
+      ${this._changedElsewhere && !this._offline ? b2`<div class="notice-banner notice-banner--info" id="editor-changed-elsewhere">${icon2(mdiInformationOutline)}<span>${TOOLS_CARD_STRINGS.activities.changedElsewhere(this.entityKind)}</span></div>` : A}`;
+  }
+  _renderGuard(iconPath, title, body, actions, id) {
+    return b2`
+      <div class="tab-panel tab-panel--detail">
+        <div class="detail-view" id=${id}>
+          <div class="capture-error">
+            <div class="guard-icon">${icon2(iconPath)}</div>
+            <div class="capture-error-title">${title}</div>
+            <div class="guard-sub">${body}</div>
+            <div class="action-row">${actions}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  _renderExitConfirmDialog() {
+    if (!this._exitConfirm) return A;
+    const S8 = this.frameStrings;
+    const close = () => {
+      this._exitConfirm = null;
+    };
+    return b2`
+      <div class="modal-backdrop" @click=${close}>
+        <div class="dialog small" id="exit-dialog" @click=${(event) => event.stopPropagation()}>
+          <div class="dialog-header"><div class="dialog-title">${S8.exitUnsyncedTitle}</div><button class="dialog-close" type="button" aria-label=${S8.syncKeepEditing} @click=${close}>${icon2(mdiClose)}</button></div>
+          <div class="dialog-body"><div class="dialog-text">${S8.exitUnsyncedBody}</div></div>
+          <div class="dialog-footer">
+            <button class="btn btn-danger" id="exit-leave" type="button" @click=${this._leaveWithoutSync}>${S8.exitWithoutSync}</button>
+            <div class="dialog-footer-actions">
+              <button class="btn" id="exit-keep" type="button" @click=${close}>${S8.syncKeepEditing}</button>
+              <button class="btn btn-primary" id="exit-sync" type="button" @click=${this._syncAndLeave}>${S8.exitSyncNow}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+};
+SbPanelEntityEditor.properties = {
+  api: { attribute: false },
+  ctx: { attribute: false },
+  store: { attribute: false },
+  offlineBundle: { attribute: false },
+  offlineDirty: { attribute: false },
+  _stage: { state: true },
+  _snapshot: { state: true },
+  _baseline: { state: true },
+  _working: { state: true },
+  _callbackDeviceId: { state: true },
+  _exitConfirm: { state: true },
+  _syncing: { state: true },
+  _syncFailed: { state: true },
+  _refreshing: { state: true },
+  _deleting: { state: true },
+  _deleteError: { state: true },
+  _notice: { state: true },
+  _changedElsewhere: { state: true }
+};
+
+// server-panel/src/views/harmony-restore-view.ts
+var HARMONY_RESTORE_CSS = i`
+  .selection-sub { color: var(--sbp-muted); font-size: 12px; line-height: 1.45; }
+  .status-text { flex: 1 1 auto; min-width: 0; }
+  .restore-config-view .restore-files { flex: 0 1 auto; }
+  .restore-files .selection-row, .selection-row.is-static { cursor: default; }
+  .restore-files .selection-row { align-items: flex-start; }
+  .restore-files .selection-label .beta-badge { white-space: nowrap; }
+  .restore-row-icon { flex: 0 0 auto; width: 20px; display: inline-flex; justify-content: center; color: var(--sbp-muted); }
+  .restore-row-icon .mdi { width: 20px; height: 20px; }
+  .restore-files .restore-row-icon { color: var(--sbp-accent); }
+  .restore-extensions { color: var(--sbp-muted); font-size: 12px; font-weight: 600; }
+
+  .restore-reading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 110px; padding: 18px; font-size: 13px; font-weight: 600; color: var(--sbp-text); }
+  .restore-reading .mdi { width: 24px; height: 24px; color: var(--sbp-accent); animation: restore-spin 0.9s linear infinite; }
+  @keyframes restore-spin { to { transform: rotate(360deg); } }
+
+  .selection-group-header .group-count { margin-inline-start: 6px; font-weight: 600; }
+  .harmony-sub { overflow-wrap: anywhere; }
+  .harmony-sub.is-error { color: color-mix(in srgb, var(--sbp-err) 60%, var(--sbp-text)); }
+
+  .harmony-need { cursor: default; }
+  .harmony-need.is-open { align-items: flex-start; }
+  .harmony-need .restore-row-icon { color: var(--sbp-warn); }
+  .harmony-address { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+  .harmony-address input.decoded-field-input { flex: 1 1 140px; width: auto; min-width: 0; max-width: 220px; }
+  .harmony-need button.secondary-btn, .harmony-report button.secondary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+  .harmony-need .secondary-btn .mdi { width: 16px; height: 16px; }
+
+  button.harmony-expand { flex: 0 0 auto; width: 32px; height: 32px; margin: -4px -6px -4px 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--bk-radius-sm); background: transparent; color: var(--sbp-muted); cursor: pointer; }
+  button.harmony-expand:hover { background: color-mix(in srgb, var(--sbp-accent) 10%, transparent); color: var(--sbp-text); }
+  .harmony-expand .mdi { width: 20px; height: 20px; transition: transform 120ms ease; }
+  .harmony-expand[aria-expanded="true"] .mdi { transform: rotate(180deg); }
+  .harmony-ready.is-added { animation: harmony-added 1.8s ease-out; }
+  @keyframes harmony-added { from { background: color-mix(in srgb, var(--sbp-accent) 26%, transparent); } }
+
+  .harmony-facts { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 14px; margin: 0; padding: 4px 14px 14px 44px; font-size: 12px; line-height: 1.45; }
+  .harmony-facts dt { color: var(--sbp-muted); font-weight: 600; }
+  .harmony-facts dd { margin: 0; color: var(--sbp-text); overflow-wrap: anywhere; }
+  .harmony-facts .harmony-why { display: block; color: var(--sbp-muted); }
+  .harmony-facts dd > div + div { margin-top: 6px; }
+  .harmony-facts .harmony-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: -4px; }
+  .harmony-chip { padding: 1px 8px; border: 1px solid var(--sbp-line); border-radius: 999px; background: var(--sbp-panel); }
+
+  .harmony-report { flex-wrap: wrap; }
+  .harmony-report .selection-main { flex: 1 1 220px; }
+  .harmony-report textarea { flex: 1 1 100%; box-sizing: border-box; min-height: 8em; white-space: pre-wrap; }
+  .restore-note { display: flex; align-items: flex-start; gap: 8px; color: var(--sbp-muted); font-size: 12px; line-height: 1.45; }
+  .restore-note .mdi { width: 16px; height: 16px; flex: 0 0 auto; }
+  .restore-note.is-blocked { color: var(--sbp-text); }
+  .restore-note.is-blocked .mdi { color: var(--sbp-warn); }
+  .backup-drawer-sub .beta-badge { margin-inline: 0 6px; }
+
+  @container (max-width: 460px) {
+    .harmony-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-inline-start: 44px; }
+    .harmony-facts dd { margin-bottom: 8px; }
+    .harmony-address input.decoded-field-input { max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .harmony-ready.is-added { animation: none; }
+    .restore-reading .mdi { animation-duration: 3s; }
+  }
+`;
+function renderRestoreFiles() {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  return b2`
+    <div class="selection-card restore-files" id="restore-files">
+      <div class="selection-list">
+        <div class="selection-group-header">${S8.filesTitle}</div>
+        <div class="selection-row">
+          <span class="restore-row-icon">${icon2(mdiRemote)}</span>
+          <span class="selection-main">
+            <span class="selection-label">${S8.sofabatonFile}</span>
+            <span class="selection-sub">${S8.sofabatonFileHelp}</span>
+            <span class="restore-extensions">${RESTORE_EXTENSIONS.sofabaton}</span>
+          </span>
+        </div>
+        <div class="selection-row">
+          <span class="restore-row-icon">${icon2(mdiImport)}</span>
+          <span class="selection-main">
+            <span class="selection-label">${S8.harmonyFile}<span class="beta-badge">${S8.beta}</span></span>
+            <span class="selection-sub">${S8.harmonyFileHelp}</span>
+            <span class="selection-sub">${S8.serverPrivacy}</span>
+            <span class="restore-extensions">${RESTORE_EXTENSIONS.harmony}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function renderHarmonyReading(message) {
+  return b2`<div class="selection-card restore-reading" role="status">${icon2(mdiLoading)}<span>${message}</span></div>`;
+}
+function renderNeed(c7, row, host) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const { index, need } = row;
+  const locked = host.locked || c7.locked;
+  const typed = !!c7.addresses[need.id]?.trim();
+  const note = c7.notes[need.id] || (typed && !c7.locked ? S8.pendingIp : "");
+  if (!c7.addressOpen(row)) {
+    return b2`
+      <div class="selection-row harmony-need" data-need=${need.id}>
+        <span class="restore-row-icon">${icon2(mdiAlertCircleOutline)}</span>
+        <span class="selection-main">
+          <span class="selection-label">${need.device}</span>
+          <span class="selection-sub">${S8.leftOut}</span>
+        </span>
+        <button class="secondary-btn" type="button" aria-label=${`${S8.addAddress}: ${need.device}`} ?disabled=${locked} @click=${() => c7.toggleDetails(index)}>${S8.addAddress}</button>
+      </div>
+    `;
+  }
+  return b2`
+    <div class="selection-row harmony-need is-open" data-need=${need.id}>
+      <span class="restore-row-icon">${icon2(mdiAlertCircleOutline)}</span>
+      <div class="selection-main">
+        <span class="selection-label">${need.device}</span>
+        <span class="selection-sub" role="status">${note || (need.ssdp_target ? S8.needIp : S8.manualIp)}</span>
+        <div class="harmony-address">
+          <input class="decoded-field-input" type="text" autocomplete="off" spellcheck="false" ?disabled=${locked}
+            aria-label=${`${S8.ipLabel}: ${need.device}`} placeholder=${S8.ipLabel} .value=${c7.addresses[need.id] ?? ""}
+            @input=${(event) => c7.setAddress(need.id, event.target.value)}
+            @keydown=${(event) => {
+    if (event.key === "Enter") void c7.use(need.id);
+  }} />
+          <button class="secondary-btn" type="button" ?disabled=${locked || !typed} @click=${() => void c7.use(need.id)}>${S8.useAddress}</button>
+          ${need.ssdp_target ? b2`
+            <button class="secondary-btn" type="button" ?disabled=${locked} @click=${() => void c7.find(need.id)}>
+              ${icon2(mdiMagnify)}${c7.finding === need.id ? S8.finding : S8.findOnNetwork}
+            </button>` : A}
+        </div>
+      </div>
+    </div>
+  `;
+}
+function renderFacts(c7, { index, device }, result, host) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const groups = notImportedGroups(device.commands);
+  const { keys, inputs, skipped, powerText } = deviceDetails(device, result);
+  return b2`
+    <dl class="harmony-facts" id=${`harmony-facts-${index}`}>
+      ${device.ip ? b2`<dt>${S8.ipLabel}</dt><dd>${device.ip}
+        ${c7.hasAddress(index) ? b2`<button class="backup-link-btn" type="button" ?disabled=${host.locked || c7.locked} @click=${() => void c7.changeAddress(index)}>${S8.changeAddress}</button>` : A}</dd>` : A}
+      ${groups.length ? b2`<dt>${S8.notImported}</dt><dd>${groups.map((group) => b2`<div>${joinList(group.names)}<span class="harmony-why">${group.reason}</span></div>`)}</dd>` : A}
+      ${powerText ? b2`<dt>${S8.power}</dt><dd>${powerText}</dd>` : A}
+      ${inputs.length || skipped.length ? b2`<dt>${S8.inputs}</dt><dd>${joinList(inputs)}${skipped.map((line) => b2`<span class="harmony-why">${line}</span>`)}</dd>` : A}
+      ${keys.length ? b2`<dt>${S8.buttons}</dt><dd class="harmony-chips">${keys.map((key) => b2`<span class="harmony-chip">${key}</span>`)}</dd>` : A}
+    </dl>
+  `;
+}
+function renderReady(c7, row, result, host, checked) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const name = row.device.name || row.device.harmony_name;
+  const open = c7.opened.has(row.index);
+  return b2`
+    <div class="selection-row harmony-ready ${c7.added === row.index ? "is-added" : ""}" @click=${() => {
+    if (!host.locked) c7.select(row.id, !checked);
+  }}>
+      ${host.checkbox({ checked, disabled: host.locked, onChange: (next) => c7.select(row.id, next) })}
+      <span class="selection-main">
+        <span class="selection-label">${name}</span>
+        <span class="selection-sub harmony-sub ${commandCounts(row.device).imported ? "" : "is-error"}">${deviceSummary(row.device)}</span>
+      </span>
+      <button class="harmony-expand" type="button" aria-expanded=${open ? "true" : "false"} aria-controls=${`harmony-facts-${row.index}`} aria-label=${S8.detailsFor(name)}
+        @click=${(event) => {
+    event.stopPropagation();
+    c7.toggleDetails(row.index);
+  }}>${icon2(mdiChevronDown)}</button>
+    </div>
+    ${open ? renderFacts(c7, row, result, host) : A}
+  `;
+}
+function renderHarmonyRows(c7, result, host) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  const { needs, ready, skipped } = harmonyRows(result.account);
+  const selected = c7.selectedIds;
+  const header = (title, count) => b2`<div class="selection-group-header">${title}<span class="group-count">(${count})</span></div>`;
+  return b2`
+    ${needs.length && !c7.error ? b2`${header(S8.needsGroup, needs.length)}${needs.map((row) => renderNeed(c7, row, host))}` : A}
+    ${ready.length ? b2`${header(TOOLS_CARD_STRINGS.backup.devices, ready.length)}${ready.map((row) => renderReady(c7, row, result, host, selected.includes(row.id)))}` : b2`<div class="selection-empty">${!result.account.devices.length ? S8.empty : needs.length ? S8.setupFirst : S8.noneSupported}</div>`}
+    ${skipped.length ? b2`${header(S8.skippedGroup, skipped.length)}${skipped.map(({ device }) => b2`
+      <div class="selection-row is-static harmony-skipped">
+        <span class="restore-row-icon">${icon2(mdiMinusCircleOutline)}</span>
+        <span class="selection-main">
+          <span class="selection-label">${device.name || device.harmony_name}</span>
+          <span class="selection-sub">${reasonText(device.reason)}</span>
+        </span>
+      </div>`)}` : A}
+    ${result.account.devices.length ? b2`
+      <div class="selection-row is-static harmony-report">
+        <span class="selection-main">
+          <span class="selection-label">${S8.reportTitle}</span>
+          <span class="selection-sub" role="status">${c7.copied ? b2`<strong>${S8.reportCopied}</strong> ` : A}${S8.reportPrivacy}</span>
+        </span>
+        <button class="secondary-btn" type="button" @click=${() => void c7.copyReport()}>${S8.copyReport}</button>
+        ${c7.copyFailed ? b2`<span class="selection-sub" role="alert">${S8.copyFailed}</span>
+          <textarea class="decoded-field-input" readonly aria-label=${S8.copyReport} .value=${c7.reportText} @focus=${(e6) => e6.target.select()}></textarea>` : A}
+      </div>` : A}
+  `;
+}
+function renderHarmonyNote(c7) {
+  const S8 = TOOLS_CARD_STRINGS.harmony;
+  if (!c7.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
+  const blocked = c7.locked ? null : c7.unapplied;
+  return blocked ? b2`<div id="restore-from-harmony" class="restore-note is-blocked">${icon2(mdiAlertCircleOutline)}<span><strong>${blocked.device}</strong> · ${S8.pendingIp}</span></div>` : b2`<div id="restore-from-harmony" class="restore-note">${icon2(mdiInformationOutline)}<span>${S8.fromHarmony}</span></div>`;
+}
+
+// server-panel/src/components/firmware-block.ts
+var FIRMWARE_BLOCK_STRINGS = {
+  body: (installed, required) => `This hub is running firmware version ${installed}. Version ${required} or newer is required for features that change the hub configuration, because older firmware accepts the writes and silently discards them. Update the hub using the Sofabaton app. This tab becomes available automatically after the hub reports the updated firmware version.`
+};
+var FIRMWARE_BLOCK_CSS = i`
+  .firmware-block { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; text-align: center; color: var(--sbp-muted); line-height: 1.55; }
+  .firmware-block-icon { color: var(--sbp-muted); }
+  .firmware-block-icon .mdi { width: 40px; height: 40px; }
+  .firmware-block-title { color: var(--sbp-text); font-size: 16px; font-weight: 700; }
+  .firmware-block-body { max-width: 420px; font-size: 13px; }
+`;
+function renderFirmwareBlock(floor, title, id) {
+  return b2`
+    <div class="firmware-block" id=${id} role="status">
+      <div class="firmware-block-icon"><svg class="mdi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${mdiChip}></path></svg></div>
+      <div class="firmware-block-title">${title}</div>
+      <div class="firmware-block-body">${FIRMWARE_BLOCK_STRINGS.body(floor.installed, floor.required)}</div>
+    </div>
+  `;
 }
 
 // server-panel/src/pointer-reorder.ts
@@ -21236,203 +22239,6 @@ function editedFilename(filename) {
   return `${base}_edited.json`;
 }
 
-// custom_components/sofabaton_x1s/www/src/shared/hub-names.ts
-var WIFI_NAME_MAX = 20;
-var ENTITY_NAME_MAX = 30;
-function hubSupportsUnicodeNames(hubVersion) {
-  const version = String(hubVersion ?? "").toUpperCase();
-  return version.includes("X2") || version.includes("X1S");
-}
-function stripUnstorableNameChars(hubVersion, value) {
-  const pattern = hubSupportsUnicodeNames(hubVersion) ? /[^\p{L}\p{N}\p{M} !-\/:-@\[-`{-~]+/gu : /[^A-Za-z0-9 ]+/g;
-  return String(value ?? "").replace(pattern, "");
-}
-function sanitizeWifiName(hubVersion, value) {
-  return stripUnstorableNameChars(hubVersion, value).slice(0, WIFI_NAME_MAX);
-}
-function sanitizeEntityName(hubVersion, value) {
-  return stripUnstorableNameChars(hubVersion, value).slice(0, ENTITY_NAME_MAX);
-}
-
-// custom_components/sofabaton_x1s/www/src/tabs/bundle-rebase.ts
-function isPlainObject4(value) {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-function same(a4, b3) {
-  if (a4 === b3) return true;
-  if (a4 === void 0 || b3 === void 0) return false;
-  return JSON.stringify(a4) === JSON.stringify(b3);
-}
-function clone(value) {
-  return value === void 0 ? value : structuredClone(value);
-}
-function idKey(value) {
-  const id = Number(value);
-  return value != null && Number.isFinite(id) ? String(id) : null;
-}
-var LIST_ROW_KEYS = {
-  commands: (row) => idKey(row.command_id),
-  button_bindings: (row) => idKey(row.button_id),
-  macros: (row) => idKey(row.button_id),
-  favorite_slots: (row) => {
-    const device = idKey(row.device_id);
-    const command = idKey(row.command_id);
-    return device && command ? `${device}:${command}` : null;
-  }
-};
-var ENTITY_ROW_KEY = (row) => isPlainObject4(row.device) ? idKey(row.device.device_id) : null;
-function keyedRows(list, key) {
-  if (list === void 0 || list === null) return /* @__PURE__ */ new Map();
-  if (!Array.isArray(list)) return null;
-  const rows = /* @__PURE__ */ new Map();
-  const seen = /* @__PURE__ */ new Map();
-  for (const row of list) {
-    if (!isPlainObject4(row)) return null;
-    const base = key(row);
-    if (base == null) return null;
-    const n7 = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n7);
-    rows.set(n7 === 1 ? base : `${base}#${n7}`, row);
-  }
-  return rows;
-}
-function mergeKeyedList(base, mine, theirs, key, overlap) {
-  if (same(mine, base)) return clone(theirs);
-  if (same(theirs, base) || same(mine, theirs)) return mine;
-  const baseRows = keyedRows(base, key);
-  const mineRows = keyedRows(mine, key);
-  const theirRows = keyedRows(theirs, key);
-  if (!baseRows || !mineRows || !theirRows) return mergeWhole(base, mine, theirs, overlap);
-  const out = [];
-  for (const [rowKey, row] of mineRows) {
-    const merged = mergeValue(baseRows.get(rowKey), row, theirRows.get(rowKey), overlap);
-    if (merged !== void 0) out.push(merged);
-  }
-  for (const [rowKey, row] of theirRows) {
-    if (mineRows.has(rowKey)) continue;
-    const merged = mergeValue(baseRows.get(rowKey), void 0, row, overlap);
-    if (merged !== void 0) out.push(merged);
-  }
-  return out;
-}
-function mergeWhole(base, mine, theirs, overlap) {
-  if (same(mine, base)) return clone(theirs);
-  if (same(theirs, base) || same(mine, theirs)) return mine;
-  overlap.hit = true;
-  return mine;
-}
-function mergeValue(base, mine, theirs, overlap) {
-  if (same(mine, base)) return clone(theirs);
-  if (same(theirs, base) || same(mine, theirs)) return mine;
-  if (isPlainObject4(base) && isPlainObject4(mine) && isPlainObject4(theirs)) {
-    const out = {};
-    for (const key of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-      const rowKey = LIST_ROW_KEYS[key];
-      const value = rowKey ? mergeKeyedList(base[key], mine[key], theirs[key], rowKey, overlap) : mergeValue(base[key], mine[key], theirs[key], overlap);
-      if (value !== void 0) out[key] = value;
-    }
-    return out;
-  }
-  overlap.hit = true;
-  return mine;
-}
-function rebaseBundle(base, mine, theirs) {
-  const overlap = { hit: false };
-  const out = {};
-  const b3 = base;
-  const m3 = mine;
-  const t5 = theirs;
-  for (const key of /* @__PURE__ */ new Set([...Object.keys(t5), ...Object.keys(m3)])) {
-    const value = key === "devices" || key === "activities" ? mergeKeyedList(b3[key], m3[key], t5[key], ENTITY_ROW_KEY, overlap) : mergeValue(b3[key], m3[key], t5[key], overlap);
-    if (value !== void 0) out[key] = value;
-  }
-  return { bundle: out, overlap: overlap.hit };
-}
-
-// server-panel/src/views/entity-editor-state.ts
-function rowsOf(bundle, kind) {
-  return (kind === "device" ? bundle?.devices : bundle?.activities) ?? [];
-}
-function idOf(entry) {
-  return Number(entry?.device?.device_id ?? -1);
-}
-function entityElement(bundle, kind, entityId) {
-  return rowsOf(bundle, kind).find((entry) => idOf(entry) === Number(entityId)) ?? null;
-}
-function withEntityElement(bundle, kind, entityId, element) {
-  const id = Number(entityId);
-  const swap = (rows) => (rows ?? []).map((entry) => idOf(entry) === id ? element : entry);
-  return kind === "device" ? { ...bundle, devices: swap(bundle.devices) } : { ...bundle, activities: swap(bundle.activities) };
-}
-function entityListSub(kind) {
-  return kind === "device" ? "devices" : "activities";
-}
-function entityDraftScope(kind, entityId) {
-  return `hub/${entityListSub(kind)}/${Number(entityId)}`;
-}
-function entityDraftData(draft, kind, entityId) {
-  if (!draft || draft.scope !== entityDraftScope(kind, entityId)) return null;
-  const data = draft.data;
-  const element = data?.element;
-  if (!element || typeof element !== "object" || idOf(element) !== Number(entityId)) return null;
-  const devices = Array.isArray(data?.devices) ? data.devices.filter((entry) => entry && typeof entry === "object" && idOf(entry) > 0) : [];
-  return devices.length ? { element, devices } : { element };
-}
-function touchedDevices(working, baseline) {
-  const before = new Map((baseline?.devices ?? []).map((entry) => [idOf(entry), JSON.stringify(entry)]));
-  return (working?.devices ?? []).filter((entry) => before.has(idOf(entry)) && before.get(idOf(entry)) !== JSON.stringify(entry));
-}
-function withDraftData(bundle, kind, entityId, data) {
-  let next = withEntityElement(bundle, kind, entityId, data.element);
-  for (const device of data.devices ?? []) next = withEntityElement(next, "device", idOf(device), device);
-  return next;
-}
-function entityDraftBase(draft, kind, entityId) {
-  if (!draft || draft.base === void 0) return null;
-  return entityDraftData({ ...draft, data: draft.base }, kind, entityId);
-}
-function draftSlot(working, baseline, kind, entityId) {
-  const element = entityElement(working, kind, entityId);
-  const before = entityElement(baseline, kind, entityId);
-  if (!element || !before) return null;
-  const devices = kind === "activity" ? touchedDevices(working, baseline) : [];
-  const baseDevices = devices.map((device) => entityElement(baseline, "device", idOf(device))).filter((row) => row !== null);
-  return {
-    data: devices.length ? { element, devices } : { element },
-    base: baseDevices.length ? { element: before, devices: baseDevices } : { element: before }
-  };
-}
-function rebaseDraftOnto(fresh, kind, entityId, data, base) {
-  const mine = withDraftData(fresh, kind, entityId, data);
-  if (!base) {
-    const changed = JSON.stringify(entityElement(mine, kind, entityId)) !== JSON.stringify(entityElement(fresh, kind, entityId)) || (data.devices ?? []).some((device) => JSON.stringify(device) !== JSON.stringify(entityElement(fresh, "device", idOf(device))));
-    return { bundle: mine, overlap: changed };
-  }
-  return rebaseBundle(withDraftData(fresh, kind, entityId, base), mine, fresh);
-}
-
-// server-panel/src/views/device-editor-state.ts
-function snapshotAsBundle(snapshot) {
-  const doc = snapshot;
-  return {
-    ...doc,
-    kind: typeof doc.kind === "string" ? doc.kind : "hub_bundle",
-    schema_version: typeof doc.schema_version === "number" ? doc.schema_version : 1,
-    devices: Array.isArray(doc.devices) ? doc.devices : [],
-    activities: Array.isArray(doc.activities) ? doc.activities : []
-  };
-}
-function elementsEqual(a4, b3) {
-  return JSON.stringify(a4) === JSON.stringify(b3);
-}
-var sanitizeName = sanitizeEntityName;
-function wifiEventsSlotCount2(openedElement) {
-  return wifiEventsSlotCount(openedElement);
-}
-function isLongRecord(openedElement, commandId) {
-  return isWifiEventsLongRecord(commandId, wifiEventsSlotCount2(openedElement));
-}
-
 // server-panel/src/views/backup-view.ts
 var BACKUP_VIEW_TAG = "sb-panel-backup";
 var S3 = TOOLS_CARD_STRINGS.backup;
@@ -21442,7 +22248,7 @@ var P2 = {
   devicesUnavailable: "The hub's device list is not available yet, so only the entire hub can be backed up. Refresh the hub on the Hub tab to choose devices.",
   dragRowAria: "Drag to reorder (arrow keys move the row)"
 };
-function icon2(path, cls = "") {
+function icon3(path, cls = "") {
   return b2`<svg class="mdi ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${path}></path></svg>`;
 }
 function localStorageOrNull() {
@@ -21487,10 +22293,8 @@ var SbPanelBackup = class extends i4 {
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
     this._restoreError = null;
-    /** The Harmony import panel is open in the restore section (plan H5c). */
-    this._harmonyOpen = false;
-    /** The restore bundle came from a Harmony import: merge only. */
-    this._restoreFromHarmony = false;
+    /** A picked Harmony backup (plan H5c): converted for this hub, it takes the place
+     *  of `_restoreBundle` in the restore section and only ever merges. */
     this._harmony = new HarmonyImportController(() => this.requestUpdate());
     // Edit
     this._editBundle = null;
@@ -21513,48 +22317,25 @@ var SbPanelBackup = class extends i4 {
       const input = event.currentTarget;
       const file = input?.files?.[0];
       if (!file) return;
-      this._restoreError = null;
+      this._resetRestoreFile();
+      this._harmony.cancel();
       try {
-        const bundle = validateBackupBundle(JSON.parse(await file.text()));
+        const picked = await readPickedBackup(file);
+        if (picked.kind === "harmony") {
+          if (this._api && this._hubId) this._harmony.backend = harmonyBackend(this._api, this._hubId);
+          await this._harmony.chooseFile(file);
+          return;
+        }
+        const bundle = validateBackupBundle(picked.document);
         assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
         this._restoreBundle = bundle;
         this._restoreFilename = file.name;
-        this._restoreFromHarmony = false;
-        this._harmonyOpen = false;
-        this._restoreMode = "merge";
         this._restoreActivityIds = bundleActivityOptions(bundle).map((activity) => activity.id);
         this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
       } catch (err) {
-        this._resetRestoreFile();
         this._restoreError = err instanceof Error ? err.message : String(err);
       } finally {
         if (input) input.value = "";
-      }
-    };
-    this._onHarmonyFile = (event) => {
-      const input = event.currentTarget;
-      const file = input?.files?.[0];
-      if (input) input.value = "";
-      void this._harmony.chooseFile(file);
-    };
-    this._onHarmonyContinue = () => {
-      const detail = this._harmony.bundleDetail();
-      if (detail) this._onHarmonyBundle(detail);
-    };
-    this._onHarmonyBundle = (detail) => {
-      try {
-        const bundle = validateBackupBundle(detail.bundle);
-        assertBackupBundleRestoreCompatible(bundle, this._hubVersion());
-        this._restoreBundle = bundle;
-        this._restoreFilename = detail.filename;
-        this._restoreFromHarmony = true;
-        this._harmonyOpen = false;
-        this._restoreMode = "merge";
-        this._restoreActivityIds = [];
-        this._restoreManualDeviceIds = bundleDeviceOptions(bundle).map((device) => device.id);
-        this._restoreError = null;
-      } catch (err) {
-        this._restoreError = err instanceof Error ? err.message : String(err);
       }
     };
     this._onEditFilePicked = async (event) => {
@@ -21660,7 +22441,7 @@ var SbPanelBackup = class extends i4 {
       this._hubId = hubId;
       this._onHubChanged(previous);
     }
-    if (this._harmonyOpen && this._api && hubId) {
+    if (this._api && hubId) {
       if (hubChanged) this._harmony.backend = harmonyBackend(this._api, hubId);
       void this._harmony.setDestination(this._hubVersion(), hubChanged);
     }
@@ -21853,7 +22634,6 @@ var SbPanelBackup = class extends i4 {
   _resetRestoreFile() {
     this._restoreBundle = null;
     this._restoreFilename = "";
-    this._restoreFromHarmony = false;
     this._restoreActivityIds = [];
     this._restoreManualDeviceIds = [];
     this._restoreMode = "merge";
@@ -21865,6 +22645,11 @@ var SbPanelBackup = class extends i4 {
   }
   _openFilePicker(id) {
     this.renderRoot.querySelector(`#${id}`)?.click();
+  }
+  /** What the restore list shows and Start restore sends: the Harmony import when one is loaded, else the picked backup. */
+  _restoreSource() {
+    const harmony = this._harmony;
+    return harmony.result ? { bundle: harmony.result.bundle, activityIds: [], deviceIds: harmony.selectedIds, filename: harmony.filename, mode: "merge" } : { bundle: this._restoreBundle, activityIds: this._restoreActivityIds, deviceIds: this._restoreManualDeviceIds, filename: this._restoreFilename, mode: this._restoreMode };
   }
   _setRestoreActivity(activityId, checked) {
     const next = new Set(this._restoreActivityIds);
@@ -21878,31 +22663,19 @@ var SbPanelBackup = class extends i4 {
     else next.delete(deviceId);
     this._restoreManualDeviceIds = [...next].sort((left, right) => left - right);
   }
-  /** A converted Harmony backup goes to the restore picker, merge only. */
-  _openHarmony() {
-    if (!this._api || !this._hubId) return;
-    this._harmony.backend = harmonyBackend(this._api, this._hubId);
-    void this._harmony.setDestination(this._hubVersion());
-    this._harmonyOpen = true;
-    this._restoreError = null;
-  }
-  _closeHarmony() {
-    this._harmony.cancel();
-    this._harmonyOpen = false;
-  }
   async _runRestore() {
     const hubId = this._hubId;
     const api = this._api;
-    const bundle = this._restoreBundle;
+    const { bundle, activityIds, deviceIds, mode } = this._restoreSource();
     if (!hubId || !api || !bundle || this._busy) return;
-    const selection = reconcileRestoreSelection({ bundle, selectedActivityIds: this._restoreActivityIds, manualSelectedDeviceIds: this._restoreManualDeviceIds });
+    const selection = reconcileRestoreSelection({ bundle, selectedActivityIds: activityIds, manualSelectedDeviceIds: deviceIds });
     const filtered = pruneBackupBundle({ bundle, selectedActivityIds: selection.selectedActivityIds, selectedDeviceIds: selection.selectedDeviceIds });
     this._restoreError = null;
     this._shownRestoreJobId = null;
     this._discardEditSession();
     this._starting = "restore";
     try {
-      const response = await api.startRestore(hubId, filtered, this._restoreMode === "replace");
+      const response = await api.startRestore(hubId, filtered, mode === "replace");
       if (response.status !== 202 || !response.body) {
         if (!this.store?.noteResponse(hubId, response)) this._restoreError = problemText(response);
         return;
@@ -21977,8 +22750,8 @@ var SbPanelBackup = class extends i4 {
     const body = this.section === "edit" ? this._renderEdit() : this.section === "restore" ? this._renderRestore() : this._renderMake();
     return b2`<div class="backup-panel" id="backup-view" data-section=${this.section}>${body}</div>`;
   }
-  _renderStatus(tone, iconPath, message, id) {
-    return b2`<div class="status-box ${tone}" id=${id} role=${tone === "error" ? "alert" : "status"}><span class="status-icon">${icon2(iconPath)}</span><span>${message}</span></div>`;
+  _renderStatus(tone, iconPath, message, id, action = A) {
+    return b2`<div class="status-box ${tone}" id=${id} role=${tone === "error" ? "alert" : "status"}><span class="status-icon">${icon3(iconPath)}</span><span class="status-text">${message}</span>${action}</div>`;
   }
   _renderCheckbox(checked, disabled, onChange) {
     return b2`<input class="compat-choice compat-choice--checkbox" type="checkbox" .checked=${checked} ?disabled=${disabled}
@@ -22056,11 +22829,11 @@ var SbPanelBackup = class extends i4 {
     const facts = backupResultFacts(job);
     return b2`
       <div class="backup-complete-card" id="backup-complete">
-        <div class="backup-complete-icon">${icon2(facts.missingCommands.length ? mdiAlertOutline : mdiCheckDecagramOutline)}</div>
+        <div class="backup-complete-icon">${icon3(facts.missingCommands.length ? mdiAlertOutline : mdiCheckDecagramOutline)}</div>
         <div class="backup-complete-title">${facts.missingCommands.length ? S3.incompleteTitle : S3.completedTitle}</div>
         <div class="backup-complete-sub">${S3.backupResultSummary(facts.activities, facts.devices)}</div>
         ${facts.missingCommands.length ? b2`<div class="backup-missing-note" id="backup-missing" role="status">
-              <div class="backup-missing-head">${icon2(mdiAlertOutline)}<span>${S3.missingCommands(facts.missingCommands.length)}</span></div>
+              <div class="backup-missing-head">${icon3(mdiAlertOutline)}<span>${S3.missingCommands(facts.missingCommands.length)}</span></div>
               <ul class="backup-missing-list">
                 ${missingCommandLines(facts.missingCommands).map(
       ({ device, names }) => b2`<li>${S3.commandLine(device, names)}</li>`
@@ -22068,7 +22841,7 @@ var SbPanelBackup = class extends i4 {
               </ul>
               <div class="backup-missing-retry">${S3.missingCommandsRetry}</div>
             </div>` : A}
-        ${!facts.available ? b2`<div class="backup-expired-note" id="backup-expired">${icon2(mdiClockAlertOutline)}${S3.expired}</div>` : facts.downloaded ? b2`<div class="backup-downloaded-note" id="backup-downloaded">${icon2(mdiCheckCircleOutline)}${S3.downloaded}</div>` : A}
+        ${!facts.available ? b2`<div class="backup-expired-note" id="backup-expired">${icon3(mdiClockAlertOutline)}${S3.expired}</div>` : facts.downloaded ? b2`<div class="backup-downloaded-note" id="backup-downloaded">${icon3(mdiCheckCircleOutline)}${S3.downloaded}</div>` : A}
         <div class="action-row">
           <button class="primary-btn" id="backup-download" type="button" ?disabled=${!facts.available} @click=${() => this._downloadBackup(job)}>${facts.downloaded ? S3.downloadAgain : S3.downloadBackup}</button>
           <button class="secondary-btn" id="backup-complete-btn" type="button" @click=${() => void this._completeBackup(job)}>${S3.complete}</button>
@@ -22082,14 +22855,15 @@ var SbPanelBackup = class extends i4 {
     const success = job?.status === "done";
     const failure = this._restoreError ?? jobFailureText(job, S3.restoreFailed);
     const locked = this._busy;
-    const bundle = this._restoreBundle;
+    const harmony = this._harmony;
+    const { bundle, activityIds, deviceIds, filename } = this._restoreSource();
     const activities = bundleActivityOptions(bundle);
     const devices = bundleDeviceOptions(bundle);
-    const selection = reconcileRestoreSelection({ bundle, selectedActivityIds: this._restoreActivityIds, manualSelectedDeviceIds: this._restoreManualDeviceIds });
+    const selection = reconcileRestoreSelection({ bundle, selectedActivityIds: activityIds, manualSelectedDeviceIds: deviceIds });
     const total = activities.length + devices.length;
     const selected = selection.selectedActivityIds.length + selection.selectedDeviceIds.length;
     const allSelected = total > 0 && selected === total;
-    const picker = b2`<button class="secondary-btn filename-btn" id="restore-file-btn" type="button" ?disabled=${locked} @click=${() => this._openFilePicker("restore-file-input")}>${this._restoreFilename || S3.chooseBackupFile}</button>`;
+    const picker = b2`<button class="secondary-btn filename-btn" id="restore-file-btn" type="button" ?disabled=${locked} @click=${() => this._openFilePicker("restore-file-input")}>${filename || S3.chooseBackupFile}</button>`;
     const row = (option, forced, checked, kind, toggle) => b2`
       <div class="selection-row ${forced ? "locked" : ""}" data-kind=${kind} data-id=${option.id} @click=${() => {
       if (!forced && !locked) toggle(!checked);
@@ -22100,15 +22874,16 @@ var SbPanelBackup = class extends i4 {
       </div>`;
     return b2`
       <div class="restore-body">
-        <div class="backup-drawer-sub">${running ? S3.restoreRunningSubtitle : success ? S3.restoreFinishedSubtitle : S3.restoreChooseSubtitle}</div>
+        <div class="backup-drawer-sub">${running ? S3.restoreRunningSubtitle : success ? S3.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : S3.restoreChooseSubtitle}</div>
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "restore-error") : A}
+        ${harmony.error && !running && !success ? this._renderStatus("error", mdiAlertCircleOutline, harmony.error, "harmony-error", harmony.session ? b2`<button class="backup-link-btn" type="button" ?disabled=${harmony.locked} @click=${() => void harmony.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A) : A}
         ${running && job ? this._renderProgress(job, "restore") : success && job ? b2`<div class="backup-complete-card" id="restore-complete">
-                <div class="backup-complete-icon">${icon2(mdiCheckDecagramOutline)}</div>
+                <div class="backup-complete-icon">${icon3(mdiCheckDecagramOutline)}</div>
                 <div class="backup-complete-title">${S3.restoreCompletedTitle}</div>
                 <div class="backup-complete-sub">${S3.restoreCompletedSubtitle}</div>
                 <div class="action-row"><button class="primary-btn" id="restore-complete-btn" type="button" @click=${() => this._completeRestore(job)}>${S3.complete}</button></div>
               </div>` : A}
-        <input id="restore-file-input" type="file" accept=".json,application/json" @change=${this._onRestoreFilePicked} />
+        <input id="restore-file-input" type="file" accept=${RESTORE_ACCEPT} @change=${this._onRestoreFilePicked} />
         ${running || success ? A : bundle ? b2`
                 <div class="restore-config-view">
                   <div class="backup-devices-head">
@@ -22116,18 +22891,24 @@ var SbPanelBackup = class extends i4 {
                       <div class="backup-section-title">${S3.itemsToRestore}</div>
                       <div class="backup-selected-count" id="restore-selected-count">${S3.selectedCount(selected)}</div>
                     </div>
-                    <button class="backup-link-btn" id="restore-select-all" type="button" ?disabled=${locked} @click=${() => {
+                    <button class="backup-link-btn" id="restore-select-all" type="button" ?disabled=${locked || !total} @click=${() => {
+      if (harmony.result) return harmony.selectAll(!allSelected);
       this._restoreActivityIds = allSelected ? [] : activities.map((activity) => activity.id);
       this._restoreManualDeviceIds = allSelected ? [] : devices.map((device) => device.id);
     }}>${allSelected ? S3.deselectAll : S3.selectAll}</button>
                   </div>
                   <div class="selection-card"><div class="selection-list" id="restore-list">
+                    ${harmony.result ? renderHarmonyRows(harmony, harmony.result, {
+      locked,
+      checkbox: ({ checked, disabled, onChange }) => this._renderCheckbox(checked, disabled, onChange)
+    }) : b2`
                     ${activities.length ? b2`<div class="selection-group-header">${S3.activities}</div>
                           ${activities.map((activity) => row(activity, false, selection.selectedActivityIds.includes(activity.id), "activity", (next) => this._setRestoreActivity(activity.id, next)))}` : b2`<div class="selection-empty">${S3.noActivitiesInFile}</div>`}
                     ${devices.length ? b2`<div class="selection-group-header">${S3.devices}</div>
                           ${devices.map((device) => row(device, selection.forcedDeviceIds.includes(device.id), selection.selectedDeviceIds.includes(device.id), "device", (next) => this._setRestoreDevice(device.id, next)))}` : b2`<div class="selection-empty">${S3.noDevicesInFile}</div>`}
+                    `}
                   </div></div>
-                  ${this._restoreFromHarmony ? b2`<div class="backup-scope-group" id="restore-from-harmony"><span class="selection-label">${TOOLS_CARD_STRINGS.harmony.fromHarmony}</span></div>` : b2`<div class="backup-scope-group">
+                  ${harmony.result ? renderHarmonyNote(harmony) : b2`<div class="backup-scope-group">
                     <div class="selection-row" id="restore-erase-row" @click=${() => {
       if (!locked) this._restoreMode = this._restoreMode === "replace" ? "merge" : "replace";
     }}>
@@ -22138,18 +22919,12 @@ var SbPanelBackup = class extends i4 {
                     </div>
                   </div>`}
                   <div class="restore-action-row">
-                    <button class="primary-btn" id="restore-start" type="button" ?disabled=${locked || selected === 0} @click=${() => void this._runRestore()}>${this._starting === "restore" ? S3.working : S3.startRestore}</button>
+                    <button class="primary-btn" id="restore-start" type="button" ?disabled=${locked || selected === 0 || !!harmony.result && !harmony.canRestore} @click=${() => void this._runRestore()}>${this._starting === "restore" ? S3.working : S3.startRestore}</button>
                     ${picker}
                   </div>
-                </div>` : this._harmonyOpen ? renderHarmonyImport(this._harmony, {
-      pick: () => this._openFilePicker("harmony-file"),
-      onFile: this._onHarmonyFile,
-      continue: this._onHarmonyContinue,
-      cancel: () => this._closeHarmony()
-    }) : b2`<div class="restore-action-row restore-choices">${picker}
-                  <button class="secondary-btn" id="harmony-import-btn" type="button" ?disabled=${locked} @click=${() => this._openHarmony()}>
-                    ${TOOLS_CARD_STRINGS.harmony.importButton}<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>
-                  </button>
+                </div>` : harmony.step === "working" ? renderHarmonyReading(harmony.working) : b2`<div class="restore-config-view">
+                  <div class="restore-action-row">${picker}</div>
+                  ${renderRestoreFiles()}
                 </div>`}
       </div>
     `;
@@ -22188,11 +22963,11 @@ var SbPanelBackup = class extends i4 {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
           this._moveTopLevel(kind, position, position + (event.key === "ArrowUp" ? -1 : 1));
-        }}>${icon2(mdiDragVerticalVariant)}</button>` : A}
+        }}>${icon3(mdiDragVerticalVariant)}</button>` : A}
             <button class="edit-row-open" type="button" @click=${() => this._openDetail(kind, option.id)}>
               <span class="selection-main"><span class="selection-label">${option.label}</span></span>
               ${option.meta ? b2`<span class="selection-meta">${option.meta}</span>` : A}
-              <span class="selection-chevron">${icon2(mdiChevronRight)}</span>
+              <span class="selection-chevron">${icon3(mdiChevronRight)}</span>
             </button>
           </div>`;
       })}
@@ -22204,7 +22979,7 @@ var SbPanelBackup = class extends i4 {
         <div class="edit-hub-name-row" title=${S3.hubNameRestoreOnlyAria}>
           <span class="edit-hub-name-label">${S3.hubName}</span>
           <span class="edit-hub-name-value" id="edit-hub-name">${hubName || S3.hubNameNotSet}</span>
-          <button class="icon-btn" id="edit-hub-rename" type="button" aria-label=${S3.renameHub} title=${S3.renameHub} @click=${this._openHubRename}>${icon2(mdiPencil)}</button>
+          <button class="icon-btn" id="edit-hub-rename" type="button" aria-label=${S3.renameHub} title=${S3.renameHub} @click=${this._openHubRename}>${icon3(mdiPencil)}</button>
         </div>
         <div class="selection-card"><div class="selection-list" id="edit-list">
           ${activities.length ? b2`<div class="selection-group-header">${S3.activities}</div>${rows("activity", activities, this._activitySorter)}` : b2`<div class="selection-empty">${S3.noActivitiesInFile}</div>`}
@@ -22226,7 +23001,7 @@ var SbPanelBackup = class extends i4 {
     return b2`
       <div class="modal-backdrop" @click=${close}>
         <div class="dialog small" id="hub-rename-dialog" @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header"><div class="dialog-title">${S3.renameDialogTitle}</div><button class="dialog-close" type="button" aria-label=${C2.cancel} @click=${close}>${icon2(mdiClose)}</button></div>
+          <div class="dialog-header"><div class="dialog-title">${S3.renameDialogTitle}</div><button class="dialog-close" type="button" aria-label=${C2.cancel} @click=${close}>${icon3(mdiClose)}</button></div>
           <div class="dialog-body">
             <label class="decoded-field">
               <span class="decoded-field-label">Name</span>
@@ -22274,8 +23049,6 @@ SbPanelBackup.properties = {
   _restoreManualDeviceIds: { state: true },
   _restoreMode: { state: true },
   _restoreError: { state: true },
-  _harmonyOpen: { state: true },
-  _restoreFromHarmony: { state: true },
   _editBundle: { state: true },
   _editFilename: { state: true },
   _editError: { state: true },
@@ -22287,7 +23060,6 @@ SbPanelBackup.styles = [
   PANEL_BASE_CSS,
   OPERATION_PROGRESS_CSS,
   FIRMWARE_BLOCK_CSS,
-  HARMONY_IMPORT_CSS,
   i`
       :host { display: block; container-type: inline-size; --bk-radius-sm: 10px; --bk-radius-md: 12px; --bk-radius-xl: 22px; }
       .mdi { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -22300,8 +23072,6 @@ SbPanelBackup.styles = [
       .backup-body > *, .restore-body > *, .edit-body > *, .backup-config-view > *, .restore-config-view > *, .edit-config-view > * { flex: 0 0 auto; }
       .backup-body > .backup-config-view, .restore-body > .restore-config-view, .edit-body > .edit-config-view,
       .backup-config-view > .selection-card, .restore-config-view > .selection-card, .edit-config-view > .selection-card { flex: 0 1 auto; min-height: 0; }
-      /* The Harmony import scrolls as one block, as the card's restore body does, so a long device list stays inside the frame. */
-      .restore-body > .harmony { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
       .backup-drawer-sub { color: var(--sbp-muted); font-size: 13px; line-height: 1.5; }
       .backup-section-title { color: var(--sbp-text); font-size: 13px; font-weight: 700; }
 
@@ -22353,14 +23123,6 @@ SbPanelBackup.styles = [
       .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
       .restore-action-row { display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
       .restore-action-row .primary-btn { flex: 0 0 auto; }
-    .restore-action-row.restore-choices { flex-wrap: wrap; }
-    .restore-choices button.filename-btn { flex: 1 0 auto; white-space: normal; overflow-wrap: anywhere; }
-    .restore-choices button { max-width: 100%; }
-    .harmony .restore-action-row { flex-wrap: wrap; }
-    .harmony .restore-action-row .primary-btn { flex: 1 0 100%; }
-    .harmony, .harmony > *, .harmony-card > * { min-width: 0; overflow-wrap: anywhere; }
-    .harmony button, .harmony textarea { box-sizing: border-box; max-width: 100%; white-space: normal; }
-    .harmony textarea { width: 100%; min-height: 8em; white-space: pre-wrap; }
       .beta-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; margin-inline-start: 6px; border-radius: 999px;
         border: 1px solid color-mix(in srgb, var(--sbp-accent) 60%, var(--sbp-line)); color: var(--sbp-accent); }
 
@@ -22419,7 +23181,8 @@ SbPanelBackup.styles = [
         .modal-backdrop { padding: 0; align-items: flex-end; }
         .dialog { width: 100%; border-radius: 22px 22px 0 0; }
       }
-    `
+    `,
+  HARMONY_RESTORE_CSS
 ];
 function defineBackupView() {
   if (!customElements.get(BACKUP_VIEW_TAG)) customElements.define(BACKUP_VIEW_TAG, SbPanelBackup);
@@ -23819,7 +24582,7 @@ function deviceClassIconPath(deviceClass) {
       return mdiRadioTower;
   }
 }
-function icon3(path, cls = "") {
+function icon4(path, cls = "") {
   return b2`<svg class="mdi ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${path}></path></svg>`;
 }
 var DEV_ID_BADGE = "DevID";
@@ -24214,7 +24977,7 @@ var SbPanelCatalog = class extends i4 {
       }
     }}
             >${allSpinning ? this._refresh?.text : "Refresh all"}</span>
-            <button class="icon-btn ${allSpinning ? "spinning" : ""}" id="catalog-refresh-all" type="button" ?disabled=${locked} title="POST /snapshot/refresh: read the whole hub" aria-label="Refresh all" @click=${this._refreshAll}>${icon3(mdiRefresh)}</button>
+            <button class="icon-btn ${allSpinning ? "spinning" : ""}" id="catalog-refresh-all" type="button" ?disabled=${locked} title="POST /snapshot/refresh: read the whole hub" aria-label="Refresh all" @click=${this._refreshAll}>${icon4(mdiRefresh)}</button>
           </span>
         </div>
         ${this._notice ? b2`<div class="notice" id="catalog-notice">${this._notice}</div>` : A}
@@ -24255,11 +25018,11 @@ var SbPanelCatalog = class extends i4 {
           <button class="icon-btn entity-edit" type="button" ?disabled=${locked} title=${e6.kind === "device" ? "Edit device" : "Edit activity"} aria-label=${e6.kind === "device" ? "Edit device" : "Edit activity"} @click=${(event) => {
       event.stopPropagation();
       this._edit(e6);
-    }}>${icon3(mdiWrench)}</button>
+    }}>${icon4(mdiWrench)}</button>
           <button class="icon-btn entity-refresh ${spinning ? "spinning" : ""}" type="button" ?disabled=${locked} title=${`${e6.kind === "device" ? "Refresh device" : "Refresh activity"} (${fetched})`} aria-label=${e6.kind === "device" ? "Refresh device" : "Refresh activity"} @click=${(event) => {
       event.stopPropagation();
       this._refreshEntry(e6);
-    }}>${icon3(mdiRefresh)}</button>
+    }}>${icon4(mdiRefresh)}</button>
           <span class="entity-chevron">▼</span>
         </span>
       </div>
@@ -24282,7 +25045,7 @@ var SbPanelCatalog = class extends i4 {
     if (tile) {
       return b2`<span class="entity-name-icon entity-name-icon--tile">${renderEntityTile(tile, { badge: e6.kind === "device" ? entityTileBadge(e6.device?.device_class) : null })}</span>`;
     }
-    return b2`<span class="entity-name-icon">${icon3(e6.kind === "device" ? deviceClassIconPath(e6.device?.device_class) : mdiPlayCircleOutline)}</span>`;
+    return b2`<span class="entity-name-icon">${icon4(e6.kind === "device" ? deviceClassIconPath(e6.device?.device_class) : mdiPlayCircleOutline)}</span>`;
   }
   /** A row in reorder mode: the whole row drags (as on the card), the arrow keys move it for keyboards. */
   _renderReorderEntry(e6, position) {
@@ -24310,13 +25073,13 @@ var SbPanelCatalog = class extends i4 {
     }}>
       <div class="entity-summary">
         <span class="entity-name">
-          <span class="entity-name-icon">${icon3(mdiDragVerticalVariant)}</span>
+          <span class="entity-name-icon">${icon4(mdiDragVerticalVariant)}</span>
           <span class="entity-name-copy"><span class="entity-name-label">${e6.name}</span><span class="entity-count">${count}</span></span>
         </span>
         <span class="entity-meta">
           ${badge(DEV_ID_BADGE, e6.id)}
-          <button class="icon-btn entity-edit" type="button" disabled tabindex="-1" aria-hidden="true">${icon3(mdiWrench)}</button>
-          <button class="icon-btn entity-refresh" type="button" disabled tabindex="-1" aria-hidden="true">${icon3(mdiRefresh)}</button>
+          <button class="icon-btn entity-edit" type="button" disabled tabindex="-1" aria-hidden="true">${icon4(mdiWrench)}</button>
+          <button class="icon-btn entity-refresh" type="button" disabled tabindex="-1" aria-hidden="true">${icon4(mdiRefresh)}</button>
           <span class="entity-chevron">▼</span>
         </span>
       </div>
@@ -24331,7 +25094,7 @@ var SbPanelCatalog = class extends i4 {
         <div class="cache-reorder-hint">${kind === "device" ? S4.reorderDevicesHint : S4.reorderHint}</div>
         ${reorder.error ? b2`<div class="cache-footer-error" id="reorder-error">${reorder.error}</div>` : A}
         <div class="cache-footer-actions">
-          <button class="cache-footer-btn cache-footer-btn--primary" id="reorder-sync" type="button" ?disabled=${reorder.syncing} @click=${() => void this._syncReorder()}>${icon3(mdiUploadOutline)}<span>${reorder.syncing ? S4.reorderSyncing : S4.reorderSync}</span></button>
+          <button class="cache-footer-btn cache-footer-btn--primary" id="reorder-sync" type="button" ?disabled=${reorder.syncing} @click=${() => void this._syncReorder()}>${icon4(mdiUploadOutline)}<span>${reorder.syncing ? S4.reorderSyncing : S4.reorderSync}</span></button>
           <button class="cache-footer-btn" id="reorder-cancel" type="button" ?disabled=${reorder.syncing} @click=${this._cancelReorder}>${S4.reorderCancel}</button>
         </div>
       </div>`;
@@ -24340,8 +25103,8 @@ var SbPanelCatalog = class extends i4 {
     const canAdd = kind === "activity" || creatableDeviceClasses(this._hubVersion).length > 0;
     return b2`<div class="cache-list-footer" id="catalog-footer">
       <div class="cache-footer-actions">
-        <button class="cache-footer-btn" id="change-order" type="button" ?disabled=${locked || rowCount < 2} @click=${() => this._startReorder(kind)}>${icon3(mdiSwapVertical)}<span>${S4.changeOrder}</span></button>
-        ${canAdd ? b2`<button class="cache-footer-btn" id="add-entity" type="button" ?disabled=${locked} @click=${() => this._openAdd(kind)}>${icon3(mdiPlus)}<span>${kind === "device" ? S4.addDevice : S4.addActivity}</span></button>` : A}
+        <button class="cache-footer-btn" id="change-order" type="button" ?disabled=${locked || rowCount < 2} @click=${() => this._startReorder(kind)}>${icon4(mdiSwapVertical)}<span>${S4.changeOrder}</span></button>
+        ${canAdd ? b2`<button class="cache-footer-btn" id="add-entity" type="button" ?disabled=${locked} @click=${() => this._openAdd(kind)}>${icon4(mdiPlus)}<span>${kind === "device" ? S4.addDevice : S4.addActivity}</span></button>` : A}
       </div>
     </div>`;
   }
@@ -25018,646 +25781,6 @@ var EDITOR_CSS = i`
     }
 `;
 
-// server-panel/src/views/entity-editor-base.ts
-function icon4(path, cls = "") {
-  return b2`<svg class="mdi ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=${path}></path></svg>`;
-}
-var SbPanelEntityEditor = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.ctx = null;
-    /** The loaded backup file this editor works on instead of the hub's snapshot (offline mode). */
-    this.offlineBundle = null;
-    /** The host's "edited since the file was loaded" flag; drives the Unsaved chip. */
-    this.offlineDirty = false;
-    this._stage = "loading";
-    this._snapshot = null;
-    this._baseline = null;
-    this._working = null;
-    this._callbackDeviceId = null;
-    this._exitConfirm = null;
-    this._syncing = false;
-    this._syncFailed = null;
-    this._refreshing = false;
-    this._deleting = false;
-    this._deleteError = null;
-    this._notice = null;
-    /** An edit of the user's was also changed elsewhere; the user's version was kept. */
-    this._changedElsewhere = false;
-    /** The cache version the snapshot came from (cache-follow.ts). */
-    this._loadedVersion = null;
-    this._following = false;
-    /** A job on the hub held this editor back; it follows once that work has settled. */
-    this._heldForWork = false;
-    this._settleTimer = null;
-    this._follow = new Coalescer(() => void this._followCache(), { debounceMs: FOLLOW_DEBOUNCE_MS, maxWaitMs: FOLLOW_MAX_WAIT_MS });
-    this._loadedKey = null;
-    this._loadSeq = 0;
-    /** The hub's gate when the last load started; anything but "pass" asks for another once it passes. */
-    this._loadedGate = null;
-    this._requestClose = () => {
-      this.askToLeave(() => this._goToList());
-    };
-    this._goToList = () => {
-      if (this._offline) {
-        this.dispatchEvent(new CustomEvent("sb-editor-close", { bubbles: true, composed: true }));
-        return;
-      }
-      this.dispatchEvent(new CustomEvent("sb-navigate", { bubbles: true, composed: true, detail: { tab: "hub", sub: entityListSub(this.entityKind) } }));
-    };
-    this._leaveWithoutSync = () => {
-      const then = this._exitConfirm?.then;
-      this._exitConfirm = null;
-      const hubId = this._hub?.hub_id;
-      if (hubId) this.store.discardDraft(hubId);
-      if (this._baseline) this._working = structuredClone(this._baseline);
-      this._changedElsewhere = false;
-      then?.();
-    };
-    this._syncAndLeave = () => {
-      const then = this._exitConfirm?.then;
-      this._exitConfirm = null;
-      void this._sync().then((ok2) => {
-        if (ok2) then?.();
-      });
-    };
-    this._retrySync = () => {
-      this._stage = "editing";
-      this._syncFailed = null;
-      if (!this._differs) return;
-      void this._sync();
-    };
-    this._keepEditing = () => {
-      this._stage = "editing";
-      this._syncFailed = null;
-    };
-  }
-  /** A write that must land before the entity's own (the activity editor's Wifi Events phase); false stops the sync. */
-  async _beforeSync(_hubId) {
-    return true;
-  }
-  // -- lifecycle ---------------------------------------------------------------------------------------
-  get _offline() {
-    return this.offlineBundle !== null;
-  }
-  willUpdate(_changed) {
-    if (!this._offline) return;
-    const key = `offline:${this.entityId ?? ""}`;
-    if (key !== this._loadedKey) {
-      this._loadedKey = key;
-      this._exitConfirm = null;
-      this._syncFailed = null;
-      this._notice = null;
-      this._resetView();
-    }
-    this._snapshot = null;
-    this._callbackDeviceId = null;
-    this._baseline = this.offlineBundle;
-    this._working = this.offlineBundle;
-    this._stage = this.entityId != null && entityElement(this.offlineBundle, this.entityKind, this.entityId) ? "editing" : "missing";
-  }
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._follow.cancel();
-    this._clearSettle();
-  }
-  updated(changed) {
-    if (this._offline) return;
-    const key = `${this.ctx?.hub?.hub_id ?? ""}:${this.entityId ?? ""}`;
-    if (key !== this._loadedKey) {
-      this._loadedKey = key;
-      this._reset();
-      if (this.ctx?.hub && this.entityId != null) void this._load();
-    } else if (changed.has("ctx") && this._stage === "missing" && this.ctx?.gate === "pass" && this._loadedGate !== "pass") {
-      this._stage = "loading";
-      this._notice = null;
-      void this._load();
-    } else if (changed.has("ctx") && this._stage === "guard_firmware" && !firmwareFloor(this._hub)) {
-      this._stage = "loading";
-      void this._load();
-    } else if (changed.has("ctx") && this._stage === "editing" && this._dirty && !this.ctx?.runtime?.draft) {
-      this._working = this._baseline ? structuredClone(this._baseline) : null;
-      this._changedElsewhere = false;
-    }
-    if (changed.has("ctx")) this._maybeFollowCache();
-  }
-  _reset() {
-    this._stage = "loading";
-    this._snapshot = null;
-    this._baseline = null;
-    this._working = null;
-    this._exitConfirm = null;
-    this._syncing = false;
-    this._refreshing = false;
-    this._deleting = false;
-    this._syncFailed = null;
-    this._deleteError = null;
-    this._notice = null;
-    this._changedElsewhere = false;
-    this._loadedVersion = null;
-    this._follow.cancel();
-    this._heldForWork = false;
-    this._clearSettle();
-    this._resetView();
-  }
-  /** True while the element still shows the entity a job started on: the
-   *  cached element is reused for every entity, and a job's continuation
-   *  must not act on the next one (CR-F5b-1). */
-  _stillOn(key) {
-    return this._loadedKey === key;
-  }
-  /** A job this editor did not start holds the hub (the card's `hubCommandBusy`): Sync and Delete wait for it. */
-  get _hubBusy() {
-    return !this._offline && this.ctx !== null && !this.ctx.free;
-  }
-  get _hub() {
-    return this.ctx?.hub ?? null;
-  }
-  get _hubVersion() {
-    if (this._offline) return this._working?.hub?.version ?? null;
-    return this._hub?.status?.hub_version ?? this._hub?.config?.hub_version ?? this._working?.hub?.version ?? null;
-  }
-  // -- loading: the snapshot, the callback device; the firmware floor is the server's verdict on the hub ---
-  async _load(options = {}) {
-    const hubId = this._hub?.hub_id;
-    const entityId = this.entityId;
-    const kind = this.entityKind;
-    if (!hubId || entityId == null) return;
-    const seq = ++this._loadSeq;
-    this._loadedGate = this.ctx?.gate ?? null;
-    const versionAtStart = this.ctx?.hub?.cache ?? null;
-    let snapshot;
-    let callback;
-    try {
-      [snapshot, callback] = await Promise.all([
-        this.api.snapshot(hubId),
-        this.api.request("GET", `hubs/${encodeURIComponent(hubId)}/callback-device`).catch(() => null)
-      ]);
-    } catch (err) {
-      if (seq !== this._loadSeq) return;
-      this._notice = String(err);
-      this._stage = "missing";
-      this._loadedGate = null;
-      return;
-    }
-    if (seq !== this._loadSeq) return;
-    this._callbackDeviceId = callback?.ok && callback.body && typeof callback.body.device_id === "number" ? callback.body.device_id : null;
-    if (!snapshot.ok || !snapshot.body) {
-      this._notice = problemText(snapshot);
-      this._stage = "missing";
-      return;
-    }
-    this._snapshot = snapshot.body;
-    this._loadedVersion = loadedVersion(versionAtStart, snapshot.body);
-    if (firmwareFloor(this._hub)) {
-      this._stage = "guard_firmware";
-      return;
-    }
-    const bundle = snapshotAsBundle(snapshot.body);
-    const element = entityElement(bundle, kind, entityId);
-    if (!element) {
-      this._stage = "missing";
-      return;
-    }
-    if (element.complete === false) {
-      this._baseline = bundle;
-      this._working = null;
-      this._stage = "needs_refresh";
-      return;
-    }
-    this._baseline = bundle;
-    this._stage = "editing";
-    this._syncFailed = null;
-    if (options.keepDraft === false) this._changedElsewhere = false;
-    const draft = options.keepDraft !== false ? this.ctx?.runtime?.draft ?? null : null;
-    const data = entityDraftData(draft, kind, entityId);
-    if (!draft || !data) {
-      this._working = structuredClone(bundle);
-      return;
-    }
-    if (draft.snapshotId === snapshot.body.snapshot_id) {
-      this._working = withDraftData(bundle, kind, entityId, data);
-      return;
-    }
-    const carried = rebaseDraftOnto(bundle, kind, entityId, data, entityDraftBase(draft, kind, entityId));
-    this._working = structuredClone(bundle);
-    if (carried.overlap) this._changedElsewhere = true;
-    this._commit(carried.bundle);
-  }
-  // -- following the cache ---------------------------------------------------------------------------
-  /** A newer cache version than the snapshot held: read it again soon (coalesced). Never mid sync, delete or reload: those end in their own read.
-   *  Nor while a job runs on the hub: the next hub update after its end (updated() re-checks on every one) brings the follow. */
-  _maybeFollowCache() {
-    if (this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
-    if (activeJob(this._hub)) {
-      this._heldForWork = true;
-      this._clearSettle();
-      return;
-    }
-    if (this._heldForWork) {
-      this._clearSettle();
-      this._settleTimer = setTimeout(() => this._settled(), FOLLOW_SETTLE_MS);
-      return;
-    }
-    if (!needsReload(this._loadedVersion, this.ctx?.hub?.cache)) return;
-    this._follow.poke();
-  }
-  /** The held work has settled: follow once, straight onto the current version. */
-  _settled() {
-    this._settleTimer = null;
-    this._heldForWork = false;
-    if (this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
-    if (activeJob(this._hub)) {
-      this._heldForWork = true;
-      return;
-    }
-    if (!needsReload(this._loadedVersion, this.ctx?.hub?.cache)) return;
-    this._follow.cancel();
-    void this._followCache();
-  }
-  _clearSettle() {
-    if (this._settleTimer !== null) clearTimeout(this._settleTimer);
-    this._settleTimer = null;
-  }
-  async _followCache() {
-    const hubId = this._hub?.hub_id;
-    if (!hubId || this._offline || this._following || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
-    if (activeJob(this._hub)) return;
-    const key = this._loadedKey;
-    const versionAtStart = this.ctx?.hub?.cache ?? null;
-    this._following = true;
-    let read = false;
-    try {
-      const response = await this.api.snapshot(hubId);
-      if (!this._stillOn(key) || this._stage !== "editing" || this._syncing || this._deleting || this._refreshing) return;
-      if (activeJob(this._hub)) return;
-      if (!response.ok || !response.body) return;
-      read = true;
-      const outcome = this._adoptSnapshot(response.body, versionAtStart);
-      if (outcome === "gone") {
-        if (!this._differs) {
-          this._goToList();
-        } else {
-          this.store.discardDraft(hubId);
-          this._notice = null;
-          this._stage = "missing";
-        }
-      }
-    } catch {
-    } finally {
-      this._following = false;
-      if (read && this._stillOn(key)) this._maybeFollowCache();
-    }
-  }
-  /**
-   * Make a fresh snapshot the baseline and carry the user's edits over to it.
-   * "same": nothing moved; "gone": the entity is not in it any more;
-   * "incomplete": its detail is being read again (the next version brings it);
-   * "rebased" / "clean": adopted, with or without edits left to sync.
-   */
-  _adoptSnapshot(doc, versionAtStart) {
-    const entityId = this.entityId;
-    if (entityId == null || !this._baseline || !this._working) return "same";
-    this._loadedVersion = loadedVersion(versionAtStart, doc);
-    if (this._snapshot && doc.snapshot_id === this._snapshot.snapshot_id) return "same";
-    const fresh = snapshotAsBundle(doc);
-    const element = entityElement(fresh, this.entityKind, entityId);
-    if (!element) return "gone";
-    if (element.complete === false) return "incomplete";
-    const dirty = this._differs;
-    this._snapshot = doc;
-    if (!dirty) {
-      this._baseline = fresh;
-      this._working = structuredClone(fresh);
-      return "clean";
-    }
-    const { bundle, overlap } = rebaseBundle(this._baseline, this._working, fresh);
-    this._baseline = fresh;
-    if (overlap) this._changedElsewhere = true;
-    this._commit(bundle);
-    return this._differs ? "rebased" : "clean";
-  }
-  /** Read the current snapshot and carry the edits over (a refused or failed sync); the outcome, or null when the read failed. */
-  async _rebaseOntoCurrent(hubId, key) {
-    const versionAtStart = this.ctx?.hub?.cache ?? null;
-    try {
-      const response = await this.api.snapshot(hubId);
-      if (!this._stillOn(key) || !response.ok || !response.body) return null;
-      return this._adoptSnapshot(response.body, versionAtStart);
-    } catch {
-      return null;
-    }
-  }
-  // -- the working copy ------------------------------------------------------------------------------------
-  get _workingEntity() {
-    return this.entityId != null ? entityElement(this._working, this.entityKind, this.entityId) : null;
-  }
-  get _baselineEntity() {
-    return this.entityId != null ? entityElement(this._baseline, this.entityKind, this.entityId) : null;
-  }
-  /** Device elements the edit touched: only an activity edit reaches into devices (Set input). */
-  _touchedDevices(working = this._working) {
-    return this.entityKind === "activity" ? touchedDevices(working, this._baseline) : [];
-  }
-  /** Dirty is JSON inequality of the entity's element, as on the card (whole-bundle compare there). */
-  get _dirty() {
-    if (this._offline) return this.offlineDirty;
-    if (this._stage !== "editing") return false;
-    return this._differs;
-  }
-  /** The working copy holds edits the hub does not have, whatever the stage (a failed sync's included). */
-  get _differs() {
-    if (!this._working || !this._baseline) return false;
-    return !elementsEqual(this._workingEntity, this._baselineEntity) || this._touchedDevices().length > 0;
-  }
-  /** The card's `_commitEditBundleEdit`: replace the working bundle, mirror the edit into the draft slot. */
-  _commit(next) {
-    if (this._offline) {
-      this._working = next;
-      this.dispatchEvent(new CustomEvent("sb-bundle-change", { bubbles: true, composed: true, detail: { bundle: next } }));
-      return;
-    }
-    const hubId = this._hub?.hub_id;
-    const entityId = this.entityId;
-    if (!hubId || entityId == null || !this._snapshot) return;
-    this._working = next;
-    const element = entityElement(next, this.entityKind, entityId);
-    const devices = this._touchedDevices(next);
-    const slot = element && (!elementsEqual(element, this._baselineEntity) || devices.length) ? draftSlot(next, this._baseline, this.entityKind, entityId) : null;
-    if (slot) {
-      this.store.setDraft(hubId, {
-        scope: entityDraftScope(this.entityKind, entityId),
-        snapshotId: this._snapshot.snapshot_id,
-        data: slot.data,
-        base: slot.base
-      });
-    } else {
-      this.store.discardDraft(hubId);
-    }
-  }
-  /** For the shell: leaving with unsynced edits goes through the card's dialog (device editor plan, decision 3). */
-  hasUnsyncedChanges() {
-    return !this._offline && this._dirty;
-  }
-  askToLeave(then) {
-    if (!this.hasUnsyncedChanges()) {
-      then();
-      return;
-    }
-    if (this._syncing || this._deleting) {
-      this._dockError("Wait for the sync to finish before leaving.");
-      return;
-    }
-    this._exitConfirm = { then };
-  }
-  /** A failure shown in the bottom dock (the shell's sb-message) where it is always in view. */
-  _dockError(text) {
-    this.dispatchEvent(new CustomEvent("sb-message", { bubbles: true, composed: true, detail: { text, ok: false } }));
-  }
-  /** The offset the sticky top dock and the sticky header take from the viewport's top. */
-  _stickyOffset() {
-    const dock = parseFloat(getComputedStyle(this).getPropertyValue("--top-dock-height")) || 0;
-    const header = this.renderRoot.querySelector(".sticky-header")?.getBoundingClientRect().height ?? 0;
-    return dock + header;
-  }
-  // -- sync: the single-entity PUT with If-Match, followed as a job ------------------------------------------
-  _failSync(stale, message) {
-    this._syncFailed = { stale, message };
-    this._stage = "sync_failed";
-    return false;
-  }
-  /** A started job followed to its end; the failure text when it did not finish, null when it did. */
-  async _followToEnd(hubId, started) {
-    if (started.status === 412) return { stale: true, message: problemText(started) };
-    if (started.status !== 202 || !started.body) {
-      this.store.noteResponse(hubId, started);
-      return { stale: false, message: problemText(started) };
-    }
-    const job = await this.api.followJob(hubId, started.body.job_id);
-    if (job && job.status === "done") return null;
-    const message = jobOutcomeText(job) ?? "Did not finish";
-    const stale = Boolean(job?.error && /stale|outdated/i.test(`${job.error.type} ${job.error.detail ?? ""}`));
-    return { stale, message };
-  }
-  async _sync() {
-    const hubId = this._hub?.hub_id;
-    const entityId = this.entityId;
-    if (!hubId || entityId == null || !this._workingEntity || !this._snapshot || this._syncing) return false;
-    if (!this._dirty) return true;
-    const key = this._loadedKey;
-    this._syncing = true;
-    this._syncFailed = null;
-    this._deleteError = null;
-    this._changedElsewhere = false;
-    this._follow.cancel();
-    this._heldForWork = false;
-    this._clearSettle();
-    try {
-      if (!await this._beforeSync(hubId)) return false;
-      let failed = null;
-      for (let attempt = 0; ; attempt++) {
-        if (!this._stillOn(key)) return false;
-        const element = this._workingEntity;
-        const snapshot = this._snapshot;
-        if (!element || !snapshot) return false;
-        const started = await this._startSync(hubId, entityId, element, this._touchedDevices(), snapshot.snapshot_id);
-        if (started.status === 412 && attempt === 0 && this._stillOn(key)) {
-          const outcome = await this._rebaseOntoCurrent(hubId, key);
-          if (outcome === "rebased") continue;
-          if (outcome === "clean") break;
-          if (outcome === "gone") return this._failSync(false, this.frameStrings.missingBody);
-        }
-        failed = await this._followToEnd(hubId, started);
-        break;
-      }
-      if (!this._stillOn(key)) return !failed;
-      if (failed) {
-        this._failSync(failed.stale, failed.message);
-        await this._rebaseOntoCurrent(hubId, key);
-        return false;
-      }
-      this._exitConfirm = null;
-      this.store.discardDraft(hubId);
-      await this._load({ keepDraft: false });
-      return true;
-    } catch (err) {
-      return this._stillOn(key) ? this._failSync(false, String(err)) : false;
-    } finally {
-      if (this._stillOn(key)) {
-        this._syncing = false;
-        this._maybeFollowCache();
-      }
-    }
-  }
-  /** The dock's Sync button: the header's sync, or the retry while a failed sync is on screen. */
-  syncFromDock() {
-    if (this._stage === "sync_failed") this._retrySync();
-    else if (this._stage === "editing") void this._sync();
-  }
-  _failBeforeSync(stale, message) {
-    return this._failSync(stale, message);
-  }
-  /** "Reload from hub": read this entity from the hub as a job, then re-open it; the local edit is discarded. */
-  async _reloadFromHub() {
-    const hubId = this._hub?.hub_id;
-    const entityId = this.entityId;
-    if (!hubId || entityId == null || this._refreshing) return;
-    const key = this._loadedKey;
-    this._refreshing = true;
-    try {
-      this.store.discardDraft(hubId);
-      const scope = this.entityKind === "device" ? { device_id: entityId } : { activity_id: entityId };
-      const started = await this.api.refreshSnapshot(hubId, scope);
-      if (started.status === 202 && started.body) await this.api.followJob(hubId, started.body.job_id);
-      else this.store.noteResponse(hubId, started);
-    } finally {
-      if (this._stillOn(key)) this._refreshing = false;
-    }
-    if (this._stillOn(key)) {
-      await this._load({ keepDraft: false });
-      if (this._stillOn(key)) this._maybeFollowCache();
-    }
-  }
-  // -- delete the entity (immediate, a job) ---------------------------------------------------------------------
-  async _deleteEntity() {
-    if (this._offline) {
-      const id = this.entityId;
-      if (id == null || !this._working) return;
-      this._commit(applyBundleDelete(this._working, this.entityKind === "device" ? { kind: "device", deviceId: id } : { kind: "activity", activityId: id }));
-      this._goToList();
-      return;
-    }
-    const hubId = this._hub?.hub_id;
-    const entityId = this.entityId;
-    if (!hubId || entityId == null || this._deleting) return;
-    const key = this._loadedKey;
-    this._deleting = true;
-    this._deleteError = null;
-    try {
-      const started = await this._startDelete(hubId, entityId);
-      if (!this._stillOn(key)) return;
-      if (started.status !== 202 || !started.body) {
-        this.store.noteResponse(hubId, started);
-        this._deleteError = `Delete refused: ${problemText(started)}`;
-        return;
-      }
-      const job = await this.api.followJob(hubId, started.body.job_id);
-      if (!this._stillOn(key)) return;
-      if (!job || job.status !== "done") {
-        this._deleteError = `Delete failed: ${job?.error?.detail || jobOutcomeText(job)}`;
-        return;
-      }
-      this.store.discardDraft(hubId);
-      this._goToList();
-    } catch (err) {
-      if (this._stillOn(key)) this._deleteError = `Delete failed: ${String(err)}`;
-    } finally {
-      if (this._stillOn(key)) this._deleting = false;
-    }
-  }
-  // -- render ---------------------------------------------------------------------------------------------------
-  render() {
-    const S8 = this.frameStrings;
-    if (!this._hub && !this._offline || this.entityId == null) return b2`<div class="panel"><div class="hint">Pick a hub above.</div></div>`;
-    const C6 = TOOLS_CARD_STRINGS.activities;
-    if (this._deleting) return this._renderProgress("editor-deleting", C6.deletingTitle(this.entityKind), C6.deletingMessage(this.entityKind));
-    if (this._syncing) return this._renderProgress("editor-syncing", C6.syncingTitle, jobStepMessage(activeJob(this._hub)) || C6.syncingMessage);
-    switch (this._stage) {
-      case "loading":
-        return b2`<div class="panel"><div class="capture-error"><div class="guard-sub">${S8.loading}</div></div></div>`;
-      case "guard_firmware": {
-        const floor = firmwareFloor(this._hub);
-        return this._renderGuard(mdiChip, S8.firmwareUnsupportedTitle, S8.firmwareUnsupportedBody(floor?.installed ?? "?", floor?.required ?? "?"), b2`<button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-firmware");
-      }
-      case "needs_refresh":
-        return this._renderGuard(mdiDatabaseRefreshOutline, S8.needsRefreshTitle, S8.needsRefreshBody, b2`
-          <button class="btn btn-primary" id="editor-refresh" ?disabled=${this._refreshing} @click=${() => void this._reloadFromHub()}>${this._refreshing ? "Refreshing\u2026" : S8.refreshEntity}</button>
-          <button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-refresh");
-      case "missing":
-        return this._renderGuard(mdiAlertCircleOutline, S8.missingTitle, this._notice ?? S8.missingBody, b2`<button class="btn" @click=${this._goToList}>${S8.back}</button>`, "guard-missing");
-      case "sync_failed": {
-        const failed = this._syncFailed;
-        const stale = Boolean(failed?.stale);
-        return this._renderGuard(stale ? mdiSyncAlert : mdiAlertCircleOutline, stale ? S8.syncStaleTitle : S8.syncFailedTitle, stale ? S8.syncStaleBody : failed?.message ?? "", b2`
-          ${stale ? A : b2`<button class="btn btn-primary" id="editor-retry" @click=${this._retrySync}>${S8.syncRetry}</button>`}
-          <button class="btn" id="editor-reload" ?disabled=${this._refreshing} @click=${() => void this._reloadFromHub()}>${this._refreshing ? "Reloading\u2026" : S8.syncReload}</button>
-          <button class="btn" id="editor-keep-editing" @click=${this._keepEditing}>${S8.syncKeepEditing}</button>`, "sync-failed");
-      }
-      default:
-        return this._renderEditing();
-    }
-  }
-  _renderProgress(id, title, message) {
-    return b2`<div class="tab-panel">${renderOperationProgress({ id, mode: "restore", title, message })}</div>`;
-  }
-  /** The lines over the editor: the card's delete-error banner (a failed delete
-   *  re-opens the editor with the reason on top) and the card's one line when
-   *  an edit of the user's was also changed elsewhere (no button). */
-  _renderEditorBanners() {
-    return b2`
-      ${this._deleteError ? b2`<div class="notice-banner notice-banner--error" id="editor-delete-error" role="alert">${icon4(mdiAlertCircleOutline)}<span>${this._deleteError}</span><button class="notice-banner-btn" type="button" @click=${() => {
-      this._deleteError = null;
-    }}>Dismiss</button></div>` : A}
-      ${this._changedElsewhere && !this._offline ? b2`<div class="notice-banner notice-banner--info" id="editor-changed-elsewhere">${icon4(mdiInformationOutline)}<span>${TOOLS_CARD_STRINGS.activities.changedElsewhere(this.entityKind)}</span></div>` : A}`;
-  }
-  _renderGuard(iconPath, title, body, actions, id) {
-    return b2`
-      <div class="tab-panel tab-panel--detail">
-        <div class="detail-view" id=${id}>
-          <div class="capture-error">
-            <div class="guard-icon">${icon4(iconPath)}</div>
-            <div class="capture-error-title">${title}</div>
-            <div class="guard-sub">${body}</div>
-            <div class="action-row">${actions}</div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-  _renderExitConfirmDialog() {
-    if (!this._exitConfirm) return A;
-    const S8 = this.frameStrings;
-    const close = () => {
-      this._exitConfirm = null;
-    };
-    return b2`
-      <div class="modal-backdrop" @click=${close}>
-        <div class="dialog small" id="exit-dialog" @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header"><div class="dialog-title">${S8.exitUnsyncedTitle}</div><button class="dialog-close" type="button" aria-label=${S8.syncKeepEditing} @click=${close}>${icon4(mdiClose)}</button></div>
-          <div class="dialog-body"><div class="dialog-text">${S8.exitUnsyncedBody}</div></div>
-          <div class="dialog-footer">
-            <button class="btn btn-danger" id="exit-leave" type="button" @click=${this._leaveWithoutSync}>${S8.exitWithoutSync}</button>
-            <div class="dialog-footer-actions">
-              <button class="btn" id="exit-keep" type="button" @click=${close}>${S8.syncKeepEditing}</button>
-              <button class="btn btn-primary" id="exit-sync" type="button" @click=${this._syncAndLeave}>${S8.exitSyncNow}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-};
-SbPanelEntityEditor.properties = {
-  api: { attribute: false },
-  ctx: { attribute: false },
-  store: { attribute: false },
-  offlineBundle: { attribute: false },
-  offlineDirty: { attribute: false },
-  _stage: { state: true },
-  _snapshot: { state: true },
-  _baseline: { state: true },
-  _working: { state: true },
-  _callbackDeviceId: { state: true },
-  _exitConfirm: { state: true },
-  _syncing: { state: true },
-  _syncFailed: { state: true },
-  _refreshing: { state: true },
-  _deleting: { state: true },
-  _deleteError: { state: true },
-  _notice: { state: true },
-  _changedElsewhere: { state: true }
-};
-
 // server-panel/src/views/activity-editor.ts
 var ACTIVITY_EDITOR_TAG = "sb-panel-activity-editor";
 var B2 = TOOLS_CARD_STRINGS.backup;
@@ -26191,7 +26314,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     const tile = entityTile(this._hubVersion, appearance.icon, appearance.colorId);
     const open = () => this._openRename({ kind: "activity" });
     if (tile) return renderDetailEntityTile(tile, { id: "editor-rename", label, onClick: open });
-    return b2`<button class="icon-btn" id="editor-rename" type="button" aria-label=${label} title=${label} @click=${open}>${icon4(mdiPencil)}</button>`;
+    return b2`<button class="icon-btn" id="editor-rename" type="button" aria-label=${label} title=${label} @click=${open}>${icon2(mdiPencil)}</button>`;
   }
   _openDeleteConfirm(target, label) {
     this._deleteConfirm = { target, label };
@@ -26390,7 +26513,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       <div class="sticky-header">
         <div class="detail-title-row">
           <div class="detail-title-main">
-            <button class="back-btn" id=${options.id} type="button" aria-label=${FRAME.back} @click=${options.onBack}>${icon4(mdiArrowLeft)}</button>
+            <button class="back-btn" id=${options.id} type="button" aria-label=${FRAME.back} @click=${options.onBack}>${icon2(mdiArrowLeft)}</button>
             ${options.lead ?? A}
             <div class="detail-title-stack">
               ${options.meta ? A : b2`<div class="detail-crumbs">
@@ -26478,7 +26601,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       const root = this.renderRoot;
       this._shortcutCopyMenu = this._copyAnchor.start(event.currentTarget);
       requestAnimationFrame(() => root.querySelector(".shortcut-copy .macro-picker-option:not(:disabled)")?.focus());
-    }}>${icon4(mdiContentCopy)}<span>${B2.copyShortcutsButton}</span></button>
+    }}>${icon2(mdiContentCopy)}<span>${B2.copyShortcutsButton}</span></button>
         ${open ? b2`<button class="macro-picker-backdrop" type="button" tabindex="-1" aria-hidden="true" @click=${this._closeShortcutCopyMenu} @wheel=${(event) => event.preventDefault()}></button>
               <div class="macro-picker-menu" id="copy-shortcuts-menu" role="listbox" aria-label=${B2.copyShortcutsHeading} style=${this._shortcutCopyMenu ?? ""}>
                 <div class="macro-picker-group">${B2.copyShortcutsHeading}</div>
@@ -26531,18 +26654,18 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       <span class="decoded-field-label" id=${`${id}-label`}>${params.label}</span>
       <button id=${id} class="decoded-field-input macro-picker-trigger" type="button" data-value=${params.value} aria-haspopup="listbox" aria-expanded=${open ? "true" : "false"} aria-labelledby=${`${id}-label ${id}`}
         @click=${(event) => this._toggleMacroPicker(id, event)}>
-        ${params.current.icon ? icon4(params.current.icon, "macro-picker-icon") : A}
+        ${params.current.icon ? icon2(params.current.icon, "macro-picker-icon") : A}
         <span class="macro-picker-name">${params.current.label}</span>
         ${params.current.chip ? b2`<span class="macro-picker-chip">${params.current.chip}</span>` : A}
-        ${icon4(mdiChevronDown, "macro-picker-icon")}
+        ${icon2(mdiChevronDown, "macro-picker-icon")}
       </button>
       ${open ? b2`<button class="macro-picker-backdrop" type="button" tabindex="-1" aria-hidden="true" @click=${this._closeMacroPicker} @wheel=${(event) => event.preventDefault()}></button>
             <div class="macro-picker-menu" role="listbox" aria-labelledby=${`${id}-label`} style=${this._macroPicker?.style ?? ""}>
-              ${params.newLabel ? b2`${option("__new__", "macro-picker-option--new", b2`${icon4(mdiPlus, "macro-picker-icon")}<span class="macro-picker-name">${params.newLabel}</span>`)}
+              ${params.newLabel ? b2`${option("__new__", "macro-picker-option--new", b2`${icon2(mdiPlus, "macro-picker-icon")}<span class="macro-picker-name">${params.newLabel}</span>`)}
                     ${groups.length ? b2`<div class="macro-picker-sep"></div>` : A}` : A}
               ${groups.map((group) => b2`
                 ${group.heading ? b2`<div class="macro-picker-group">${group.heading}</div>` : A}
-                ${group.options.map((item) => option(item.value, "", b2`${item.icon ? icon4(item.icon, "macro-picker-icon") : A}<span class="macro-picker-name">${item.label}</span>${item.chip ? b2`<span class="macro-picker-chip">${item.chip}</span>` : A}`))}`)}
+                ${group.options.map((item) => option(item.value, "", b2`${item.icon ? icon2(item.icon, "macro-picker-icon") : A}<span class="macro-picker-name">${item.label}</span>${item.chip ? b2`<span class="macro-picker-chip">${item.chip}</span>` : A}`))}`)}
             </div>` : A}
       ${params.helper ? b2`<div class="decoded-field-helper">${params.helper}</div>` : A}
     </div>`;
@@ -26597,7 +26720,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     return b2`
       <div class="modal-backdrop" @click=${close}>
         <div class="dialog small" id=${id} @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header ${headerExtra === A ? "" : "dialog-header--extra"}"><div class="dialog-title">${title}</div>${headerExtra === A ? A : b2`<div class="dialog-header-extra">${headerExtra}</div>`}<button class="dialog-close" type="button" aria-label=${B2.deleteCancel} @click=${close}>${icon4(mdiClose)}</button></div>
+          <div class="dialog-header ${headerExtra === A ? "" : "dialog-header--extra"}"><div class="dialog-title">${title}</div>${headerExtra === A ? A : b2`<div class="dialog-header-extra">${headerExtra}</div>`}<button class="dialog-close" type="button" aria-label=${B2.deleteCancel} @click=${close}>${icon2(mdiClose)}</button></div>
           <div class="dialog-body">${body}</div>
           <div class="dialog-footer">
             ${footerStart}
@@ -26623,7 +26746,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       crumbs: [],
       meta: b2`<div class="detail-crumbs"><button class="detail-crumb" type="button" @click=${this._requestClose}>${B2.crumbActivities}</button></div>`,
       lead: this._renderHeaderEdit(),
-      actions: this._offline ? A : b2`<div class="detail-title-actions"><button class="detail-sync-btn ${dirty ? "sync-btn-primary" : "detail-sync-btn--state-ok"}" id="editor-sync" type="button" title=${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate} aria-label=${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate} ?disabled=${!dirty || this._hubBusy} @click=${() => void this._sync()}><span class="detail-sync-icon">${icon4(dirty ? mdiSync : mdiCheck)}</span><span class="detail-sync-label">${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate}</span></button></div>`
+      actions: this._offline ? A : b2`<div class="detail-title-actions"><button class="detail-sync-btn ${dirty ? "sync-btn-primary" : "detail-sync-btn--state-ok"}" id="editor-sync" type="button" title=${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate} aria-label=${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate} ?disabled=${!dirty || this._hubBusy} @click=${() => void this._sync()}><span class="detail-sync-icon">${icon2(dirty ? mdiSync : mdiCheck)}</span><span class="detail-sync-label">${dirty ? W.actionButtonSyncToHub : W.actionButtonUpToDate}</span></button></div>`
     })}
           <div class="detail-scroll">
             ${this._renderEditorBanners()}
@@ -26646,7 +26769,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       return b2`<div class="quick-access-sortable-item">
         <button class="edit-selection-row" type="button" data-sequence=${buttonId} @click=${() => this._openMacroEditor(buttonId, label)}>
           <span class="selection-main"><span class="selection-label">${label}</span><span class="selection-sub">${B2.macroStepsCount(count)}</span></span>
-          <span class="selection-chevron">${icon4(mdiChevronRight)}</span>
+          <span class="selection-chevron">${icon2(mdiChevronRight)}</span>
         </button>
       </div>`;
     };
@@ -26678,9 +26801,9 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
             ${roles.map((role) => this._renderRoleRow(role, devices))}
             <div class="quick-access-sortable-item quick-access-footer-item">
               <button class="edit-selection-row edit-selection-row--footer" id="open-bindings" type="button" @click=${this._openBindingsView}>
-                ${icon4(mdiTuneVariant, "footer-row-icon")}
+                ${icon2(mdiTuneVariant, "footer-row-icon")}
                 <span class="selection-main"><span class="selection-label">${B2.customizeButtonsToggle}</span><span class="selection-sub">${bindingCount > 0 ? B2.bindingsConfiguredCount(bindingCount) : B2.bindingsNoneConfigured}</span></span>
-                <span class="selection-chevron">${icon4(mdiChevronRight)}</span>
+                <span class="selection-chevron">${icon2(mdiChevronRight)}</span>
               </button>
             </div>
           </div>
@@ -26695,7 +26818,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     return b2`
       <div class="quick-access-sortable-item" data-role=${role.group}>
         <div class="role-row">
-          ${icon4(ROLE_ICONS[role.group], "role-icon")}
+          ${icon2(ROLE_ICONS[role.group], "role-icon")}
           <div class="role-main">
             <div class="role-label">${label}</div>
             ${note ? b2`<div class="role-note">${note}</div>` : A}
@@ -26705,7 +26828,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
               @click=${(event) => {
       this._roleMenu = open ? null : { group: role.group, anchor: this._roleAnchor.start(event.currentTarget) };
     }}>
-              <span>${roleTriggerLabel(role)}</span>${icon4(mdiChevronDown)}
+              <span>${roleTriggerLabel(role)}</span>${icon2(mdiChevronDown)}
             </button>
             ${open ? b2`<button class="member-add-backdrop" type="button" tabindex="-1" aria-hidden="true" @click=${() => {
       this._roleMenu = null;
@@ -26730,7 +26853,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
           <div class="quick-access-head-main"><div class="quick-access-title">${B2.activityShortcutsTitle}</div><div class="quick-access-sub">${B2.activityShortcutsSubSortable}</div></div>
           <div class="quick-access-head-actions" style="display: inline-flex; gap: 8px;">
             ${this._renderCopyShortcuts()}
-            <button class="quick-access-add-btn" id="add-shortcut" type="button" @click=${this._openAddShortcut}>${icon4(mdiPlus)}<span>${B2.addShortcutButton}</span></button>
+            <button class="quick-access-add-btn" id="add-shortcut" type="button" @click=${this._openAddShortcut}>${icon2(mdiPlus)}<span>${B2.addShortcutButton}</span></button>
           </div>
         </div>
         ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">${items.map((item, position) => this._renderShortcutRow(item, position))}</div></div>` : b2`<div class="quick-access-empty">${B2.activityShortcutsEmpty}</div>`}
@@ -26761,7 +26884,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
         move(1);
       }
     }}
-    >${icon4(mdiDragVerticalVariant)}</button>`;
+    >${icon2(mdiDragVerticalVariant)}</button>`;
   }
   _sortClass(position) {
     const drag = this._sorter.state;
@@ -26779,10 +26902,10 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
             <div class="quick-access-meta">${this._shortcutMeta(item)}</div>
           </div>
           <div class="quick-access-actions">
-            ${item.kind === "macro" ? b2`<button class="icon-btn shortcut-steps" type="button" aria-label=${B2.editStepsAria} title=${B2.editStepsAria} @click=${() => this._openMacroEditor(item.buttonId, item.label)}>${icon4(mdiPlaylistEdit)}</button>
-                  <button class="icon-btn shortcut-rename" type="button" aria-label=${B2.shortcutRenameAria("macro")} title=${B2.shortcutRenameAria("macro")} @click=${() => this._openRename({ kind: "macro", buttonId: item.buttonId })}>${icon4(mdiPencil)}</button>` : this._offline ? b2`<button class="icon-btn shortcut-rename" type="button" aria-label=${B2.shortcutRenameAria("favorite")} title=${B2.shortcutRenameAria("favorite")} @click=${() => this._openRename({ kind: "favorite", buttonId: item.buttonId, label: item.label })}>${icon4(mdiPencil)}</button>` : A}
+            ${item.kind === "macro" ? b2`<button class="icon-btn shortcut-steps" type="button" aria-label=${B2.editStepsAria} title=${B2.editStepsAria} @click=${() => this._openMacroEditor(item.buttonId, item.label)}>${icon2(mdiPlaylistEdit)}</button>
+                  <button class="icon-btn shortcut-rename" type="button" aria-label=${B2.shortcutRenameAria("macro")} title=${B2.shortcutRenameAria("macro")} @click=${() => this._openRename({ kind: "macro", buttonId: item.buttonId })}>${icon2(mdiPencil)}</button>` : this._offline ? b2`<button class="icon-btn shortcut-rename" type="button" aria-label=${B2.shortcutRenameAria("favorite")} title=${B2.shortcutRenameAria("favorite")} @click=${() => this._openRename({ kind: "favorite", buttonId: item.buttonId, label: item.label })}>${icon2(mdiPencil)}</button>` : A}
             <button class="icon-btn icon-btn--danger shortcut-delete" type="button" aria-label=${B2.shortcutDeleteAria(item.kind)} title=${B2.shortcutDeleteAria(item.kind)}
-              @click=${() => this._openDeleteConfirm(item.kind === "macro" ? { kind: "macro", activityId, buttonId: item.buttonId } : { kind: "favorite", activityId, buttonId: item.buttonId }, item.label)}>${icon4(mdiTrashCanOutline)}</button>
+              @click=${() => this._openDeleteConfirm(item.kind === "macro" ? { kind: "macro", activityId, buttonId: item.buttonId } : { kind: "favorite", activityId, buttonId: item.buttonId }, item.label)}>${icon2(mdiTrashCanOutline)}</button>
           </div>
         </div>
       </div>
@@ -26807,7 +26930,7 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
             <div class="quick-access-section">
               <div class="quick-access-head">
                 <div class="quick-access-head-main"><div class="quick-access-title">${B2.buttonBindingsTitle}</div><div class="quick-access-sub">${B2.buttonBindingsActivitySub}</div></div>
-                <button class="quick-access-add-btn" id="add-binding" type="button" ?disabled=${unbound.length === 0} @click=${this._openAddBinding}>${icon4(mdiPlus)}<span>${B2.addBinding}</span></button>
+                <button class="quick-access-add-btn" id="add-binding" type="button" ?disabled=${unbound.length === 0} @click=${this._openAddBinding}>${icon2(mdiPlus)}<span>${B2.addBinding}</span></button>
               </div>
               ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">${items.map((item) => this._renderBindingRow(item))}</div></div>` : b2`<div class="quick-access-empty">${B2.buttonBindingsEmpty}</div>`}
             </div>
@@ -26830,8 +26953,8 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
             ${item.longPress ? b2`<div class="quick-access-meta">${B2.bindingLongPressMeta(item.longPress.label)}</div>` : A}
           </div>
           <div class="quick-access-actions">
-            <button class="icon-btn binding-edit" type="button" aria-label=${B2.editBindingAria} title=${B2.editBindingAria} @click=${() => this._openEditBinding(item.buttonId)}>${icon4(mdiPencil)}</button>
-            <button class="icon-btn icon-btn--danger binding-delete" type="button" aria-label=${B2.deleteBindingAria} title=${B2.deleteBindingAria} @click=${() => this._openDeleteConfirm({ kind: "activity_binding", activityId, buttonId: item.buttonId }, item.buttonName)}>${icon4(mdiTrashCanOutline)}</button>
+            <button class="icon-btn binding-edit" type="button" aria-label=${B2.editBindingAria} title=${B2.editBindingAria} @click=${() => this._openEditBinding(item.buttonId)}>${icon2(mdiPencil)}</button>
+            <button class="icon-btn icon-btn--danger binding-delete" type="button" aria-label=${B2.deleteBindingAria} title=${B2.deleteBindingAria} @click=${() => this._openDeleteConfirm({ kind: "activity_binding", activityId, buttonId: item.buttonId }, item.buttonName)}>${icon2(mdiTrashCanOutline)}</button>
           </div>
         </div>
       </div>
@@ -26850,15 +26973,15 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       titleId: "step-title",
       onBack: this._closeMacroEditor,
       crumbs: [{ label: B2.crumbActivities, onClick: this._requestClose }, { label: this._title, onClick: this._closeMacroEditor }],
-      actions: isPower ? A : b2`<div class="detail-title-actions"><button class="icon-btn" id="macro-rename" type="button" aria-label=${B2.renameMacroAria} title=${B2.renameMacroAria} @click=${() => this._openRename({ kind: "macro", buttonId: editor.buttonId })}>${icon4(mdiPencil)}</button></div>`
+      actions: isPower ? A : b2`<div class="detail-title-actions"><button class="icon-btn" id="macro-rename" type="button" aria-label=${B2.renameMacroAria} title=${B2.renameMacroAria} @click=${() => this._openRename({ kind: "macro", buttonId: editor.buttonId })}>${icon2(mdiPencil)}</button></div>`
     })}
           <div class="detail-scroll">
             <div class="quick-access-section">
               <div class="quick-access-head">
                 <div class="quick-access-head-main"><div class="quick-access-title">${B2.steps}</div><div class="quick-access-sub">${B2.macroStepsSortableHelp}</div></div>
                 <div class="quick-access-head-actions" style="display: inline-flex; gap: 8px;">
-                  ${isPower ? b2`<button class="quick-access-add-btn add-member-btn" id="add-member" type="button" @click=${this._openAddMember}>${icon4(mdiPlus)}<span>${B2.addMemberButton}</span></button>` : A}
-                  <button class="quick-access-add-btn" id="step-add" type="button" @click=${this._openAddStep}>${icon4(mdiPlus)}<span>${B2.addStep}</span></button>
+                  ${isPower ? b2`<button class="quick-access-add-btn add-member-btn" id="add-member" type="button" @click=${this._openAddMember}>${icon2(mdiPlus)}<span>${B2.addMemberButton}</span></button>` : A}
+                  <button class="quick-access-add-btn" id="step-add" type="button" @click=${this._openAddStep}>${icon2(mdiPlus)}<span>${B2.addStep}</span></button>
                 </div>
               </div>
               ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">${items.map((item, position) => this._renderStepRow(item, position, items.length))}</div></div>` : b2`<div class="quick-access-empty">${B2.noMacroSteps}</div>`}
@@ -26889,8 +27012,8 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
             ${meta ? b2`<div class="quick-access-meta">${meta}</div>` : A}
           </div>
           <div class="quick-access-actions">
-            ${isPower ? memberDeviceId > 0 ? b2`<button class="icon-btn icon-btn--danger member-remove" type="button" aria-label=${B2.removeMemberAria} title=${B2.removeMemberAria} @click=${() => this._openDeleteConfirm({ kind: "activity_member", activityId, deviceId: memberDeviceId }, this._memberName(memberDeviceId))}>${icon4(mdiTrashCanOutline)}</button>` : A : b2`<button class="icon-btn step-edit" type="button" aria-label=${B2.editStepAria} title=${B2.editStepAria} @click=${() => this._openEditStep(item)}>${icon4(mdiPencil)}</button>
-                  ${isInput ? A : b2`<button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${B2.deleteStepAria} title=${B2.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon4(mdiTrashCanOutline)}</button>`}`}
+            ${isPower ? memberDeviceId > 0 ? b2`<button class="icon-btn icon-btn--danger member-remove" type="button" aria-label=${B2.removeMemberAria} title=${B2.removeMemberAria} @click=${() => this._openDeleteConfirm({ kind: "activity_member", activityId, deviceId: memberDeviceId }, this._memberName(memberDeviceId))}>${icon2(mdiTrashCanOutline)}</button>` : A : b2`<button class="icon-btn step-edit" type="button" aria-label=${B2.editStepAria} title=${B2.editStepAria} @click=${() => this._openEditStep(item)}>${icon2(mdiPencil)}</button>
+                  ${isInput ? A : b2`<button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${B2.deleteStepAria} title=${B2.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon2(mdiTrashCanOutline)}</button>`}`}
           </div>
         </div>
         ${position === count - 1 ? A : b2`<label class="step-wait" title=${B2.stepWaitAria}>
@@ -26949,14 +27072,14 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
     return this._dialog("delete-dialog", this._deleteTitle(dialog.target, dialog.label), this._closeDeleteConfirm, b2`
       <div class="backup-drawer-sub">${this._offline ? hasCascade ? B2.deleteCascadeIntro : B2.deleteSimpleBody : hasCascade ? B2.deleteCascadeIntroLive : B2.deleteSimpleBodyLive}</div>
       ${hasCascade ? b2`<ul class="delete-impact-list" id="delete-impact">
-            ${impact.activities > 0 ? b2`<li>${icon4(mdiLinkVariant)}<span>${B2.deleteImpactActivities(impact.activities)}</span></li>` : A}
-            ${impact.favorites > 0 ? b2`<li>${icon4(mdiStarOutline)}<span>${B2.deleteImpactFavorites(impact.favorites)}</span></li>` : A}
-            ${impact.macroSteps > 0 ? b2`<li>${icon4(mdiFormatListNumbered)}<span>${B2.deleteImpactMacroSteps(impact.macroSteps)}</span></li>` : A}
-            ${impact.powerSteps > 0 ? b2`<li>${icon4(mdiPower)}<span>${B2.deleteImpactPowerSteps(impact.powerSteps)}</span></li>` : A}
-            ${impact.bindings > 0 ? b2`<li>${icon4(mdiGestureTapButton)}<span>${B2.deleteImpactBindings(impact.bindings)}</span></li>` : A}
-            ${impact.members > 0 ? b2`<li>${icon4(mdiPower)}<span>${B2.deleteImpactMembers(impact.members)}</span></li>` : A}
+            ${impact.activities > 0 ? b2`<li>${icon2(mdiLinkVariant)}<span>${B2.deleteImpactActivities(impact.activities)}</span></li>` : A}
+            ${impact.favorites > 0 ? b2`<li>${icon2(mdiStarOutline)}<span>${B2.deleteImpactFavorites(impact.favorites)}</span></li>` : A}
+            ${impact.macroSteps > 0 ? b2`<li>${icon2(mdiFormatListNumbered)}<span>${B2.deleteImpactMacroSteps(impact.macroSteps)}</span></li>` : A}
+            ${impact.powerSteps > 0 ? b2`<li>${icon2(mdiPower)}<span>${B2.deleteImpactPowerSteps(impact.powerSteps)}</span></li>` : A}
+            ${impact.bindings > 0 ? b2`<li>${icon2(mdiGestureTapButton)}<span>${B2.deleteImpactBindings(impact.bindings)}</span></li>` : A}
+            ${impact.members > 0 ? b2`<li>${icon2(mdiPower)}<span>${B2.deleteImpactMembers(impact.members)}</span></li>` : A}
           </ul>` : A}
-      <div class="delete-replace-note">${icon4(mdiInformationOutline)}<span>${this._offline ? B2.deleteReplaceNote : immediate ? B2.deleteImmediateNote : B2.deleteSyncNote}</span></div>`, b2`
+      <div class="delete-replace-note">${icon2(mdiInformationOutline)}<span>${this._offline ? B2.deleteReplaceNote : immediate ? B2.deleteImmediateNote : B2.deleteSyncNote}</span></div>`, b2`
       <button class="dialog-btn" type="button" @click=${this._closeDeleteConfirm}>${B2.deleteCancel}</button>
       <button class="dialog-btn dialog-btn-danger" id="delete-confirm" type="button" @click=${this._confirmDelete}>${B2.deleteConfirm}</button>`);
   }
@@ -27030,13 +27153,13 @@ var SbPanelActivityEditor = class extends SbPanelEntityEditor {
       </div>`;
     return this._dialog("binding-dialog", title, this._closeBinding, b2`
       <section class="press-card" data-press="short" role="group" aria-labelledby="sb-binding-short-press-label">
-        <div class="press-card-head">${icon4(mdiGestureTap)}<span class="press-card-title" id="sb-binding-short-press-label">${B2.bindingShortPress}</span></div>
+        <div class="press-card-head">${icon2(mdiGestureTap)}<span class="press-card-title" id="sb-binding-short-press-label">${B2.bindingShortPress}</span></div>
         ${this._kindSegments("sb-binding-kind", dialog.kind, this._bindingLegKinds(this._targetKinds(), createsNew.longPress), (kind) => this._setBindingKind(kind))}
         ${dialog.kind === "command" ? commandPair("sb-binding", dialog.deviceId, dialog.commandId, (value) => set({ deviceId: value, commandId: this._firstCommandId(value) }), (value) => set({ commandId: value })) : primaryIsWifiEvent ? this._wifiEventFields("sb-binding", dialog.slot, (slot) => set({ slot })) : this._macroTargetFields("sb-binding", dialog.macro, (macro) => set({ macro }), !createsNew.longPress)}
       </section>
       <section class="press-card" data-press="long" role="group" aria-labelledby="sb-binding-long-press-label">
         <label class="press-card-head">
-          ${icon4(mdiGestureTapHold)}<span class="press-card-title" id="sb-binding-long-press-label">${B2.bindingLongPress}</span>
+          ${icon2(mdiGestureTapHold)}<span class="press-card-title" id="sb-binding-long-press-label">${B2.bindingLongPress}</span>
           <input class="sb-switch" id="sb-binding-long-press" type="checkbox" aria-label=${B2.bindingEnableLongPress} .checked=${dialog.longPress} @change=${(event) => this._toggleBindingLongPress(event.currentTarget.checked)} />
         </label>
         ${dialog.longPress ? primaryIsWifiEvent ? b2`<div class="decoded-field-helper">${P3.wifiEventLongPressNote}</div>` : b2`${this._kindSegments("sb-binding-lp-kind", dialog.lpKind, this._bindingLegKinds(["command", "action"], createsNew.primary), (kind) => this._setBindingLpKind(kind === "action" ? "action" : "command"))}
@@ -27919,7 +28042,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     const tile = entityTile(this._hubVersion, appearance.icon, appearance.colorId);
     const open = () => this._openRename({ kind: "device" });
     if (tile) return renderDetailEntityTile(tile, { id: "editor-rename", label, onClick: open });
-    return b2`<button class="icon-btn" id="editor-rename" type="button" aria-label=${label} title=${label} @click=${open}>${icon4(mdiPencil)}</button>`;
+    return b2`<button class="icon-btn" id="editor-rename" type="button" aria-label=${label} title=${label} @click=${open}>${icon2(mdiPencil)}</button>`;
   }
   _openDeleteConfirm(target, label) {
     this._deleteConfirm = { target, label };
@@ -27978,7 +28101,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
           <div class="sticky-header">
             <div class="detail-title-row">
               <div class="detail-title-main">
-                <button class="back-btn" id="step-back" type="button" aria-label=${S5.back} @click=${this._closeStepEditor}>${icon4(mdiArrowLeft)}</button>
+                <button class="back-btn" id="step-back" type="button" aria-label=${S5.back} @click=${this._closeStepEditor}>${icon2(mdiArrowLeft)}</button>
                 <div class="detail-title-stack">
                   <div class="detail-crumbs">
                     <button class="detail-crumb" type="button" @click=${this._requestClose}>${S5.crumbDevices}</button>
@@ -27995,7 +28118,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
             <div class="quick-access-section">
               <div class="quick-access-head">
                 <div class="quick-access-head-main"><div class="quick-access-title">${S5.steps}</div><div class="quick-access-sub">${S5.macroStepsSortableHelp}</div></div>
-                <div class="quick-access-head-actions"><button class="quick-access-add-btn" id="step-add" type="button" @click=${this._openAddStep}>${icon4(mdiPlus)}<span>${S5.addStep}</span></button></div>
+                <div class="quick-access-head-actions"><button class="quick-access-add-btn" id="step-add" type="button" @click=${this._openAddStep}>${icon2(mdiPlus)}<span>${S5.addStep}</span></button></div>
               </div>
               ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">${items.map((item, position) => this._renderStepRow(item, position, items.length))}</div></div>` : b2`<div class="quick-access-empty">${S5.noMacroSteps}</div>`}
             </div>
@@ -28031,14 +28154,14 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
         this._moveStep(item.index, 1);
       }
     }}
-          >${icon4(mdiDragVerticalVariant)}</button>
+          >${icon2(mdiDragVerticalVariant)}</button>
           <div class="quick-access-main">
             <div class="quick-access-label-row"><div class="quick-access-label">${item.label}</div><div class="quick-access-chip">${S5.stepChipCommand}</div></div>
             ${meta ? b2`<div class="quick-access-meta">${meta}</div>` : A}
           </div>
           <div class="quick-access-actions">
-            <button class="icon-btn step-edit" type="button" aria-label=${S5.editStepAria} title=${S5.editStepAria} @click=${() => this._openEditStep(item)}>${icon4(mdiPencil)}</button>
-            <button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${S5.deleteStepAria} title=${S5.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon4(mdiTrashCanOutline)}</button>
+            <button class="icon-btn step-edit" type="button" aria-label=${S5.editStepAria} title=${S5.editStepAria} @click=${() => this._openEditStep(item)}>${icon2(mdiPencil)}</button>
+            <button class="icon-btn icon-btn--danger step-delete" type="button" aria-label=${S5.deleteStepAria} title=${S5.deleteStepAria} @click=${() => this._removeStep(item.index)}>${icon2(mdiTrashCanOutline)}</button>
           </div>
         </div>
         ${!showWait ? A : b2`<label class="step-wait" title=${S5.stepWaitAria}>
@@ -28061,7 +28184,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     return b2`
       <div class="modal-backdrop" @click=${this._closeStepDialog}>
         <div class="dialog small" id="step-dialog" @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header"><div class="dialog-title">${isEdit ? S5.stepDialogEditTitle : S5.stepDialogAddTitle}</div><button class="dialog-close" type="button" aria-label=${S5.stepCancel} @click=${this._closeStepDialog}>${icon4(mdiClose)}</button></div>
+          <div class="dialog-header"><div class="dialog-title">${isEdit ? S5.stepDialogEditTitle : S5.stepDialogAddTitle}</div><button class="dialog-close" type="button" aria-label=${S5.stepCancel} @click=${this._closeStepDialog}>${icon2(mdiClose)}</button></div>
           <div class="dialog-body">
             <div class="decoded-field">
               <label class="decoded-field-label" for="sb-step-command">${S5.stepCommand}</label>
@@ -28107,7 +28230,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
           <div class="sticky-header">
             <div class="detail-title-row">
               <div class="detail-title-main">
-                <button class="back-btn" id="editor-back" type="button" aria-label=${S5.back} @click=${this._requestClose}>${icon4(mdiArrowLeft)}</button>
+                <button class="back-btn" id="editor-back" type="button" aria-label=${S5.back} @click=${this._requestClose}>${icon2(mdiArrowLeft)}</button>
                 ${callback || hubOwned ? A : this._renderHeaderEdit()}
                 <div class="detail-title-stack">
                   <div class="detail-title" id="editor-title">${this._title}</div>
@@ -28117,17 +28240,17 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                   </div>
                 </div>
               </div>
-              ${this._offline ? A : b2`<div class="detail-title-actions"><button class="detail-sync-btn ${dirty ? "sync-btn-primary" : "detail-sync-btn--state-ok"}" id="editor-sync" type="button" title=${dirty ? S5.syncToHub : S5.syncUpToDate} aria-label=${dirty ? S5.syncToHub : S5.syncUpToDate} ?disabled=${!dirty || this._hubBusy} @click=${() => void this._sync()}><span class="detail-sync-icon">${icon4(dirty ? mdiSync : mdiCheck)}</span><span class="detail-sync-label">${dirty ? S5.syncToHub : S5.syncUpToDate}</span></button></div>`}
+              ${this._offline ? A : b2`<div class="detail-title-actions"><button class="detail-sync-btn ${dirty ? "sync-btn-primary" : "detail-sync-btn--state-ok"}" id="editor-sync" type="button" title=${dirty ? S5.syncToHub : S5.syncUpToDate} aria-label=${dirty ? S5.syncToHub : S5.syncUpToDate} ?disabled=${!dirty || this._hubBusy} @click=${() => void this._sync()}><span class="detail-sync-icon">${icon2(dirty ? mdiSync : mdiCheck)}</span><span class="detail-sync-label">${dirty ? S5.syncToHub : S5.syncUpToDate}</span></button></div>`}
             </div>
             ${sections.length > 1 ? b2`<div class="detail-section-nav" role="tablist" aria-label=${S5.detailSectionsAria}>
-                  ${sections.map((item) => b2`<button class="detail-section-nav-btn ${item.id === this._activeSection ? "active" : ""}" type="button" role="tab" data-section=${item.id} aria-selected=${String(item.id === this._activeSection)} @click=${() => this._scrollToSection(item.id)}>${icon4(item.icon)}<span class="detail-section-nav-label">${item.label}</span></button>`)}
+                  ${sections.map((item) => b2`<button class="detail-section-nav-btn ${item.id === this._activeSection ? "active" : ""}" type="button" role="tab" data-section=${item.id} aria-selected=${String(item.id === this._activeSection)} @click=${() => this._scrollToSection(item.id)}>${icon2(item.icon)}<span class="detail-section-nav-label">${item.label}</span></button>`)}
                 </div>` : A}
           </div>
           <div class="detail-scroll">
             ${this._renderEditorBanners()}
-            ${this._managedByHa ? b2`<div class="notice-banner" id="editor-managed-warning">${icon4(mdiWifiCog)}<span>${S5.managedWifiWarning}</span></div>` : A}
-            ${callback ? b2`<div class="notice-banner notice-banner--info" id="editor-callback-note">${icon4(mdiInformationOutline)}<span>${this._isServerWifiDevice ? S5.serverWifiDeviceNote : S5.callbackDeviceNote}</span></div>` : A}
-            ${hubOwned ? b2`<div class="notice-banner notice-banner--info" id="editor-hub-owned-note">${icon4(MATTER_ICON_PATH)}<span><strong>${S5.hubOwnedTitle}</strong> ${S5.hubOwnedIntro} ${S5.hubOwnedBody}</span></div>
+            ${this._managedByHa ? b2`<div class="notice-banner" id="editor-managed-warning">${icon2(mdiWifiCog)}<span>${S5.managedWifiWarning}</span></div>` : A}
+            ${callback ? b2`<div class="notice-banner notice-banner--info" id="editor-callback-note">${icon2(mdiInformationOutline)}<span>${this._isServerWifiDevice ? S5.serverWifiDeviceNote : S5.callbackDeviceNote}</span></div>` : A}
+            ${hubOwned ? b2`<div class="notice-banner notice-banner--info" id="editor-hub-owned-note">${icon2(MATTER_ICON_PATH)}<span><strong>${S5.hubOwnedTitle}</strong> ${S5.hubOwnedIntro} ${S5.hubOwnedBody}</span></div>
                 ${this._renderCommandsSection(deviceId)}
                 ${this._renderBindingsSection(deviceId)}` : b2`
                 ${this._renderPowerSection(deviceId)}
@@ -28158,7 +28281,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
         if (!disabled) this._openStepEditor(buttonId, label);
       }}>
           <span class="selection-main"><span class="selection-label">${label}</span><span class="selection-sub">${S5.macroStepsCount(count)}</span></span>
-          <span class="selection-chevron">${icon4(mdiChevronRight)}</span>
+          <span class="selection-chevron">${icon2(mdiChevronRight)}</span>
         </button>
       </div>`;
     };
@@ -28170,7 +28293,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
       this._powerMenuOpen = !open;
     }}>
                 <span class="selection-main"><span class="selection-label">${selected ? selected.label : S5.powerControlUnset}</span><span class="selection-sub">${selected ? selected.sub : S5.powerControlUnsetSub}</span></span>
-                <span class="selection-chevron">${icon4(mdiChevronDown)}</span>
+                <span class="selection-chevron">${icon2(mdiChevronDown)}</span>
               </button>
               ${open ? b2`<button class="power-control-backdrop" type="button" tabindex="-1" aria-hidden="true" @click=${() => {
       this._powerMenuOpen = false;
@@ -28178,7 +28301,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                     <div class="power-control-menu" role="listbox" aria-label=${S5.powerControlTitle}>
                       ${options.map((opt) => b2`<button class="power-control-option" type="button" role="option" data-mode=${opt.mode} aria-selected=${String(opt.mode === mode)} aria-checked=${String(opt.mode === mode)} @click=${() => this._selectPower(opt.mode)}>
                         <span class="selection-main"><span class="selection-label">${opt.label}</span><span class="selection-sub">${opt.sub}</span></span>
-                        <span class="selection-chevron">${opt.mode === mode ? icon4(mdiCheck) : A}</span>
+                        <span class="selection-chevron">${opt.mode === mode ? icon2(mdiCheck) : A}</span>
                       </button>`)}
                     </div>` : A}
             </div>`}
@@ -28206,7 +28329,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
               <div class="quick-access-meta">${S5.ipv4Description}</div>
             </div>
             <div class="quick-access-actions">
-              <button class="icon-btn" id="editor-edit-ip" type="button" aria-label=${S5.editIpAria} title=${S5.editIpAria} @click=${() => this._openRename({ kind: "device_ip" })}>${icon4(mdiPencil)}</button>
+              <button class="icon-btn" id="editor-edit-ip" type="button" aria-label=${S5.editIpAria} title=${S5.editIpAria} @click=${() => this._openRename({ kind: "device_ip" })}>${icon2(mdiPencil)}</button>
             </div>
           </div>
         </div></div></div>
@@ -28225,7 +28348,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
       <div class="quick-access-section" data-edit-section="commands">
         <div class="quick-access-head">
           <div class="quick-access-head-main"><div class="quick-access-title">${S5.detailCommands}</div><div class="quick-access-sub">${nameOnly ? S5.matterCommandsHelp : this._offline ? S5.commandsBackupHelp : S5.commandsLiveHelp} ${canReorder ? S5.commandsReorderHint : A}</div></div>
-          ${callback || this._offline || nameOnly ? A : b2`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon4(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S5.addCommand}</span></button></div>`}
+          ${callback || this._offline || nameOnly ? A : b2`<div class="quick-access-head-actions"><button class="quick-access-add-btn" id="editor-add-command" type="button" ?disabled=${this._addCommandPreparing} @click=${() => void this._openAddCommand()}>${icon2(this._addCommandPreparing ? mdiLoading : mdiPlus, this._addCommandPreparing ? "sb-spin" : "")}<span>${S5.addCommand}</span></button></div>`}
         </div>
         ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">
               ${items.map((item, position) => b2`<div class="quick-access-sortable-item ${drag?.from === position ? "is-dragging" : drag ? "is-shifting" : ""}" data-kind="command" data-command-id=${item.commandId} data-command-index=${position} style=${this._commandSorter.transform(position) ? `transform: ${this._commandSorter.transform(position)}` : ""}>
@@ -28237,15 +28360,15 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                         @pointerup=${(event) => this._commandSorter.end(event)}
                         @pointercancel=${(event) => this._commandSorter.cancel(event)}
                         @keydown=${(event) => this._commandHandleKey(event, position, items.length)}
-                      >${icon4(mdiDragVerticalVariant)}</button>` : A}
+                      >${icon2(mdiDragVerticalVariant)}</button>` : A}
                   <div class="quick-access-main">
                     <div class="quick-access-label-row"><div class="quick-access-label">${item.label}</div><div class="quick-access-chip">${pendingAdd(item.commandId) ? S5.newCommandChip : S5.commandChip}</div></div>
                     <div class="quick-access-meta">${S5.commandId} ${item.commandId}</div>
                   </div>
                   <div class="quick-access-actions">
-                    ${callback ? A : b2`<button class="icon-btn command-rename" type="button" aria-label=${S5.renameCommandAria} title=${S5.renameCommandAria} @click=${() => this._openRename({ kind: "command", commandId: item.commandId })}>${icon4(mdiPencil)}</button>
-                          ${nameOnly || pendingAdd(item.commandId) || this._offline && !this._commandHasEditablePayload(item.commandId) ? A : b2`<button class="icon-btn command-payload ${this._payloadFetching === item.commandId ? "is-fetching" : ""}" type="button" aria-label=${S5.editPayloadAria} title=${S5.fetchEditCommandAria} ?disabled=${this._payloadFetching != null} @click=${() => void this._fetchAndEditPayload(item.commandId)}>${icon4(this._payloadFetching === item.commandId ? mdiLoading : mdiCodeBraces, this._payloadFetching === item.commandId ? "sb-spin" : "")}</button>`}
-                          ${nameOnly || isLongRecord(this._pairedRecords ? this._baselineEntity : null, item.commandId) ? A : b2`<button class="icon-btn icon-btn--danger command-delete" type="button" aria-label=${S5.deleteCommandAria} title=${S5.deleteCommandAria} @click=${() => this._openDeleteConfirm({ kind: "command", deviceId, commandId: item.commandId }, item.label)}>${icon4(mdiTrashCanOutline)}</button>`}`}
+                    ${callback ? A : b2`<button class="icon-btn command-rename" type="button" aria-label=${S5.renameCommandAria} title=${S5.renameCommandAria} @click=${() => this._openRename({ kind: "command", commandId: item.commandId })}>${icon2(mdiPencil)}</button>
+                          ${nameOnly || pendingAdd(item.commandId) || this._offline && !this._commandHasEditablePayload(item.commandId) ? A : b2`<button class="icon-btn command-payload ${this._payloadFetching === item.commandId ? "is-fetching" : ""}" type="button" aria-label=${S5.editPayloadAria} title=${S5.fetchEditCommandAria} ?disabled=${this._payloadFetching != null} @click=${() => void this._fetchAndEditPayload(item.commandId)}>${icon2(this._payloadFetching === item.commandId ? mdiLoading : mdiCodeBraces, this._payloadFetching === item.commandId ? "sb-spin" : "")}</button>`}
+                          ${nameOnly || isLongRecord(this._pairedRecords ? this._baselineEntity : null, item.commandId) ? A : b2`<button class="icon-btn icon-btn--danger command-delete" type="button" aria-label=${S5.deleteCommandAria} title=${S5.deleteCommandAria} @click=${() => this._openDeleteConfirm({ kind: "command", deviceId, commandId: item.commandId }, item.label)}>${icon2(mdiTrashCanOutline)}</button>`}`}
                   </div>
                 </div>
               </div>`)}
@@ -28272,7 +28395,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
       <div class="quick-access-section" data-edit-section="bindings">
         <div class="quick-access-head">
           <div class="quick-access-head-main"><div class="quick-access-title">${S5.buttonBindingsTitle}</div><div class="quick-access-sub">${S5.buttonBindingsDeviceSub}</div></div>
-          <button class="quick-access-add-btn" id="editor-add-binding" type="button" ?disabled=${unbound.length === 0} @click=${() => this._openAddBinding()}>${icon4(mdiPlus)}<span>${S5.addBinding}</span></button>
+          <button class="quick-access-add-btn" id="editor-add-binding" type="button" ?disabled=${unbound.length === 0} @click=${() => this._openAddBinding()}>${icon2(mdiPlus)}<span>${S5.addBinding}</span></button>
         </div>
         ${items.length ? b2`<div class="quick-access-list"><div class="quick-access-sortable-container">
               ${items.map((item) => b2`<div class="quick-access-sortable-item" data-kind="binding" data-button-id=${item.buttonId}>
@@ -28283,8 +28406,8 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                     ${item.longPress ? b2`<div class="quick-access-meta">${S5.bindingLongPressMeta(item.longPress.label)}</div>` : A}
                   </div>
                   <div class="quick-access-actions">
-                    <button class="icon-btn binding-edit" type="button" aria-label=${S5.editBindingAria} title=${S5.editBindingAria} @click=${() => this._openEditBinding(item.buttonId)}>${icon4(mdiPencil)}</button>
-                    <button class="icon-btn icon-btn--danger binding-delete" type="button" aria-label=${S5.deleteBindingAria} title=${S5.deleteBindingAria} @click=${() => this._openDeleteConfirm({ kind: "device_binding", deviceId, buttonId: item.buttonId }, item.buttonName)}>${icon4(mdiTrashCanOutline)}</button>
+                    <button class="icon-btn binding-edit" type="button" aria-label=${S5.editBindingAria} title=${S5.editBindingAria} @click=${() => this._openEditBinding(item.buttonId)}>${icon2(mdiPencil)}</button>
+                    <button class="icon-btn icon-btn--danger binding-delete" type="button" aria-label=${S5.deleteBindingAria} title=${S5.deleteBindingAria} @click=${() => this._openDeleteConfirm({ kind: "device_binding", deviceId, buttonId: item.buttonId }, item.buttonName)}>${icon2(mdiTrashCanOutline)}</button>
                   </div>
                 </div>
               </div>`)}
@@ -28311,7 +28434,7 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     return b2`
       <div class="modal-backdrop" @click=${this._closeRename}>
         <div class="dialog small" id="rename-dialog" @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header"><div class="dialog-title">${title}</div><button class="dialog-close" type="button" aria-label=${S5.cancel} @click=${this._closeRename}>${icon4(mdiClose)}</button></div>
+          <div class="dialog-header"><div class="dialog-title">${title}</div><button class="dialog-close" type="button" aria-label=${S5.cancel} @click=${this._closeRename}>${icon2(mdiClose)}</button></div>
           <div class="dialog-body">
             ${appearance ? renderAppearanceEditor({
       hubVersion: this._hubVersion,
@@ -28354,17 +28477,17 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
     return b2`
       <div class="modal-backdrop" @click=${this._closeDeleteConfirm}>
         <div class="dialog small" id="delete-dialog" @click=${(event) => event.stopPropagation()}>
-          <div class="dialog-header"><div class="dialog-title">${this._deleteTitle(dialog.target, dialog.label)}</div><button class="dialog-close" type="button" aria-label=${S5.deleteCancel} @click=${this._closeDeleteConfirm}>${icon4(mdiClose)}</button></div>
+          <div class="dialog-header"><div class="dialog-title">${this._deleteTitle(dialog.target, dialog.label)}</div><button class="dialog-close" type="button" aria-label=${S5.deleteCancel} @click=${this._closeDeleteConfirm}>${icon2(mdiClose)}</button></div>
           <div class="dialog-body">
             <div class="backup-drawer-sub">${intro}</div>
             ${hasCascade ? b2`<ul class="delete-impact-list" id="delete-impact">
-                  ${impact.activities > 0 ? b2`<li>${icon4(mdiLinkVariant)}<span>${S5.deleteImpactActivities(impact.activities)}</span></li>` : A}
-                  ${impact.favorites > 0 ? b2`<li>${icon4(mdiStarOutline)}<span>${S5.deleteImpactFavorites(impact.favorites)}</span></li>` : A}
-                  ${impact.macroSteps > 0 ? b2`<li>${icon4(mdiFormatListNumbered)}<span>${S5.deleteImpactMacroSteps(impact.macroSteps)}</span></li>` : A}
-                  ${impact.powerSteps > 0 ? b2`<li>${icon4(mdiPower)}<span>${S5.deleteImpactPowerSteps(impact.powerSteps)}</span></li>` : A}
-                  ${impact.bindings > 0 ? b2`<li>${icon4(mdiGestureTapButton)}<span>${S5.deleteImpactBindings(impact.bindings)}</span></li>` : A}
+                  ${impact.activities > 0 ? b2`<li>${icon2(mdiLinkVariant)}<span>${S5.deleteImpactActivities(impact.activities)}</span></li>` : A}
+                  ${impact.favorites > 0 ? b2`<li>${icon2(mdiStarOutline)}<span>${S5.deleteImpactFavorites(impact.favorites)}</span></li>` : A}
+                  ${impact.macroSteps > 0 ? b2`<li>${icon2(mdiFormatListNumbered)}<span>${S5.deleteImpactMacroSteps(impact.macroSteps)}</span></li>` : A}
+                  ${impact.powerSteps > 0 ? b2`<li>${icon2(mdiPower)}<span>${S5.deleteImpactPowerSteps(impact.powerSteps)}</span></li>` : A}
+                  ${impact.bindings > 0 ? b2`<li>${icon2(mdiGestureTapButton)}<span>${S5.deleteImpactBindings(impact.bindings)}</span></li>` : A}
                 </ul>` : A}
-            <div class="delete-replace-note">${icon4(mdiInformationOutline)}<span>${note}</span></div>
+            <div class="delete-replace-note">${icon2(mdiInformationOutline)}<span>${note}</span></div>
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note"></div>
@@ -28405,18 +28528,18 @@ var SbPanelDeviceEditor = class extends SbPanelEntityEditor {
                     ${unbound.map((entry) => b2`<option value=${entry.code} ?selected=${entry.code === dialog.buttonId}>${entry.name}</option>`)}
                   </select>
                 </div>`}
-            <button class="dialog-close" type="button" aria-label=${S5.bindingCancel} @click=${this._closeBinding}>${icon4(mdiClose)}</button>
+            <button class="dialog-close" type="button" aria-label=${S5.bindingCancel} @click=${this._closeBinding}>${icon2(mdiClose)}</button>
           </div>
           <div class="dialog-body">
             <section class="press-card" data-press="short" role="group" aria-labelledby="sb-binding-short-press-label">
-              <div class="press-card-head">${icon4(mdiGestureTap)}<span class="press-card-title" id="sb-binding-short-press-label">${S5.bindingShortPress}</span></div>
+              <div class="press-card-head">${icon2(mdiGestureTap)}<span class="press-card-title" id="sb-binding-short-press-label">${S5.bindingShortPress}</span></div>
               ${select("sb-binding-command", S5.bindingCommand, dialog.commandId, commands.map((c7) => ({ value: c7.commandId, label: c7.label })), S5.bindingNoCommands, (value) => {
       this._binding = { ...dialog, commandId: value, error: "" };
     })}
             </section>
             <section class="press-card" data-press="long" role="group" aria-labelledby="sb-binding-long-press-label">
               <label class="press-card-head">
-                ${icon4(mdiGestureTapHold)}<span class="press-card-title" id="sb-binding-long-press-label">${S5.bindingLongPress}</span>
+                ${icon2(mdiGestureTapHold)}<span class="press-card-title" id="sb-binding-long-press-label">${S5.bindingLongPress}</span>
                 <input class="sb-switch" id="sb-binding-long-press" type="checkbox" aria-label=${S5.bindingEnableLongPress} .checked=${dialog.longPress} @change=${(event) => {
       this._binding = { ...dialog, longPress: event.currentTarget.checked };
     }} />

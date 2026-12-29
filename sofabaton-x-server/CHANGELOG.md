@@ -16,6 +16,12 @@ Protocol-library changes are recorded in the
 
 ### Changed
 
+- **Backup → Restore** has one file picker for Sofabaton and Harmony
+  backups; the panel recognizes the file by its content. A Harmony
+  backup's devices go straight into the list of items to restore, with the
+  Roku and Sonos addresses, the device details and the reasons for
+  omissions in the list. The separate import screen is gone. The REST
+  routes are unchanged.
 - `GET /hubs/{hub_id}/devices/{device_id}/commands` lists a device's
   commands in the order the remote shows them (the hub's stored order,
   then the rest by id), no longer by id. The web remote's command list
