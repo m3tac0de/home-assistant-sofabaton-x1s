@@ -72,8 +72,12 @@ def _wifi_name_char_allowed(ch: str, *, unicode_names: bool) -> bool:
     return ch.isascii() and (ch.isalnum() or ch == " ")
 
 
-def _validate_wifi_name_for_hub(hub: SofabatonHub, value: Any, *, field_name: str = "device_name") -> str:
-    """The name as given (cut to the hub's 20 characters), or ValueError.
+def _validate_wifi_name_for_hub(
+    hub: SofabatonHub, value: Any, *, field_name: str = "device_name", max_len: int = _WIFI_NAME_MAX_LEN
+) -> str:
+    """The name as given (cut to *max_len* characters: 20 for the 10-slot
+    layout, whose long-press twin adds " Long Press"; the new model's
+    commands use the hub's full 30-character label), or ValueError.
 
     A character outside the rule refuses the name instead of being dropped
     from it: a silently shortened word is a misspelled one.
@@ -89,7 +93,7 @@ def _validate_wifi_name_for_hub(hub: SofabatonHub, value: Any, *, field_name: st
                 f"{field_name} must contain only letters (including accented/umlaut), numbers, spaces, and punctuation"
             )
         raise ValueError(f"{field_name} must contain only letters, numbers, and spaces")
-    return raw[:_WIFI_NAME_MAX_LEN].strip()
+    return raw[:max_len].strip()
 
 
 def _build_wifi_device_sync_payload(
@@ -349,7 +353,11 @@ async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, 
     commands = [row for row in msg["commands"] if isinstance(row, dict)]
     try:
         for row in commands:
-            row["name"] = _validate_wifi_name_for_hub(hub, row.get("name"), field_name="name")
+            # One record per command: no twin to make room for, so a name
+            # may fill the hub's label (the card allows the same).
+            row["name"] = _validate_wifi_name_for_hub(
+                hub, row.get("name"), field_name="name", max_len=wifi_model.HUB_LABEL_WIDTH
+            )
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return

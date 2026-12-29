@@ -145,3 +145,51 @@ def test_sync_payload_counts_an_upgraded_devices_commands():
     assert switching["sync_needed"] is True
     emptied = ws_wifi._build_wifi_device_sync_payload(Hub({}), {**payload, "wifi_commands": []}, device_key="k")
     assert (emptied["configured_slot_count"], emptied["sync_needed"]) == (0, True)
+
+
+def test_the_ws_save_keeps_names_up_to_the_hubs_30_character_label(monkeypatch) -> None:
+    """Review finding: set_model cut names to the 10-slot layout's 20
+    characters, though the card allows 30 and an upgrade makes names like
+    "<name> Long Press" up to 30; a reorder then renamed those on the hub."""
+
+    store, _hub = _upgraded(monkeypatch, synced=True)
+    rows = _commands(store)
+    rows[0]["name"] = "Living Room Movie Scene"  # 23
+    rows.append({"name": "Kitchen Lights Dimmed Long Pres"})  # 31: cut to the label width
+
+    conn = _Conn()
+    _run(integration._ws_set_command_model(None, conn, _msg(device_key=KEY, commands=rows)))
+    assert conn.error is None
+    names = [c["name"] for c in conn.result[1]["wifi_commands"]]
+    assert names[0] == "Living Room Movie Scene"
+    assert names[-1] == "Kitchen Lights Dimmed Long Pre"
+    assert len(names[-1]) == 30
+
+
+def test_a_record_kept_for_an_outside_reference_is_deleted_once_nothing_points_at_it():
+    """A record the last sync kept (D5) is a live record the config no
+    longer has: the next plan deletes it when it is not kept again (record
+    deletes are not limited to owned records), and the sync before recorded
+    its label as expected, so it does not read as drift."""
+
+    from dataclasses import replace
+
+    from custom_components.sofabaton_x1s.lib.wifi_inplace_plan import (
+        WifiCommandSlot,
+        build_wifi_inplace_plan,
+        classify_live_slots,
+        desired_snapshot_from_wifi_model,
+    )
+
+    wifi = wifi_model.normalize_wifi_model({"commands": [{"slot": 0, "name": "A"}, {"slot": 1, "name": "B"}]})
+    wifi = wifi_model.record_deploy(wifi, wifi, kept_labels={7: "Spare"})
+    codes = {"red": 0xBE}
+    desired = desired_snapshot_from_wifi_model(wifi, device_id=14, device_name="D", brand="b", hard_button_codes=codes)
+    live = replace(desired, slots={**desired.slots, 7: WifiCommandSlot(command_id=7, label="Spare")})
+    owned = desired_snapshot_from_wifi_model(
+        wifi["deployed"], device_id=14, device_name="", brand="", hard_button_codes=codes
+    )
+    classified = classify_live_slots(live.slots, wifi_model.deployed_label_map(wifi), desired.slots, label_key=str)
+    assert classified.drift == ()
+    plan = build_wifi_inplace_plan(live, desired, deployed=owned, label_key=str)
+    assert [s.payload["command_id"] for s in plan.steps if s.kind == "command_delete"] == [7]
