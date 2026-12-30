@@ -599,7 +599,7 @@ does not have to know the row shapes. `rename_activity`, `rename_device`,
 X2), `set_device_emitters` (X2 IR emitter routing), `bind_button` (with
 an optional long press), `clear_button`,
 `add_favorite`, `remove_favorite`, `reorder_favorites`, `rename_command`,
-`command_order` / `set_command_order` (a device's commands in the order the
+`command_order` / `set_command_order` (a device's command ids in the order the
 remote shows them; the hub's remotes follow a new order without a remote
 sync), `set_idle_behavior`, `set_command_payload`, and `add_command` (which
 returns the edited bundle and an available command id):

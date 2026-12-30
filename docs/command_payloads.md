@@ -94,8 +94,11 @@ reordered lists them by command ID.
 In the Backup editor, the order is saved in the edited backup and written to
 the hub when you restore it.
 
-Reordering isn't available for the X2's own Matter device or for Devices
-managed by **Wifi Commands**.
+The Device editor can't reorder the X2's own Matter device or Devices managed
+by **Wifi Commands**. For a Wifi Device, open **Automation → Wifi Commands**,
+select the device and choose **Reorder**; see
+[the device page](wifi_commands.md#create-and-deploy-a-wifi-device). A Wifi
+Device on the 10-slot layout has to be upgraded first.
 
 ## ◇ Learn a payload
 

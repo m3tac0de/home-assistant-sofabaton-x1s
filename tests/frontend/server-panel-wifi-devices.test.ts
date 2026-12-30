@@ -194,6 +194,8 @@ test("a button another Wifi Device binds in the same activity is taken there aft
     otherDevicesHoldingButton(list, "a1b2c3d4", button, activities).map((h) => [h.device.key, h.slotLabel, h.shared, h.whole]);
   // A favorite loses the whole button (its activities are the favorite's too); Amp keeps VOL+ in 103.
   assert.deepEqual(held([101]), [["0badf00d", "Lights on", [101], true], ["feedface", "Louder", [101], false], ["5ca1ab1e", "Lights on", [101], true]]);
+  // Its other activities lose the button with it.
+  assert.deepEqual(otherDevicesHoldingButton(devices, "a1b2c3d4", 182, [101]).map((h) => h.also), [[102], [], [102]]);
   assert.deepEqual(held([101, 103]).find(([key]) => key === "feedface"), ["feedface", "Louder", [101, 103], true]);   // nothing left to keep
   assert.deepEqual(held([104]), []);                                                     // another activity takes nothing
   assert.deepEqual(held([101], 185), []);

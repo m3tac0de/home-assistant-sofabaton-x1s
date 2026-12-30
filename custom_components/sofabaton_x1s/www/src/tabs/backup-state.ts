@@ -980,8 +980,8 @@ export function renameBundleActivityFavorite(
 }
 
 /**
- * List the commands on a given Device, sorted by command id. Returns the
- * shape consumed by the Device detail view's command list.
+ * List the commands on a given Device in the order the remote shows (by
+ * command id when the device has no stored order). Returns the shape consumed by the Device detail view's command list.
  */
 export function deviceCommandItems(
   bundle: BackupBundlePayload | null,

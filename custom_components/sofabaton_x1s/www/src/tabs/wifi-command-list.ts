@@ -80,6 +80,11 @@ export function commandMatchesQuery(command: WifiModelCommand, query: string, ct
   return words.every((word) => haystack.includes(word));
 }
 
+/** The search in force: without its box on screen it can't hide anything. */
+export function activeQuery(count: number, query: string): string {
+  return count >= SEARCH_FROM ? query : "";
+}
+
 function marked(value: string, query: string): string | TemplateResult {
   const wanted = query.trim().toLowerCase();
   const at = wanted ? value.toLowerCase().indexOf(wanted) : -1;
@@ -160,7 +165,8 @@ export interface WifiCommandListHandlers {
 
 /** The device's commands in the order of the remote. */
 export function renderCommandList(view: WifiCommandListView, handlers: WifiCommandListHandlers) {
-  const { commands, ctx, power, query } = view;
+  const { commands, ctx, power } = view;
+  const query = activeQuery(commands.length, view.query);
   const full = commands.length >= view.capacity;
   const searchable = commands.length >= SEARCH_FROM;
   const found = commands.filter((command) => commandMatchesQuery(command, query, ctx, power));
@@ -205,9 +211,9 @@ export function renderCommandList(view: WifiCommandListView, handlers: WifiComma
         </div>`
       : nothing}
     ${shown.length
-      ? html`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, filter: active.id }, handlers.onOpen))}</ul>`
+      ? html`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, query, filter: active.id }, handlers.onOpen))}</ul>`
       : html`<div class="wm-none">
-          <p role="status">${query.trim() ? S().noCommandMatches(query.trim()) : S().noCommandsHere}</p>
+          <p role="status">${query.trim() && !found.length ? S().noCommandMatches(query.trim()) : S().noCommandsHere}</p>
           <button class="wm-btn" @click=${() => { handlers.onQuery(""); handlers.onFilter("all"); }}>${S().showAllCommands}</button>
         </div>`}
   `;

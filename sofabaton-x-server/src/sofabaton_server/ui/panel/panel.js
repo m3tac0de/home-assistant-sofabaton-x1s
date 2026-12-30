@@ -14252,7 +14252,7 @@ var TOOLS_CARD_STRINGS_EN = {
     addDeviceButton: "Add",
     addDevice: "Add Wifi Device",
     deleteDeviceAria: "Delete Wifi Device",
-    emptyDevices: "No Wifi Devices configured yet. Add one to start assigning command slots.",
+    emptyDevices: "No Wifi Devices configured yet. Add one to create your first command.",
     maximumDevices: "Maximum number of devices reached",
     configuredSlots: (count) => `${count} slot${count === 1 ? "" : "s"}`,
     unableSaveAction: "Unable to save Action",
@@ -14317,9 +14317,9 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeNotice: "This device still uses the 10-slot layout. Upgrade it to add up to 50 commands, put a command on a button's long press, and remove the entries you don't use from the hub. The next step shows what changes, and you can cancel there.",
     upgradeNoticeButton: "Upgrade this device\u2026",
     upgradeCommandsAfter: "Commands after the upgrade",
-    upgradeShowUnused: (count) => `Show ${count} unused ${count === 1 ? "entry" : "entries"} on the hub`,
+    upgradeShowUnused: (count, onHub) => `Show ${count} unused ${count === 1 ? "entry" : "entries"}${onHub ? " on the hub" : ""}`,
     upgradeHideUnused: "Hide the unused entries",
-    upgradeUnusedNote: "The upgrade removes these from the hub, except an entry that something set up outside Wifi Commands points at. The next step checks the hub for that.",
+    upgradeUnusedNote: "The next step checks on the hub which of these are still used outside Wifi Commands, for example in a macro. The upgrade keeps those and removes the rest.",
     firesSensor: "Fires the Wifi Commands sensor",
     chipFavorite: "Favorite",
     chipShortPress: (button) => `${button} short press`,
@@ -14335,6 +14335,8 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeRemovedNote: "Entries you haven't set up.",
     upgradeRemovedNoteEvents: "Placeholders for events you haven't created, and records of the older layout.",
     upgradeRemovedNone: "No entries are removed from the hub.",
+    upgradeLeftOutTitle: (count) => `Left out (${count})`,
+    upgradeLeftOutNote: "Entries you haven't set up. They aren't on the hub.",
     upgradeRemovedMore: (count) => `and ${count} more`,
     upgradeKeptTitle: (count) => `Kept (${count})`,
     upgradeKeptBecause: (reasons) => `Kept because something set up outside Wifi Commands points at it: ${reasons}.`,
@@ -14346,6 +14348,7 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeReasonDevicePage: (button) => `${button} on the device's own page`,
     upgradeSensorTitle: "Wifi Commands sensor",
     upgradeSensorLongPress: "A long press keeps press_type long. received_command now carries the long-press command's own name; automations that match on the name need updating.",
+    upgradeSensorRegular: "An entry whose long press was off becomes a regular command: press_type changes from long to short, and received_command changes to its new name. Check automations that match on either.",
     upgradeSensorHold: "While a button is held, the hub repeats the command several times a second. The first press still shows as short; the repeats now show as press_type hold instead of short.",
     upgradeLongPressTitle: (count) => `New commands for a long press (${count})`,
     upgradeLongPressNote: "A long press gets a command of its own. Its name shows on your remote and in the app, and you can change it here.",
@@ -14393,12 +14396,14 @@ var TOOLS_CARD_STRINGS_EN = {
     removeGoesButton: (press, activities) => `${press} in ${activities}`,
     removeGoesPowerOn: "turning the device on",
     removeGoesPowerOff: "turning the device off",
-    removeCommandHubNote: "The hub loses it with the next Sync.",
+    removeCommandHubNote: "The next Sync removes it from the hub, unless something set up outside Wifi Commands still uses it.",
+    removeCommandNotOnHub: "It isn't on the hub yet.",
+    removeLastCommandNote: (device) => `This is the last command. If you add no other, the next Sync deletes "${device}" from the hub, and also an activity that has no other device. The empty Wifi Device stays in Home Assistant.`,
     removeCommandAction: "Remove",
     addCommandTitle: "New command",
     editCommandTitle: "Edit command",
     commandNameLabel: "Name",
-    commandNameHint: "Shown on your remote and in the app, and as the Wifi Commands sensor's state when pressed.",
+    commandNameHint: "Shown on your remote and in the app. The Wifi Commands sensor reports it as received_command.",
     commandNameRequired: "Give the command a name.",
     keptRecordsTitle: "Kept on the hub",
     keptRecordsIntro: "These entries are no longer commands, but something set up outside Wifi Commands points at them, so the last sync left them on the hub.",
@@ -14411,9 +14416,9 @@ var TOOLS_CARD_STRINGS_EN = {
     pressWasFree: "This press was free.",
     buttonPickerTitle: "Button on the remote",
     buttonPickerHint: "Tap a button to see what it does now.",
-    buttonPickerDot: (activities) => `Both presses in use in ${activities}`,
-    buttonPickerUnknown: "Only Wifi commands are shown. Home Assistant has no copy of the hub's other buttons in these activities.",
-    buttonKeyFull: (button) => `${button}, both presses in use`,
+    buttonPickerDot: (activities, several) => several ? `Each press is in use in at least one of these activities: ${activities}` : `Both presses in use in ${activities}`,
+    buttonPickerUnknown: "Home Assistant has no copy of the buttons in at least one of these activities, so a press can be in use without showing here.",
+    buttonKeyFull: (button) => `${button}, no free press`,
     useButton: "Use this button",
     pressNow: (what) => `Now: ${what}`,
     pressReplaces: (what) => `Replaces ${what}`,
@@ -14430,10 +14435,12 @@ var TOOLS_CARD_STRINGS_EN = {
     removeAction: "Remove the Action",
     longPressNote: "A long press sends this command once, however long the button is held. The Wifi Commands sensor reports it with press_type long.",
     longPressDevicePageNote: "On an X2 remote, a long press works in the chosen activities. The remote's device page doesn't use long presses.",
+    longPressNeedsActivity: "On an X2, pick an activity for this long press. The remote's device page doesn't use long presses.",
     pickFavoriteActivities: "Pick the activities where this is a favorite.",
     buttonDevicePageOnly: "With no activities picked, the button works on this device's page on the remote.",
-    replacesOnPress: (name, press) => `Replaces "${name}" on ${press}`,
-    replacesOnPressIn: (name, press, activities) => `Replaces "${name}" on ${press} in ${activities}`,
+    replacesOnPress: (name, button, long, activities) => `Replaces "${name}" on ${button} ${long ? "long" : "short"} press in ${activities}`,
+    takeoverAlso: (name, activities) => `"${name}" also loses this button in ${activities}. It stays a favorite.`,
+    takeoverOtherPress: (name, device, long) => `"${name}" also loses its ${long ? "long" : "short"} press there, because ${device} uses the 10-slot layout. Upgrade ${device} first to keep that press.`,
     shortPressContext: (button, activities, name) => `A short press of ${button} in ${activities} runs "${name}".`,
     eventsUpgradeNotice: "Wifi Events can go up to 100 after a one-time upgrade, which also removes the placeholder records from the hub. The next step shows what changes, and you can cancel there.",
     eventsUpgradeButton: "Upgrade Wifi Events\u2026",
@@ -14469,7 +14476,7 @@ var TOOLS_CARD_STRINGS_EN = {
     transportPillPreviewTitle: "Selected delivery method",
     transportSwitching: (transport) => `Switching delivery to ${transport}\u2026`,
     deleteModalTitle: "Delete Wifi Device?",
-    deleteModalBody: (deviceName) => `Delete "${deviceName}" from the hub and remove its saved command-slot configuration?`,
+    deleteModalBody: (deviceName, onHub) => onHub ? `Delete "${deviceName}" from the hub and remove its saved configuration from Home Assistant?` : `Remove "${deviceName}" and its saved configuration from Home Assistant? It isn't on the hub.`,
     deleteModalDelete: "Delete",
     clearSlotTitle: "Clear command slot?",
     clearSlotSubtitle: "Resets configuration.",
@@ -14717,7 +14724,7 @@ var TOOLS_CARD_STRINGS_EN = {
     sofabatonFileHelp: "Activities and devices from a backup you made here.",
     harmonyFile: "Logitech Harmony Hub backup",
     harmonyFileHelp: "Devices with their commands, power sequences and inputs. Activities aren\u2019t imported. Use a harmony-ng stock backup, a Melodious owner bundle or a Harmony DeviceList.json file.",
-    privacy: "Home Assistant converts the file, discards it and ignores the Wifi passwords and account keys in it.",
+    privacy: "Home Assistant reads the file, then deletes the uploaded copy. It ignores the Wifi passwords and account keys in it.",
     uploading: "Reading the backup\u2026",
     converting: "Converting for this hub\u2026",
     uploadUnavailable: "Uploading files is not available here.",
@@ -14757,7 +14764,7 @@ var TOOLS_CARD_STRINGS_EN = {
     copyReport: "Copy diagnostic report",
     reportCopied: "Report copied.",
     fromHarmony: "Restoring only adds devices to the hub. One you imported before is added again.",
-    serverPrivacy: "The Sofabaton server converts the file, discards it and ignores the Wifi passwords and account keys in it.",
+    serverPrivacy: "The Sofabaton server reads the file, then deletes the uploaded copy. It ignores the Wifi passwords and account keys in it.",
     empty: "No devices found in this backup. Choose another file.",
     noneSupported: "None of these devices can be imported. Choose another file.",
     setupFirst: "Set up at least one device to continue.",
@@ -20900,7 +20907,9 @@ var HarmonyImportController = class {
   /** Take back the address of a row: the device asks for it again, with the old one filled in. */
   async changeAddress(index) {
     if (!this.hasAddress(index)) return;
-    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    const id = this.needIds[index];
+    const { [id]: _previous, ...rest } = this.applied;
+    this.note(id, "");
     await this.run(rest);
   }
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
@@ -22058,7 +22067,7 @@ function renderHarmonyRows(c7, result, host) {
 }
 function renderHarmonyNote(c7) {
   const S8 = TOOLS_CARD_STRINGS.harmony;
-  if (!c7.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
+  if (c7.error || !c7.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
   const blocked = c7.locked ? null : c7.unapplied;
   return blocked ? b2`<div id="restore-from-harmony" class="restore-note is-blocked">${icon2(mdiAlertCircleOutline)}<span><strong>${blocked.device}</strong> · ${S8.pendingIp}</span></div>` : b2`<div id="restore-from-harmony" class="restore-note">${icon2(mdiInformationOutline)}<span>${S8.fromHarmony}</span></div>`;
 }
@@ -22918,7 +22927,7 @@ var SbPanelBackup = class extends i4 {
       </div>`;
     return b2`
       <div class="restore-body">
-        <div class="backup-drawer-sub">${running ? S3.restoreRunningSubtitle : success ? S3.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : S3.restoreChooseSubtitle}</div>
+        <div class="backup-drawer-sub">${running ? S3.restoreRunningSubtitle : success ? S3.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : harmony.error ? A : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : S3.restoreChooseSubtitle}</div>
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "restore-error") : A}
         ${harmony.error && !running && !success ? this._renderStatus("error", mdiAlertCircleOutline, harmony.error, "harmony-error", harmony.session ? b2`<button class="backup-link-btn" type="button" ?disabled=${harmony.locked} @click=${() => void harmony.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A) : A}
         ${running && job ? this._renderProgress(job, "restore") : success && job ? b2`<div class="backup-complete-card" id="restore-complete">
@@ -33837,7 +33846,9 @@ function otherDevicesHoldingButton(devices, key, button, activities) {
     if (device.key === key) continue;
     for (const slot of draftFromSpec(device.spec).slots) {
       const takeover = slot.button === button ? buttonTakeover(slot, activities) : null;
-      if (takeover) out.push({ device, slotLabel: slot.label, ...takeover });
+      if (!takeover) continue;
+      const also = takeover.whole ? slot.activities.filter((id) => !takeover.shared.includes(id)) : [];
+      out.push({ device, slotLabel: slot.label, ...takeover, also });
     }
   }
   return out;
@@ -35100,7 +35111,14 @@ var SbPanelWifiDevices = class extends i4 {
     const buttonHolder = slotHoldingButton(draft, edit.button, state.index);
     const buttonHints = [
       ...buttonHolder >= 0 ? [S7.replacesOnButton(draft.slots[buttonHolder].label)] : [],
-      ...otherDevicesHoldingButton(this._devices, device.key, edit.button, edit.activities).map((holder) => holder.whole ? S7.replacesFromDevice(holder.slotLabel, holder.device.spec.name) : S7.replacesFromDeviceIn(holder.slotLabel, holder.device.spec.name, holder.shared.map((id) => this._activityName(id))))
+      ...otherDevicesHoldingButton(this._devices, device.key, edit.button, edit.activities).flatMap((holder) => {
+        const names = (ids) => ids.map((id) => this._activityName(id));
+        const { name } = holder.device.spec;
+        if (!holder.also.length) {
+          return holder.whole ? S7.replacesFromDevice(holder.slotLabel, name) : S7.replacesFromDeviceIn(holder.slotLabel, name, names(holder.shared));
+        }
+        return [S7.replacesFromDeviceIn(holder.slotLabel, name, names(holder.shared)), S7.takeoverAlso(holder.slotLabel, names(holder.also).join(", "))];
+      })
     ];
     const keyLabels = S7.keyLabels;
     const buttons = availableHardButtons(this._hubVersion).filter((button) => keyLabels[button.name]);

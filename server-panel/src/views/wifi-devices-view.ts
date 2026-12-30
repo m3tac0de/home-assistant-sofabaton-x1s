@@ -1583,9 +1583,14 @@ export class SbPanelWifiDevices extends LitElement {
     const buttonHolder = slotHoldingButton(draft, edit.button, state.index);
     const buttonHints = [
       ...(buttonHolder >= 0 ? [S.replacesOnButton(draft.slots[buttonHolder].label)] : []),
-      ...otherDevicesHoldingButton(this._devices, device.key, edit.button, edit.activities).map((holder) => holder.whole
-        ? S.replacesFromDevice(holder.slotLabel, holder.device.spec.name)
-        : S.replacesFromDeviceIn(holder.slotLabel, holder.device.spec.name, holder.shared.map((id) => this._activityName(id)))),
+      ...otherDevicesHoldingButton(this._devices, device.key, edit.button, edit.activities).flatMap((holder) => {
+        const names = (ids: number[]) => ids.map((id) => this._activityName(id));
+        const { name } = holder.device.spec;
+        if (!holder.also.length) {
+          return holder.whole ? S.replacesFromDevice(holder.slotLabel, name) : S.replacesFromDeviceIn(holder.slotLabel, name, names(holder.shared));
+        }
+        return [S.replacesFromDeviceIn(holder.slotLabel, name, names(holder.shared)), S.takeoverAlso(holder.slotLabel, names(holder.also).join(", "))];
+      }),
     ];
     const keyLabels = S.keyLabels as Record<string, string>;
     const buttons = availableHardButtons(this._hubVersion).filter((button) => keyLabels[button.name]);

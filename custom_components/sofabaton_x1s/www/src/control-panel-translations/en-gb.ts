@@ -50,6 +50,9 @@ export const TOOLS_CARD_STRINGS_EN_GB = {
     placedFavorite: "Favourite in these activities",
     placedFavoriteAndButton: (press: string) => `Favourite and ${press} in these activities`,
     removeGoesFavorite: (activities: string) => `its favourite in ${activities}`,
+    pickFavoriteActivities: "Pick the activities where this is a favourite.",
+    upgradeReasonFavorite: (activity: string) => `a favourite in ${activity}`,
+    takeoverAlso: (name: string, activities: string) => `"${name}" also loses this button in ${activities}. It stays a favourite.`,
   },
 } satisfies ToolsCardTranslation;
 

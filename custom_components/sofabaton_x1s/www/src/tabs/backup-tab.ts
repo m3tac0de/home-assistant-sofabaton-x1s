@@ -981,7 +981,7 @@ class SofabatonBackupTab extends LitElement {
                   : harmony.result
                     ? html`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting
                       ? TOOLS_CARD_STRINGS.harmony.converting
-                      : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}`
+                      : harmony.error ? nothing : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}`
                     : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
             </div>
             ${this._restoreError ? this._renderStatus("error", "mdi:alert-circle-outline", this._restoreError) : nothing}

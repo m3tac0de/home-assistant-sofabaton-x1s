@@ -43,6 +43,9 @@ export interface WifiSensorChange {
   command_id: number;
   before_state: string;
   after_state: string;
+  /** "short" for an entry whose long press was off: it stays as a regular
+   *  command. A long press that works keeps "long". */
+  after_press_type?: "short" | "long";
 }
 
 /** A long press of the 10-slot layout, which becomes a command of its own. */
@@ -191,6 +194,7 @@ export function renderLegacyUpgradeBody(
   const preview = plan ? withLongPressNames(plan, ctx) : null;
   const commands = preview?.commands || [];
   const removed = preview?.removed || [];
+  const onHub = preview?.deployed !== false;
   return html`
     <div class="wm-upgrade-notice">
       <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon>
@@ -206,10 +210,10 @@ export function renderLegacyUpgradeBody(
     ${removed.length
       ? html`<button class="wm-link" @click=${state.onToggleUnused}>${state.showUnused
           ? S().upgradeHideUnused
-          : S().upgradeShowUnused(removed.length)}</button>
+          : S().upgradeShowUnused(removed.length, onHub)}</button>
         ${state.showUnused
           ? html`<div class="wm-unused">
-              <div class="wm-note">${S().upgradeUnusedNote}</div>
+              <div class="wm-note">${onHub ? S().upgradeUnusedNote : S().upgradeLeftOutNote}</div>
               <div class="wm-name-chips">${removed.map((entry) => html`<span class="wm-name-chip">${entry.name}</span>`)}</div>
             </div>`
           : nothing}`
@@ -260,7 +264,10 @@ export function renderUpgradeDialog(
   const events = preview?.kind === "events" || state.deviceName == null;
   const removed = preview?.removed || [];
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
+  // A device that was never synced has nothing on the hub to remove.
+  const onHub = preview?.deployed !== false;
   const changes = preview?.sensor_changes || [];
+  const turnsRegular = changes.filter((change) => change.after_press_type === "short");
   const longPresses = preview?.long_presses || [];
   const fromLongPress = new Set(longPresses.map((entry) => entry.command_id));
   const kept = (preview?.kept || []).filter((entry) => !fromLongPress.has(entry.command_id));
@@ -295,10 +302,14 @@ export function renderUpgradeDialog(
                         })}
                       </section>`
                     : nothing}
-                  <section class="wm-box">
-                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S().upgradeRemovedTitle(removed.length)}</div>
+                  ${onHub || removed.length ? html`<section class="wm-box">
+                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${onHub
+                      ? S().upgradeRemovedTitle(removed.length)
+                      : S().upgradeLeftOutTitle(removed.length)}</div>
                     ${removed.length
-                      ? html`<div class="wm-note">${events ? S().upgradeRemovedNoteEvents : S().upgradeRemovedNote}</div>
+                      ? html`<div class="wm-note">${events
+                          ? S().upgradeRemovedNoteEvents
+                          : onHub ? S().upgradeRemovedNote : S().upgradeLeftOutNote}</div>
                         <div class="wm-name-chips">
                           ${shownRemoved.map((entry) => html`<span class="wm-name-chip">${entry.name}</span>`)}
                           ${removed.length > shownRemoved.length
@@ -306,7 +317,7 @@ export function renderUpgradeDialog(
                             : nothing}
                         </div>`
                       : html`<div class="wm-note">${S().upgradeRemovedNone}</div>`}
-                  </section>
+                  </section>` : nothing}
                   <section class="wm-box">
                     <div class="wm-box-title"><ha-icon icon="mdi:check"></ha-icon>${S().upgradeKeptTitle(kept.length)}</div>
                     <ul class="wm-kept">
@@ -325,7 +336,12 @@ export function renderUpgradeDialog(
                           ? html`<div class="wm-states">${changes.map((change) => html`
                               <div class="wm-state-before">${change.before_state}</div>
                               <div class="wm-state-after">${change.after_state}</div>`)}</div>
-                            <div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeSensorLongPress}</span></div>`
+                            ${turnsRegular.length < changes.length
+                              ? html`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeSensorLongPress}</span></div>`
+                              : nothing}
+                            ${turnsRegular.length
+                              ? html`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeSensorRegular}</span></div>`
+                              : nothing}`
                           : nothing}
                         ${preview.repeats_become_hold
                           ? html`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeSensorHold}</span></div>`
@@ -368,20 +384,22 @@ export function renderEmptyCommands(options: { disabled: boolean; onAdd: () => v
   </div>`;
 }
 
-/** What goes with a command when it is removed: its favorite, its button,
- *  the power it switches. */
+/** What goes with a command when it is removed: its favorite, its button
+ *  (in its activities, or on the device's own page), the power it switches. */
 export function removeConsequences(
   command: WifiModelCommand,
   ctx: WifiModelViewContext,
   power: { on: number | null; off: number | null },
+  options: { devicePageLongPress: boolean } = { devicePageLongPress: true },
 ): string[] {
   const out: string[] = [];
   const acts = (command.activities || []).map((a) => ctx.activityName(String(a))).join(", ");
   if (command.add_as_favorite && acts) out.push(S().removeGoesFavorite(acts));
   const button = String(command.hard_button || "").trim();
-  if (button && acts) {
-    const label = command.button_leg === "long" ? S().chipLongPress(ctx.buttonLabel(button)) : S().chipShortPress(ctx.buttonLabel(button));
-    out.push(S().removeGoesButton(label, acts));
+  const long = command.button_leg === "long";
+  if (button && (acts || !long || options.devicePageLongPress)) {
+    const label = long ? S().chipLongPress(ctx.buttonLabel(button)) : S().chipShortPress(ctx.buttonLabel(button));
+    out.push(acts ? S().removeGoesButton(label, acts) : S().upgradeReasonDevicePage(label));
   }
   if (power.on === command.slot + 1) out.push(S().removeGoesPowerOn);
   if (power.off === command.slot + 1) out.push(S().removeGoesPowerOff);
@@ -389,15 +407,26 @@ export function removeConsequences(
 }
 
 /** Our own confirm (no browser dialog): what goes with the command, and
- *  that the hub loses it with the next Sync. */
+ *  what the next Sync does on the hub. Without commands it deletes the
+ *  device there, and the hub drops an activity that has no other device. */
 export function renderRemoveCommandDialog(
   command: WifiModelCommand,
   ctx: WifiModelViewContext,
   power: { on: number | null; off: number | null },
+  view: {
+    deviceName: string;
+    /** The device is on the hub, and so is this command's record. */
+    deviceOnHub: boolean;
+    commandOnHub: boolean;
+    /** No other command is left on the device. */
+    last: boolean;
+    devicePageLongPress: boolean;
+  },
   handlers: { onCancel: () => void; onConfirm: () => void },
 ) {
   const name = commandName(command);
-  const goes = removeConsequences(command, ctx, power);
+  const goes = removeConsequences(command, ctx, power, view);
+  const deletesDevice = view.last && view.deviceOnHub;
   return html`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
       <div class="dialog small" role="dialog" aria-label=${S().removeCommandTitle(name)} @click=${(event: Event) => event.stopPropagation()}>
@@ -410,7 +439,9 @@ export function renderRemoveCommandDialog(
             ? html`<div class="dialog-text">${S().removeCommandIntro}</div>
               <ul class="wm-kept">${goes.map((line) => html`<li>${line}</li>`)}</ul>`
             : nothing}
-          <div class="wm-note">${S().removeCommandHubNote}</div>
+          ${deletesDevice
+            ? html`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().removeLastCommandNote(view.deviceName)}</span></div>`
+            : html`<div class="wm-note">${view.commandOnHub ? S().removeCommandHubNote : S().removeCommandNotOnHub}</div>`}
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note"></div>
@@ -629,6 +660,22 @@ function joinNames(ids: readonly string[], ctx: WifiModelViewContext) {
   return ids.map((id) => ctx.activityName(id)).join(", ");
 }
 
+/** What saving the draft takes from one other command: the button in the
+ *  activities both name, and what goes with it. A favorite's activities are
+ *  its button's too, so it loses the button in the others as well; a
+ *  10-slot device keeps both presses of a button together. */
+function takeoverTexts(t: WifiTakeover, draft: WifiCommandDraft, ctx: WifiModelViewContext): string[] {
+  const { name, device_name: device } = t.holder;
+  const long = draft.button_leg === "long";
+  return [
+    device
+      ? S().replacesFromDeviceIn(name, device, t.shared.map((id) => ctx.activityName(id)))
+      : S().replacesOnPress(name, ctx.buttonLabel(draft.hard_button), long, joinNames(t.shared, ctx)),
+    ...(t.whole && t.kept.length ? [S().takeoverAlso(name, joinNames(t.kept, ctx))] : []),
+    ...(device && t.holder.both_legs ? [S().takeoverOtherPress(name, device, !long)] : []),
+  ];
+}
+
 /** The dialog's notes on the remote placement: the long-press notes, the
  *  activities hints, the replaces lines and the short press that stays. */
 export function placementNotes(
@@ -641,24 +688,16 @@ export function placementNotes(
   const button = draft.hard_button;
   const long = Boolean(button) && draft.button_leg === "long";
   const label = button ? ctx.buttonLabel(button) : "";
-  const press = long ? S().chipLongPress(label) : S().chipShortPress(label);
+  // Without an activity a button works on the device's page, except a long
+  // press where that page doesn't use them (X2): the Sync leaves it out.
+  const nowhere = long && !options.devicePageLongPress && !draft.activities.length;
   if (long) notes.push({ tone: "info", text: S().longPressNote });
-  if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S().longPressDevicePageNote });
+  if (nowhere) notes.push({ tone: "warn", text: S().longPressNeedsActivity });
+  else if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S().longPressDevicePageNote });
   if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S().pickFavoriteActivities });
-  if (button && !draft.activities.length) notes.push({ tone: "info", text: S().buttonDevicePageOnly });
-  for (const t of conflicts.sameDevice) {
-    notes.push({
-      tone: "warn",
-      text: t.whole ? S().replacesOnPress(t.holder.name, press) : S().replacesOnPressIn(t.holder.name, press, joinNames(t.shared, ctx)),
-    });
-  }
-  for (const t of conflicts.otherDevices) {
-    notes.push({
-      tone: "warn",
-      text: t.whole
-        ? S().replacesFromDevice(t.holder.name, t.holder.device_name)
-        : S().replacesFromDeviceIn(t.holder.name, t.holder.device_name, t.shared.map((id) => ctx.activityName(id))),
-    });
+  if (button && !draft.activities.length && !nowhere) notes.push({ tone: "info", text: S().buttonDevicePageOnly });
+  for (const t of [...conflicts.sameDevice, ...conflicts.otherDevices]) {
+    notes.push(...takeoverTexts(t, draft, ctx).map((text) => ({ tone: "warn" as const, text })));
   }
   for (const use of conflicts.hub) {
     notes.push({ tone: "warn", text: S().pressReplaces(describeButtonUse(use, (id) => ctx.activityName(id))) });

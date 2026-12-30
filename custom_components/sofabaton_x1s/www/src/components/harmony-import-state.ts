@@ -448,7 +448,10 @@ export class HarmonyImportController {
   /** Take back the address of a row: the device asks for it again, with the old one filled in. */
   async changeAddress(index: number) {
     if (!this.hasAddress(index)) return;
-    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    const id = this.needIds[index];
+    const { [id]: _previous, ...rest } = this.applied;
+    // "Found at" was about the address that is taken back here.
+    this.note(id, "");
     await this.run(rest);
   }
 

@@ -185,6 +185,10 @@ test("the list: a count, search from 11 commands, and a second line that follows
   // Without its pills on screen a filter can't hide anything.
   assert.match(few, /Toggle light · Reading lamp/);
   assert.match(few, /Spare/);
+  // Nor can a search left over from a longer list.
+  const left = text(renderCommandList(view({ query: "Movie Night" }), handlers));
+  assert.match(left, /Spare/);
+  assert.doesNotMatch(left, /No command matches/);
 
   const many = [...LISTED, ...Array.from({ length: 5 }, (_v, i) => ({ slot: 10 + i, name: `More ${i}` }))];
   const all = text(renderCommandList(view({ commands: many }), handlers));
@@ -194,6 +198,10 @@ test("the list: a count, search from 11 commands, and a second line that follows
   assert.doesNotMatch(buttons, /Spare/);
   assert.match(text(renderCommandList(view({ commands: many, query: "jaz" }), handlers)), /<mark>Jaz<\/mark>z/);
   assert.match(text(renderCommandList(view({ commands: many, query: "zzz" }), handlers)), /No command matches “zzz”\./);
+  // Found, but not under this filter.
+  const elsewhere = text(renderCommandList(view({ commands: many, query: "spare", filter: "buttons" }), handlers));
+  assert.doesNotMatch(elsewhere, /No command matches/);
+  assert.ok(elsewhere.includes(S.noCommandsHere));
   assert.match(text(renderCommandList(view({ commands: many, capacity: 11 }), handlers)), /wm-count--full/);
 });
 
@@ -331,6 +339,32 @@ test("the upgrade preview shows what goes, what stays and why, and the sensor ch
   assert.match(text(loading), new RegExp(S.upgradeReading));
 });
 
+test("the upgrade preview of a device that was never synced removes nothing from the hub", () => {
+  const dialog = (preview: WifiUpgradePreview) => text(renderUpgradeDialog(
+    { deviceName: "Living Room Remote", loading: false, error: "", preview, removedExpanded: false }, CTX, UPGRADE_HANDLERS,
+  ));
+  const fresh = { ...PREVIEW, deployed: false };
+  assert.match(dialog(fresh), /Left out \(11\)/);
+  assert.ok(dialog(fresh).includes(S.upgradeLeftOutNote));
+  assert.doesNotMatch(dialog(fresh), /[Rr]emoved from the hub/);
+  assert.doesNotMatch(dialog({ ...fresh, removed: [] }), /[Rr]emoved from the hub|Left out/);
+  const page = text(renderLegacyUpgradeBody(fresh, CTX, { showUnused: false, disabled: false, onToggleUnused: () => {}, onUpgrade: () => {} }));
+  assert.match(page, /Show 11 unused entries\s*</);
+  assert.ok(text(renderLegacyUpgradeBody(fresh, CTX, { showUnused: true, disabled: false, onToggleUnused: () => {}, onUpgrade: () => {} })).includes(S.upgradeLeftOutNote));
+});
+
+test("the upgrade preview tells a long press that stays from one that was off", () => {
+  const dialog = (sensor_changes: WifiUpgradePreview["sensor_changes"]) => text(renderUpgradeDialog(
+    { deviceName: "Living Room Remote", loading: false, error: "", preview: { ...PREVIEW, sensor_changes }, removedExpanded: false }, CTX, UPGRADE_HANDLERS,
+  ));
+  const stays = { ...PREVIEW.sensor_changes[0], after_press_type: "long" as const };
+  const wasOff = { command_id: 18, before_state: "R/Command 8/longpress", after_state: "R/Command 8 Long Press", after_press_type: "short" as const };
+  const said = (html: string) => [html.includes(S.upgradeSensorLongPress), html.includes(S.upgradeSensorRegular)];
+  assert.deepEqual(said(dialog([stays])), [true, false]);
+  assert.deepEqual(said(dialog([wasOff])), [false, true]);
+  assert.deepEqual(said(dialog([stays, wasOff])), [true, true]);
+});
+
 test("kept reasons read as plain words", () => {
   assert.equal(reasonText({ kind: "button", activity_id: 101, button_id: 0xbe, press: "long" }, CTX), "a long press of RED in Watch TV");
   assert.equal(reasonText({ kind: "button", activity_id: 101, button_id: 0xbe }, CTX), "the RED button in Watch TV");
@@ -367,6 +401,42 @@ test("removing a command lists what goes with it", () => {
     S.removeGoesPowerOn,
   ]);
   assert.deepEqual(removeConsequences({ slot: 4, name: "Plain" }, CTX, { on: 1, off: 2 }), []);
+  // Without activities a button works on the device's own page, a long press not on an X2.
+  const page = (button_leg: "short" | "long", devicePageLongPress: boolean) =>
+    removeConsequences({ slot: 4, name: "Page", hard_button: "red", button_leg }, CTX, { on: null, off: null }, { devicePageLongPress });
+  assert.deepEqual(page("short", false), ["RED short press on the device's own page"]);
+  assert.deepEqual(page("long", true), ["RED long press on the device's own page"]);
+  assert.deepEqual(page("long", false), []);
+});
+
+test("the remove dialog says what the next Sync does on the hub", () => {
+  const { element } = modelTab();
+  const body = () => {
+    element._modelRemoveSlot = element._modelCommands[0].slot;
+    return text(element._renderRemoveCommandDialog());
+  };
+  const device = element._wifiDevices[0];
+  assert.ok(body().includes(S.removeCommandNotOnHub));
+  Object.assign(device, { deployed_device_id: 14, wifi: { deployed_slots: [0, 1] } });
+  assert.ok(body().includes(S.removeCommandHubNote));
+  // Added since the last Sync.
+  device.wifi = { deployed_slots: [1] };
+  assert.ok(body().includes(S.removeCommandNotOnHub));
+
+  // The last one: the Sync deletes the device, and an activity left without devices goes too.
+  element._modelCommands = [element._modelCommands[0]];
+  assert.ok(body().includes(S.removeLastCommandNote("Remote")));
+  assert.ok(!body().includes(S.removeCommandNotOnHub));
+  device.deployed_device_id = null;
+  assert.ok(!body().includes(S.removeLastCommandNote("Remote")));
+});
+
+test("deleting a Wifi Device names the hub only when the device is on it", () => {
+  const { element } = modelTab();
+  element._deleteDeviceKey = "dev-new";
+  assert.ok(text(element._renderDeleteDeviceModal()).includes(S.deleteModalBody("Remote", false)));
+  element._wifiDevices[0].deployed_device_id = 14;
+  assert.ok(text(element._renderDeleteDeviceModal()).includes(S.deleteModalBody("Remote", true)));
 });
 
 test("an empty device explains a command and offers one button; kept records say why", () => {
@@ -522,7 +592,7 @@ test("a short press on RED replaces this device's RED short press only where bot
   assert.deepEqual(conflicts.otherDevices, []);
   assert.deepEqual(conflicts.shortPress, []);
   const notes = placementNotes(draft, conflicts, CTX, { devicePageLongPress: true }).map((n) => n.text);
-  assert.deepEqual(notes, [S.replacesOnPressIn("Netflix", "RED short press", "Watch TV")]);
+  assert.deepEqual(notes, ['Replaces "Netflix" on RED short press in Watch TV']);
 });
 
 test("another Wifi Device gives up a button only where it has the same press", () => {
@@ -564,10 +634,45 @@ test("a long press says what the short press keeps doing, and replaces a favorit
   assert.deepEqual(notes.map((n) => n.text), [
     S.longPressNote,
     S.longPressDevicePageNote,
-    S.replacesOnPress("Spotify", "RED long press"),
+    'Replaces "Spotify" on RED long press in Watch TV',
     S.shortPressContext("RED", "Watch TV, Game Mode", "Netflix"),
   ]);
   assert.deepEqual(notes.map((n) => n.tone), ["info", "info", "warn", "info"]);
+});
+
+test("a takeover names what else the other command loses", () => {
+  const texts = (draft: Partial<ReturnType<typeof draftFromCommand>>, own: WifiModelCommand[], others: WifiButtonHolder[] = []) => {
+    const full = { ...draftFromCommand(null), name: "Doorbell", hard_button: "red", activities: ["101"], ...draft };
+    return placementNotes(full, draftConflicts(full, own, others), CTX, { devicePageLongPress: true })
+      .filter((note) => note.tone === "warn").map((note) => note.text);
+  };
+  // A favorite's activities are its button's too: the button goes in Game Mode as well.
+  const favorite: WifiModelCommand[] = [{ slot: 0, name: "Netflix", add_as_favorite: true, activities: ["101", "102"], hard_button: "red" }];
+  assert.deepEqual(texts({}, favorite), [
+    'Replaces "Netflix" on RED short press in Watch TV',
+    '"Netflix" also loses this button in Game Mode. It stays a favorite.',
+  ]);
+  assert.deepEqual(texts({ activities: ["101", "102"] }, favorite), ['Replaces "Netflix" on RED short press in Watch TV, Game Mode']);
+  // Without the favorite it keeps the button there.
+  assert.deepEqual(texts({}, [{ ...favorite[0], add_as_favorite: false }]), ['Replaces "Netflix" on RED short press in Watch TV']);
+
+  // A 10-slot command holds both presses of its button: taking one takes the other.
+  const lamp: WifiButtonHolder = { device_key: "b", device_name: "Lights", model: 1, index: 0, name: "Lamp", hard_button: "red", button_leg: "short", both_legs: true, add_as_favorite: false, activities: ["101"] };
+  const upgradeFirst = (press: string) => `"Lamp" also loses its ${press} press there, because Lights uses the 10-slot layout. Upgrade Lights first to keep that press.`;
+  assert.deepEqual(texts({}, [], [lamp]), ['Replaces "Lamp" from Lights in Watch TV', upgradeFirst("long")]);
+  assert.deepEqual(texts({ button_leg: "long" }, [], [lamp]), ['Replaces "Lamp" from Lights in Watch TV', upgradeFirst("short")]);
+  assert.deepEqual(texts({}, [], [{ ...lamp, both_legs: false }]), ['Replaces "Lamp" from Lights in Watch TV']);
+  assert.equal(texts({}, [], [{ ...lamp, add_as_favorite: true, activities: ["101", "102"] }]).length, 3);
+});
+
+test("a long press without an activity works on the device page, except on an X2", () => {
+  const draft = { ...draftFromCommand(null), name: "Hue", hard_button: "red", button_leg: "long" as const };
+  const notes = (devicePageLongPress: boolean, patch = {}) =>
+    placementNotes({ ...draft, ...patch }, draftConflicts({ ...draft, ...patch }, [], []), CTX, { devicePageLongPress }).map((n) => n.text);
+  assert.deepEqual(notes(true), [S.longPressNote, S.buttonDevicePageOnly]);
+  assert.deepEqual(notes(false), [S.longPressNote, S.longPressNeedsActivity]);
+  assert.deepEqual(notes(false, { activities: ["101"] }), [S.longPressNote, S.longPressDevicePageNote]);
+  assert.deepEqual(notes(false, { button_leg: "short" }), [S.buttonDevicePageOnly]);
 });
 
 test("saving applies the takeovers, keeps the list order and leaves a stored input as it is", () => {

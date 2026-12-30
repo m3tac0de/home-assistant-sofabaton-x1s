@@ -966,7 +966,7 @@ export class SbPanelBackup extends LitElement {
     return html`
       <div class="restore-body">
         <div class="backup-drawer-sub">${running ? S.restoreRunningSubtitle : success ? S.restoreFinishedSubtitle : harmony.result
-          ? html`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}`
+          ? html`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : harmony.error ? nothing : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}`
           : S.restoreChooseSubtitle}</div>
         ${failure && !running ? this._renderStatus("error", mdiAlertCircleOutline, failure, "restore-error") : nothing}
         ${harmony.error && !running && !success

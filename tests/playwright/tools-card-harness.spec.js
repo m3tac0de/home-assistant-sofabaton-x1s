@@ -1545,7 +1545,7 @@ test.describe("tools-card browser harness", () => {
     await page.getByRole("dialog", { name: "Edit command" }).locator(".dialog-footer .wm-danger").click();
     const confirm = page.getByRole("dialog", { name: "Remove Lights Off?" });
     await expect(confirm).toContainText("Green short press in Game Mode");
-    await expect(confirm).toContainText("The hub loses it with the next Sync.");
+    await expect(confirm).toContainText("The next Sync removes it from the hub");
     await confirm.locator(".dialog-btn-primary").click();
     await expect(modelRows(page)).toHaveCount(5);
     expect((await lastSetModel(page)).commands.map((command) => command.name)).not.toContain("Lights Off");
@@ -1844,7 +1844,8 @@ test.describe("tools-card browser harness", () => {
     await expect(picker.locator('[data-leg="long"]')).toContainText("Now: Netflix Long Press in Watch TV");
     await picker.getByRole("button", { name: "Use this button" }).click();
     await expect(picker).toHaveCount(0);
-    await expect(dialog).toContainText('Replaces "Netflix" on Red short press');
+    await expect(dialog).toContainText('Replaces "Netflix" on Red short press in Watch TV');
+    await expect(dialog).toContainText(/"Netflix" also loses this button in .+\. It stays a favorite\./);
     await expect(dialog).not.toContainText("A long press sends this command once");
     await expect(dialog).not.toContainText("A short press of Red");
 
@@ -1896,8 +1897,8 @@ test.describe("tools-card browser harness", () => {
     await expect(picker.locator(".wm-key")).toHaveCount(20);
     // A dot only where both presses are taken: OK and Red, not Volume up.
     await expect(picker.locator(".wm-key:has(.wm-key-dot)")).toHaveCount(2);
-    await expect(picker.getByRole("button", { name: "OK, both presses in use" })).toBeVisible();
-    await expect(picker.getByRole("button", { name: "Red, both presses in use" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "OK, no free press" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Red, no free press" })).toBeVisible();
     await expect(picker).toContainText("Both presses in use in Watch TV");
 
     await picker.getByRole("button", { name: "Vol +", exact: true }).click();

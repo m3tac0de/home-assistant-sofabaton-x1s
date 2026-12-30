@@ -3524,7 +3524,7 @@ var TOOLS_CARD_STRINGS_EN = {
     addDeviceButton: "Add",
     addDevice: "Add Wifi Device",
     deleteDeviceAria: "Delete Wifi Device",
-    emptyDevices: "No Wifi Devices configured yet. Add one to start assigning command slots.",
+    emptyDevices: "No Wifi Devices configured yet. Add one to create your first command.",
     maximumDevices: "Maximum number of devices reached",
     configuredSlots: (count) => `${count} slot${count === 1 ? "" : "s"}`,
     unableSaveAction: "Unable to save Action",
@@ -3589,9 +3589,9 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeNotice: "This device still uses the 10-slot layout. Upgrade it to add up to 50 commands, put a command on a button's long press, and remove the entries you don't use from the hub. The next step shows what changes, and you can cancel there.",
     upgradeNoticeButton: "Upgrade this device\u2026",
     upgradeCommandsAfter: "Commands after the upgrade",
-    upgradeShowUnused: (count) => `Show ${count} unused ${count === 1 ? "entry" : "entries"} on the hub`,
+    upgradeShowUnused: (count, onHub) => `Show ${count} unused ${count === 1 ? "entry" : "entries"}${onHub ? " on the hub" : ""}`,
     upgradeHideUnused: "Hide the unused entries",
-    upgradeUnusedNote: "The upgrade removes these from the hub, except an entry that something set up outside Wifi Commands points at. The next step checks the hub for that.",
+    upgradeUnusedNote: "The next step checks on the hub which of these are still used outside Wifi Commands, for example in a macro. The upgrade keeps those and removes the rest.",
     firesSensor: "Fires the Wifi Commands sensor",
     chipFavorite: "Favorite",
     chipShortPress: (button) => `${button} short press`,
@@ -3607,6 +3607,8 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeRemovedNote: "Entries you haven't set up.",
     upgradeRemovedNoteEvents: "Placeholders for events you haven't created, and records of the older layout.",
     upgradeRemovedNone: "No entries are removed from the hub.",
+    upgradeLeftOutTitle: (count) => `Left out (${count})`,
+    upgradeLeftOutNote: "Entries you haven't set up. They aren't on the hub.",
     upgradeRemovedMore: (count) => `and ${count} more`,
     upgradeKeptTitle: (count) => `Kept (${count})`,
     upgradeKeptBecause: (reasons) => `Kept because something set up outside Wifi Commands points at it: ${reasons}.`,
@@ -3618,6 +3620,7 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeReasonDevicePage: (button) => `${button} on the device's own page`,
     upgradeSensorTitle: "Wifi Commands sensor",
     upgradeSensorLongPress: "A long press keeps press_type long. received_command now carries the long-press command's own name; automations that match on the name need updating.",
+    upgradeSensorRegular: "An entry whose long press was off becomes a regular command: press_type changes from long to short, and received_command changes to its new name. Check automations that match on either.",
     upgradeSensorHold: "While a button is held, the hub repeats the command several times a second. The first press still shows as short; the repeats now show as press_type hold instead of short.",
     upgradeLongPressTitle: (count) => `New commands for a long press (${count})`,
     upgradeLongPressNote: "A long press gets a command of its own. Its name shows on your remote and in the app, and you can change it here.",
@@ -3665,12 +3668,14 @@ var TOOLS_CARD_STRINGS_EN = {
     removeGoesButton: (press, activities) => `${press} in ${activities}`,
     removeGoesPowerOn: "turning the device on",
     removeGoesPowerOff: "turning the device off",
-    removeCommandHubNote: "The hub loses it with the next Sync.",
+    removeCommandHubNote: "The next Sync removes it from the hub, unless something set up outside Wifi Commands still uses it.",
+    removeCommandNotOnHub: "It isn't on the hub yet.",
+    removeLastCommandNote: (device) => `This is the last command. If you add no other, the next Sync deletes "${device}" from the hub, and also an activity that has no other device. The empty Wifi Device stays in Home Assistant.`,
     removeCommandAction: "Remove",
     addCommandTitle: "New command",
     editCommandTitle: "Edit command",
     commandNameLabel: "Name",
-    commandNameHint: "Shown on your remote and in the app, and as the Wifi Commands sensor's state when pressed.",
+    commandNameHint: "Shown on your remote and in the app. The Wifi Commands sensor reports it as received_command.",
     commandNameRequired: "Give the command a name.",
     keptRecordsTitle: "Kept on the hub",
     keptRecordsIntro: "These entries are no longer commands, but something set up outside Wifi Commands points at them, so the last sync left them on the hub.",
@@ -3683,9 +3688,9 @@ var TOOLS_CARD_STRINGS_EN = {
     pressWasFree: "This press was free.",
     buttonPickerTitle: "Button on the remote",
     buttonPickerHint: "Tap a button to see what it does now.",
-    buttonPickerDot: (activities) => `Both presses in use in ${activities}`,
-    buttonPickerUnknown: "Only Wifi commands are shown. Home Assistant has no copy of the hub's other buttons in these activities.",
-    buttonKeyFull: (button) => `${button}, both presses in use`,
+    buttonPickerDot: (activities, several) => several ? `Each press is in use in at least one of these activities: ${activities}` : `Both presses in use in ${activities}`,
+    buttonPickerUnknown: "Home Assistant has no copy of the buttons in at least one of these activities, so a press can be in use without showing here.",
+    buttonKeyFull: (button) => `${button}, no free press`,
     useButton: "Use this button",
     pressNow: (what) => `Now: ${what}`,
     pressReplaces: (what) => `Replaces ${what}`,
@@ -3702,10 +3707,12 @@ var TOOLS_CARD_STRINGS_EN = {
     removeAction: "Remove the Action",
     longPressNote: "A long press sends this command once, however long the button is held. The Wifi Commands sensor reports it with press_type long.",
     longPressDevicePageNote: "On an X2 remote, a long press works in the chosen activities. The remote's device page doesn't use long presses.",
+    longPressNeedsActivity: "On an X2, pick an activity for this long press. The remote's device page doesn't use long presses.",
     pickFavoriteActivities: "Pick the activities where this is a favorite.",
     buttonDevicePageOnly: "With no activities picked, the button works on this device's page on the remote.",
-    replacesOnPress: (name, press) => `Replaces "${name}" on ${press}`,
-    replacesOnPressIn: (name, press, activities) => `Replaces "${name}" on ${press} in ${activities}`,
+    replacesOnPress: (name, button, long, activities) => `Replaces "${name}" on ${button} ${long ? "long" : "short"} press in ${activities}`,
+    takeoverAlso: (name, activities) => `"${name}" also loses this button in ${activities}. It stays a favorite.`,
+    takeoverOtherPress: (name, device, long) => `"${name}" also loses its ${long ? "long" : "short"} press there, because ${device} uses the 10-slot layout. Upgrade ${device} first to keep that press.`,
     shortPressContext: (button, activities, name) => `A short press of ${button} in ${activities} runs "${name}".`,
     eventsUpgradeNotice: "Wifi Events can go up to 100 after a one-time upgrade, which also removes the placeholder records from the hub. The next step shows what changes, and you can cancel there.",
     eventsUpgradeButton: "Upgrade Wifi Events\u2026",
@@ -3741,7 +3748,7 @@ var TOOLS_CARD_STRINGS_EN = {
     transportPillPreviewTitle: "Selected delivery method",
     transportSwitching: (transport) => `Switching delivery to ${transport}\u2026`,
     deleteModalTitle: "Delete Wifi Device?",
-    deleteModalBody: (deviceName) => `Delete "${deviceName}" from the hub and remove its saved command-slot configuration?`,
+    deleteModalBody: (deviceName, onHub) => onHub ? `Delete "${deviceName}" from the hub and remove its saved configuration from Home Assistant?` : `Remove "${deviceName}" and its saved configuration from Home Assistant? It isn't on the hub.`,
     deleteModalDelete: "Delete",
     clearSlotTitle: "Clear command slot?",
     clearSlotSubtitle: "Resets configuration.",
@@ -3989,7 +3996,7 @@ var TOOLS_CARD_STRINGS_EN = {
     sofabatonFileHelp: "Activities and devices from a backup you made here.",
     harmonyFile: "Logitech Harmony Hub backup",
     harmonyFileHelp: "Devices with their commands, power sequences and inputs. Activities aren\u2019t imported. Use a harmony-ng stock backup, a Melodious owner bundle or a Harmony DeviceList.json file.",
-    privacy: "Home Assistant converts the file, discards it and ignores the Wifi passwords and account keys in it.",
+    privacy: "Home Assistant reads the file, then deletes the uploaded copy. It ignores the Wifi passwords and account keys in it.",
     uploading: "Reading the backup\u2026",
     converting: "Converting for this hub\u2026",
     uploadUnavailable: "Uploading files is not available here.",
@@ -4029,7 +4036,7 @@ var TOOLS_CARD_STRINGS_EN = {
     copyReport: "Copy diagnostic report",
     reportCopied: "Report copied.",
     fromHarmony: "Restoring only adds devices to the hub. One you imported before is added again.",
-    serverPrivacy: "The Sofabaton server converts the file, discards it and ignores the Wifi passwords and account keys in it.",
+    serverPrivacy: "The Sofabaton server reads the file, then deletes the uploaded copy. It ignores the Wifi passwords and account keys in it.",
     empty: "No devices found in this backup. Choose another file.",
     noneSupported: "None of these devices can be imported. Choose another file.",
     setupFirst: "Set up at least one device to continue.",
@@ -14521,7 +14528,9 @@ var HarmonyImportController = class {
   /** Take back the address of a row: the device asks for it again, with the old one filled in. */
   async changeAddress(index) {
     if (!this.hasAddress(index)) return;
-    const { [this.needIds[index]]: _previous, ...rest } = this.applied;
+    const id = this.needIds[index];
+    const { [id]: _previous, ...rest } = this.applied;
+    this.note(id, "");
     await this.run(rest);
   }
   /** Look up need ``id`` on the network by the backup's USN; a match is applied. */
@@ -14776,7 +14785,7 @@ function renderHarmonyRows(c4, result, host) {
 }
 function renderHarmonyNote(c4) {
   const S8 = TOOLS_CARD_STRINGS.harmony;
-  if (!c4.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
+  if (c4.error || !c4.result?.account.devices.some((device) => device.outcome !== "skipped")) return A;
   const blocked = c4.locked ? null : c4.unapplied;
   return blocked ? b2`<div class="restore-note is-blocked"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><strong>${blocked.device}</strong> · ${S8.pendingIp}</span></div>` : b2`<div class="restore-note"><ha-icon icon="mdi:information-outline"></ha-icon><span>${S8.fromHarmony}</span></div>`;
 }
@@ -22340,7 +22349,7 @@ var _SofabatonBackupTab = class _SofabatonBackupTab extends i4 {
       contentClassName: "restore-body",
       content: b2`
             <div class="backup-drawer-sub">
-              ${isRunning ? TOOLS_CARD_STRINGS.backup.restoreRunningSubtitle : isSuccess ? TOOLS_CARD_STRINGS.backup.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
+              ${isRunning ? TOOLS_CARD_STRINGS.backup.restoreRunningSubtitle : isSuccess ? TOOLS_CARD_STRINGS.backup.restoreFinishedSubtitle : harmony.result ? b2`<span class="beta-badge">${TOOLS_CARD_STRINGS.harmony.beta}</span>${harmony.converting ? TOOLS_CARD_STRINGS.harmony.converting : harmony.error ? A : TOOLS_CARD_STRINGS.harmony.listSubtitle(harmony.result.hub_version)}` : TOOLS_CARD_STRINGS.backup.restoreChooseSubtitle}
             </div>
             ${this._restoreError ? this._renderStatus("error", "mdi:alert-circle-outline", this._restoreError) : A}
             ${harmony.error && !isRunning && !isSuccess ? this._renderStatus("error", "mdi:alert-circle-outline", harmony.error, harmony.session ? b2`<button class="backup-link-btn" type="button" ?disabled=${harmony.locked} @click=${() => void harmony.convert()}>${TOOLS_CARD_STRINGS.activities.retry}</button>` : A) : A}
@@ -23233,7 +23242,7 @@ function renderButtonPickerDialog(state, view, ctx, handlers) {
           <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="dialog-body">
-          ${anyFull ? b2`<div class="wm-note"><span class="wm-key-dot wm-key-dot--inline"></span>${S4().buttonPickerDot(names)}</div>` : A}
+          ${anyFull ? b2`<div class="wm-note"><span class="wm-key-dot wm-key-dot--inline"></span>${S4().buttonPickerDot(names, view.activities.length > 1)}</div>` : A}
           <div class="wm-picker">
           <div class="wm-keypad" dir="ltr" role="group" aria-label=${title}>
             ${rows.map((row) => b2`<div class="wm-key-row ${row.length === 4 ? "wm-key-row--four" : ""}">${row.map(key)}</div>`)}
@@ -23350,6 +23359,7 @@ function renderLegacyUpgradeBody(plan, ctx, state) {
   const preview = plan ? withLongPressNames(plan, ctx) : null;
   const commands = preview?.commands || [];
   const removed = preview?.removed || [];
+  const onHub = preview?.deployed !== false;
   return b2`
     <div class="wm-upgrade-notice">
       <ha-icon icon="mdi:arrow-up-circle-outline"></ha-icon>
@@ -23362,9 +23372,9 @@ function renderLegacyUpgradeBody(plan, ctx, state) {
     </div>
     <div class="wm-section-title">${S5().upgradeCommandsAfter}</div>
     <div class="wm-list">${commands.map((command) => renderModelCommandCard(command, ctx))}</div>
-    ${removed.length ? b2`<button class="wm-link" @click=${state.onToggleUnused}>${state.showUnused ? S5().upgradeHideUnused : S5().upgradeShowUnused(removed.length)}</button>
+    ${removed.length ? b2`<button class="wm-link" @click=${state.onToggleUnused}>${state.showUnused ? S5().upgradeHideUnused : S5().upgradeShowUnused(removed.length, onHub)}</button>
         ${state.showUnused ? b2`<div class="wm-unused">
-              <div class="wm-note">${S5().upgradeUnusedNote}</div>
+              <div class="wm-note">${onHub ? S5().upgradeUnusedNote : S5().upgradeLeftOutNote}</div>
               <div class="wm-name-chips">${removed.map((entry) => b2`<span class="wm-name-chip">${entry.name}</span>`)}</div>
             </div>` : A}` : A}
   `;
@@ -23393,7 +23403,9 @@ function renderUpgradeDialog(state, ctx, handlers) {
   const events = preview?.kind === "events" || state.deviceName == null;
   const removed = preview?.removed || [];
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
+  const onHub = preview?.deployed !== false;
   const changes = preview?.sensor_changes || [];
+  const turnsRegular = changes.filter((change) => change.after_press_type === "short");
   const longPresses = preview?.long_presses || [];
   const fromLongPress = new Set(longPresses.map((entry) => entry.command_id));
   const kept = (preview?.kept || []).filter((entry) => !fromLongPress.has(entry.command_id));
@@ -23421,14 +23433,14 @@ function renderUpgradeDialog(state, ctx, handlers) {
                           </div>`;
   })}
                       </section>` : A}
-                  <section class="wm-box">
-                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S5().upgradeRemovedTitle(removed.length)}</div>
-                    ${removed.length ? b2`<div class="wm-note">${events ? S5().upgradeRemovedNoteEvents : S5().upgradeRemovedNote}</div>
+                  ${onHub || removed.length ? b2`<section class="wm-box">
+                    <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${onHub ? S5().upgradeRemovedTitle(removed.length) : S5().upgradeLeftOutTitle(removed.length)}</div>
+                    ${removed.length ? b2`<div class="wm-note">${events ? S5().upgradeRemovedNoteEvents : onHub ? S5().upgradeRemovedNote : S5().upgradeLeftOutNote}</div>
                         <div class="wm-name-chips">
                           ${shownRemoved.map((entry) => b2`<span class="wm-name-chip">${entry.name}</span>`)}
                           ${removed.length > shownRemoved.length ? b2`<button class="wm-link" @click=${handlers.onExpandRemoved}>${S5().upgradeRemovedMore(removed.length - shownRemoved.length)}</button>` : A}
                         </div>` : b2`<div class="wm-note">${S5().upgradeRemovedNone}</div>`}
-                  </section>
+                  </section>` : A}
                   <section class="wm-box">
                     <div class="wm-box-title"><ha-icon icon="mdi:check"></ha-icon>${S5().upgradeKeptTitle(kept.length)}</div>
                     <ul class="wm-kept">
@@ -23443,7 +23455,8 @@ function renderUpgradeDialog(state, ctx, handlers) {
                         ${changes.length ? b2`<div class="wm-states">${changes.map((change) => b2`
                               <div class="wm-state-before">${change.before_state}</div>
                               <div class="wm-state-after">${change.after_state}</div>`)}</div>
-                            <div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorLongPress}</span></div>` : A}
+                            ${turnsRegular.length < changes.length ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorLongPress}</span></div>` : A}
+                            ${turnsRegular.length ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorRegular}</span></div>` : A}` : A}
                         ${preview.repeats_become_hold ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorHold}</span></div>` : A}
                       </section>` : A}
                 ` : A}
@@ -23467,22 +23480,24 @@ function renderEmptyCommands(options) {
     </button>
   </div>`;
 }
-function removeConsequences(command, ctx, power) {
+function removeConsequences(command, ctx, power, options = { devicePageLongPress: true }) {
   const out = [];
   const acts = (command.activities || []).map((a3) => ctx.activityName(String(a3))).join(", ");
   if (command.add_as_favorite && acts) out.push(S5().removeGoesFavorite(acts));
   const button = String(command.hard_button || "").trim();
-  if (button && acts) {
-    const label = command.button_leg === "long" ? S5().chipLongPress(ctx.buttonLabel(button)) : S5().chipShortPress(ctx.buttonLabel(button));
-    out.push(S5().removeGoesButton(label, acts));
+  const long = command.button_leg === "long";
+  if (button && (acts || !long || options.devicePageLongPress)) {
+    const label = long ? S5().chipLongPress(ctx.buttonLabel(button)) : S5().chipShortPress(ctx.buttonLabel(button));
+    out.push(acts ? S5().removeGoesButton(label, acts) : S5().upgradeReasonDevicePage(label));
   }
   if (power.on === command.slot + 1) out.push(S5().removeGoesPowerOn);
   if (power.off === command.slot + 1) out.push(S5().removeGoesPowerOff);
   return out;
 }
-function renderRemoveCommandDialog(command, ctx, power, handlers) {
+function renderRemoveCommandDialog(command, ctx, power, view, handlers) {
   const name = commandName(command);
-  const goes = removeConsequences(command, ctx, power);
+  const goes = removeConsequences(command, ctx, power, view);
+  const deletesDevice = view.last && view.deviceOnHub;
   return b2`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
       <div class="dialog small" role="dialog" aria-label=${S5().removeCommandTitle(name)} @click=${(event) => event.stopPropagation()}>
@@ -23493,7 +23508,7 @@ function renderRemoveCommandDialog(command, ctx, power, handlers) {
         <div class="dialog-body">
           ${goes.length ? b2`<div class="dialog-text">${S5().removeCommandIntro}</div>
               <ul class="wm-kept">${goes.map((line) => b2`<li>${line}</li>`)}</ul>` : A}
-          <div class="wm-note">${S5().removeCommandHubNote}</div>
+          ${deletesDevice ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().removeLastCommandNote(view.deviceName)}</span></div>` : b2`<div class="wm-note">${view.commandOnHub ? S5().removeCommandHubNote : S5().removeCommandNotOnHub}</div>`}
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note"></div>
@@ -23602,27 +23617,28 @@ function applyDraftToCommands(own, draft, conflicts) {
 function joinNames(ids, ctx) {
   return ids.map((id) => ctx.activityName(id)).join(", ");
 }
+function takeoverTexts(t4, draft, ctx) {
+  const { name, device_name: device } = t4.holder;
+  const long = draft.button_leg === "long";
+  return [
+    device ? S5().replacesFromDeviceIn(name, device, t4.shared.map((id) => ctx.activityName(id))) : S5().replacesOnPress(name, ctx.buttonLabel(draft.hard_button), long, joinNames(t4.shared, ctx)),
+    ...t4.whole && t4.kept.length ? [S5().takeoverAlso(name, joinNames(t4.kept, ctx))] : [],
+    ...device && t4.holder.both_legs ? [S5().takeoverOtherPress(name, device, !long)] : []
+  ];
+}
 function placementNotes(draft, conflicts, ctx, options) {
   const notes = [];
   const button = draft.hard_button;
   const long = Boolean(button) && draft.button_leg === "long";
   const label = button ? ctx.buttonLabel(button) : "";
-  const press = long ? S5().chipLongPress(label) : S5().chipShortPress(label);
+  const nowhere = long && !options.devicePageLongPress && !draft.activities.length;
   if (long) notes.push({ tone: "info", text: S5().longPressNote });
-  if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S5().longPressDevicePageNote });
+  if (nowhere) notes.push({ tone: "warn", text: S5().longPressNeedsActivity });
+  else if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S5().longPressDevicePageNote });
   if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S5().pickFavoriteActivities });
-  if (button && !draft.activities.length) notes.push({ tone: "info", text: S5().buttonDevicePageOnly });
-  for (const t4 of conflicts.sameDevice) {
-    notes.push({
-      tone: "warn",
-      text: t4.whole ? S5().replacesOnPress(t4.holder.name, press) : S5().replacesOnPressIn(t4.holder.name, press, joinNames(t4.shared, ctx))
-    });
-  }
-  for (const t4 of conflicts.otherDevices) {
-    notes.push({
-      tone: "warn",
-      text: t4.whole ? S5().replacesFromDevice(t4.holder.name, t4.holder.device_name) : S5().replacesFromDeviceIn(t4.holder.name, t4.holder.device_name, t4.shared.map((id) => ctx.activityName(id)))
-    });
+  if (button && !draft.activities.length && !nowhere) notes.push({ tone: "info", text: S5().buttonDevicePageOnly });
+  for (const t4 of [...conflicts.sameDevice, ...conflicts.otherDevices]) {
+    notes.push(...takeoverTexts(t4, draft, ctx).map((text2) => ({ tone: "warn", text: text2 })));
   }
   for (const use of conflicts.hub) {
     notes.push({ tone: "warn", text: S5().pressReplaces(describeButtonUse(use, (id) => ctx.activityName(id))) });
@@ -23854,6 +23870,9 @@ function commandMatchesQuery(command, query, ctx, power) {
   ].join(" ").toLowerCase();
   return words.every((word) => haystack.includes(word));
 }
+function activeQuery(count, query) {
+  return count >= SEARCH_FROM ? query : "";
+}
 function marked(value, query) {
   const wanted = query.trim().toLowerCase();
   const at = wanted ? value.toLowerCase().indexOf(wanted) : -1;
@@ -23890,7 +23909,8 @@ function commandRow(command, view, onOpen) {
   </li>`;
 }
 function renderCommandList(view, handlers) {
-  const { commands, ctx, power, query } = view;
+  const { commands, ctx, power } = view;
+  const query = activeQuery(commands.length, view.query);
   const full = commands.length >= view.capacity;
   const searchable = commands.length >= SEARCH_FROM;
   const found = commands.filter((command) => commandMatchesQuery(command, query, ctx, power));
@@ -23926,8 +23946,8 @@ function renderCommandList(view, handlers) {
               ${item.mark}${item.label}${item.id === "all" ? A : b2`<span>${found.filter((command) => commandMatchesFilter(command, item.id, power)).length}</span>`}</button>`)}
           </div>
         </div>` : A}
-    ${shown.length ? b2`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, filter: active.id }, handlers.onOpen))}</ul>` : b2`<div class="wm-none">
-          <p role="status">${query.trim() ? S6().noCommandMatches(query.trim()) : S6().noCommandsHere}</p>
+    ${shown.length ? b2`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, query, filter: active.id }, handlers.onOpen))}</ul>` : b2`<div class="wm-none">
+          <p role="status">${query.trim() && !found.length ? S6().noCommandMatches(query.trim()) : S6().noCommandsHere}</p>
           <button class="wm-btn" @click=${() => {
     handlers.onQuery("");
     handlers.onFilter("all");
@@ -24808,7 +24828,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const newModel = Number(selectedDevice.model) === 2;
     const showsCommands = !remoteUnavailable && !this._deviceEditRunning && !syncRunning && !this._commandConfigLoadFailed;
     const commandList = showsCommands && newModel && this._modelCommands.length > 0;
-    const showsPower = showsCommands && this._supportsPowerInputConfig() && (!newModel || commandList && !this._reorderSlots && !this._commandQuery);
+    const showsPower = showsCommands && this._supportsPowerInputConfig() && (!newModel || commandList && !this._reorderSlots && !activeQuery(this._modelCommands.length, this._commandQuery));
     return b2`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -25155,7 +25175,15 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     if (slot == null) return A;
     const command = this._modelCommands.find((item) => item.slot === slot);
     if (!command) return A;
+    const device = this._selectedWifiDevice();
+    const deviceOnHub = this._deployedHubDeviceId(device) != null;
     return renderRemoveCommandDialog(command, this._modelViewContext(), { on: this._modelPowerOn, off: this._modelPowerOff }, {
+      deviceName: device?.device_name ?? "",
+      deviceOnHub,
+      commandOnHub: deviceOnHub && this._commandDeployed(device, slot),
+      last: this._modelCommands.length === 1,
+      devicePageLongPress: this._devicePageLongPress()
+    }, {
       onCancel: () => {
         this._modelRemoveSlot = null;
       },
@@ -25165,6 +25193,15 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         void this._removeCommand(slot);
       }
     });
+  }
+  /** Whether the hub has this command's record since the last Sync. */
+  _commandDeployed(device, slot) {
+    const slots = device?.wifi?.deployed_slots;
+    return !Array.isArray(slots) || slots.map(Number).includes(slot);
+  }
+  /** The X2's device page ignores long presses (bench_359). */
+  _devicePageLongPress() {
+    return !this._hubVersion().includes("X2");
   }
   _openCommandDialog(slot) {
     if (this._hubCommandLocked()) return;
@@ -25440,8 +25477,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       activities,
       conflicts,
       pressWasFree: this._pressWasFree(dialog, conflicts),
-      // The X2's device page ignores long presses (bench_359).
-      devicePageLongPress: !this._hubVersion().includes("X2"),
+      devicePageLongPress: this._devicePageLongPress(),
       covered: this._commandActionDraft != null || this._commandButtonDraft != null || this._modelRemoveSlot != null
     }, {
       nameField: this._renderModelCommandNameField(dialog)
@@ -26773,7 +26809,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeDeleteDeviceModal}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
-            <div class="dialog-text">${TOOLS_CARD_STRINGS.wifiCommands.deleteModalBody(device.device_name)}</div>
+            <div class="dialog-text">${TOOLS_CARD_STRINGS.wifiCommands.deleteModalBody(device.device_name, this._deployedHubDeviceId(device) != null)}</div>
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note">${this._deviceMutationError}</div>

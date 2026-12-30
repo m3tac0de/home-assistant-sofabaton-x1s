@@ -40,7 +40,10 @@ var TOOLS_CARD_STRINGS_EN_GB = {
     chipFavorite: "Favourite",
     placedFavorite: "Favourite in these activities",
     placedFavoriteAndButton: (press) => `Favourite and ${press} in these activities`,
-    removeGoesFavorite: (activities) => `its favourite in ${activities}`
+    removeGoesFavorite: (activities) => `its favourite in ${activities}`,
+    pickFavoriteActivities: "Pick the activities where this is a favourite.",
+    upgradeReasonFavorite: (activity) => `a favourite in ${activity}`,
+    takeoverAlso: (name, activities) => `"${name}" also loses this button in ${activities}. It stays a favourite.`
   }
 };
 var en_gb_default = TOOLS_CARD_STRINGS_EN_GB;

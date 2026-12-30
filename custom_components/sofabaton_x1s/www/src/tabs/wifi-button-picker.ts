@@ -236,7 +236,7 @@ export function renderButtonPickerDialog(
           <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${handlers.onCancel}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="dialog-body">
-          ${anyFull ? html`<div class="wm-note"><span class="wm-key-dot wm-key-dot--inline"></span>${S().buttonPickerDot(names)}</div>` : nothing}
+          ${anyFull ? html`<div class="wm-note"><span class="wm-key-dot wm-key-dot--inline"></span>${S().buttonPickerDot(names, view.activities.length > 1)}</div>` : nothing}
           <div class="wm-picker">
           <div class="wm-keypad" dir="ltr" role="group" aria-label=${title}>
             ${rows.map((row) => html`<div class="wm-key-row ${row.length === 4 ? "wm-key-row--four" : ""}">${row.map(key)}</div>`)}

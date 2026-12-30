@@ -190,7 +190,7 @@ The Control Panel supports several ways for remote and hub activity to trigger H
 
 #### Wifi Commands
 
-Use **Automation → Wifi Commands** to create up to five managed Wifi Devices per hub, each with up to 50 commands. A command can:
+Use **Automation → Wifi Commands** to create up to five managed Wifi Devices per hub, each with up to 50 commands. A Wifi Device made before version 0.7.5 has 10 slots until you [upgrade it](docs/wifi_commands.md#upgrade-a-wifi-device-from-the-10-slot-layout). A command can:
 
 - run a Home Assistant Action;
 - appear as a favorite, or on a physical button's short or long press;
@@ -203,7 +203,7 @@ Action-only changes do not require a hub synchronization. Creating or structural
 
 #### Wifi Events
 
-A Wifi Event is a named Home Assistant trigger placed in an Activity shortcut, physical-button assignment, or macro. Wifi Events are useful when you want a single action without creating a Wifi Device. A hub holds up to 100 of them.
+A Wifi Event is a named Home Assistant trigger placed in an Activity shortcut, physical-button assignment, or macro. Wifi Events are useful when you want a single action without creating a Wifi Device. A hub holds up to 100 of them; Wifi Events made before version 0.7.5 are limited to 25 until you [upgrade them](docs/wifi_commands.md#upgrade-wifi-events).
 
 Create and place the event from the Activity editor, synchronize the Activity, then attach its Action under **Automation → Events**.
 

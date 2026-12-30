@@ -324,6 +324,12 @@ test("an applied address can be changed", async () => {
   assert.equal(c.addressOpen(sonos), true);
   assert.equal(c.addresses[SONOS], "192.0.2.70");
   assert.equal(c.canRestore, false);
+  // "Found at" doesn't come back for an address that is no longer applied.
+  assert.ok(c.notes[ROKU]);
+  await c.changeAddress(1);
+  await c.changeAddress(Object.keys((c as any).needIds).map(Number).find((index) => (c as any).needIds[index] === ROKU)!);
+  assert.equal(c.notes[ROKU], "");
+  await c.find(ROKU);
   c.setAddress(SONOS, "192.0.2.71");
   await c.use(SONOS);
   assert.equal(c.result!.account.devices[3].ip, "192.0.2.71");
@@ -389,6 +395,11 @@ test("another hub model converts again, and a failure needs a successful retry",
   assert.equal(c.canRestore, false);
   assert.equal(c.error, S.modelFailed("X2", "X1S"));
   assert.ok(h.text().includes(TOOLS_CARD_STRINGS.activities.retry));
+  // The error speaks for itself: no success line, and no address to settle first.
+  assert.ok(!h.text().includes(S.listSubtitle("X1S")));
+  c.setAddress(SONOS, "192.0.2.70");
+  assert.ok(!h.text().includes(S.pendingIp) && !h.text().includes(S.fromHarmony));
+  c.setAddress(SONOS, "");
   h.backend.convert = convert;
   await c.convert();  // still an X1S conversion
   assert.equal(c.canRestore, false);

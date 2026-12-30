@@ -28,7 +28,8 @@ dashboard setup needed. If you have several hubs, select one in the header.
 - Tap the handle at the bottom for **Favorites** and **Macros** in Activity
   mode, or a searchable **Commands** list in Device mode. The commands are in
   the order the physical remote lists them, which you can change in the
-  Device editor ([command order](command_payloads.md#-change-the-order-of-commands)).
+  Device editor, or for a Wifi Device in **Automation → Wifi Commands**
+  ([command order](command_payloads.md#-change-the-order-of-commands)).
 - Tap the pin next to an item in those lists to put it on the dock beside
   the handle, up to two per Activity or Device; tap a dock shortcut to send
   it. Tap a pinned item's pin to change its icon, swap sides or unpin it.

@@ -147,7 +147,7 @@ test("a pick shows what the press does now, and goes into the draft on Use", asy
   element._openCommandDialog(1);
   await element._loadButtonBundle();
   element._commandButtonDraft = { button: "", leg: "short" };
-  assert.match(text(element._renderCommandButtonDialog()), new RegExp(S.buttonPickerDot("Watch TV")));
+  assert.match(text(element._renderCommandButtonDialog()), new RegExp(S.buttonPickerDot("Watch TV", false)));
 
   tap(element, "volup");
   // Taken by the Soundbar: the long press is offered.
@@ -175,9 +175,10 @@ test("a dot marks a key with no free press; without one there is no explanation 
   // The free press has to be free in each chosen activity.
   element._patchCommandDialog({ activities: ["102"] });
   assert.deepEqual(dotted(), []);
-  assert.doesNotMatch(text(element._renderCommandButtonDialog()), new RegExp(S.buttonPickerDot("Music")));
+  assert.doesNotMatch(text(element._renderCommandButtonDialog()), /in use in Music/);
   element._patchCommandDialog({ activities: ["101", "102"] });
   assert.deepEqual(dotted(), ["voldn"]);
+  assert.match(text(element._renderCommandButtonDialog()), /Each press is in use in at least one of these activities: Watch TV, Music/);
 });
 
 test("without a copy of the hub no press is called free", async () => {
@@ -186,7 +187,7 @@ test("without a copy of the hub no press is called free", async () => {
   await element._loadButtonBundle();
   element._commandButtonDraft = { button: "volup", leg: "short" };
   assert.deepEqual(presses(element), [["short"], ["long"]]);
-  assert.match(text(element._renderCommandButtonDialog()), /Only Wifi commands are shown/);
+  assert.match(text(element._renderCommandButtonDialog()), /has no copy of the buttons in at least one of these activities/);
 });
 
 test("the button field says a new press was free, and nothing about a stored one", async () => {

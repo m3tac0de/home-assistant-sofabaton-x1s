@@ -233,10 +233,11 @@ export function renderHarmonyRows(c: HarmonyImportController, result: HarmonyCon
 }
 
 /** Above Start restore, in place of the erase option: what the restore does to
- *  the hub, or the address that holds it up. */
+ *  the hub, or the address that holds it up. A failed conversion comes first:
+ *  the address rows are not on screen then. */
 export function renderHarmonyNote(c: HarmonyImportController): TemplateResult | typeof nothing {
   const S = TOOLS_CARD_STRINGS.harmony;
-  if (!c.result?.account.devices.some((device) => device.outcome !== "skipped")) return nothing;
+  if (c.error || !c.result?.account.devices.some((device) => device.outcome !== "skipped")) return nothing;
   const blocked = c.locked ? null : c.unapplied;
   return blocked
     ? html`<div id="restore-from-harmony" class="restore-note is-blocked">${icon(mdiAlertCircleOutline)}<span><strong>${blocked.device}</strong> · ${S.pendingIp}</span></div>`

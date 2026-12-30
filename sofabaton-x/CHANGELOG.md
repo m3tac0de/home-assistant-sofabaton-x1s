@@ -13,8 +13,8 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ### Added
 
-- Command order: `edits.command_order(bundle, device_id)` reads a device's
-  commands in the order the remote shows them, and
+- Command order: `edits.command_order(bundle, device_id)` returns a device's
+  command ids in the order the remote shows them, and
   `edits.set_command_order(bundle, device_id, ordered)` puts them in a new
   order for `sync_device`, which writes it in one step. The X1, X1S and X2
   remotes show the new order without a remote sync, so none is sent. A

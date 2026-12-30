@@ -43,6 +43,7 @@ import { entityTile, entityTileStyles } from "../../../../../remote-card/src/ent
 import { renderMatterGlyph } from "../../../../../remote-card/src/entity-icons/matter-icon";
 import { bundleEntityAppearance, renameBundleDevice, setBundleEntityAppearance, WIFI_EVENTS_DEVICE_KEY } from "./backup-state";
 import {
+  activeQuery,
   renderCommandList,
   renderCommandReorder,
   renderListNotice,
@@ -1261,7 +1262,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     const commandList = showsCommands && newModel && this._modelCommands.length > 0;
     // The sentences on power make room while the user looks for a command or moves one.
     const showsPower = showsCommands && this._supportsPowerInputConfig()
-      && (!newModel || (commandList && !this._reorderSlots && !this._commandQuery));
+      && (!newModel || (commandList && !this._reorderSlots && !activeQuery(this._modelCommands.length, this._commandQuery)));
     return html`
       <div class="tab-panel tab-panel--detail">
         <div class="detail-view">
@@ -1677,7 +1678,15 @@ class SofabatonWifiCommandsTab extends LitElement {
     if (slot == null) return nothing;
     const command = this._modelCommands.find((item) => item.slot === slot);
     if (!command) return nothing;
+    const device = this._selectedWifiDevice();
+    const deviceOnHub = this._deployedHubDeviceId(device) != null;
     return renderRemoveCommandDialog(command, this._modelViewContext(), { on: this._modelPowerOn, off: this._modelPowerOff }, {
+      deviceName: device?.device_name ?? "",
+      deviceOnHub,
+      commandOnHub: deviceOnHub && this._commandDeployed(device, slot),
+      last: this._modelCommands.length === 1,
+      devicePageLongPress: this._devicePageLongPress(),
+    }, {
       onCancel: () => { this._modelRemoveSlot = null; },
       onConfirm: () => {
         this._modelRemoveSlot = null;
@@ -1685,6 +1694,17 @@ class SofabatonWifiCommandsTab extends LitElement {
         void this._removeCommand(slot);
       },
     });
+  }
+
+  /** Whether the hub has this command's record since the last Sync. */
+  private _commandDeployed(device: WifiDeviceSummary | null, slot: number): boolean {
+    const slots = device?.wifi?.deployed_slots;
+    return !Array.isArray(slots) || slots.map(Number).includes(slot);
+  }
+
+  /** The X2's device page ignores long presses (bench_359). */
+  private _devicePageLongPress(): boolean {
+    return !this._hubVersion().includes("X2");
   }
 
   private _openCommandDialog(slot: number | null) {
@@ -1983,8 +2003,7 @@ class SofabatonWifiCommandsTab extends LitElement {
       activities,
       conflicts,
       pressWasFree: this._pressWasFree(dialog, conflicts),
-      // The X2's device page ignores long presses (bench_359).
-      devicePageLongPress: !this._hubVersion().includes("X2"),
+      devicePageLongPress: this._devicePageLongPress(),
       covered: this._commandActionDraft != null || this._commandButtonDraft != null || this._modelRemoveSlot != null,
     }, {
       nameField: this._renderModelCommandNameField(dialog),
@@ -3567,7 +3586,7 @@ class SofabatonWifiCommandsTab extends LitElement {
             <button class="dialog-close" aria-label=${TOOLS_CARD_STRINGS.common.closeAria} @click=${this._closeDeleteDeviceModal}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="dialog-body">
-            <div class="dialog-text">${TOOLS_CARD_STRINGS.wifiCommands.deleteModalBody(device.device_name)}</div>
+            <div class="dialog-text">${TOOLS_CARD_STRINGS.wifiCommands.deleteModalBody(device.device_name, this._deployedHubDeviceId(device) != null)}</div>
           </div>
           <div class="dialog-footer">
             <div class="dialog-footer-note">${this._deviceMutationError}</div>

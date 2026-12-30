@@ -266,15 +266,18 @@ function slotAfterTakeover(slot: WifiDraftSlot, takeover: { shared: number[]; wh
 
 /** The hub's other Wifi Devices whose stored spec binds `button` in one of `activities`: the
  *  hub keeps one binding per button per activity, so the save takes it there in the
- *  activities both name (buttonTakeover, issue #306). One row per such slot. */
-export function otherDevicesHoldingButton(devices: WifiDeviceView[], key: string, button: number | null, activities: number[]): { device: WifiDeviceView; slotLabel: string; shared: number[]; whole: boolean }[] {
+ *  activities both name (buttonTakeover, issue #306). One row per such slot; `also` are the
+ *  activities where a favorite loses the button too, since the two share one list. */
+export function otherDevicesHoldingButton(devices: WifiDeviceView[], key: string, button: number | null, activities: number[]): { device: WifiDeviceView; slotLabel: string; shared: number[]; whole: boolean; also: number[] }[] {
   if (button === null) return [];
-  const out: { device: WifiDeviceView; slotLabel: string; shared: number[]; whole: boolean }[] = [];
+  const out: ReturnType<typeof otherDevicesHoldingButton> = [];
   for (const device of devices) {
     if (device.key === key) continue;
     for (const slot of draftFromSpec(device.spec).slots) {
       const takeover = slot.button === button ? buttonTakeover(slot, activities) : null;
-      if (takeover) out.push({ device, slotLabel: slot.label, ...takeover });
+      if (!takeover) continue;
+      const also = takeover.whole ? slot.activities.filter((id) => !takeover.shared.includes(id)) : [];
+      out.push({ device, slotLabel: slot.label, ...takeover, also });
     }
   }
   return out;
