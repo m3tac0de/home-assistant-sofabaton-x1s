@@ -684,7 +684,7 @@ def device_config_from_backup(
         record_kind=0 if for_create else (_as_int("record_kind", 0) & 0xFF),
         icon=_as_int("icon", 1) & 0xFF,
         sort=_as_int("sort", 0) & 0xFF,
-        code_type=_as_int("code_type", 0x0A) & 0xFF,
+        code_type=_as_int("code_type", _as_int("device_class_code", 0x0A)) & 0xFF,
         device_type=_as_int("device_type", 0x10) & 0xFF,
         code_id=code_id,
         hide=_as_int("hide", 0) & 0xFF,
