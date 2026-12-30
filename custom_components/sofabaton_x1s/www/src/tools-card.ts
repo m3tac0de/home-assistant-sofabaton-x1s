@@ -59,6 +59,7 @@ import { phraseNameStyles } from "./components/phrase-name";
 import { renderCacheTab, type AddAppearanceDraft } from "./tabs/cache-tab";
 import { renderLogsTab } from "./tabs/logs-tab";
 import { DOC_URLS } from "./shared/doc-links";
+import { DragEdgeScrollController } from "./shared/utils/drag-edge-scroll";
 import { setToolsCardLanguage, TOOLS_CARD_STRINGS } from "./strings";
 import { toolsCardLocaleLoader } from "./control-panel-language-loader";
 import "./tabs/backup-tab";
@@ -293,6 +294,8 @@ class SofabatonControlPanelCard extends LitElement {
       { loadedFrontendVersion: LOADED_TOOLS_FRONTEND_VERSION },
     );
     this._snapshot = this._store.snapshot;
+    // Every reorderable list of the tabs: dragging against its edge scrolls it.
+    new DragEdgeScrollController(this);
   }
 
   /** Mounted by the sidebar panel (`host: "panel"`): the panel owns the hub

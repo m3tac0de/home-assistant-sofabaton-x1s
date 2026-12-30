@@ -2463,8 +2463,8 @@ function compositeOver(top, bottom) {
   return { r: mix("r"), g: mix("g"), b: mix("b"), a: a3 };
 }
 function formatRgb({ r: r4, g: g2, b: b3 }) {
-  const clamp = (v2) => Math.max(0, Math.min(255, Math.round(v2)));
-  return `rgb(${clamp(r4)}, ${clamp(g2)}, ${clamp(b3)})`;
+  const clamp2 = (v2) => Math.max(0, Math.min(255, Math.round(v2)));
+  return `rgb(${clamp2(r4)}, ${clamp2(g2)}, ${clamp2(b3)})`;
 }
 function resolveThemePolarity(text2, surface) {
   const base = surface ?? { r: 255, g: 255, b: 255, a: 0 };
@@ -9531,6 +9531,194 @@ function renderLogsTab(params) {
     error: params.error
   });
 }
+
+// custom_components/sofabaton_x1s/www/src/shared/utils/drag-edge-scroll.ts
+var EDGE_PX = 56;
+var EDGE_SHARE = 0.25;
+var MIN_SPEED = 120;
+var MAX_SPEED = 900;
+var INTENT_PX = 8;
+var DRAGOVER_SILENCE_MS = 700;
+var MAX_FRAME_MS = 50;
+var END_PX = 12;
+var INSIDE_PX = 4;
+function edgeScrollSpeed(y3, top, bottom) {
+  const zone = Math.min(EDGE_PX, (bottom - top) * EDGE_SHARE);
+  if (!(zone > 0)) return 0;
+  const speed = (depth) => MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, depth / zone) ** 2;
+  if (y3 < top + zone) return -speed(top + zone - y3);
+  if (y3 > bottom - zone) return speed(y3 - (bottom - zone));
+  return 0;
+}
+function scrollersAround(from) {
+  const found = [];
+  let node = from;
+  while (node) {
+    if (node instanceof HTMLElement && node !== document.body && node !== document.documentElement) {
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === "auto" || overflow === "scroll") found.push(node);
+    }
+    node = node instanceof ShadowRoot ? node.host : node.assignedSlot ?? node.parentNode;
+  }
+  return found;
+}
+function pinnedAbove(list, scroller) {
+  const found = [];
+  for (let node = list; node && node !== scroller; node = node.parentElement) {
+    for (let above = node.previousElementSibling; above; above = above.previousElementSibling) {
+      if (getComputedStyle(above).position === "sticky") found.push(above);
+    }
+  }
+  return found;
+}
+var clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+var DragEdgeScrollController = class {
+  constructor(host) {
+    this.host = host;
+    this._list = null;
+    /** The box around the rows: what SortableJS sorts in. */
+    this._rows = null;
+    this._scrollers = [];
+    this._pointer = null;
+    /** Where the last press landed: a quick drag's first event is already at
+     *  its destination, so the travel is counted from here. */
+    this._pressY = null;
+    /** The highest and lowest pointer position of this drag (see INTENT_PX). */
+    this._minY = Infinity;
+    this._maxY = -Infinity;
+    this._frame = null;
+    this._lastFrame = 0;
+    /** The part of a pixel the last frame could not scroll. */
+    this._carry = 0;
+    /** Where the last frame left the list. */
+    this._left = null;
+    this._press = (event) => {
+      this._pressY = event.clientY;
+    };
+    this._start = (event) => {
+      const list = event.composedPath()[0];
+      if (!(list instanceof Element) || list.localName !== "ha-sortable") return;
+      this._stop();
+      this._rows = list.firstElementChild;
+      this._scrollers = scrollersAround(list).map((element) => ({ element, pinned: pinnedAbove(list, element) }));
+      if (!this._rows || !this._scrollers.length) return;
+      this._list = list;
+      if (this._pressY !== null) this._minY = this._maxY = this._pressY;
+      window.addEventListener("dragover", this._track, true);
+      window.addEventListener("pointermove", this._track, true);
+      window.addEventListener("touchmove", this._track, { capture: true, passive: true });
+      this._lastFrame = performance.now();
+      this._frame = requestAnimationFrame(this._step);
+    };
+    this._stop = () => {
+      if (this._frame !== null) cancelAnimationFrame(this._frame);
+      this._frame = null;
+      this._list = null;
+      this._rows = null;
+      this._scrollers = [];
+      this._pointer = null;
+      this._minY = Infinity;
+      this._maxY = -Infinity;
+      this._carry = 0;
+      this._left = null;
+      window.removeEventListener("dragover", this._track, true);
+      window.removeEventListener("pointermove", this._track, true);
+      window.removeEventListener("touchmove", this._track, true);
+    };
+    this._track = (event) => {
+      if (!event.isTrusted) return;
+      const point = event.touches?.[0] ?? event;
+      this._pointer = { x: point.clientX, y: point.clientY, native: event.type === "dragover", at: performance.now() };
+      this._minY = Math.min(this._minY, point.clientY);
+      this._maxY = Math.max(this._maxY, point.clientY);
+    };
+    this._step = (now) => {
+      if (!this._list?.isConnected) {
+        this._stop();
+        return;
+      }
+      const elapsed = Math.min(MAX_FRAME_MS, Math.max(0, now - this._lastFrame));
+      this._lastFrame = now;
+      this._scroll(elapsed);
+      this._frame = requestAnimationFrame(this._step);
+    };
+    host.addController(this);
+  }
+  hostConnected() {
+    this.host.addEventListener("pointerdown", this._press, true);
+    this.host.addEventListener("drag-start", this._start, true);
+    this.host.addEventListener("drag-end", this._stop, true);
+  }
+  hostDisconnected() {
+    this.host.removeEventListener("pointerdown", this._press, true);
+    this.host.removeEventListener("drag-start", this._start, true);
+    this.host.removeEventListener("drag-end", this._stop, true);
+    this._stop();
+  }
+  _scroll(elapsed) {
+    const pointer = this._pointer;
+    if (!pointer || !this._rows) return;
+    if (pointer.native && performance.now() - pointer.at > DRAGOVER_SILENCE_MS) return;
+    for (const { element, pinned } of this._scrollers) {
+      const box = element.getBoundingClientRect();
+      const bottom = Math.min(window.innerHeight, box.bottom);
+      let top = Math.max(0, box.top);
+      for (const header of pinned) {
+        const rect = header.getBoundingClientRect();
+        if (rect.top <= box.top + 1) top = Math.max(top, rect.bottom);
+      }
+      const speed = edgeScrollSpeed(pointer.y, top, bottom);
+      if (!speed) continue;
+      const travelled = speed < 0 ? this._maxY - pointer.y : pointer.y - this._minY;
+      if (travelled < INTENT_PX) return;
+      const scrolled = this._scrollBy(element, speed * elapsed / 1e3, top, bottom);
+      this._place(pointer, top, bottom);
+      if (scrolled) return;
+    }
+  }
+  /** Scrolls as far as the list goes: not on into the section after it. */
+  _scrollBy(element, distance, top, bottom) {
+    const rows = this._rows.getBoundingClientRect();
+    const room = distance < 0 ? Math.min(element.scrollTop, top + END_PX - rows.top) : Math.min(element.scrollHeight - element.clientHeight - element.scrollTop, rows.bottom + END_PX - bottom);
+    if (room < 1) {
+      this._carry = 0;
+      return false;
+    }
+    const own = this._left?.element === element ? element.scrollTop - this._left.top : 0;
+    if (own * distance > 0) {
+      this._left = { element, top: element.scrollTop };
+      return true;
+    }
+    const wanted = this._carry + distance;
+    const whole = Math.trunc(wanted);
+    this._carry = wanted - whole;
+    if (whole) element.scrollBy({ top: Math.sign(whole) * Math.min(Math.abs(whole), Math.ceil(room)), behavior: "instant" });
+    this._left = { element, top: element.scrollTop };
+    return true;
+  }
+  /** Keeps the dragged row at the edge the list scrolls to. SortableJS only
+   *  moves it for a pointer over a row, so a pointer on a pinned header or
+   *  outside the list would leave it behind where the scroll began. */
+  _place(pointer, top, bottom) {
+    const rows = this._rows.getBoundingClientRect();
+    const x2 = clamp(pointer.x, rows.left + INSIDE_PX, rows.right - INSIDE_PX);
+    const first = Math.max(top, rows.top) + INSIDE_PX;
+    const last = Math.min(bottom, rows.bottom) - INSIDE_PX;
+    if (first > last) return;
+    const y3 = clamp(pointer.y, first, last);
+    if (x2 === pointer.x && y3 === pointer.y) return;
+    const point = { clientX: x2, clientY: y3 };
+    if (pointer.native) {
+      const root = this._rows.getRootNode();
+      const row = root.elementFromPoint(x2, y3);
+      if (!row || !this._rows.contains(row)) return;
+      row.dispatchEvent(new MouseEvent("dragover", { ...point, bubbles: true, cancelable: true, composed: true }));
+      return;
+    }
+    document.dispatchEvent(new PointerEvent("pointermove", point));
+    document.dispatchEvent(Object.assign(new Event("touchmove"), { touches: [point] }));
+  }
+};
 
 // custom_components/sofabaton_x1s/www/src/control-panel-language-loader.ts
 var TOOLS_CARD_LOCALES = [
@@ -30136,6 +30324,7 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
       { loadedFrontendVersion: LOADED_TOOLS_FRONTEND_VERSION }
     );
     this._snapshot = this._store.snapshot;
+    new DragEdgeScrollController(this);
   }
   /** Mounted by the sidebar panel (`host: "panel"`): the panel owns the hub
    *  choice and has its own chrome, so the card drops its top bar (brand + hub picker). */

@@ -1,5 +1,31 @@
 import { expect, test } from "@playwright/test";
 
+/** A drag as the card sees it: a real pointer, and ha-sortable's own
+ *  drag-start / drag-end (the harness stub sorts nothing). */
+async function edgeDrag(page, scroller, sortable) {
+  const report = (type) => sortable.evaluate((el, name) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true })), type);
+  // Chrome scrolls on its own while a mouse selects text, or drags it.
+  await scroller.evaluate((el) => { el.style.userSelect = "none"; });
+  const drag = {
+    x: 0,
+    y: 0,
+    top: () => scroller.evaluate((el) => Math.round(el.scrollTop)),
+    async pickUp(handle) {
+      const box = await handle.boundingBox();
+      drag.x = box.x + box.width / 2;
+      drag.y = box.y + box.height / 2;
+      await page.mouse.move(drag.x, drag.y);
+      await page.mouse.down();
+      await report("drag-start");
+    },
+    async drop() {
+      await page.mouse.up();
+      await report("drag-end");
+    },
+  };
+  return drag;
+}
+
 test.describe("tools-card browser harness", () => {
   test("glass theme: dropdown lists inside a blurred card and dialog open on their trigger", async ({ page }) => {
     // Liquid Glass puts backdrop-filter on ha-card and (via
@@ -1596,6 +1622,83 @@ test.describe("tools-card browser harness", () => {
     await expect(modelRows(page).first()).toContainText("Lights Off");
     expect((await lastSetModel(page)).commands.map((command) => command.name).slice(0, 3)).toEqual(["Lights Off", "Netflix", "Spotify"]);
   });
+
+  test("dragging a row against the list's edge scrolls the list, and only the list", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-full"));
+    await listButton(page, "Reorder").click();
+    const tab = wifiTab(page);
+    const scroller = tab.locator(".detail-scroll");
+    await scroller.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const drag = await edgeDrag(page, scroller, tab.locator("ha-sortable"));
+    const bar = await tab.locator(".wm-tools--reorder").boundingBox();
+    expect(bar.y).toBeGreaterThanOrEqual(0);
+
+    // Picked up at the bottom edge: the list waits until the drag goes there.
+    const handles = tab.locator(".wm-drag");
+    const box = await scroller.boundingBox();
+    const visible = await handles.evaluateAll((all, end) => all.filter((el) => el.getBoundingClientRect().bottom < end).length, box.y + box.height);
+    await drag.pickUp(handles.nth(visible - 1));
+    await page.mouse.move(drag.x, drag.y + 2);
+    await page.waitForTimeout(300);
+    expect(await drag.top()).toBe(0);
+    await drag.drop();
+
+    // Down to the last row, and no scrolling after the drop.
+    await drag.pickUp(handles.nth(1));
+    await page.mouse.move(drag.x, box.y + box.height - 6, { steps: 5 });
+    await expect(handles.last()).toBeInViewport({ ratio: 1, timeout: 10_000 });
+    await drag.drop();
+    const end = await drag.top();
+    await page.mouse.move(drag.x, bar.y + 10, { steps: 5 });
+    await page.waitForTimeout(200);
+    expect(await drag.top()).toBe(end);
+
+    // Up again with the pointer on the pinned bar: ha-sortable is told the
+    // place under it, or the row would stay behind where the scroll began.
+    await page.evaluate(() => {
+      window.__placed = [];
+      document.addEventListener("pointermove", (event) => { if (!event.isTrusted) window.__placed.push(event.clientY); });
+    });
+    await drag.pickUp(handles.nth(48));
+    await page.mouse.move(drag.x, bar.y + 10, { steps: 5 });
+    await expect.poll(() => drag.top(), { timeout: 10_000 }).toBe(0);
+    await drag.drop();
+    const placed = await page.evaluate(() => window.__placed);
+    expect(placed.length).toBeGreaterThan(0);
+    expect(Math.min(...placed)).toBeGreaterThanOrEqual(bar.y + bar.height);
+  });
+
+  for (const [scenario, editor, section] of [
+    ["activities-capture", "sofabaton-activities-tab", "quick_access"],
+    ["device-editor-ir-hub", "sofabaton-activities-tab", "commands"],
+  ]) {
+    test(`a drag in the ${section} list of the editor scrolls it and stops at its last row`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto("/tests/tools-card-harness.html?width=390");
+      await page.evaluate((id) => window.__toolsCardHarness.loadScenario(id), scenario);
+      const scroller = page.locator(`${editor} .detail-scroll`);
+      const list = scroller.locator(`[data-edit-section="${section}"]`);
+      // Room to scroll before, in and after the list, whatever the scenario holds.
+      await list.locator(".quick-access-sortable-item").evaluateAll((rows) => rows.forEach((row) => { row.style.minHeight = "260px"; }));
+      await scroller.evaluate((el) => { const more = document.createElement("div"); more.style.cssText = "flex: 0 0 auto; height: 1500px"; el.append(more); });
+      await scroller.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await list.locator(".quick-access-drag").first().evaluate((el) => { const box = el.closest(".detail-scroll"); box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top; });
+      expect(await scroller.evaluate((el) => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })).toBe(true);
+      const box = await scroller.boundingBox();
+      const drag = await edgeDrag(page, scroller, list.locator("ha-sortable"));
+      const start = await drag.top();
+      await drag.pickUp(list.locator(".quick-access-drag").first());
+      await page.mouse.move(drag.x, box.y + box.height - 6, { steps: 5 });
+      await expect.poll(() => drag.top()).toBeGreaterThan(start + 50);
+      const settled = async () => { const before = await drag.top(); await page.waitForTimeout(250); return (await drag.top()) === before; };
+      await expect.poll(settled, { timeout: 10_000 }).toBe(true);
+      const last = await list.locator(".quick-access-sortable-item").last().boundingBox();
+      expect(box.y + box.height - (last.y + last.height)).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height - (last.y + last.height)).toBeLessThan(40);
+      await drag.drop();
+    });
+  }
 
   test("50 commands: search, filters that say where a command sits, and the limit", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
