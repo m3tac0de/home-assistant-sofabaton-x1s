@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
 from .command_config import async_get_command_config_store
-from .const import DOMAIN, HUB_VERSION_X2, signal_devices, signal_ip_commands
+from .const import DOMAIN, HUB_VERSION_X2, signal_devices, signal_ip_commands, signal_matter_link
 from .lib.protocol_const import MATTER_DEVICE_ID, is_hub_owned_device
 from .matter_link import (
     MatterHubDevice,
@@ -153,6 +153,8 @@ class HubMatterEventsMixin:
         previous = self._matter_link
         self._matter_link = device
         self._matter_link_reason = reason
+        # The Wifi Commands sensor lists the buttons it can report.
+        async_dispatcher_send(self.hass, signal_matter_link(self.entry_id))
         entity_ids = sorted(button.entity_id for button in device.buttons.values()) if device else []
         previous_ids = sorted(button.entity_id for button in previous.buttons.values()) if previous else []
         if entity_ids == previous_ids and (self._matter_state_unsub is not None or not entity_ids):
@@ -209,11 +211,29 @@ class HubMatterEventsMixin:
             commands = {}
         return {int(cid): str(label) for cid, label in (commands or {}).items() if str(label or "").strip()}
 
+    def _matter_device_name(self) -> str:
+        return str(((self.devices or {}).get(MATTER_DEVICE_ID) or {}).get("name") or "Matter")
+
+    def _matter_known_presses(self) -> list[tuple[str, str, str]]:
+        """``(device, command, press type)`` of every press the linked
+        Matter buttons declare, named as :meth:`_record_matter_press` does."""
+
+        link = self._matter_link
+        if link is None:
+            return []
+        names = self._matter_button_names()
+        device_name = self._matter_device_name()
+        return [
+            (device_name, names.get(number) or f"Button {number}", MATTER_PRESS_TYPES.get(event_type, event_type))
+            for number, button in sorted(link.buttons.items())
+            for event_type in button.event_types
+        ]
+
     def _record_matter_press(self, number: int, event_type: str) -> None:
         """The press becomes the last command record, so the Wifi Commands
         sensor pulses for it like for a Wifi press (plan D4b)."""
 
-        device_name = str(((self.devices or {}).get(MATTER_DEVICE_ID) or {}).get("name") or "Matter")
+        device_name = self._matter_device_name()
         button_name = self._matter_button_names().get(number) or f"Button {number}"
         now = datetime.now(timezone.utc)
         self._last_ip_command = {

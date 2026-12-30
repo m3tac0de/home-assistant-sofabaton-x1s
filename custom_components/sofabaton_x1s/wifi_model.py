@@ -854,6 +854,48 @@ def placement_press_type(command: Mapping[str, Any] | None) -> str:
     return PRESS_SHORT
 
 
+def reported_press_types(command: Mapping[str, Any], *, repeats: bool) -> tuple[str, ...]:
+    """The press types a command can report. ``repeats``: its device calls
+    back over HTTP, where a held button repeats and reports ``hold``."""
+
+    press_type = placement_press_type(command)
+    if press_type == PRESS_SHORT and repeats:
+        return (PRESS_SHORT, PRESS_HOLD)
+    return (press_type,)
+
+
+def legacy_known_presses(
+    record: Mapping[str, Any], commands: Sequence[Any], *, events: bool
+) -> list[tuple[str, tuple[str, ...]]]:
+    """``(command, press types)`` for the set-up slots of a 10-slot (or
+    legacy Wifi Events) record, from its deployed ``commands``: a press
+    there reports the name of the last Sync, and repeats as ``short``."""
+
+    power_ids = {
+        cid
+        for cid in (
+            normalize_command_id(record.get("power_on_command_id")),
+            normalize_command_id(record.get("power_off_command_id")),
+        )
+        if cid is not None
+    }
+    presses: list[tuple[str, tuple[str, ...]]] = []
+    for idx, slot in enumerate(commands):
+        if not isinstance(slot, Mapping):
+            continue
+        unused = (
+            _event_is_placeholder(slot, idx)
+            if events
+            else legacy_slot_is_unused(slot, idx, power_ids=power_ids)
+        )
+        name = str(slot.get("name") or "")
+        if unused or not name.strip():
+            continue
+        has_long = not events and not legacy_twin_is_unused(slot)
+        presses.append((name, (PRESS_SHORT, PRESS_LONG) if has_long else (PRESS_SHORT,)))
+    return presses
+
+
 def slot_for_http_press(model: Mapping[str, Any], command_index: int, path_press_type: str) -> int | None:
     """The slot an HTTP callback ``/<index>/<short|long>`` targets. New
     records call back ``/<slot>/short``; a migrated long press keeps its

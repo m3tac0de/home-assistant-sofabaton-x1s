@@ -23,6 +23,7 @@ from .const import (
     signal_ir_intercept,
 )
 from .command_config import (
+    CommandConfigStore,
     async_get_command_config_store,
     DEFAULT_WIFI_DEVICE_KEY,
     map_wifi_mqtt_key,
@@ -299,11 +300,7 @@ class WifiIngressMixin:
         record = {
             "entity_id": device_id,
             "entity_kind": "device",
-            "entity_name": (
-                self._get_cached_device_name(device_id)
-                or self.devices.get(device_id, {}).get("name")
-                or device.get("device_name")
-            ),
+            "entity_name": self._wifi_press_device_name(device_id, device.get("device_name")),
             "command_id": command_label,
             # The slot: stable for a command, unlike its place in the list.
             "command_index": slot,
@@ -347,6 +344,33 @@ class WifiIngressMixin:
                 err,
             )
         await self._async_note_wifi_delivery(device_id, record)
+
+    def _wifi_press_device_name(self, device_id: int | None, stored_name: str | None) -> str | None:
+        """The device name a press reports: the hub's, else the stored one."""
+
+        if device_id is None:
+            return stored_name
+        return (
+            self._get_cached_device_name(device_id)
+            or self.devices.get(device_id, {}).get("name")
+            or stored_name
+        )
+
+    def known_presses(self, store: CommandConfigStore) -> list[tuple[str | None, str, str]]:
+        """``(device, command, press type)`` of every press this hub can
+        report: Wifi Commands, Wifi Events, then an X2's Matter buttons.
+        The Wifi Commands sensor lists them as its possible states."""
+
+        presses: list[tuple[str | None, str, str]] = []
+        for device in store.list_known_presses(self.entry_id):
+            name = self._wifi_press_device_name(device["hub_device_id"], device["device_name"])
+            presses.extend(
+                (name, command, press_type)
+                for command, press_types in device["presses"]
+                for press_type in press_types
+            )
+        presses.extend(self._matter_known_presses())
+        return presses
 
     async def _async_note_wifi_delivery(self, device_id: int, record: dict[str, Any]) -> None:
         """A real press proves the path works: a failed delivery test on

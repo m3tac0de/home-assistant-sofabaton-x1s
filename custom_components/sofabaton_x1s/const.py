@@ -104,6 +104,12 @@ def signal_ip_commands(entry_id: str) -> str:
     return f"sofabaton_x1s_ip_commands_{entry_id}"
 
 
+def signal_matter_link(entry_id: str) -> str:
+    """The hub's Matter buttons were looked up again (hub_matter_events)."""
+
+    return f"sofabaton_x1s_matter_link_{entry_id}"
+
+
 def signal_hub_events(entry_id: str) -> str:
     return f"sofabaton_x1s_hub_events_{entry_id}"
 

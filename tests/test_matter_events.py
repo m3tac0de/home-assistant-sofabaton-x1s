@@ -298,7 +298,31 @@ def _linked_hub(monkeypatch, actions=None) -> _Hub:
     hub = _Hub(hass)
     hub.sent = sent
     asyncio.run(hub._async_refresh_matter_link())
+    # The sensor's list follows the link.
+    assert sent == [hme.signal_matter_link("entry-x2")]
+    sent.clear()
     return hub
+
+
+def test_the_known_presses_match_what_a_press_reports(monkeypatch) -> None:
+    from custom_components.sofabaton_x1s.sensor import SofabatonIpCommandsSensor, _press_state
+
+    hub = _linked_hub(monkeypatch)
+    listed = [_press_state(*press) for press in hub._matter_known_presses()]
+    assert listed[:2] == ["Matter/Lights", "Matter/Lights/doublepress"]
+
+    sensor = SofabatonIpCommandsSensor.__new__(SofabatonIpCommandsSensor)
+    reported = []
+    for number, button in hub._matter_link.buttons.items():
+        assert button.event_types
+        for event_type in button.event_types:
+            hub._record_matter_press(number, event_type)
+            sensor._display_command = hub._last_ip_command
+            reported.append(sensor.state)
+    assert sorted(reported) == sorted(listed)
+
+    hub._set_matter_link(None, "hub_not_linked")
+    assert hub._matter_known_presses() == []
 
 
 def test_missing_display_names_stay_absent_without_changing_sensor_fallbacks(monkeypatch) -> None:

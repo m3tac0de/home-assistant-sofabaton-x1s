@@ -727,31 +727,37 @@ class CommandConfigStore:
             hubs[entry_id] = hub
         return hub
 
+    @staticmethod
+    def _normalized_device_records(devices_raw: list[Any]) -> list[dict[str, Any]]:
+        """The stored records, normalised into new dicts."""
+
+        normalized: list[dict[str, Any]] = []
+        seen_keys: set[str] = set()
+        for idx, device in enumerate(devices_raw):
+            fallback_key = f"device{idx + 1}"
+            payload = _normalize_device_payload(device, fallback_key=fallback_key)
+            if payload["device_key"] in seen_keys:
+                payload["device_key"] = f"{payload['device_key']}{idx + 1}"
+            seen_keys.add(payload["device_key"])
+            normalized.append(payload)
+        # The user-device cap must never drop the reserved Wifi Events
+        # record (it is cap-exempt); trim user devices only.
+        kept: list[dict[str, Any]] = []
+        user_count = 0
+        for payload in normalized:
+            if is_wifi_events_device_key(payload["device_key"]):
+                kept.append(payload)
+                continue
+            if user_count < MAX_WIFI_DEVICES:
+                kept.append(payload)
+                user_count += 1
+        return kept
+
     def _hub_device_records(self, entry_id: str) -> list[dict[str, Any]]:
         hub = self._hub_record(entry_id)
         devices_raw = hub.get("devices")
         if isinstance(devices_raw, list):
-            normalized: list[dict[str, Any]] = []
-            seen_keys: set[str] = set()
-            for idx, device in enumerate(devices_raw):
-                fallback_key = f"device{idx + 1}"
-                payload = _normalize_device_payload(device, fallback_key=fallback_key)
-                if payload["device_key"] in seen_keys:
-                    payload["device_key"] = f"{payload['device_key']}{idx + 1}"
-                seen_keys.add(payload["device_key"])
-                normalized.append(payload)
-            # The user-device cap must never drop the reserved Wifi Events
-            # record (it is cap-exempt); trim user devices only.
-            kept: list[dict[str, Any]] = []
-            user_count = 0
-            for payload in normalized:
-                if is_wifi_events_device_key(payload["device_key"]):
-                    kept.append(payload)
-                    continue
-                if user_count < MAX_WIFI_DEVICES:
-                    kept.append(payload)
-                    user_count += 1
-            hub["devices"] = kept
+            hub["devices"] = self._normalized_device_records(devices_raw)
             return hub["devices"]
 
         if any(key in hub for key in ("commands", "power_on_command_id", "power_off_command_id", "deployed_wifi_commands")):
@@ -1430,6 +1436,63 @@ class CommandConfigStore:
             "deployed_transport": normalize_wifi_transport(device.get("deployed_transport")),
             "wifi": wifi_model.normalize_wifi_model(device.get("wifi")),
         }
+
+    def list_known_presses(self, entry_id: str) -> list[dict[str, Any]]:
+        """The commands of the hub's Wifi Devices, then its Wifi Events, with
+        the press types each can report: ``{"hub_device_id", "device_name",
+        "presses": [(command, press types), ...]}`` per device.
+
+        The names are the ones a press reports: the current ones on an
+        upgraded record (also before its first Sync), the ones of the last
+        Sync on a legacy record. The Wifi Commands sensor offers them in the
+        automation editor.
+
+        Read-only on purpose. It runs while a save is announced, and
+        ``_hub_device_records`` would swap the stored records under a
+        caller that still holds one.
+        """
+
+        hub = (self._data.get("hubs") or {}).get(entry_id)
+        devices_raw = hub.get("devices") if isinstance(hub, dict) else None
+        if not isinstance(devices_raw, list):
+            return []
+        records = self._normalized_device_records(devices_raw)
+        # The Wifi Events record goes last, wherever the store holds it.
+        records.sort(key=lambda record: is_wifi_events_device_key(record["device_key"]))
+        listed: list[dict[str, Any]] = []
+        for record in records:
+            deployed_id = record.get("deployed_device_id")
+            if wifi_model.is_new_model(record):
+                transport = normalize_wifi_transport(
+                    record.get("deployed_transport") or record.get("requested_transport")
+                )
+                presses = [
+                    (
+                        str(command["name"]),
+                        wifi_model.reported_press_types(
+                            command, repeats=transport == WIFI_TRANSPORT_HTTP
+                        ),
+                    )
+                    for command in wifi_model.ordered_commands(
+                        wifi_model.normalize_wifi_model(record.get("wifi"))
+                    )
+                ]
+            else:
+                deployed = record.get("deployed_commands")
+                presses = wifi_model.legacy_known_presses(
+                    record,
+                    deployed if isinstance(deployed, list) else [],
+                    events=is_wifi_events_device_key(record["device_key"]),
+                )
+            if presses:
+                listed.append(
+                    {
+                        "hub_device_id": deployed_id if isinstance(deployed_id, int) else None,
+                        "device_name": str(record.get("device_name") or ""),
+                        "presses": presses,
+                    }
+                )
+        return listed
 
     def get_live_wifi_command_slot(
         self,

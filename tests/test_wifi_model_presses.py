@@ -235,3 +235,99 @@ def test_the_delivery_test_press_is_claimed_on_an_upgraded_device(rig) -> None:
     assert future.done() and future.result()["transport"] == "http"
     assert rig.calls == []
     assert rig.hub.get_last_ip_command() is None
+
+
+# ── the sensor's list of possible states ────────────────────────────
+
+
+def _listed_states(rig) -> list[str]:
+    from custom_components.sofabaton_x1s.sensor import _press_state
+
+    return [_press_state(*press) for press in rig.hub.known_presses(rig.store)]
+
+
+def test_the_list_holds_what_each_device_can_report(rig) -> None:
+    assert _listed_states(rig) == [
+        # Upgraded, over HTTP: a held button repeats; a long press doesn't.
+        "Lights/Toggle light",
+        "Lights/Toggle light/hold",
+        "Lights/Dim",
+        "Lights/Dim/hold",
+        "Lights/Bright",
+        "Lights/Bright/hold",
+        "Lights/Toggle light Long Press/longpress",
+        # Upgraded, over MQTT: one message per press.
+        "Streaming/Netflix",
+        "Streaming/Prime Video",
+        "Streaming/Disney+",
+        "Streaming/HBO Max",
+        "Streaming/SkyShowtime",
+        # The 10-slot layout: the slots that were set up, repeats as short.
+        "Receiver/Movie",
+        "Receiver/Command 4",
+        "Receiver/Command 5",
+        "Receiver/Command 6",
+    ]
+
+
+def test_every_reported_press_is_in_the_list(rig) -> None:
+    # The hub's own device names win, in the list as in a press.
+    rig.hub.devices = {10: {"name": "Lamps"}, 8: {"name": "Streaming box"}, 6: {"name": "Denon"}}
+    listed = _listed_states(rig)
+    reported = [
+        _sensor_state(rig.hub, rig.post("/launch/actionid/10/0/short")),
+        _sensor_state(rig.hub, rig.post("/launch/actionid/10/0/long")),
+        _sensor_state(rig.hub, rig.publish(8, 2)),
+        _sensor_state(rig.hub, rig.post("/launch/actionid/6/0/short")),
+    ]
+    rig.clock.now += 0.5
+    reported.append(_sensor_state(rig.hub, rig.post("/launch/actionid/10/0/short")))
+    assert reported == [
+        "Lamps/Toggle light",
+        "Lamps/Toggle light Long Press/longpress",
+        "Streaming box/Prime Video",
+        "Denon/Movie",
+        "Lamps/Toggle light/hold",
+    ]
+    assert set(reported) <= set(listed)
+
+
+def _list_store(*names):
+    store = CommandConfigStore(SimpleNamespace())
+    asyncio.run(store.async_load())
+    store._data = {"hubs": {"entry-id": {"devices": [deepcopy(FIXTURES[name]) for name in names]}}}
+    return store
+
+
+def test_wifi_events_are_listed_last_and_without_placeholders() -> None:
+    store = _list_store("haevents", "receiver")
+    devices = store.list_known_presses("entry-id")
+    assert [device["device_name"] for device in devices] == ["Receiver", "Wifi Events"]
+    assert devices[1]["presses"] == [("Movie Night", ("short",)), ("Lights Dim", ("short",))]
+
+    asyncio.run(store.async_apply_device_upgrade("entry-id", "haevents", store.plan_events_upgrade("entry-id")))
+    upgraded = store.list_known_presses("entry-id")[1]
+    assert upgraded["presses"] == [("Movie Night", ("short", "hold")), ("Lights Dim", ("short", "hold"))]
+
+
+def test_a_device_is_listed_before_its_first_sync_on_the_new_model_only() -> None:
+    store = _list_store("fresh")
+    # A 10-slot press reports the names of the last Sync; there was none.
+    assert store.list_known_presses("entry-id") == []
+    key = FIXTURES["fresh"]["device_key"]
+    asyncio.run(store.async_apply_device_upgrade("entry-id", key, store.plan_device_upgrade("entry-id", key)))
+    assert store.list_known_presses("entry-id") == [
+        {"hub_device_id": None, "device_name": "Fresh", "presses": [("Lamp", ("short", "hold"))]}
+    ]
+
+
+def test_listing_leaves_the_stored_records_in_place() -> None:
+    # It runs while a save is announced; a caller may still hold a record.
+    store = _list_store("lights", "haevents")
+    held = store._hub_device_records("entry-id")
+    before = deepcopy(store._data)
+    store.list_known_presses("entry-id")
+    assert store._data == before
+    assert store._data["hubs"]["entry-id"]["devices"] is held
+    assert store.list_known_presses("unknown-hub") == []
+    assert "unknown-hub" not in store._data["hubs"]

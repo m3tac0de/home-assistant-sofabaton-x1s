@@ -352,6 +352,7 @@ def _install_homeassistant_stubs() -> None:
 
     class SensorDeviceClass:  # pragma: no cover - only used as stub
         BATTERY = "battery"
+        ENUM = "enum"
 
     class SensorStateClass:  # pragma: no cover - only used as stub
         MEASUREMENT = "measurement"

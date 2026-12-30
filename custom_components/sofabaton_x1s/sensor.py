@@ -1,15 +1,17 @@
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.event import async_call_later
 
+from .command_config import CommandConfigStore, async_get_command_config_store
 from .const import (
     DOMAIN,
     CONF_MAC,
+    SIGNAL_PANEL_STORE,
     infrared_platform_available,
     signal_activity,
     signal_buttons,
@@ -17,6 +19,7 @@ from .const import (
     signal_commands,
     signal_hub,
     signal_macros,
+    signal_matter_link,
     signal_ip_commands,
     signal_ir_intercept,
     signal_wifi_device,
@@ -181,8 +184,35 @@ class SofabatonActivitySensor(SensorEntity):
         return f"Activity {act_id}"
 
 
+# double and release come from the X2's Matter buttons only; hold from the
+# repeats of a held button on an upgraded HTTP Wifi Device.
+_PRESS_SUFFIXES = {
+    "long": "/longpress",
+    "double": "/doublepress",
+    "release": "/release",
+    "hold": "/hold",
+}
+
+
+def _press_state(device: str | None, command: str | None, press_type: str | None) -> str:
+    """The Wifi Commands sensor's state for a press."""
+
+    suffix = _PRESS_SUFFIXES.get(press_type or "short", "")
+    return f"{device or 'Unknown device'}/{command or 'Unknown command'}{suffix}"
+
+
 class SofabatonIpCommandsSensor(SensorEntity):
+    """The last press of a Wifi Command, Wifi Event or Matter button.
+
+    An enum sensor, so the automation editor offers its ``options`` as a
+    dropdown and nobody has to type a state. The list helps to pick; it
+    doesn't limit the state: a press it doesn't hold (a record left on the
+    hub, for example) is still reported, which is why ``state`` is
+    overridden rather than ``native_value``.
+    """
+
     _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.ENUM
     _attr_force_update = True
     _attr_has_entity_name = True
     # Stable identifier surfaced in the frontend entity registry; used by the
@@ -198,12 +228,27 @@ class SofabatonIpCommandsSensor(SensorEntity):
         self._attr_unique_id = f"{entry.data[CONF_MAC]}_ip_commands"
         self._display_command: dict | None = None
         self._reset_unsub = None
+        self._store: CommandConfigStore | None = None
+        self._attr_options = [self._DEFAULT_VALUE]
 
     @property
     def device_info(self) -> DeviceInfo:
         return hub_device_info(self._hub, self._entry)
 
     async def async_added_to_hass(self) -> None:
+        self._store = await async_get_command_config_store(self.hass)
+        self._attr_options = self._known_states()
+        for signal in (
+            # A command or event was added, renamed, moved, removed or synced.
+            SIGNAL_PANEL_STORE,
+            # The hub's names for the devices, and for the Matter buttons.
+            signal_devices(self._hub.entry_id),
+            signal_commands(self._hub.entry_id),
+            signal_matter_link(self._hub.entry_id),
+        ):
+            self.async_on_remove(
+                async_dispatcher_connect(self.hass, signal, self._handle_known_presses_change)
+            )
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
@@ -218,6 +263,23 @@ class SofabatonIpCommandsSensor(SensorEntity):
                 self._handle_wifi_device_toggle,
             )
         )
+
+    def _known_states(self) -> list[str]:
+        states = [self._DEFAULT_VALUE]
+        if self._store is not None:
+            states += [_press_state(*press) for press in self._hub.known_presses(self._store)]
+        return list(dict.fromkeys(states))
+
+    @callback
+    def _handle_known_presses_change(self) -> None:
+        states = self._known_states()
+        if states == self._attr_options:
+            return
+        self._attr_options = states
+        # Writing while a press shows would look like a second press to an
+        # automation on any state change; the reset that follows writes it.
+        if self._display_command is None:
+            self.async_write_ha_state()
 
     @callback
     def _handle_wifi_device_toggle(self) -> None:
@@ -256,18 +318,11 @@ class SofabatonIpCommandsSensor(SensorEntity):
         if not self._display_command:
             return self._DEFAULT_VALUE
 
-        device = self._display_command.get("entity_name") or "Unknown device"
-        command = self._display_command.get("command_label") or "Unknown command"
-        press_type = self._display_command.get("press_type") or "short"
-        # double and release come from the X2's Matter buttons only; hold
-        # from the repeats of a held button on an upgraded HTTP Wifi Device.
-        suffix = {
-            "long": "/longpress",
-            "double": "/doublepress",
-            "release": "/release",
-            "hold": "/hold",
-        }.get(press_type, "")
-        return f"{device}/{command}{suffix}"
+        return _press_state(
+            self._display_command.get("entity_name"),
+            self._display_command.get("command_label"),
+            self._display_command.get("press_type"),
+        )
 
     @property
     def extra_state_attributes(self) -> dict:

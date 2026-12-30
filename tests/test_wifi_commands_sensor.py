@@ -13,6 +13,7 @@ def _install_missing_sensor_stubs() -> None:
 
     class SensorDeviceClass:
         BATTERY = "battery"
+        ENUM = "enum"
 
     class SensorStateClass:
         MEASUREMENT = "measurement"
@@ -72,6 +73,9 @@ class _Hub:
 
     def get_last_ip_command(self):
         return self._command
+
+    def known_presses(self, _store):
+        return list(getattr(self, "presses", []))
 
 
 def test_wifi_commands_sensor_defaults_to_waiting_state() -> None:
@@ -260,6 +264,11 @@ def test_wifi_commands_sensor_updates_on_wifi_device_toggle(monkeypatch) -> None
 
     connected_signals = []
 
+    async def _fake_store(_hass):
+        return object()
+
+    monkeypatch.setattr(sensor_module, "async_get_command_config_store", _fake_store)
+
     def _fake_async_dispatcher_connect(_hass, signal, target):
         connected_signals.append((signal, target))
         return lambda: None
@@ -294,3 +303,102 @@ def test_wifi_commands_sensor_updates_on_wifi_device_toggle(monkeypatch) -> None
     hub.roku_server_enabled = True
     entity._handle_wifi_device_toggle()
     assert entity.available is True
+
+
+def _added_sensor(monkeypatch, presses):
+    """The sensor added to a fake hub that knows *presses*:
+    ``(entity, hub, signal -> handler, written (state, options))``."""
+
+    import asyncio
+
+    sensor_module = _build_sensor_module()
+    hub = _Hub(None)
+    hub.entry_id = "entry-1"
+    hub.presses = presses
+    handlers = {}
+
+    async def _fake_store(_hass):
+        return object()
+
+    monkeypatch.setattr(sensor_module, "async_get_command_config_store", _fake_store)
+    monkeypatch.setattr(
+        sensor_module,
+        "async_dispatcher_connect",
+        lambda _hass, signal, target: handlers.__setitem__(signal, target) or (lambda: None),
+    )
+    entity = sensor_module.SofabatonIpCommandsSensor(
+        hub, SimpleNamespace(data={"mac": "aa:bb", "name": "Hub"})
+    )
+    entity.hass = object()
+    entity.async_on_remove = lambda _remove: None
+    written = []
+    entity.async_write_ha_state = lambda: written.append((entity.state, list(entity._attr_options)))
+    asyncio.run(entity.async_added_to_hass())
+    return entity, hub, handlers, written
+
+
+def test_the_sensor_lists_its_possible_states(monkeypatch) -> None:
+    entity, _hub, _handlers, _written = _added_sensor(
+        monkeypatch,
+        [
+            ("Living Room", "Movie night", "short"),
+            ("Living Room", "Movie night", "hold"),
+            ("Living Room", "Next scene", "long"),
+            # Two devices can carry the same names; a list entry is unique.
+            ("Living Room", "Movie night", "short"),
+            ("Wifi Events", "Doorbell light", "short"),
+            ("Matter", "Lights", "double"),
+        ],
+    )
+
+    # The editor offers the options of a sensor with this device class only.
+    assert entity._attr_device_class == "enum"
+    assert entity._attr_options == [
+        "Waiting for button press",
+        "Living Room/Movie night",
+        "Living Room/Movie night/hold",
+        "Living Room/Next scene/longpress",
+        "Wifi Events/Doorbell light",
+        "Matter/Lights/doublepress",
+    ]
+
+
+def test_the_list_follows_changes(monkeypatch) -> None:
+    from custom_components.sofabaton_x1s import const
+
+    entity, hub, handlers, written = _added_sensor(monkeypatch, [("TV", "Home", "short")])
+    waiting = "Waiting for button press"
+
+    for signal in (
+        const.SIGNAL_PANEL_STORE,
+        const.signal_devices("entry-1"),
+        const.signal_commands("entry-1"),
+        const.signal_matter_link("entry-1"),
+    ):
+        # Nothing to write while the list is the same.
+        handlers[signal]()
+        assert written == []
+
+    before = entity._attr_options
+    hub.presses = [("TV", "Start", "short")]
+    handlers[const.SIGNAL_PANEL_STORE]()
+    assert written == [(waiting, [waiting, "TV/Start"])]
+    # A new list object: Home Assistant caches the property per assignment.
+    assert entity._attr_options is not before
+
+
+def test_a_list_change_during_a_press_is_written_with_the_reset(monkeypatch) -> None:
+    from custom_components.sofabaton_x1s import const
+
+    entity, hub, handlers, written = _added_sensor(monkeypatch, [("TV", "Home", "short")])
+    hub._command = {"entity_name": "TV", "command_label": "Home", "press_type": "short", "timestamp": 1}
+    entity._handle_ip_command()
+    assert [state for state, _options in written] == ["TV/Home"]
+
+    # A second write of the pressed state would read as another press.
+    hub.presses = [("TV", "Start", "short")]
+    handlers[const.SIGNAL_PANEL_STORE]()
+    assert [state for state, _options in written] == ["TV/Home"]
+
+    entity._reset_state(None)
+    assert written[-1] == ("Waiting for button press", ["Waiting for button press", "TV/Start"])

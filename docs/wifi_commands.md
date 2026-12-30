@@ -194,7 +194,9 @@ An X2 linked to Matter offers 8 Matter buttons. When the hub is also added to Ho
 
 Every Wifi Command and Wifi Event activated from the physical remote, Sofabaton app, or virtual remote updates `sensor.<hub>_wifi_commands`, and so does every press of an X2's Matter button. This happens whether or not an Action is configured; a configured Action runs in addition to the sensor update.
 
-The state is `<device>/<command>`, with a suffix for the other press types: `/longpress` for a command on a long press, `/hold` for the repeats of a held button (see [holding a button](#holding-a-button)), and `/doublepress`, `/longpress` or `/release` for an X2's Matter button. A Wifi Event reports `<device>/<event>`, or `<device>/<event>/hold` for repeats after the [Wifi Events upgrade](#upgrade-wifi-events). The state returns to `Waiting for button press` after about 0.3 seconds. Automations should trigger on a change away from the waiting, `unknown`, and `unavailable` states instead of one fixed command name.
+The state is `<device>/<command>`, with a suffix for the other press types: `/longpress` for a command on a long press, `/hold` for the repeats of a held button (see [holding a button](#holding-a-button)), and `/doublepress`, `/longpress` or `/release` for an X2's Matter button. A Wifi Event reports `<device>/<event>`, or `<device>/<event>/hold` for repeats after the [Wifi Events upgrade](#upgrade-wifi-events). The state returns to `Waiting for button press` after about 0.3 seconds.
+
+The sensor lists its possible states, so you can pick a command in the automation editor instead of typing it; see [trigger on one command](#trigger-on-one-command).
 
 | Attribute          | Meaning                                      |
 | ------------------ | -------------------------------------------- |
@@ -204,6 +206,7 @@ The state is `<device>/<command>`, with a suffix for the other press types: `/lo
 | `timestamp`        | ISO 8601 receipt time                        |
 | `source_ip`        | Hub IP for HTTP; empty for MQTT and Matter   |
 | `transport`        | `http`, `mqtt`, or `matter`                  |
+| `options`          | The states the sensor can show; the automation editor reads them |
 
 ### Holding a button
 
@@ -211,7 +214,26 @@ While a button stays down, the hub calls the HTTP listener several times a secon
 
 A command on a button's long press is sent once, so it reports `long` and is not followed by `hold`. Over MQTT, the hub delivers one activation per press, so `hold` does not occur. Wifi Devices and Wifi Events that are not upgraded report the repeats as `short`.
 
-### Sensor automation example
+### Trigger on one command
+
+In the automation editor, add a **State changed** trigger for the Wifi Commands sensor and choose the command under **To**. In YAML:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.living_room_wifi_commands
+    to: Living Room/Movie night
+```
+
+The list holds the commands of your Wifi Devices, your Wifi Events, and an X2's Matter buttons, each with the press types it can report. To react to a long press or a held button, choose the state that ends in `/longpress` or `/hold`.
+
+- A Wifi Device or Wifi Events device that still has the older layout appears after its first sync, without the slots you didn't set up.
+- The state contains the names of the Wifi Device and the command. After you rename one of them, choose the new state in your automations.
+- A press that isn't in the list, for example of a record you removed but haven't synced yet, still updates the sensor.
+
+### Handle several commands in one automation
+
+Leave out `to` to run the automation on each press. Exclude the waiting, `unknown`, and `unavailable` states with a condition.
 
 Replace `sensor.living_room_wifi_commands` and the scene IDs with your own entity IDs; see [names and entity IDs](entities.md#-names-and-entity-ids).
 
