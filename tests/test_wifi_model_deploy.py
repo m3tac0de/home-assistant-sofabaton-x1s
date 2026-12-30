@@ -370,6 +370,38 @@ def test_the_preview_reads_the_hub_for_kept_records(rig) -> None:
     assert rig.record().get("model") != 2  # a preview writes nothing
 
 
+def test_upgrade_of_a_cleared_deployed_device_shows_zero_then_removes_it(rig) -> None:
+    _deployed_lights(rig)
+    run = rig.loop.run_until_complete
+    run(rig.store.async_set_hub_commands("entry-id", [], device_key=LIGHTS_KEY))
+    preview = run(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))
+    assert preview["deployed"] and preview["command_count"] == 0
+    assert len(preview["removed"]) == 20
+    assert "delete:10" not in rig.calls
+    result = run(rig.hub.async_upgrade_wifi_device(
+        LIGHTS_KEY, request_port=PORT, source_fingerprint=preview["source_fingerprint"]
+    ))
+    assert result["sync"]["status"] == "success"
+    assert "delete:10" in rig.calls
+    assert rig.record()["deployed_device_id"] is None
+
+
+def test_outside_reference_disappearing_cannot_silently_change_upgrade_to_deletion(rig) -> None:
+    _deployed_lights(rig, app_favorite_on=5)
+    run = rig.loop.run_until_complete
+    run(rig.store.async_set_hub_commands("entry-id", [], device_key=LIGHTS_KEY))
+    preview = run(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))
+    assert preview["command_count"] == 1
+    _deployed_lights(rig)
+    with pytest.raises(wifi_deploy_module.WifiSyncError) as err:
+        run(rig.hub.async_upgrade_wifi_device(
+            LIGHTS_KEY, request_port=PORT, source_fingerprint=preview["source_fingerprint"]
+        ))
+    assert err.value.code == "upgrade_changed"
+    assert "delete:10" not in rig.calls
+    assert rig.record().get("model") != 2
+
+
 def test_the_upgrade_applies_and_syncs(rig) -> None:
     _deployed_lights(rig)
     preview = rig.loop.run_until_complete(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))

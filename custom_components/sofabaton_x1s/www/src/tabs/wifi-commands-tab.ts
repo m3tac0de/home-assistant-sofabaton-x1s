@@ -67,6 +67,7 @@ import {
   renderRemoveCommandDialog,
   renderUpgradeDialog,
   wifiModelStyles,
+  placementBlocked,
   type WifiButtonHolder,
   type WifiCommandDialogState,
   type WifiCommandDraft,
@@ -1642,6 +1643,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     powerOn: number | null = this._modelPowerOn,
     powerOff: number | null = this._modelPowerOff,
     restoredSlots: number[] = [],
+    takeovers: WifiTakeover[] = [],
   ): Promise<boolean> {
     // An undo still on screen would put back a command into another list than it left.
     this._setListNotice(null);
@@ -1657,15 +1659,18 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._modelPowerOn = powerOn;
     this._modelPowerOff = powerOff;
     try {
-      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots);
+      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots, this._buttonMoves(takeovers));
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) this._applyModelPayload(payload);
-    } catch (_error) {
+    } catch (error) {
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) {
         this._modelCommands = before.commands;
         this._modelPowerOn = before.on;
         this._modelPowerOff = before.off;
       }
-      this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
+      const code = (error as { code?: string })?.code;
+      this._commandsSaveError = code === "button_changed" || code === "upgrade_required"
+        ? TOOLS_CARD_STRINGS.wifiCommands.buttonChanged
+        : TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
       return false;
     }
     await this._loadWifiDevices(true);
@@ -1766,6 +1771,8 @@ class SofabatonWifiCommandsTab extends LitElement {
         }
       } else if (Array.isArray(device.commands)) {
         device.commands.forEach((slot, idx) => {
+          // Match wifi_model.has_action, including Actions without an entity target.
+          const action = this._normalizeCommandAction(slot?.long_press_action);
           out.push({
             ...base,
             model: 1,
@@ -1774,6 +1781,7 @@ class SofabatonWifiCommandsTab extends LitElement {
             hard_button: String(slot?.hard_button || "").trim(),
             button_leg: "short",
             both_legs: Boolean(slot?.long_press_enabled),
+            long_action: action.action !== DEFAULT_ACTION.action || Object.keys(action).length > 1,
             add_as_favorite: Boolean(slot?.add_as_favorite),
             activities: Array.isArray(slot?.activities) ? slot.activities.map(String) : [],
           });
@@ -1876,46 +1884,22 @@ class SofabatonWifiCommandsTab extends LitElement {
     });
   }
 
-  /** Store the other devices' side of a button takeover: an upgraded device
-   *  through its model, a 10-slot device through its slots. */
-  private async _applyOtherDeviceTakeovers(takeovers: WifiTakeover[]): Promise<boolean> {
-    if (!takeovers.length || !this.hass) return true;
-    const hubEntryId = String(this.hub?.entry_id || "").trim();
-    if (!hubEntryId) return true;
-    const byDevice = new Map<string, WifiTakeover[]>();
-    for (const takeover of takeovers) {
-      byDevice.set(takeover.holder.device_key, [...(byDevice.get(takeover.holder.device_key) || []), takeover]);
-    }
-    for (const [deviceKey, list] of byDevice) {
-      const device = this._wifiDevices.find((item) => item.device_key === deviceKey);
-      if (!device) continue;
-      const at = new Map(list.map((takeover) => [takeover.holder.index, takeover]));
-      try {
-        if (Number(device.model) === 2) {
-          const wifi = (device.wifi || {}) as { power_on_command_id?: number | null; power_off_command_id?: number | null };
-          const rows = ((device.wifi_commands || []) as unknown as WifiModelCommand[]).map((command) => {
-            const takeover = at.get(command.slot);
-            if (!takeover) return command;
-            return takeover.whole
-              ? { ...command, hard_button: "", button_leg: "short" as const }
-              : { ...command, activities: [...takeover.kept] };
-          });
-          await this.api().setWifiCommandModel(hubEntryId, deviceKey, rows, wifi.power_on_command_id ?? null, wifi.power_off_command_id ?? null);
-        } else if (Array.isArray(device.commands)) {
-          const slots = this._normalizeCommandsForStorage(device.commands, device.power_on_command_id, device.power_off_command_id);
-          const taken = slots.map((slot, idx) => {
-            const takeover = at.get(idx);
-            return takeover ? this._slotAfterTakeover(slot, takeover) : slot;
-          });
-          const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(taken);
-          const normalized = this._normalizeCommandsForStorage(taken, powerOnCommandId, powerOffCommandId);
-          await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId);
-        }
-      } catch (_error) {
-        return false;
-      }
-    }
-    return true;
+  /** Send only the binding we reviewed. The store verifies that it has
+   *  not changed and saves all affected devices in one write. */
+  private _buttonMoves(takeovers: WifiTakeover[]) {
+    return takeovers.map(({ holder, shared, kept }) => ({
+      device_key: holder.device_key,
+      model: holder.model,
+      slot: holder.index,
+      name: holder.name,
+      button: holder.hard_button,
+      leg: holder.button_leg,
+      paired: Boolean(holder.both_legs),
+      favorite: holder.add_as_favorite,
+      activities: holder.activities,
+      shared,
+      kept,
+    }));
   }
 
   private _sanitizeModelCommandName(value: unknown) {
@@ -2041,21 +2025,18 @@ class SofabatonWifiCommandsTab extends LitElement {
     }
     const draft: WifiCommandDraft = { ...draftFromCommand(null), ...dialog, name };
     const conflicts = this._modelDraftConflicts(draft);
-    // The other devices give up the button first, as the 10-slot editor
-    // does: a failure there leaves this device as it was.
-    if (!(await this._applyOtherDeviceTakeovers(conflicts.otherDevices))) {
-      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
-      await this._loadWifiDevices(true);
-      return;
-    }
+    if (placementBlocked(draft, conflicts, this._devicePageLongPress())) return;
     const next = applyDraftToCommands(this._modelCommands, draft, conflicts);
     const known = new Set(this._modelCommands.map((command) => command.slot));
-    if (await this._saveModel(next)) {
+    if (await this._saveModel(next, this._modelPowerOn, this._modelPowerOff, [], conflicts.otherDevices)) {
       this._commandDialog = null;
       // A new command goes at the end: show where it went.
       const added = dialog.mode === "add" ? this._modelCommands.find((command) => !known.has(command.slot)) : undefined;
       if (added) this._pointOutCommand(added.slot);
-    } else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+    } else if (this._commandDialog) {
+      this._commandDialog = { ...this._commandDialog, error: this._commandsSaveError };
+      if (conflicts.otherDevices.length) await this._loadWifiDevices(true);
+    }
   }
 
   /** A sync's kept records (D5), shown on the device's page. */
@@ -4333,7 +4314,7 @@ class SofabatonWifiCommandsTab extends LitElement {
    *  `_commandsSaveError` set) when nothing was stored: the slots keep what
    *  the backend has, so the view never shows an edit Sync cannot deploy
    *  (CR-F3-5). */
-  private async _setCommands(nextCommands: WifiCommandSlot[]): Promise<boolean> {
+  private async _setCommands(nextCommands: WifiCommandSlot[], takeovers: WifiTakeover[] = []): Promise<boolean> {
     const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(nextCommands);
     const normalized = this._normalizeCommandsForStorage(nextCommands, powerOnCommandId, powerOffCommandId);
     const hubEntryId = String(this.hub?.entry_id || "").trim();
@@ -4344,7 +4325,7 @@ class SofabatonWifiCommandsTab extends LitElement {
       return false;
     }
     try {
-      await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId);
+      await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId, this._buttonMoves(takeovers));
     } catch (_error) {
       this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
       return false;
@@ -4470,6 +4451,7 @@ class SofabatonWifiCommandsTab extends LitElement {
         if (slotIdx !== idx && slot.is_power_off) next[slotIdx] = this._cloneCommandSlot({ ...slot, is_power_off: false });
       });
     }
+    let takeovers: WifiTakeover[] = [];
     const hardButton = String(next[idx].hard_button || "").trim();
     if (hardButton) {
       const activities = next[idx].activities;
@@ -4479,13 +4461,10 @@ class SofabatonWifiCommandsTab extends LitElement {
         if (takeover) next[slotIdx] = this._slotAfterTakeover(slot, takeover);
       });
       const leg = next[idx].long_press_enabled ? "both" : "short";
-      if (!(await this._takeButtonFromOtherDevices(hardButton, leg, activities, String(this._selectedDeviceKey || "")))) {
-        this._commandSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
-        return;
-      }
+      takeovers = otherDeviceTakeovers(this._otherDeviceButtonHolders(), hardButton, leg, activities, this._validActivityIdSet());
     }
     // The modal stays open with the error when the save fails (CR-F3-5).
-    if (!(await this._setCommands(next))) {
+    if (!(await this._setCommands(next, takeovers))) {
       this._commandSaveError = this._commandsSaveError;
       this._commandsSaveError = "";
       return;
@@ -4638,7 +4617,7 @@ class SofabatonWifiCommandsTab extends LitElement {
 
   private _slotAfterTakeover(slot: WifiCommandSlot, takeover: { whole: boolean; kept: string[] }) {
     return takeover.whole
-      ? this._cloneCommandSlot({ ...slot, hard_button: "", long_press_enabled: false, long_press_action: { ...DEFAULT_ACTION } })
+      ? this._cloneCommandSlot({ ...slot, hard_button: "", long_press_enabled: false })
       : this._cloneCommandSlot({ ...slot, activities: takeover.kept });
   }
 
@@ -4816,17 +4795,6 @@ class SofabatonWifiCommandsTab extends LitElement {
     next[idx] = this._commandSlotDefault(idx);
     this._confirmClearSlot = null;
     await this._setCommands(next);
-  }
-
-  /** Take a hard button from the other devices' commands in the activities
-   *  this save binds it in (buttonTakeover). False when one of them could not
-   *  be stored: the caller must not assign the button then, or two devices
-   *  would claim it in the same activity. */
-  private async _takeButtonFromOtherDevices(buttonId: string, leg: "short" | "both", activities: string[], currentDeviceKey: string): Promise<boolean> {
-    if (!buttonId || !this.hass) return true;
-    return this._applyOtherDeviceTakeovers(
-      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, activities, this._validActivityIdSet()),
-    );
   }
 
   private _deviceStatusLabel(device: WifiDeviceSummary) {

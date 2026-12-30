@@ -3896,7 +3896,7 @@ test.describe("control panel, wifi commands", () => {
     await dialog.locator("#wifi-slot-favorite").check();
     await expect(dialog.locator('.activity-chip[data-activity="101"]')).toHaveClass(/active/);   // the first activity by default
     await dialog.locator("#wifi-slot-button").selectOption({ label: "Volume & Channel - Vol +" });
-    await expect(dialog.locator("#wifi-slot-button-hint")).toHaveText('Replaces "Lights off" on this button');
+    await expect(dialog.locator("#wifi-slot-button-hint")).toHaveText(/"Lights off" will lose both presses of this button in all its activities \(.+\)\./);
     await expect(dialog.locator("#wifi-slot-button option")).toHaveCount(21);             // an X1S: none plus 20, without the X2's keys
     await dialog.locator("#wifi-slot-long-press").check();
     await dialog.locator('.activity-chip[data-activity="102"]').click();

@@ -3586,13 +3586,13 @@ var TOOLS_CARD_STRINGS_EN = {
     syncFailedAlreadyUpgraded: "This Wifi Device is already upgraded.",
     commandCount: (count) => `${count} command${count === 1 ? "" : "s"}`,
     upgradeAction: "Upgrade",
-    upgradeNotice: "This device still uses the 10-slot layout. Upgrade it to add up to 50 commands, put a command on a button's long press, and remove the entries you don't use from the hub. The next step shows what changes, and you can cancel there.",
+    upgradeNotice: "This device uses the 10-slot layout. Upgrade to add up to 50 commands and assign separate commands to short and long presses. You can review the changes and cancel in the next step.",
     upgradeNoticeButton: "Upgrade this device\u2026",
     upgradeCommandsAfter: "Commands after the upgrade",
     upgradeShowUnused: (count, onHub) => `Show ${count} unused ${count === 1 ? "entry" : "entries"}${onHub ? " on the hub" : ""}`,
     upgradeHideUnused: "Hide the unused entries",
     upgradeUnusedNote: "The next step checks on the hub which of these are still used outside Wifi Commands, for example in a macro. The upgrade keeps those and removes the rest.",
-    firesSensor: "Fires the Wifi Commands sensor",
+    firesSensor: "Updates the Wifi Commands sensor",
     chipFavorite: "Favorite",
     chipShortPress: (button) => `${button} short press`,
     chipLongPress: (button) => `${button} long press`,
@@ -3619,9 +3619,12 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeReasonInput: (activity) => `the input for ${activity}`,
     upgradeReasonDevicePage: (button) => `${button} on the device's own page`,
     upgradeSensorTitle: "Wifi Commands sensor",
-    upgradeSensorLongPress: "A long press keeps press_type long. received_command now carries the long-press command's own name; automations that match on the name need updating.",
-    upgradeSensorRegular: "An entry whose long press was off becomes a regular command: press_type changes from long to short, and received_command changes to its new name. Check automations that match on either.",
-    upgradeSensorHold: "While a button is held, the hub repeats the command several times a second. The first press still shows as short; the repeats now show as press_type hold instead of short.",
+    upgradeSensorLongPress: "An enabled long press keeps press_type long. Check automations that match received_command or the sensor state. Both now use the long-press command\u2019s own name.",
+    upgradeBefore: (press = "long") => `Before \xB7 press_type ${press}`,
+    upgradeAfter: (press = "long") => `After \xB7 press_type ${press}`,
+    upgradeDeletesDevice: (device) => `No commands will remain. Upgrading will remove \u201C${device}\u201D from the hub and delete any activity that has no other devices. Home Assistant will keep the empty Wifi Device.`,
+    upgradeSensorRegular: "A retained entry with long press disabled becomes a regular command. Check automations that match press_type, received_command or the sensor state.",
+    upgradeSensorHold: "Over HTTP, a short press still reports press_type short. If you hold the button, repeats now report press_type hold.",
     upgradeLongPressTitle: (count) => `New commands for a long press (${count})`,
     upgradeLongPressNote: "A long press gets a command of its own. Its name shows on your remote and in the app, and you can change it here.",
     // Names made from an Action, for the command a long press becomes: at most
@@ -3660,7 +3663,7 @@ var TOOLS_CARD_STRINGS_EN = {
     newCommandActionTitle: "Action for this command",
     done: "Done",
     commandLimitReached: "A Wifi Device holds up to 50 commands.",
-    emptyCommandsText: "A command is a name your remote can send. Pressing it fires the Wifi Commands sensor, and it can run an Action.",
+    emptyCommandsText: "A command is a name your remote can send. Pressing it updates the Wifi Commands sensor and can run an Action.",
     emptyCommandsButton: "Add the first command",
     removeCommandTitle: (name) => `Remove ${name}?`,
     removeCommandIntro: "These go with it:",
@@ -3670,7 +3673,7 @@ var TOOLS_CARD_STRINGS_EN = {
     removeGoesPowerOff: "turning the device off",
     removeCommandHubNote: "The next Sync removes it from the hub, unless something set up outside Wifi Commands still uses it.",
     removeCommandNotOnHub: "It isn't on the hub yet.",
-    removeLastCommandNote: (device) => `This is the last command. If you add no other, the next Sync deletes "${device}" from the hub, and also an activity that has no other device. The empty Wifi Device stays in Home Assistant.`,
+    removeLastCommandNote: (device) => `This is the last command. If the device is still empty at the next Sync, the hub will delete \u201C${device}\u201D and any activity that has no other devices. Home Assistant keeps the empty Wifi Device.`,
     removeCommandAction: "Remove",
     addCommandTitle: "New command",
     editCommandTitle: "Edit command",
@@ -3702,17 +3705,20 @@ var TOOLS_CARD_STRINGS_EN = {
     placedButton: (press) => `${press} in these activities`,
     placedFavoriteAndButton: (press) => `Favorite and ${press} in these activities`,
     pressLegLabel: "Press",
-    noActionHint: "No Action. A press fires the Wifi Commands sensor, so automations can react to it.",
+    noActionHint: "No Action. A press updates the Wifi Commands sensor, so automations can react to it.",
     addAction: "Add an Action",
     removeAction: "Remove the Action",
     longPressNote: "A long press sends this command once, however long the button is held. The Wifi Commands sensor reports it with press_type long.",
     longPressDevicePageNote: "On an X2 remote, a long press works in the chosen activities. The remote's device page doesn't use long presses.",
-    longPressNeedsActivity: "On an X2, pick an activity for this long press. The remote's device page doesn't use long presses.",
+    longPressNeedsActivity: "On X2, select an activity for this long press or choose \u201CNo button\u201D. The device page only supports short presses.",
     pickFavoriteActivities: "Pick the activities where this is a favorite.",
     buttonDevicePageOnly: "With no activities picked, the button works on this device's page on the remote.",
     replacesOnPress: (name, button, long, activities) => `Replaces "${name}" on ${button} ${long ? "long" : "short"} press in ${activities}`,
     takeoverAlso: (name, activities) => `"${name}" also loses this button in ${activities}. It stays a favorite.`,
-    takeoverOtherPress: (name, device, long) => `"${name}" also loses its ${long ? "long" : "short"} press there, because ${device} uses the 10-slot layout. Upgrade ${device} first to keep that press.`,
+    takeoverBoth: (name, device, button, activities) => `\u201C${name}\u201D on ${device} will lose both presses of ${button} in ${activities}. Upgrade ${device} first to keep the other press.`,
+    takeoverUpgrade: (name, device, button, activities) => `Upgrade ${device} first to protect the long-press Action for \u201C${name}\u201D. In the 10-slot layout, changing ${button} would remove both presses in ${activities} and clear that Action.`,
+    staysFavorite: (name) => `\u201C${name}\u201D stays a favorite.`,
+    buttonChanged: "The button assignment changed. Review the current assignments before saving again.",
     shortPressContext: (button, activities, name) => `A short press of ${button} in ${activities} runs "${name}".`,
     eventsUpgradeNotice: "Wifi Events can go up to 100 after a one-time upgrade, which also removes the placeholder records from the hub. The next step shows what changes, and you can cancel there.",
     eventsUpgradeButton: "Upgrade Wifi Events\u2026",
@@ -4001,8 +4007,8 @@ var TOOLS_CARD_STRINGS_EN = {
     converting: "Converting for this hub\u2026",
     uploadUnavailable: "Uploading files is not available here.",
     uploadFailed: "The backup could not be read.",
-    needIp: "Look it up on the network or enter its IP address to include it.",
-    manualIp: "Enter its IP address to include it.",
+    needIp: "\u201CFind on network\u201D applies a matching address automatically. Or enter the device\u2019s IPv4 address and select \u201CUse address\u201D.",
+    manualIp: "Enter the device\u2019s IPv4 address and select \u201CUse address\u201D.",
     pendingIp: "Choose \u201CUse address\u201D, or empty the field to leave this device out.",
     applyFailed: (device) => `Couldn\u2019t use this address. Try again, or empty the field to leave ${device} out.`,
     modelFailed: (target, previous) => `Couldn\u2019t convert this backup for your ${target} hub. You\u2019re still viewing the ${previous} conversion. Retry before continuing.`,
@@ -4011,7 +4017,7 @@ var TOOLS_CARD_STRINGS_EN = {
     findOnNetwork: "Find on network",
     finding: "Looking\u2026",
     foundAt: (ip) => `Found at ${ip}.`,
-    notFound: "Couldn\u2019t find this device on the network. Enter its IP address.",
+    notFound: "Couldn\u2019t find this device on the network. Enter the device\u2019s IPv4 address and select \u201CUse address\u201D.",
     ipLabel: "IP address",
     useAddress: "Use address",
     invalidIp: "Enter an IPv4 address such as 192.168.1.20.",
@@ -4059,7 +4065,7 @@ var TOOLS_CARD_STRINGS_EN = {
     expired: "This import has expired. Choose the backup file again.",
     modelUnknown: "Wait for the hub to report its model, then try again.",
     convertFailed: "Couldn\u2019t convert the backup for this hub. Try again.",
-    discoveryFailed: "Network search failed. Try again or enter the IP address.",
+    discoveryFailed: "Network search failed. Try again or enter the device\u2019s IPv4 address and select \u201CUse address\u201D.",
     accessDenied: "Access denied. Sign in with permission to perform this action.",
     assignment: (button, command) => `${button} \u2192 ${command}`,
     unknownFile: "This file isn\u2019t a Sofabaton or Harmony backup.",
@@ -4521,12 +4527,13 @@ var ControlPanelApi = class {
       device_key: deviceKey
     });
   }
-  setWifiCommandConfig(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId) {
+  setWifiCommandConfig(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId, buttonTakeovers = []) {
     return this.hass.callWS({
       type: "sofabaton_x1s/command_config/set",
       entry_id: hubEntryId,
       device_key: deviceKey,
       commands,
+      button_takeovers: buttonTakeovers.length ? buttonTakeovers : void 0,
       power_on_command_id: powerOnCommandId ?? void 0,
       power_off_command_id: powerOffCommandId ?? void 0
     });
@@ -4534,12 +4541,13 @@ var ControlPanelApi = class {
   /** Save the commands of an upgraded Wifi Device in display order (a
    *  command without a slot gets one) and its power ids; answers with the
    *  device's payload (Wifi Commands redesign R4c). */
-  setWifiCommandModel(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId, restoredSlots = []) {
+  setWifiCommandModel(hubEntryId, deviceKey, commands, powerOnCommandId, powerOffCommandId, restoredSlots = [], buttonTakeovers = []) {
     return this.hass.callWS({
       type: "sofabaton_x1s/command_config/set_model",
       entry_id: hubEntryId,
       device_key: deviceKey,
       commands,
+      button_takeovers: buttonTakeovers.length ? buttonTakeovers : void 0,
       power_on_command_id: powerOnCommandId ?? void 0,
       power_off_command_id: powerOffCommandId ?? void 0,
       restored_slots: restoredSlots.length ? restoredSlots : void 0
@@ -23404,6 +23412,7 @@ function renderUpgradeDialog(state, ctx, handlers) {
   const removed = preview?.removed || [];
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
   const onHub = preview?.deployed !== false;
+  const deletesDevice = !events && preview?.deployed && preview.command_count === 0;
   const changes = preview?.sensor_changes || [];
   const turnsRegular = changes.filter((change) => change.after_press_type === "short");
   const longPresses = preview?.long_presses || [];
@@ -23421,6 +23430,7 @@ function renderUpgradeDialog(state, ctx, handlers) {
         <div class="dialog-body">
           <div class="dialog-text">${events ? S5().upgradeEventsIntro : S5().upgradeDialogIntro}</div>
           ${state.loading ? b2`<div class="wm-note">${S5().upgradeReading}</div>` : state.error ? b2`<div class="wm-error" role="alert">${state.error}</div>` : preview ? b2`
+                  ${deletesDevice ? b2`<div class="wm-warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeDeletesDevice(preview.device_name)}</span></div>` : A}
                   ${longPresses.length ? b2`<section class="wm-box">
                         <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S5().upgradeLongPressTitle(longPresses.length)}</div>
                         <div class="wm-note">${S5().upgradeLongPressNote}</div>
@@ -23450,11 +23460,14 @@ function renderUpgradeDialog(state, ctx, handlers) {
                       </li>`)}
                     </ul>
                   </section>
-                  ${changes.length || preview.repeats_become_hold ? b2`<section class="wm-box">
+                  ${!deletesDevice && (changes.length || preview.repeats_become_hold) ? b2`<section class="wm-box">
                         <div class="wm-box-title"><ha-icon icon="mdi:information-outline"></ha-icon>${S5().upgradeSensorTitle}</div>
-                        ${changes.length ? b2`<div class="wm-states">${changes.map((change) => b2`
+                        ${changes.length ? b2`${changes.map((change) => b2`<div class="wm-states">
+                              <strong>${S5().upgradeBefore(change.before_press_type)}</strong>
                               <div class="wm-state-before">${change.before_state}</div>
-                              <div class="wm-state-after">${change.after_state}</div>`)}</div>
+                              <strong>${S5().upgradeAfter(change.after_press_type)}</strong>
+                              <div class="wm-state-after">${change.after_state}</div>
+                            </div>`)}
                             ${turnsRegular.length < changes.length ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorLongPress}</span></div>` : A}
                             ${turnsRegular.length ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorRegular}</span></div>` : A}` : A}
                         ${preview.repeats_become_hold ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorHold}</span></div>` : A}
@@ -23617,13 +23630,27 @@ function applyDraftToCommands(own, draft, conflicts) {
 function joinNames(ids, ctx) {
   return ids.map((id) => ctx.activityName(id)).join(", ");
 }
+function needsUpgrade(t4) {
+  return t4.whole && Boolean(t4.holder.both_legs && t4.holder.long_action);
+}
+function missingActivity(draft, devicePageLongPress) {
+  return !devicePageLongPress && Boolean(draft.hard_button) && draft.button_leg === "long" && !draft.activities.length;
+}
+function placementBlocked(draft, conflicts, devicePageLongPress) {
+  return missingActivity(draft, devicePageLongPress) || conflicts.otherDevices.some(needsUpgrade);
+}
 function takeoverTexts(t4, draft, ctx) {
   const { name, device_name: device } = t4.holder;
-  const long = draft.button_leg === "long";
+  const button = ctx.buttonLabel(draft.hard_button);
+  const also = t4.whole && t4.kept.length > 0;
+  if (t4.holder.both_legs) {
+    const affected = joinNames(also ? [...t4.shared, ...t4.kept] : t4.shared, ctx);
+    if (needsUpgrade(t4)) return [S5().takeoverUpgrade(name, device, button, affected)];
+    return [S5().takeoverBoth(name, device, button, affected), ...t4.holder.add_as_favorite ? [S5().staysFavorite(name)] : []];
+  }
   return [
-    device ? S5().replacesFromDeviceIn(name, device, t4.shared.map((id) => ctx.activityName(id))) : S5().replacesOnPress(name, ctx.buttonLabel(draft.hard_button), long, joinNames(t4.shared, ctx)),
-    ...t4.whole && t4.kept.length ? [S5().takeoverAlso(name, joinNames(t4.kept, ctx))] : [],
-    ...device && t4.holder.both_legs ? [S5().takeoverOtherPress(name, device, !long)] : []
+    device ? S5().replacesFromDeviceIn(name, device, t4.shared.map((id) => ctx.activityName(id))) : S5().replacesOnPress(name, button, draft.button_leg === "long", joinNames(t4.shared, ctx)),
+    ...also ? [S5().takeoverAlso(name, joinNames(t4.kept, ctx))] : []
   ];
 }
 function placementNotes(draft, conflicts, ctx, options) {
@@ -23631,8 +23658,8 @@ function placementNotes(draft, conflicts, ctx, options) {
   const button = draft.hard_button;
   const long = Boolean(button) && draft.button_leg === "long";
   const label = button ? ctx.buttonLabel(button) : "";
-  const nowhere = long && !options.devicePageLongPress && !draft.activities.length;
-  if (long) notes.push({ tone: "info", text: S5().longPressNote });
+  const nowhere = missingActivity(draft, options.devicePageLongPress);
+  if (long && !nowhere) notes.push({ tone: "info", text: S5().longPressNote });
   if (nowhere) notes.push({ tone: "warn", text: S5().longPressNeedsActivity });
   else if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S5().longPressDevicePageNote });
   if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S5().pickFavoriteActivities });
@@ -23749,7 +23776,7 @@ function renderCommandDialog(state, ctx, view, fields, handlers) {
           <div class="dialog-footer-actions">
             ${handlers.onRemove ? b2`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S5().removeCommandAction}</button>` : A}
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onSave}>${TOOLS_CARD_STRINGS.common.save}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${placementBlocked(state, view.conflicts, view.devicePageLongPress)} @click=${handlers.onSave}>${TOOLS_CARD_STRINGS.common.save}</button>
           </div>
         </div>
       </div>
@@ -23801,7 +23828,8 @@ var wifiModelStyles = i`
   .wm-long-press > :first-child { margin-bottom: 4px; }
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
-  .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }
+  .wm-states strong { font-family: inherit; }
+  .wm-state-before { color: var(--secondary-text-color); margin-bottom: 5px; }
   .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
   .wm-warn ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }
@@ -24576,6 +24604,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           if (slotIdx !== idx && slot.is_power_off) next[slotIdx] = this._cloneCommandSlot({ ...slot, is_power_off: false });
         });
       }
+      let takeovers = [];
       const hardButton = String(next[idx].hard_button || "").trim();
       if (hardButton) {
         const activities = next[idx].activities;
@@ -24585,12 +24614,9 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
           if (takeover) next[slotIdx] = this._slotAfterTakeover(slot, takeover);
         });
         const leg = next[idx].long_press_enabled ? "both" : "short";
-        if (!await this._takeButtonFromOtherDevices(hardButton, leg, activities, String(this._selectedDeviceKey || ""))) {
-          this._commandSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
-          return;
-        }
+        takeovers = otherDeviceTakeovers(this._otherDeviceButtonHolders(), hardButton, leg, activities, this._validActivityIdSet());
       }
-      if (!await this._setCommands(next)) {
+      if (!await this._setCommands(next, takeovers)) {
         this._commandSaveError = this._commandsSaveError;
         this._commandsSaveError = "";
         return;
@@ -25141,7 +25167,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
   }
   /** Save an upgraded device's commands (display order) and power; the
    *  backend gives a new command its slot. */
-  async _saveModel(commands, powerOn = this._modelPowerOn, powerOff = this._modelPowerOff, restoredSlots = []) {
+  async _saveModel(commands, powerOn = this._modelPowerOn, powerOff = this._modelPowerOff, restoredSlots = [], takeovers = []) {
     this._setListNotice(null);
     const hubEntryId = String(this.hub?.entry_id || "").trim();
     const deviceKey = String(this._selectedDeviceKey || "").trim();
@@ -25155,15 +25181,16 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     this._modelPowerOn = powerOn;
     this._modelPowerOff = powerOff;
     try {
-      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots);
+      const payload = await this.api().setWifiCommandModel(hubEntryId, deviceKey, commands, powerOn, powerOff, restoredSlots, this._buttonMoves(takeovers));
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) this._applyModelPayload(payload);
-    } catch (_error) {
+    } catch (error) {
       if (deviceKey === String(this._selectedDeviceKey || "").trim()) {
         this._modelCommands = before.commands;
         this._modelPowerOn = before.on;
         this._modelPowerOff = before.off;
       }
-      this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
+      const code = error?.code;
+      this._commandsSaveError = code === "button_changed" || code === "upgrade_required" ? TOOLS_CARD_STRINGS.wifiCommands.buttonChanged : TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
       return false;
     }
     await this._loadWifiDevices(true);
@@ -25258,6 +25285,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         }
       } else if (Array.isArray(device.commands)) {
         device.commands.forEach((slot, idx) => {
+          const action = this._normalizeCommandAction(slot?.long_press_action);
           out.push({
             ...base,
             model: 1,
@@ -25266,6 +25294,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
             hard_button: String(slot?.hard_button || "").trim(),
             button_leg: "short",
             both_legs: Boolean(slot?.long_press_enabled),
+            long_action: action.action !== DEFAULT_ACTION.action || Object.keys(action).length > 1,
             add_as_favorite: Boolean(slot?.add_as_favorite),
             activities: Array.isArray(slot?.activities) ? slot.activities.map(String) : []
           });
@@ -25357,44 +25386,22 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       onDone: () => keep(draft.button, draft.leg)
     });
   }
-  /** Store the other devices' side of a button takeover: an upgraded device
-   *  through its model, a 10-slot device through its slots. */
-  async _applyOtherDeviceTakeovers(takeovers) {
-    if (!takeovers.length || !this.hass) return true;
-    const hubEntryId = String(this.hub?.entry_id || "").trim();
-    if (!hubEntryId) return true;
-    const byDevice = /* @__PURE__ */ new Map();
-    for (const takeover of takeovers) {
-      byDevice.set(takeover.holder.device_key, [...byDevice.get(takeover.holder.device_key) || [], takeover]);
-    }
-    for (const [deviceKey, list] of byDevice) {
-      const device = this._wifiDevices.find((item) => item.device_key === deviceKey);
-      if (!device) continue;
-      const at = new Map(list.map((takeover) => [takeover.holder.index, takeover]));
-      try {
-        if (Number(device.model) === 2) {
-          const wifi = device.wifi || {};
-          const rows = (device.wifi_commands || []).map((command) => {
-            const takeover = at.get(command.slot);
-            if (!takeover) return command;
-            return takeover.whole ? { ...command, hard_button: "", button_leg: "short" } : { ...command, activities: [...takeover.kept] };
-          });
-          await this.api().setWifiCommandModel(hubEntryId, deviceKey, rows, wifi.power_on_command_id ?? null, wifi.power_off_command_id ?? null);
-        } else if (Array.isArray(device.commands)) {
-          const slots = this._normalizeCommandsForStorage(device.commands, device.power_on_command_id, device.power_off_command_id);
-          const taken = slots.map((slot, idx) => {
-            const takeover = at.get(idx);
-            return takeover ? this._slotAfterTakeover(slot, takeover) : slot;
-          });
-          const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(taken);
-          const normalized = this._normalizeCommandsForStorage(taken, powerOnCommandId, powerOffCommandId);
-          await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId);
-        }
-      } catch (_error) {
-        return false;
-      }
-    }
-    return true;
+  /** Send only the binding we reviewed. The store verifies that it has
+   *  not changed and saves all affected devices in one write. */
+  _buttonMoves(takeovers) {
+    return takeovers.map(({ holder, shared, kept }) => ({
+      device_key: holder.device_key,
+      model: holder.model,
+      slot: holder.index,
+      name: holder.name,
+      button: holder.hard_button,
+      leg: holder.button_leg,
+      paired: Boolean(holder.both_legs),
+      favorite: holder.add_as_favorite,
+      activities: holder.activities,
+      shared,
+      kept
+    }));
   }
   _sanitizeModelCommandName(value) {
     return sanitizeEntityName(this._hubVersion(), value);
@@ -25520,18 +25527,17 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     }
     const draft = { ...draftFromCommand(null), ...dialog, name };
     const conflicts = this._modelDraftConflicts(draft);
-    if (!await this._applyOtherDeviceTakeovers(conflicts.otherDevices)) {
-      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
-      await this._loadWifiDevices(true);
-      return;
-    }
+    if (placementBlocked(draft, conflicts, this._devicePageLongPress())) return;
     const next = applyDraftToCommands(this._modelCommands, draft, conflicts);
     const known = new Set(this._modelCommands.map((command) => command.slot));
-    if (await this._saveModel(next)) {
+    if (await this._saveModel(next, this._modelPowerOn, this._modelPowerOff, [], conflicts.otherDevices)) {
       this._commandDialog = null;
       const added = dialog.mode === "add" ? this._modelCommands.find((command) => !known.has(command.slot)) : void 0;
       if (added) this._pointOutCommand(added.slot);
-    } else if (this._commandDialog) this._commandDialog = { ...this._commandDialog, error: strings.commandsSaveFailed };
+    } else if (this._commandDialog) {
+      this._commandDialog = { ...this._commandDialog, error: this._commandsSaveError };
+      if (conflicts.otherDevices.length) await this._loadWifiDevices(true);
+    }
   }
   /** A sync's kept records (D5), shown on the device's page. */
   _setKeptRecords(deviceKey, kept) {
@@ -27478,7 +27484,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
    *  `_commandsSaveError` set) when nothing was stored: the slots keep what
    *  the backend has, so the view never shows an edit Sync cannot deploy
    *  (CR-F3-5). */
-  async _setCommands(nextCommands) {
+  async _setCommands(nextCommands, takeovers = []) {
     const { powerOnCommandId, powerOffCommandId } = this._derivePowerCommandIds(nextCommands);
     const normalized = this._normalizeCommandsForStorage(nextCommands, powerOnCommandId, powerOffCommandId);
     const hubEntryId = String(this.hub?.entry_id || "").trim();
@@ -27489,7 +27495,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       return false;
     }
     try {
-      await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId);
+      await this.api().setWifiCommandConfig(hubEntryId, deviceKey, normalized, powerOnCommandId, powerOffCommandId, this._buttonMoves(takeovers));
     } catch (_error) {
       this._commandsSaveError = TOOLS_CARD_STRINGS.wifiCommands.commandsSaveFailed;
       return false;
@@ -27687,7 +27693,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     return takeover ? { ...takeover, kept: held.filter((id) => !takeover.shared.includes(id)) } : null;
   }
   _slotAfterTakeover(slot, takeover) {
-    return takeover.whole ? this._cloneCommandSlot({ ...slot, hard_button: "", long_press_enabled: false, long_press_action: { ...DEFAULT_ACTION } }) : this._cloneCommandSlot({ ...slot, activities: takeover.kept });
+    return takeover.whole ? this._cloneCommandSlot({ ...slot, hard_button: "", long_press_enabled: false }) : this._cloneCommandSlot({ ...slot, activities: takeover.kept });
   }
   /** One line per command the open slot's button would be taken from, on
    *  this device or another, naming the activities when it keeps the button
@@ -27809,16 +27815,6 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     next[idx] = this._commandSlotDefault(idx);
     this._confirmClearSlot = null;
     await this._setCommands(next);
-  }
-  /** Take a hard button from the other devices' commands in the activities
-   *  this save binds it in (buttonTakeover). False when one of them could not
-   *  be stored: the caller must not assign the button then, or two devices
-   *  would claim it in the same activity. */
-  async _takeButtonFromOtherDevices(buttonId, leg, activities, currentDeviceKey) {
-    if (!buttonId || !this.hass) return true;
-    return this._applyOtherDeviceTakeovers(
-      otherDeviceTakeovers(this._otherDeviceButtonHolders(currentDeviceKey), buttonId, leg, activities, this._validActivityIdSet())
-    );
   }
   _deviceStatusLabel(device) {
     if (device.device_key === this._deletingDeviceKey) return TOOLS_CARD_STRINGS.wifiCommands.deviceDeleting;

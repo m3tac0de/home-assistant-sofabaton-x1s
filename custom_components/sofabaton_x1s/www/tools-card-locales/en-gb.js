@@ -43,6 +43,7 @@ var TOOLS_CARD_STRINGS_EN_GB = {
     removeGoesFavorite: (activities) => `its favourite in ${activities}`,
     pickFavoriteActivities: "Pick the activities where this is a favourite.",
     upgradeReasonFavorite: (activity) => `a favourite in ${activity}`,
+    staysFavorite: (name) => `\u201C${name}\u201D stays a favourite.`,
     takeoverAlso: (name, activities) => `"${name}" also loses this button in ${activities}. It stays a favourite.`
   }
 };

@@ -1564,7 +1564,7 @@ test.describe("tools-card browser harness", () => {
     // Add: a name is required; the new command has no slot until the backend gives it one.
     await listButton(page, "Add command").click();
     const add = page.getByRole("dialog", { name: "New command" });
-    await expect(add).toContainText("No Action. A press fires the Wifi Commands sensor");
+    await expect(add).toContainText("No Action. A press updates the Wifi Commands sensor");
     await add.locator(".dialog-btn-primary").click();
     await expect(add.locator(".wm-error")).toHaveText("Give the command a name.");
     await add.locator("#sb-model-command-name input").fill("Hue Scene");
@@ -1824,6 +1824,54 @@ test.describe("tools-card browser harness", () => {
     await dialog.locator("ha-switch").click();
     await expect(dialog.locator(".wm-act").first()).toBeVisible();
     await expect(dialog.locator(".wm-placed-label")).toHaveText("Favorite in these activities");
+  });
+
+  test("Wifi assignment and upgrade warnings fit at 360 px in each language", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html?width=360");
+    const tab = wifiTab(page);
+    const dialog = tab.locator(".wm-dialog");
+    const save = dialog.locator("button.dialog-btn-primary");
+    const fits = () => dialog.locator(".dialog-body").evaluate((body) => body.scrollWidth <= body.clientWidth + 1);
+    for (const language of ["en", "en-gb", "de", "es", "fr", "nl", "zh-hans"]) {
+      await page.evaluate(async (lang) => {
+        await window.__toolsCardHarness.setLanguage(lang);
+        await window.__toolsCardHarness.loadScenario("wifi-command-dialog");
+      }, language);
+      await tab.evaluate(async (element) => {
+        const lamp = { name: "Lamp", hard_button: "blue", add_as_favorite: true, activities: ["101", "102"],
+          long_press_enabled: true, long_press_action: { action: "perform-action", perform_action: "light.toggle" } };
+        element._wifiDevices = [element._wifiDevices[0], { ...element._wifiDevices[1], model: 1, commands: [lamp] }];
+        element._patchCommandDialog({ button_leg: "short", hard_button: "blue" });
+        await element.updateComplete;
+      });
+      const warning = dialog.locator(".wm-warn");
+      await expect(warning).toContainText("Watch TV");
+      await expect(warning).toContainText("Listen to Music");
+      await expect(save).toBeDisabled();
+      expect(await fits(), language).toBe(true);
+      await tab.evaluate(async (element) => {
+        element._hubVersion = () => "X2";
+        element._patchCommandDialog({ hard_button: "red", button_leg: "long", activities: [], add_as_favorite: false });
+        await element.updateComplete;
+      });
+      await expect(warning).toContainText("X2");
+      await expect(save).toBeDisabled();
+      expect(await fits(), language).toBe(true);
+      await dialog.locator(".wm-act").first().click();
+      await expect(save).toBeEnabled();
+
+      await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-upgrade-preview"));
+      await tab.evaluate(async (element) => {
+        const state = element._upgradeDialog;
+        element._upgradeDialog = { ...state, preview: { ...state.preview, deployed: true, command_count: 0,
+          kept: [], long_presses: [], sensor_changes: [], commands: [], repeats_become_hold: true } };
+        await element.updateComplete;
+      });
+      await expect(dialog.locator('[role="alert"]')).toContainText("Living Room Remote");
+      await expect(dialog).not.toContainText("press_type");
+      await expect(save).toBeEnabled();
+      expect(await fits(), language).toBe(true);
+    }
   });
 
   test("the command dialog settles a button per press: a long press keeps the short press, a short press replaces it", async ({ page }) => {

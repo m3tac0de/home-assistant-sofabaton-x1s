@@ -42,6 +42,7 @@ export interface WifiUpgradeEntry {
 export interface WifiSensorChange {
   command_id: number;
   before_state: string;
+  before_press_type?: "short" | "long";
   after_state: string;
   /** "short" for an entry whose long press was off: it stays as a regular
    *  command. A long press that works keeps "long". */
@@ -266,6 +267,9 @@ export function renderUpgradeDialog(
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
   // A device that was never synced has nothing on the hub to remove.
   const onHub = preview?.deployed !== false;
+  // The Kept section excludes new long-press commands. Only the plan's
+  // total tells us whether the automatic Sync will delete the device.
+  const deletesDevice = !events && preview?.deployed && preview.command_count === 0;
   const changes = preview?.sensor_changes || [];
   const turnsRegular = changes.filter((change) => change.after_press_type === "short");
   const longPresses = preview?.long_presses || [];
@@ -288,6 +292,9 @@ export function renderUpgradeDialog(
               ? html`<div class="wm-error" role="alert">${state.error}</div>`
               : preview
                 ? html`
+                  ${deletesDevice
+                    ? html`<div class="wm-warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeDeletesDevice(preview.device_name)}</span></div>`
+                    : nothing}
                   ${longPresses.length
                     ? html`<section class="wm-box">
                         <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S().upgradeLongPressTitle(longPresses.length)}</div>
@@ -329,13 +336,16 @@ export function renderUpgradeDialog(
                       </li>`)}
                     </ul>
                   </section>
-                  ${changes.length || preview.repeats_become_hold
+                  ${!deletesDevice && (changes.length || preview.repeats_become_hold)
                     ? html`<section class="wm-box">
                         <div class="wm-box-title"><ha-icon icon="mdi:information-outline"></ha-icon>${S().upgradeSensorTitle}</div>
                         ${changes.length
-                          ? html`<div class="wm-states">${changes.map((change) => html`
+                          ? html`${changes.map((change) => html`<div class="wm-states">
+                              <strong>${S().upgradeBefore(change.before_press_type)}</strong>
                               <div class="wm-state-before">${change.before_state}</div>
-                              <div class="wm-state-after">${change.after_state}</div>`)}</div>
+                              <strong>${S().upgradeAfter(change.after_press_type)}</strong>
+                              <div class="wm-state-after">${change.after_state}</div>
+                            </div>`)}
                             ${turnsRegular.length < changes.length
                               ? html`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S().upgradeSensorLongPress}</span></div>`
                               : nothing}
@@ -532,6 +542,7 @@ export interface WifiButtonHolder {
   button_leg: "short" | "long";
   /** A 10-slot command with a long press of its own holds both presses. */
   both_legs?: boolean;
+  long_action?: boolean;
   add_as_favorite: boolean;
   activities: string[];
 }
@@ -660,19 +671,35 @@ function joinNames(ids: readonly string[], ctx: WifiModelViewContext) {
   return ids.map((id) => ctx.activityName(id)).join(", ");
 }
 
-/** What saving the draft takes from one other command: the button in the
- *  activities both name, and what goes with it. A favorite's activities are
- *  its button's too, so it loses the button in the others as well; a
- *  10-slot device keeps both presses of a button together. */
+/** A paired slot can keep its Action while it still has a button in
+ *  another activity. Removing the last binding would orphan the Action. */
+function needsUpgrade(t: WifiTakeover): boolean {
+  return t.whole && Boolean(t.holder.both_legs && t.holder.long_action);
+}
+
+function missingActivity(draft: WifiCommandDraft, devicePageLongPress: boolean): boolean {
+  return !devicePageLongPress && Boolean(draft.hard_button) && draft.button_leg === "long" && !draft.activities.length;
+}
+
+/** Also checked on Enter, which bypasses the Save button. */
+export function placementBlocked(draft: WifiCommandDraft, conflicts: WifiDraftConflicts, devicePageLongPress: boolean): boolean {
+  return missingActivity(draft, devicePageLongPress) || conflicts.otherDevices.some(needsUpgrade);
+}
+
 function takeoverTexts(t: WifiTakeover, draft: WifiCommandDraft, ctx: WifiModelViewContext): string[] {
   const { name, device_name: device } = t.holder;
-  const long = draft.button_leg === "long";
+  const button = ctx.buttonLabel(draft.hard_button);
+  const also = t.whole && t.kept.length > 0;
+  if (t.holder.both_legs) {
+    const affected = joinNames(also ? [...t.shared, ...t.kept] : t.shared, ctx);
+    if (needsUpgrade(t)) return [S().takeoverUpgrade(name, device, button, affected)];
+    return [S().takeoverBoth(name, device, button, affected), ...(t.holder.add_as_favorite ? [S().staysFavorite(name)] : [])];
+  }
   return [
     device
       ? S().replacesFromDeviceIn(name, device, t.shared.map((id) => ctx.activityName(id)))
-      : S().replacesOnPress(name, ctx.buttonLabel(draft.hard_button), long, joinNames(t.shared, ctx)),
-    ...(t.whole && t.kept.length ? [S().takeoverAlso(name, joinNames(t.kept, ctx))] : []),
-    ...(device && t.holder.both_legs ? [S().takeoverOtherPress(name, device, !long)] : []),
+      : S().replacesOnPress(name, button, draft.button_leg === "long", joinNames(t.shared, ctx)),
+    ...(also ? [S().takeoverAlso(name, joinNames(t.kept, ctx))] : []),
   ];
 }
 
@@ -690,8 +717,8 @@ export function placementNotes(
   const label = button ? ctx.buttonLabel(button) : "";
   // Without an activity a button works on the device's page, except a long
   // press where that page doesn't use them (X2): the Sync leaves it out.
-  const nowhere = long && !options.devicePageLongPress && !draft.activities.length;
-  if (long) notes.push({ tone: "info", text: S().longPressNote });
+  const nowhere = missingActivity(draft, options.devicePageLongPress);
+  if (long && !nowhere) notes.push({ tone: "info", text: S().longPressNote });
   if (nowhere) notes.push({ tone: "warn", text: S().longPressNeedsActivity });
   else if (long && !options.devicePageLongPress) notes.push({ tone: "info", text: S().longPressDevicePageNote });
   if (draft.add_as_favorite && !draft.activities.length) notes.push({ tone: "info", text: S().pickFavoriteActivities });
@@ -861,7 +888,7 @@ export function renderCommandDialog(
               ? html`<button class="dialog-btn wm-danger" @click=${handlers.onRemove}>${S().removeCommandAction}</button>`
               : nothing}
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" @click=${handlers.onSave}>${TOOLS_CARD_STRINGS.common.save}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${placementBlocked(state, view.conflicts, view.devicePageLongPress)} @click=${handlers.onSave}>${TOOLS_CARD_STRINGS.common.save}</button>
           </div>
         </div>
       </div>
@@ -914,7 +941,8 @@ export const wifiModelStyles = css`
   .wm-long-press > :first-child { margin-bottom: 4px; }
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
-  .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }
+  .wm-states strong { font-family: inherit; }
+  .wm-state-before { color: var(--secondary-text-color); margin-bottom: 5px; }
   .wm-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--warning-color, #b58a00) 40%, var(--primary-text-color)); }
   .wm-warn ha-icon { --mdc-icon-size: 18px; flex: 0 0 auto; }
   .wm-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); }

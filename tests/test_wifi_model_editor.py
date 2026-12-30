@@ -126,6 +126,105 @@ def test_the_ws_save_and_the_old_save_guard(monkeypatch) -> None:
     assert conn.error[1] == "not_found"
 
 
+def _button_edit(monkeypatch, *, paired=False, favorite=False):
+    store, _hub = _upgraded(monkeypatch, synced=True)
+    other = deepcopy(FIXTURES["receiver"])
+    other["commands"][0].update(
+        hard_button="blue", name="Lamp", activities=["101", "102"], add_as_favorite=favorite,
+        long_press_enabled=paired, long_press_action={"action": "perform-action", "perform_action": "light.toggle"},
+    )
+    store._data["hubs"]["entry-1"]["devices"].append(other)
+    move = dict(
+        device_key=other["device_key"], model=1, slot=0, name="Lamp", button="blue", leg="short",
+        paired=paired, favorite=favorite, activities=["101", "102"], shared=["101"], kept=["102"],
+    )
+    rows = _commands(store)
+    rows.append({"name": "Doorbell", "hard_button": "blue", "activities": ["101"]})
+    return store, rows, move
+
+
+def test_one_save_changes_both_devices_and_keeps_a_partial_long_press(monkeypatch) -> None:
+    store, rows, move = _button_edit(monkeypatch, paired=True)
+    revision = store.revision
+    conn = _Conn()
+    _run(integration._ws_set_command_model(
+        None, conn, _msg(device_key=KEY, commands=rows, button_takeovers=[move])
+    ))
+    assert conn.error is None
+    assert store.revision == revision + 1
+    assert _commands(store)[-1]["hard_button"] == "blue"
+    other = store._hub_device_records("entry-1")[1]["commands"][0]
+    assert other["activities"] == ["102"]
+    assert other["hard_button"] == "blue" and other["long_press_enabled"]
+    assert other["long_press_action"]["perform_action"] == "light.toggle"
+
+
+def test_a_deleted_activity_does_not_keep_the_button(monkeypatch) -> None:
+    """999 is gone from the hub. The card doesn't count it as kept, so the
+    other command loses the button instead of holding it for 999 alone."""
+    def take(activities, kept, paired=False):
+        store, rows, move = _button_edit(monkeypatch, paired=paired)
+        store._data["hubs"]["entry-1"]["devices"][1]["commands"][0]["activities"] = activities
+        conn = _Conn()
+        _run(integration._ws_set_command_model(None, conn, _msg(
+            device_key=KEY, commands=rows, button_takeovers=[{**move, "activities": activities, "kept": kept}],
+        )))
+        other = store._hub_device_records("entry-1")[1]["commands"][0]
+        return conn.error and conn.error[1], other["hard_button"], other["activities"]
+
+    assert take(["101", "999"], []) == (None, "", [])
+    assert take(["101", "102", "999"], ["102"]) == (None, "blue", ["102"])
+    # Nothing is left to hold the long-press Action either.
+    assert take(["101", "999"], [], paired=True) == ("upgrade_required", "blue", ["101", "999"])
+    # A kept activity has to be one the command still has.
+    assert take(["101", "999"], ["102"]) == ("button_changed", "blue", ["101", "999"])
+    assert take(["101", "999"], ["101"]) == ("button_changed", "blue", ["101", "999"])
+
+
+def test_whole_takeover_cannot_discard_a_legacy_action(monkeypatch) -> None:
+    store, rows, move = _button_edit(monkeypatch, paired=True, favorite=True)
+    before = deepcopy(store._hub_device_records("entry-1"))
+    conn = _Conn()
+    _run(integration._ws_set_command_model(
+        None, conn, _msg(device_key=KEY, commands=rows, button_takeovers=[move])
+    ))
+    assert conn.error[1] == "upgrade_required"
+    assert store._hub_device_records("entry-1") == before
+
+
+def test_stale_second_holder_and_failed_write_never_commit_part_of_an_edit(monkeypatch) -> None:
+    store, rows, move = _button_edit(monkeypatch)
+    before = deepcopy(store._hub_device_records("entry-1"))
+    with pytest.raises(ValueError, match="button_changed"):
+        _run(store.async_set_wifi_model("entry-1", KEY, rows, button_takeovers=[move, {**move, "slot": 4}]))
+    assert store._hub_device_records("entry-1") == before
+    with pytest.raises(ValueError, match="too_many_commands"):
+        _run(store.async_set_wifi_model("entry-1", KEY, rows * 11, button_takeovers=[move]))
+    assert store._hub_device_records("entry-1") == before
+
+    async def fail(_data):
+        # Another open panel can refresh the list while storage is pending.
+        await store.async_list_hub_devices("entry-1")
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(store._store, "async_save", fail)
+    with pytest.raises(OSError):
+        _run(store.async_set_wifi_model("entry-1", KEY, rows, button_takeovers=[move]))
+    assert store._hub_device_records("entry-1") == before
+
+
+def test_upgraded_holder_loses_only_the_reviewed_button(monkeypatch) -> None:
+    store, rows, move = _button_edit(monkeypatch, favorite=True)
+    key = move["device_key"]
+    plan = store.plan_device_upgrade("entry-1", key)
+    _run(store.async_apply_device_upgrade("entry-1", key, plan))
+    before = deepcopy(store._hub_device_records("entry-1")[1]["wifi"])
+    _run(store.async_set_wifi_model("entry-1", KEY, rows, button_takeovers=[{**move, "model": 2}]))
+    after = store._hub_device_records("entry-1")[1]["wifi"]
+    before["commands"][0]["hard_button"] = ""
+    assert after == before
+
+
 def test_sync_payload_counts_an_upgraded_devices_commands():
     """R6 finding F-4: the sync payload counted commands from the legacy
     slot fields, so a device on the new model read 0 commands in the list

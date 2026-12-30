@@ -494,8 +494,10 @@ class UpgradePlan:
         }
 
 
-def legacy_fingerprint(record: Mapping[str, Any]) -> str:
-    """Digest of the legacy fields an upgrade plan is built from."""
+def legacy_fingerprint(record: Mapping[str, Any], kept: Sequence[Mapping[str, Any]] = ()) -> str:
+    """Include records kept only by outside references. Losing the last
+    reference between Preview and Upgrade can turn a sync into a deletion.
+    """
 
     payload = {
         "device_name": record.get("device_name"),
@@ -505,6 +507,9 @@ def legacy_fingerprint(record: Mapping[str, Any]) -> str:
         "power_off_command_id": record.get("power_off_command_id"),
         "deployed_device_id": record.get("deployed_device_id"),
     }
+    referenced = sorted(entry["command_id"] for entry in kept if entry.get("reasons"))
+    if referenced:
+        payload["referenced"] = referenced
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     ).hexdigest()[:16]
@@ -632,7 +637,7 @@ def plan_device_upgrade(
         device_name=device_name,
         deployed=deployed,
         transport=transport,
-        source_fingerprint=legacy_fingerprint(record),
+        source_fingerprint=legacy_fingerprint(record, kept),
         commands=commands,
         order=order,
         power_on_command_id=power_on if power_on in kept_ids else None,
@@ -733,7 +738,7 @@ def plan_events_upgrade(
         device_name=str(record.get("device_name") or "").strip(),
         deployed=deployed,
         transport=transport,
-        source_fingerprint=legacy_fingerprint(record),
+        source_fingerprint=legacy_fingerprint(record, kept),
         commands=commands,
         order=order,
         power_on_command_id=None,
@@ -766,7 +771,7 @@ def apply_device_upgrade(
 
     if is_new_model(record):
         raise ValueError("already_upgraded")
-    if legacy_fingerprint(record) != plan.source_fingerprint:
+    if legacy_fingerprint(record, plan.kept) != plan.source_fingerprint:
         raise ValueError("stale_plan")
     upgraded = deepcopy(dict(record))
     port = record.get("deployed_request_port")

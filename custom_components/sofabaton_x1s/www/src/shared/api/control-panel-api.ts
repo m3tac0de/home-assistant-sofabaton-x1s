@@ -457,12 +457,14 @@ export class ControlPanelApi {
     commands: unknown[],
     powerOnCommandId: number | null,
     powerOffCommandId: number | null,
+    buttonTakeovers: unknown[] = [],
   ) {
     return this.hass.callWS({
       type: "sofabaton_x1s/command_config/set",
       entry_id: hubEntryId,
       device_key: deviceKey,
       commands,
+      button_takeovers: buttonTakeovers.length ? buttonTakeovers : undefined,
       power_on_command_id: powerOnCommandId ?? undefined,
       power_off_command_id: powerOffCommandId ?? undefined,
     });
@@ -480,12 +482,14 @@ export class ControlPanelApi {
     /** Slots an undone removal puts back: the same commands as before, so
      *  they keep the records the hub still has for them. */
     restoredSlots: number[] = [],
+    buttonTakeovers: unknown[] = [],
   ) {
     return this.hass.callWS<Record<string, unknown>>({
       type: "sofabaton_x1s/command_config/set_model",
       entry_id: hubEntryId,
       device_key: deviceKey,
       commands,
+      button_takeovers: buttonTakeovers.length ? buttonTakeovers : undefined,
       power_on_command_id: powerOnCommandId ?? undefined,
       power_off_command_id: powerOffCommandId ?? undefined,
       restored_slots: restoredSlots.length ? restoredSlots : undefined,

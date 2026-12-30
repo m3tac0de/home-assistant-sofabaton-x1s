@@ -200,6 +200,17 @@ place on buttons, favorites or in activity behavior.
    the assigned button. The corresponding device row and command tile
    light up in the panel when the event arrives.
 
+Within one Wifi Device, only one slot can use a physical button. If you
+move a button to another slot, the original slot loses it in **all** its
+activities, including its long press if enabled. This also applies when
+you select different activities for the new slot. Check the warning before
+saving the slot. The hub changes when you choose **Sync to Hub**.
+
+Across Wifi Devices, a button normally changes hands only in the activities
+the two slots share. A slot that is also a favorite uses the same activity
+list for both. It keeps the favorite and loses the button in all its
+activities. The dialog names the additional activities.
+
 An integration must receive the event and run the action in your
 automation platform. Creating a Wifi Device alone does not create that
 automation. See the [Hubitat example](../examples/hubitat/README.md) or

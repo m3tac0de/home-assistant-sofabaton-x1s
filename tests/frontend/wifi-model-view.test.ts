@@ -349,8 +349,23 @@ test("the upgrade preview of a device that was never synced removes nothing from
   assert.doesNotMatch(dialog(fresh), /[Rr]emoved from the hub/);
   assert.doesNotMatch(dialog({ ...fresh, removed: [] }), /[Rr]emoved from the hub|Left out/);
   const page = text(renderLegacyUpgradeBody(fresh, CTX, { showUnused: false, disabled: false, onToggleUnused: () => {}, onUpgrade: () => {} }));
+  assert.doesNotMatch(page, /from the hub/);
   assert.match(page, /Show 11 unused entries\s*</);
   assert.ok(text(renderLegacyUpgradeBody(fresh, CTX, { showUnused: true, disabled: false, onToggleUnused: () => {}, onUpgrade: () => {} })).includes(S.upgradeLeftOutNote));
+});
+
+test("only an upgrade that deletes a deployed device warns about losing activities", () => {
+  const dialog = (fields: Partial<WifiUpgradePreview>) => text(renderUpgradeDialog(
+    { deviceName: PREVIEW.device_name, loading: false, error: "", removedExpanded: false,
+      preview: { ...PREVIEW, kept: [], command_count: 0, sensor_changes: [], long_presses: [], ...fields } },
+    CTX, UPGRADE_HANDLERS,
+  ));
+  const warning = S.upgradeDeletesDevice(PREVIEW.device_name);
+  assert.ok(dialog({}).includes(warning));
+  assert.ok(!dialog({}).includes(S.upgradeSensorHold));
+  assert.ok(!dialog({ deployed: false }).includes(warning));
+  assert.ok(!dialog({ kind: "events" }).includes(warning));
+  assert.ok(!dialog({ command_count: 1, long_presses: PREVIEW.long_presses }).includes(warning));
 });
 
 test("the upgrade preview tells a long press that stays from one that was off", () => {
@@ -362,7 +377,9 @@ test("the upgrade preview tells a long press that stays from one that was off", 
   const said = (html: string) => [html.includes(S.upgradeSensorLongPress), html.includes(S.upgradeSensorRegular)];
   assert.deepEqual(said(dialog([stays])), [true, false]);
   assert.deepEqual(said(dialog([wasOff])), [false, true]);
-  assert.deepEqual(said(dialog([stays, wasOff])), [true, true]);
+  const mixed = dialog([stays, wasOff]);
+  assert.deepEqual(said(mixed), [true, true]);
+  assert.match(mixed, /Before · press_type long[\s\S]*After · press_type long[\s\S]*Before · press_type long[\s\S]*After · press_type short/);
 });
 
 test("kept reasons read as plain words", () => {
@@ -658,11 +675,17 @@ test("a takeover names what else the other command loses", () => {
 
   // A 10-slot command holds both presses of its button: taking one takes the other.
   const lamp: WifiButtonHolder = { device_key: "b", device_name: "Lights", model: 1, index: 0, name: "Lamp", hard_button: "red", button_leg: "short", both_legs: true, add_as_favorite: false, activities: ["101"] };
-  const upgradeFirst = (press: string) => `"Lamp" also loses its ${press} press there, because Lights uses the 10-slot layout. Upgrade Lights first to keep that press.`;
-  assert.deepEqual(texts({}, [], [lamp]), ['Replaces "Lamp" from Lights in Watch TV', upgradeFirst("long")]);
-  assert.deepEqual(texts({ button_leg: "long" }, [], [lamp]), ['Replaces "Lamp" from Lights in Watch TV', upgradeFirst("short")]);
+  const paired = S.takeoverBoth("Lamp", "Lights", "RED", "Watch TV");
+  assert.deepEqual(texts({}, [], [lamp]), [paired]);
+  assert.deepEqual(texts({ button_leg: "long" }, [], [lamp]), [paired]);
   assert.deepEqual(texts({}, [], [{ ...lamp, both_legs: false }]), ['Replaces "Lamp" from Lights in Watch TV']);
-  assert.equal(texts({}, [], [{ ...lamp, add_as_favorite: true, activities: ["101", "102"] }]).length, 3);
+  const favoriteLamp = { ...lamp, add_as_favorite: true, activities: ["101", "102"] };
+  assert.deepEqual(texts({}, [], [favoriteLamp]), [
+    S.takeoverBoth("Lamp", "Lights", "RED", "Watch TV, Game Mode"), S.staysFavorite("Lamp"),
+  ]);
+  assert.deepEqual(texts({}, [], [{ ...favoriteLamp, long_action: true }]), [
+    S.takeoverUpgrade("Lamp", "Lights", "RED", "Watch TV, Game Mode"),
+  ]);
 });
 
 test("a long press without an activity works on the device page, except on an X2", () => {
@@ -670,7 +693,7 @@ test("a long press without an activity works on the device page, except on an X2
   const notes = (devicePageLongPress: boolean, patch = {}) =>
     placementNotes({ ...draft, ...patch }, draftConflicts({ ...draft, ...patch }, [], []), CTX, { devicePageLongPress }).map((n) => n.text);
   assert.deepEqual(notes(true), [S.longPressNote, S.buttonDevicePageOnly]);
-  assert.deepEqual(notes(false), [S.longPressNote, S.longPressNeedsActivity]);
+  assert.deepEqual(notes(false), [S.longPressNeedsActivity]);
   assert.deepEqual(notes(false, { activities: ["101"] }), [S.longPressNote, S.longPressDevicePageNote]);
   assert.deepEqual(notes(false, { button_leg: "short" }), [S.buttonDevicePageOnly]);
 });
@@ -716,10 +739,8 @@ test("a command with no favorite and no button keeps no activities; no button me
   assert.deepEqual(notes.map((n) => n.text), [S.pickFavoriteActivities, S.buttonDevicePageOnly]);
 });
 
-test("the dialog saves placement and action, and other devices give up the button first", async () => {
+test("one save carries placement, action and only the other binding shown in the warning", async () => {
   const { element, calls } = modelTab();
-  const order: string[] = [];
-  let other: Array<Record<string, unknown>> = [];
   element._wifiDevices.push({
     device_key: "dev-b", device_name: "Bedroom", configured_slot_count: 1, model: 2,
     wifi_commands: [
@@ -729,26 +750,77 @@ test("the dialog saves placement and action, and other devices give up the butto
     wifi: { power_on_command_id: 5, power_off_command_id: null },
   });
   element._editorActivities = () => [{ id: 101, name: "Watch TV" }];
-  const api = element.api();
-  element.api = () => ({
-    setWifiCommandModel: async (...args: unknown[]) => {
-      order.push(String(args[1]));
-      if (args[1] !== "dev-b") return api.setWifiCommandModel(...args);
-      other = args[2] as Array<Record<string, unknown>>;
-      return {};
-    },
-  });
   element._openCommandDialog(0);
   element._patchCommandDialog({ hard_button: "red", button_leg: "short", activities: ["101"], action: { action: "perform-action", perform_action: "light.toggle" } });
   await element._saveCommandDialog();
   // Lamp has RED's short press in another device; Fan's long press stays.
-  assert.deepEqual(order, ["dev-b", "dev-new"]);
-  assert.deepEqual(other.map((row) => [row.name, row.hard_button]), [["Fan", "red"], ["Lamp", ""]]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1], "dev-new");
+  assert.deepEqual(calls[0][6], [{
+    device_key: "dev-b", model: 2, slot: 5, name: "Lamp", button: "red", leg: "short", paired: false,
+    favorite: false, activities: ["101"], shared: ["101"], kept: [],
+  }]);
   assert.equal(element._commandDialog, null);
   const saved = (calls.at(-1)?.[2] as Array<Record<string, unknown>>)[0];
   assert.equal(saved.hard_button, "red");
   assert.deepEqual(saved.activities, ["101"]);
   assert.equal((saved.action as { perform_action?: string }).perform_action, "light.toggle");
+});
+
+test("a deleted activity is not sent as one the other command keeps the button in", async () => {
+  const { element, calls } = modelTab();
+  element._editorActivities = () => [{ id: 101, name: "Watch TV" }, { id: 102, name: "Game Mode" }];   // 999 is gone from the hub
+  element._wifiDevices.push({ device_key: "old", device_name: "Lights", model: 1, commands: [
+    { name: "Lamp", hard_button: "red", activities: ["101", "999"] },
+    { name: "Fan", hard_button: "red", activities: ["101", "102", "999"] },
+  ] });
+  element._openCommandDialog(0);
+  element._patchCommandDialog({ hard_button: "red", button_leg: "short", activities: ["101"] });
+  await element._saveCommandDialog();
+  const moves = calls[0][6] as Array<Record<string, unknown>>;
+  assert.deepEqual(moves.map((m) => [m.name, m.activities, m.shared, m.kept]), [
+    ["Lamp", ["101", "999"], ["101"], []],
+    ["Fan", ["101", "102", "999"], ["101"], ["102"]],
+  ]);
+});
+
+test("Save and Enter protect a paired Action and an X2 assignment without an activity", async () => {
+  const { element, calls } = modelTab();
+  element._hubVersion = () => "X2";
+  element._editorActivities = () => [{ id: 101, name: "Watch TV" }, { id: 102, name: "Game Mode" }];
+  element._openCommandDialog(0);
+  element._patchCommandDialog({ hard_button: "red", button_leg: "long", activities: [] });
+  await element._saveCommandDialog();
+  assert.equal(calls.length, 0);
+  assert.ok(text(element._renderModelCommandDialog()).includes(S.longPressNeedsActivity));
+  const held = { name: "Lamp", hard_button: "red", long_press_enabled: true, add_as_favorite: true,
+    activities: ["101", "102"], long_press_action: { action: "perform-action", perform_action: "light.toggle" } };
+  element._wifiDevices.push({ device_key: "old", device_name: "Lights", model: 1, commands: [held] });
+  element._patchCommandDialog({ button_leg: "short", activities: ["101"] });
+  await element._saveCommandDialog();
+  assert.equal(calls.length, 0);
+  assert.match(text(element._renderModelCommandDialog()), /Upgrade Lights first to protect/);
+  held.add_as_favorite = false;
+  await element._saveCommandDialog();
+  assert.equal(calls.length, 1);
+  assert.equal(element._commandDialog, null);
+});
+
+test("a stale assignment keeps the editor open, reloads devices and restores the local list", async () => {
+  const { element } = modelTab();
+  const original = element._modelCommands;
+  let loads = 0;
+  element._loadWifiDevices = async () => { loads++; };
+  element._wifiDevices.push({ device_key: "old", device_name: "Lights", model: 1,
+    commands: [{ name: "Lamp", hard_button: "red", activities: ["101"] }] });
+  element._editorActivities = () => [{ id: 101, name: "Watch TV" }];
+  element.api = () => ({ setWifiCommandModel: async () => { throw { code: "button_changed" }; } });
+  element._openCommandDialog(0);
+  element._patchCommandDialog({ hard_button: "red", button_leg: "short", activities: ["101"] });
+  await element._saveCommandDialog();
+  assert.equal(element._commandDialog.error, S.buttonChanged);
+  assert.deepEqual(element._modelCommands, original);
+  assert.equal(loads, 1);
 });
 
 // ── Wifi Events upgrade and the press feed (R4e) ────────────────────

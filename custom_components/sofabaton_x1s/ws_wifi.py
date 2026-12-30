@@ -242,11 +242,29 @@ async def _ws_set_command_transport(hass: HomeAssistant, connection, msg: dict[s
     connection.send_result(msg["id"], payload)
 
 
+# Only the binding the user saw and the activities being taken. Never
+# replace another device's entire configuration with the editor's copy.
+_BUTTON_TAKEOVERS = [{
+    vol.Required("device_key"): str,
+    vol.Required("model"): int,
+    vol.Required("slot"): int,
+    vol.Required("name"): str,
+    vol.Required("button"): str,
+    vol.Required("leg"): str,
+    vol.Required("paired"): bool,
+    vol.Required("favorite"): bool,
+    vol.Required("activities"): [str],
+    vol.Required("shared"): [str],
+    vol.Required("kept"): [str],
+}]
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/command_config/set",
         vol.Optional("entity_id"): cv.entity_id,
         vol.Optional("entry_id"): str,
+        vol.Optional("button_takeovers"): _BUTTON_TAKEOVERS,
         vol.Required("commands"): list,
         vol.Optional("device_key"): str,
         vol.Optional("power_on_command_id"): int,
@@ -280,15 +298,20 @@ async def _ws_set_command_config(hass: HomeAssistant, connection, msg: dict[str,
         connection.send_error(msg["id"], "upgraded_device", "This Wifi Device is upgraded; reload the card")
         return
 
-    payload = await store.async_set_hub_commands(
-        hub.entry_id,
-        msg["commands"],
-        device_key=msg.get("device_key"),
-        roku_listen_port=roku_listen_port,
-        power_on_command_id=msg.get("power_on_command_id"),
-        power_off_command_id=msg.get("power_off_command_id"),
-        activity_labels=_referenced_activity_labels(hub, msg["commands"]),
-    )
+    try:
+        payload = await store.async_set_hub_commands(
+            hub.entry_id,
+            msg["commands"],
+            device_key=msg.get("device_key"),
+            roku_listen_port=roku_listen_port,
+            power_on_command_id=msg.get("power_on_command_id"),
+            power_off_command_id=msg.get("power_off_command_id"),
+            button_takeovers=msg.get("button_takeovers", ()),
+            activity_labels=_referenced_activity_labels(hub, msg["commands"]),
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], str(err), "Button assignment changed. Reload the device.")
+        return
     connection.send_result(msg["id"], payload)
 
 
@@ -335,6 +358,7 @@ def _referenced_activity_labels(hub: Any, commands: Any) -> dict[str, str]:
         vol.Optional("entity_id"): cv.entity_id,
         vol.Optional("entry_id"): str,
         vol.Required("device_key"): str,
+        vol.Optional("button_takeovers"): _BUTTON_TAKEOVERS,
         vol.Required("commands"): list,
         vol.Optional("power_on_command_id"): int,
         vol.Optional("power_off_command_id"): int,
@@ -372,6 +396,7 @@ async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, 
             power_on_command_id=msg.get("power_on_command_id"),
             power_off_command_id=msg.get("power_off_command_id"),
             restored_slots=msg.get("restored_slots") or (),
+            button_takeovers=msg.get("button_takeovers", ()),
             activity_labels=_referenced_activity_labels(hub, commands),
             roku_listen_port=runtime._resolve_roku_listen_port(hass, hub.entry_id),
         )
@@ -383,6 +408,8 @@ async def _ws_set_command_model(hass: HomeAssistant, connection, msg: dict[str, 
         messages = {
             "reserved_device": "Use the wifi_event endpoints for the Wifi Events device",
             "not_upgraded": "This Wifi Device still uses the 10-slot layout",
+            "button_changed": "Button assignment changed. Reload the device.",
+            "upgrade_required": "Upgrade the other device before replacing this button.",
             "too_many_commands": "A Wifi Device holds up to 50 commands",
         }
         connection.send_error(msg["id"], code, messages.get(code, code))

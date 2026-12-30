@@ -1570,6 +1570,83 @@ class CommandConfigStore:
         await self._save()
         return True
 
+    async def _save_command_edit(
+        self,
+        entry_id: str,
+        edited: dict[str, Any],
+        takeovers: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Validate all button moves against the current holders, then write once.
+
+        Work on copies. A rejected edit must leave the other devices' buttons,
+        Actions, power commands and deployment snapshots exactly as they were.
+        """
+        hub = self._hub_record(entry_id)
+        original = hub["devices"]
+        devices = {d["device_key"]: d for d in original}
+        key = edited["device_key"]
+        changes = {key: edited}
+        receiving = edited["wifi"]["commands"] if wifi_model.is_new_model(edited) else edited["commands"]
+        for move in takeovers:
+            other = move["device_key"]
+            if other == key or other not in devices or is_wifi_events_device_key(other):
+                raise ValueError("button_changed")
+            if other not in changes:
+                changes[other] = deepcopy(devices[other])
+            device = changes[other]
+            modern = wifi_model.is_new_model(device)
+            rows = device["wifi"]["commands"] if modern else device["commands"]
+            held = next((row for i, row in enumerate(rows) if row.get("slot", i) == move["slot"]), None)
+            if held is None:
+                raise ValueError("button_changed")
+            button = held["hard_button"]
+            leg = held.get("button_leg", "short")
+            paired = bool(held.get("long_press_enabled"))
+            acts = held["activities"]
+            shared = set(move["shared"])
+            kept = set(move["kept"])
+            if (
+                not button or not shared or not shared.issubset(acts)
+                or not kept.issubset(set(acts) - shared)
+                or modern != (move["model"] == wifi_model.WIFI_MODEL)
+                or button != move["button"] or leg != move["leg"]
+                or paired != move["paired"] or held["add_as_favorite"] != move["favorite"]
+                or set(acts) != set(move["activities"]) or held["name"].strip() != move["name"]
+                or not any(
+                    row["hard_button"] == button
+                    and (paired or row.get("long_press_enabled") or row.get("button_leg", "short") == leg)
+                    and shared.issubset(row["activities"])
+                    for row in receiving
+                )
+            ):
+                raise ValueError("button_changed")
+            # Not simply the rest of the list: it can name an activity that is
+            # gone from the hub, which only the card has checked.
+            remaining = [act for act in acts if act in kept]
+            if remaining and not held["add_as_favorite"]:
+                held["activities"] = remaining
+                continue
+            if paired and wifi_model.has_action(held.get("long_press_action")):
+                raise ValueError("upgrade_required")
+            held["hard_button"] = ""
+            if not held["add_as_favorite"]:
+                held["activities"] = []
+            if modern:
+                held["button_leg"] = "short"
+            else:
+                held["long_press_enabled"] = False
+
+        staged = [changes.get(d["device_key"], d) for d in original]
+        hub["devices"] = staged
+        try:
+            await self._save()
+        except BaseException:
+            # A concurrent list/read normalizes the records into a new list.
+            # Roll back that equivalent list too, but never a newer edit.
+            if hub.get("devices") == staged:
+                hub["devices"] = original
+            raise
+
     async def async_set_hub_commands(
         self,
         entry_id: str,
@@ -1580,8 +1657,9 @@ class CommandConfigStore:
         power_on_command_id: Any = None,
         power_off_command_id: Any = None,
         activity_labels: Any = None,
+        button_takeovers: Sequence[Mapping[str, Any]] = (),
     ) -> dict[str, Any]:
-        device = self._find_hub_device_record(entry_id, device_key)
+        device = deepcopy(self._find_hub_device_record(entry_id, device_key))
         normalized = normalize_commands(
             commands,
             slot_count=_record_slot_count(device.get("device_key"), device.get("slot_count")),
@@ -1594,7 +1672,7 @@ class CommandConfigStore:
         device["power_off_command_id"] = normalized_power_off
         if activity_labels is not None:
             device["activity_labels"] = _normalize_activity_labels(activity_labels)
-        await self._save()
+        await self._save_command_edit(entry_id, device, button_takeovers)
         return self._payload_for_device(device, roku_listen_port=roku_listen_port)
 
     async def async_set_wifi_model(
@@ -1607,6 +1685,7 @@ class CommandConfigStore:
         power_off_command_id: Any = None,
         restored_slots: Iterable[int] = (),
         activity_labels: Any = None,
+        button_takeovers: Sequence[Mapping[str, Any]] = (),
         roku_listen_port: int = DEFAULT_ROKU_LISTEN_PORT,
     ) -> dict[str, Any]:
         """Save the commands of a device on the one-record-per-command model
@@ -1622,7 +1701,7 @@ class CommandConfigStore:
         layout (``not_upgraded``) and more commands than the device holds
         (``too_many_commands``)."""
 
-        device = self._find_hub_device_record(entry_id, device_key)
+        device = deepcopy(self._find_hub_device_record(entry_id, device_key))
         if is_wifi_events_device_key(device.get("device_key")):
             raise ValueError("reserved_device")
         if not wifi_model.is_new_model(device):
@@ -1668,7 +1747,7 @@ class CommandConfigStore:
         })
         if activity_labels is not None:
             device["activity_labels"] = _normalize_activity_labels(activity_labels)
-        await self._save()
+        await self._save_command_edit(entry_id, device, button_takeovers)
         return self._payload_for_device(device, roku_listen_port=roku_listen_port)
 
     # ── Wifi Events (reserved `haevents` record) ────────────────────────

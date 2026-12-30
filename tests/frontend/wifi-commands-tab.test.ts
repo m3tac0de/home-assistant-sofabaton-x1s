@@ -463,12 +463,15 @@ test("a saved button changes hands only in the activities both commands name (is
 
   await element._saveActiveCommandModal();
   const sets = calls.filter((call) => call.type === "sofabaton_x1s/command_config/set");
-  assert.deepEqual(sets.map((call) => call.device_key), ["atv", "hifi", "soundbar"]);   // the Amp binds VOL+ in Cinema only: left alone
-  const [atv, hifi, soundbar] = sets.map((call) => (call.commands as Array<Record<string, unknown>>)[0]);
-  assert.deepEqual([atv.hard_button, atv.activities], ["volup", ["103"]]);
-  assert.deepEqual([hifi.hard_button, hifi.add_as_favorite, hifi.activities], ["", true, ["101", "102"]]);
+  assert.deepEqual(sets.map((call) => call.device_key), ["soundbar"]);
+  const moves = sets[0].button_takeovers as Array<Record<string, unknown>>;
+  // Amp only has Cinema. The other two moves share the destination's single save.
+  assert.deepEqual(moves.map((m) => [m.device_key, m.shared, m.favorite, m.activities]), [
+    ["atv", ["101"], false, ["101", "103"]], ["hifi", ["101"], true, ["101", "102"]],
+  ]);
+  const soundbar = (sets[0].commands as Array<Record<string, unknown>>)[0];
   assert.deepEqual([soundbar.hard_button, soundbar.activities], ["volup", ["103"]]);
-  const saved = (sets[2].commands as Array<Record<string, unknown>>)[2];
+  const saved = (sets[0].commands as Array<Record<string, unknown>>)[2];
   assert.deepEqual([saved.hard_button, saved.activities], ["volup", ["101"]]);
 });
 

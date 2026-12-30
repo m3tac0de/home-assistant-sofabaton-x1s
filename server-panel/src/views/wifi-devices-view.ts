@@ -135,6 +135,8 @@ const T = {
   transportMqttHint: "The hub publishes each press to the MQTT broker set in the Sofabaton app, and this server picks it up there. Faster than HTTP, and no callback listener is involved. The hub and this server must use the same broker.",
   arrivesOverMqtt: (topic: string) => `Presses are published by the hub to the MQTT topic ${topic} and arrive on the event stream.`,
   renameTitle: "Rename Wifi Device",
+  replacesSlot: (name: string, paired: boolean, activities: string) =>
+    `"${name}" will lose ${paired ? "both presses of this button" : "this button"} ${activities ? `in all its activities (${activities})` : "on this device"}.`,
   cleanupFailed: (name: string, why: string) => `Synced, but ${name} still claims a button this device took (${why}). Sync ${name} to settle it.`,
   redeploy: "Redeploy",
   staleNotice: "The hub no longer has this device (it was deleted in the app, or the hub was reset). Redeploy writes it again from what the server kept. Bindings in activities are gone and need to be made again.",
@@ -1580,9 +1582,10 @@ export class SbPanelWifiDevices extends LitElement {
     const inputHint = !hasActivities ? S.noActivitiesForHub
       : inputHolder >= 0 ? S.activityInputReplaces(draft.slots[inputHolder].label, this._activityName(edit.inputActivityId))
       : S.activityInputHint;
-    const buttonHolder = slotHoldingButton(draft, edit.button, state.index);
+    const buttonHolder = draft.slots[slotHoldingButton(draft, edit.button, state.index)];
     const buttonHints = [
-      ...(buttonHolder >= 0 ? [S.replacesOnButton(draft.slots[buttonHolder].label)] : []),
+      ...(buttonHolder ? [T.replacesSlot(buttonHolder.label, buttonHolder.longPress,
+        buttonHolder.activities.map((id) => this._activityName(id)).join(", "))] : []),
       ...otherDevicesHoldingButton(this._devices, device.key, edit.button, edit.activities).flatMap((holder) => {
         const names = (ids: number[]) => ids.map((id) => this._activityName(id));
         const { name } = holder.device.spec;

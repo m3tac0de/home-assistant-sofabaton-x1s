@@ -221,8 +221,11 @@ test("a Harmony file from the one picker lands in the restore list", async () =>
   assert.ok(!text.includes(S.findOnNetwork));
   h.tab._harmony.toggleDetails(0);
   h.tab._harmony.toggleDetails(3);
-  assert.equal(h.text().split(S.findOnNetwork).length - 1, 1);
+  assert.equal(h.text().replace(S.needIp, "").split(S.findOnNetwork).length - 1, 1);
   assert.ok(h.text().includes(S.needIp) && h.text().includes(S.manualIp));
+  for (const help of [S.needIp, S.manualIp, S.notFound, S.discoveryFailed]) {
+    assert.ok(help.includes("IPv4") && help.includes(S.useAddress));
+  }
 });
 
 test("the picker swaps one kind of backup for the other", async () => {

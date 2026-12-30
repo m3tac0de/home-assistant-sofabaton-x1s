@@ -54,20 +54,20 @@ To change the order, select **Reorder**. Drag a command by its handle, select th
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Action**       | Optional. Runs in Home Assistant when the command is pressed. A command without an Action still updates the Wifi Commands sensor, so your automations can react to it.                                                                      |
 | **Favorite**     | Shows the command on the remote in the selected Activities.                                                                                                                                                                                  |
-| **Button**       | Binds the command to one physical button, on its short press or its long press, in the selected Activities. With no Activity selected, the button works on the device's own page on the remote; on an X2, that page uses short presses only. Assignments may also make the device a controller for groups such as Volume or Playback. |
+| **Button**       | Binds the command to one physical button, on its short press or its long press, in the selected Activities. With no Activity selected, the button works on the device's own page on the remote. On X2, that page supports short presses only. Assignments may also make the device a controller for groups such as Volume or Playback. |
 | **Activities**   | One list for the favorite and the button.                                                                                                                                                                                                    |
 | **Power on/off** | On the device page: the command the hub runs when it turns the device on, and the one it runs when it turns the device off.                                                                                                                 |
 
 A command sits on one button at most; for a second button, create a second command. Select **Button** to choose one on a picture of the remote's keys. A dot marks a button without a free press: its short press and its long press are each in use in at least one of the selected Activities. Tap a button to see what its short press and its long press do there now, on a Wifi Device or any other device.
 
-In an Activity, a button holds one command per press. A command you put on a press that is in use replaces what was there, and the dialog names what it replaces. The button's other press stays as it is, also when it belongs to another device: a command on the long press of Volume up leaves your soundbar's volume on the short press.
+In an Activity, a button can have a different command for each press. For example, assigning a command to a long press of Volume up leaves your soundbar's volume on the short press. The dialog names the commands and Activities affected by a change. **Save** updates the affected Wifi Devices together in Home Assistant. If the assignment has changed since you opened the editor, review it again before saving.
 
-Two cases take more than that press, and the dialog says so before you save:
+Two cases can affect other assignments.
 
 - A command that is also a favorite has one list of Activities for both. If you take its button in some of them, it loses the button in the others too, and stays a favorite.
-- A Wifi Device on the 10-slot layout keeps a button's short press and long press together. If you take one, its command loses both. To keep the other press, [upgrade that device](#upgrade-a-wifi-device-from-the-10-slot-layout) first.
+- A Wifi Device on the 10-slot layout keeps both presses of a button together. Taking either press removes both assignments in the affected Activities. To keep the other press, [upgrade that device](#upgrade-a-wifi-device-from-the-10-slot-layout) first. If the change would leave a long-press Action without a button, the editor requires this upgrade before you can save. After the upgrade each press has its own command and Action.
 
-A long press sends the command once, however long the button is held. A button can run one command on its short press and another on its long press. The Wifi Commands sensor reports a command on a long press with `press_type` `long`, also when it is started from its favorite. On an X2, the remote's device page does not use long presses, so there a long press works in the selected Activities.
+A long press sends the command once, however long the button is held. A button can run one command on its short press and another on its long press. The Wifi Commands sensor reports a command on a long press with `press_type` `long`, also when it is started from its favorite. On X2, select at least one Activity to save a long press. To keep the command without assigning a button, choose **Button → No button**.
 
 The power commands are unavailable on X1 hubs; regular commands, favorites, physical buttons, long presses, and Actions still work.
 
@@ -86,9 +86,9 @@ To run a Home Assistant Action when an Activity starts or stops, without a Wifi 
 
 ### Remove a command
 
-Open the command and select **Remove**. The confirmation lists what goes with the command, such as its favorite, its button press, or its place as a power command. For a few seconds after that, **Undo** puts the command back. The next Sync removes its record from the hub. If something set up outside Wifi Commands still points at the record, for example a favorite or a macro step added in the Sofabaton app, or an Activity that uses it as an input, the record stays on the hub and the device page says why after the Sync.
+Open the command and select **Remove**. The confirmation lists what goes with the command, such as its favorite, its button press, or its place as a power command. For a few seconds after that, **Undo** puts the command back. If other commands remain, the next Sync removes the command's record from the hub unless another assignment still uses it. For example, a favorite or macro step added in the Sofabaton app, or an Activity that uses the command as an input, keeps the record on the hub. The device page explains why after Sync.
 
-Removing the last command is different: when the device is still empty at the next Sync, that Sync deletes the device from the hub, including records that something else uses. The hub then also deletes an Activity that has no other device. The empty Wifi Device stays in Home Assistant, so you can add commands and sync it again.
+**Removing the last command** leaves the Wifi Device empty. If it is still empty at the next Sync, the hub deletes the device, including any records that other assignments use. The hub also deletes every Activity that has no other device. Home Assistant keeps the empty Wifi Device, so you can add commands and sync it again.
 
 ### Actions
 
@@ -105,17 +105,22 @@ Wifi Commands owns the managed device's commands, power commands, and button ass
 
 Wifi Devices created before version 0.7.5 use a layout with 10 command slots, each deployed as two hub records: one for the short press and one for the long press. They keep working as they are. Their device page shows the commands as they will look after an upgrade, read-only, with an **Upgrade** button; editing such a device starts with the upgrade.
 
-The upgrade is a one-time step per device. It reads the hub first and shows what changes, and you can cancel there:
+Upgrade each device once. If the device is on the hub, the integration reads it first. Review the preview before choosing **Upgrade** or **Cancel**. For each sensor change, **Before** and **After** show the sensor state and `press_type`.
 
-- Each slot becomes a command with the same name, Action, and placement.
+- Each configured slot becomes a command with the same name, Action and placement.
 - A slot with long press turned on also becomes a second command on the same button's long press, with the slot's long-press Action. It is named after what that Action does, such as `Next Living room scene`, and you can change the name before you upgrade. Without an Action, or when the long press does the same as the short press, it is named `<name> Long Press`.
-- Entries you didn't set up are removed from the hub: slots with their default name, no Action, and no placement, and long-press records whose long press is off. An entry that something outside Wifi Commands points at stays and becomes a regular command; the preview says why. If that entry is a long-press record whose long press is off, `press_type` changes from `long` to `short` and the sensor reports it as, for example, `Living Room/Command 8 Long Press` instead of `Living Room/Command 8/longpress`.
-- The Wifi Commands sensor reports a long press that you use under the long-press command's own name. For example, `Living Room/Lights on/longpress` becomes `Living Room/Next Living room scene/longpress`; the preview shows the names that change. `press_type` stays `long`, so only automations that match on the command name or the sensor's state need updating.
-- On an HTTP device, the repeats the hub sends while a button is held report `press_type` `hold` instead of `short`; see [holding a button](#holding-a-button).
+- The upgrade skips unused slots and records for disabled long presses. It keeps records that another assignment still uses, such as a macro step added in the Sofabaton app. The preview explains why each one stays.
+- A retained long-press record whose long press was disabled becomes a regular command. For example, `Living Room/Command 8/longpress` becomes `Living Room/Command 8 Long Press`, and `press_type` changes from `long` to `short`.
+- For an enabled long press, `press_type` stays `long`. The sensor reports the new command's name in `received_command` and in its state. For example, `Living Room/Lights on/longpress` becomes `Living Room/Next Living room scene/longpress`.
+- Over HTTP, repeats of a short press now report `press_type` `hold` instead of `short`. See [holding a button](#holding-a-button).
 
-For a device that is on the hub, the upgrade ends with a Sync that removes the unused records. If that Sync stops, the upgrade stands and the device asks for another Sync. For a device that was never synced, the unused slots are left out and the hub isn't changed.
+Check automations that match the sensor state, `received_command` or `press_type`. If a change on the hub affects which records must be kept, open a fresh preview before upgrading.
 
-A version before 0.7.5 shows an upgraded device with the commands it had before the upgrade, and can remove the ones you added since. If you may go back to such a version, make a Home Assistant backup before you upgrade, which holds the configuration of your Wifi Devices, and a [hub backup](backup.md), which holds what is on the hub.
+For a device already on the hub, **Upgrade** starts a Sync immediately. **If no commands will remain, this Sync deletes the device from the hub and every Activity that has no other device.** Home Assistant keeps the empty Wifi Device. To keep an affected Activity, cancel the upgrade and add another device to that Activity first.
+
+If Sync stops, the upgrade stands and the device asks for another Sync. Upgrading a device that has never been synced leaves the hub unchanged.
+
+If you may go back to 0.7.4, make both backups before upgrading. A Home Assistant backup preserves your Wifi Device configuration. A [hub backup](backup.md) preserves what is on the hub. Version 0.7.4 shows the old commands. Saving in that version can discard commands added since the upgrade, and syncing can put the old layout back on the hub.
 
 ## ◇ Wifi Events
 
@@ -288,7 +293,7 @@ Delivery over MQTT delivers one activation per press, even when a button is held
 | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Home Assistant Action only               | Applies immediately; no sync.                                                                |
 | Normal command, name, or assignment edit | Updates changed records in place and preserves device identity and external references.      |
-| No commands remain                       | Removes the hub device, and with it an Activity that has no other device; keeps the empty Home Assistant configuration for reuse. |
+| No commands remain                       | Removes the hub device and any Activity that has no other device. Home Assistant keeps the empty configuration. |
 | Delete in **Automation → Wifi Commands** | Removes both the hub device and saved configuration.                                         |
 | Delete through the Sofabaton app         | Keeps the saved configuration; sync it back to the hub or delete it in Wifi Commands.        |
 | Delivery method changed (X2)             | Replaces the hub device over the other method; references are moved to the new device first. |
