@@ -1167,6 +1167,20 @@ class RestoreMixin(_ProxyHost if TYPE_CHECKING else object):
         post_steps.extend(parts.macro_steps)
         post_steps.extend(parts.binding_steps)
 
+        # On X1S/X2 fw4 the hub does not durably commit a device unless the
+        # create is finalized with a device-update step (family 0x08 -> wire
+        # 0xD508, tail_marker=1). Without it the hub ACKs every write, assigns
+        # an id, then drops the record on disconnect; a captured app device
+        # create ends every time with this frame. The X1 import path below
+        # already appends it; this X1S/X2 restore-style path was missing it.
+        finalize_config = replace(
+            device_config_from_backup(device_block, for_create=False),
+            device_id=new_device_id,
+        )
+        post_steps.append(
+            build_device_update_step(finalize_config, hub_version=self.hub_version)
+        )
+
         return self._finish_restored_device(
             request, device_class, new_device_id, parts, post_steps, flow=""
         )

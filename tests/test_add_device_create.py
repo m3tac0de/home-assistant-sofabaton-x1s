@@ -377,12 +377,15 @@ def test_restore_style_create_with_zero_commands(monkeypatch, device_class: str)
     assert result["restored_inputs"] == 0
     assert result["command_id_map"] == {}
     assert [step.label for step in sequence_calls[0]] == ["device-create"]
-    # The restore-style (X1S/X2) create commits in the create record itself
-    # (tail_marker 1); with nothing to replay the post phase is empty.
+    # The restore-style (X1S/X2) create head is not enough on its own: fw4
+    # drops the record on disconnect unless the create is finalized with a
+    # device-update step (family 0x08 -> wire 0xD508, tail_marker=1), exactly
+    # as the X1 import path and the official app do. So even a zero-command
+    # device replays that one finalize step and nothing else.
     families = [step.family for step in sequence_calls[1]]
     assert 0x0E not in families  # no command pages
     assert 0x3E not in families  # no bindings
-    assert families == []
+    assert families == [0x08]  # device-update finalize only
     # The proxy learned the new device and its class right away.
     assert proxy.state.devices[0x23]["device_class"] == device_class
     assert proxy.state.commands[0x23] == {}
