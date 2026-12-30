@@ -1452,6 +1452,21 @@ test.describe("tools-card browser harness", () => {
     const dialog = page.getByRole("dialog", { name: "Upgrade Living Room Remote" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Removed from the hub");
+    // The long press becomes a command, named after its Action.
+    const box = dialog.locator(".wm-box", { hasText: "New commands for a long press (1)" });
+    await expect(box).toContainText("Select next option · Lamp scene");
+    await expect(box).toContainText("Red long press");
+    await expect(dialog.locator(".wm-state-after")).toHaveText("Living Room Remote/Next Lamp scene/longpress");
+    const name = box.locator("#sb-upgrade-name-11");
+    await expect(name).toHaveJSProperty("value", "Next Lamp scene");
+    const type = (value) => name.evaluate((input, next) => {
+      input.value = next;
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }, value);
+    await type("");
+    await expect(dialog.locator(".dialog-btn-primary")).toBeDisabled();
+    await type("Lamp scenes");
+    await expect(dialog.locator(".wm-state-after")).toHaveText("Living Room Remote/Lamp scenes/longpress");
     await dialog.locator(".dialog-btn-primary").click();
     await expect(dialog).toHaveCount(0);
 
@@ -1460,7 +1475,8 @@ test.describe("tools-card browser harness", () => {
     await expect(wifiTab(page).locator(".upgrade-pill")).toHaveCount(0);
     const upgrade = await page.evaluate(() => window.__toolsCardHarness.getCalls()
       .map((call) => call.message).find((message) => message?.type === "sofabaton_x1s/command_config/upgrade"));
-    expect(upgrade).toMatchObject({ device_key: "dev-old", source_fingerprint: "harness" });
+    expect(upgrade).toMatchObject({ device_key: "dev-old", source_fingerprint: "harness", names: { 11: "Lamp scenes" } });
+    await expect(modelRows(page).filter({ hasText: "Lamp scenes" })).toHaveCount(1);
     await expect.poll(() => dockStatus(page)).toBe("Wifi Device upgraded");
   });
 

@@ -25,6 +25,7 @@ import {
   renderModelCommandCard,
   renderPlacementChips,
   renderUpgradeDialog,
+  withLongPressNames,
   type WifiButtonHolder,
   type WifiModelCommand,
   type WifiModelViewContext,
@@ -32,6 +33,8 @@ import {
 } from "../../custom_components/sofabaton_x1s/www/src/tabs/wifi-model-view";
 
 import type { HassLike } from "../../custom_components/sofabaton_x1s/www/src/shared/ha-context";
+import { sanitizeEntityName } from "../../custom_components/sofabaton_x1s/www/src/shared/hub-names";
+import { suggestCommandName } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/command-name";
 import { actionSummary, describeAction } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/action-description";
 import {
   commandMatchesFilter,
@@ -51,6 +54,9 @@ const HASS = {
     "light.reading_lamp": { state: "on", attributes: { friendly_name: "Reading lamp" } },
     "light.tv_strip": { state: "on", attributes: { friendly_name: "TV light strip" } },
     "script.good_night": { state: "off", attributes: { friendly_name: "Good night" } },
+    "scene.cinema": { state: "on", attributes: { friendly_name: "Cinema" } },
+    "select.lamp_scene": { state: "on", attributes: { friendly_name: "Lamp scene" } },
+    "light.long": { state: "on", attributes: { friendly_name: "Ceiling light above the kitchen table" } },
   },
   entities: { "light.asleep": { name: "Sleeping lamp" } },
   areas: { upstairs: { name: "Upstairs" } },
@@ -60,6 +66,8 @@ const HASS = {
 const NAMES: Record<string, string> = {
   "component.light.services.toggle.name": "Toggle light",
   "component.media_player.services.select_source.name": "Select media player source",
+  "component.select.services.select_next.name": "Select next option",
+  "component.light.services.decrease_brightness.name": "Decrease brightness \u{1F47B}",
 };
 const localize = (key: string) => NAMES[key] ?? "";
 
@@ -89,6 +97,7 @@ const CTX: WifiModelViewContext = {
   buttonColor: (key) => (key === "red" ? "#ef4444" : ""),
   buttonCodeLabel: (code) => (code === 0xbe ? "RED" : `#${code}`),
   describeAction: (action) => describeAction(action, HASS, localize),
+  storableName: (name) => sanitizeEntityName("X2", name),
 };
 
 test("placement chips name the favorite, the button and press, and where", () => {
@@ -210,7 +219,7 @@ const PREVIEW: WifiUpgradePreview = {
     before_state: "Living Room Remote/Netflix/longpress",
     after_state: "Living Room Remote/Netflix Long Press/longpress",
   }],
-  long_presses: [{ hard_button: "red", activities: ["101"], name: "Netflix Long Press" }],
+  long_presses: [{ command_id: 11, short_command_id: 1, hard_button: "red", activities: ["101"], name: "Netflix Long Press" }],
   repeats_become_hold: true,
   command_count: 3,
   commands: [
@@ -235,11 +244,73 @@ test("the legacy page lists the commands as they will be and offers the upgrade"
   assert.equal(toggled, 0);
 });
 
+const UPGRADE_HANDLERS = {
+  onCancel: () => {}, onConfirm: () => {}, onExpandRemoved: () => {},
+  nameField: (id: number, name: string) => `[${id}: ${name}]`,
+};
+const run = (service: string, target: string | string[] = "", data = {}) =>
+  ({ action: "perform-action", perform_action: service, target: target.length ? { entity_id: target } : {}, data });
+
+test("a command's name comes from what its Action does", () => {
+  const name = (action: Record<string, unknown>, taken: string[] = [], hub = "X2") =>
+    suggestCommandName(action, CTX.describeAction(action), { taken, storable: (value) => sanitizeEntityName(hub, value) });
+  assert.equal(name(run("select.select_next", "select.lamp_scene")), "Next Lamp scene");
+  assert.equal(name(run("light.toggle", "light.reading_lamp")), "Toggle Reading lamp");
+  assert.equal(name(run("light.turn_off", "light.reading_lamp")), "Reading lamp off");
+  // A scene or script goes by its own name, a pick from a list by what it picks.
+  assert.equal(name(run("scene.turn_on", "scene.cinema")), "Cinema");
+  assert.equal(name(run("script.good_night")), "Good night everyone");
+  assert.equal(name(run("select.select_option", "select.lamp_scene", { option: "Relax" })), "Relax");
+  // Home Assistant's name for the Action: more targets, a long name, no
+  // wording of our own, a target that is gone. An emoji is left out.
+  assert.equal(name(run("light.toggle", ["light.reading_lamp", "light.tv_strip"])), "Toggle light");
+  assert.equal(name(run("light.toggle", "light.long")), "Toggle light");
+  assert.equal(name(run("light.decrease_brightness", "light.reading_lamp")), "Decrease brightness");
+  assert.equal(name(run("light.toggle", "light.gone")), "Toggle light");
+  // Never another command's name, one the hub would change, or a guess.
+  assert.equal(name(run("light.toggle", "light.long"), ["toggle LIGHT"]), "");
+  assert.equal(name(run("select.select_option", "select.lamp_scene", { option: "Café" }), [], "X1"), "Select option");
+  assert.equal(name({ action: "perform-action" }), "");
+});
+
+test("a long press gets its Action's name in the upgrade, or the one typed", () => {
+  const withActions = (long: Record<string, unknown>, short = run("light.toggle", "light.reading_lamp")): WifiUpgradePreview => ({
+    ...PREVIEW,
+    commands: PREVIEW.commands!.map((command) => ({ ...command, action: command.slot === 10 ? long : short })),
+  });
+  const next = withActions(run("select.select_next", "select.lamp_scene"));
+  const named = withLongPressNames(next, CTX);
+  assert.deepEqual(named.commands!.map((command) => command.name), ["Netflix", "Next Lamp scene"]);
+  assert.equal(named.long_presses[0].name, "Next Lamp scene");
+  assert.equal(named.sensor_changes[0].after_state, "Living Room Remote/Next Lamp scene/longpress");
+  assert.equal(next.commands![1].name, "Netflix Long Press");
+  assert.match(text(renderLegacyUpgradeBody(next, CTX, {
+    showUnused: false, disabled: false, onToggleUnused: () => {}, onUpgrade: () => {},
+  })), /Next Lamp scene/);
+
+  const typed = withLongPressNames(next, CTX, { 11: "Scenes" });
+  assert.equal(typed.long_presses[0].name, "Scenes");
+  assert.equal(typed.sensor_changes[0].after_state, "Living Room Remote/Scenes/longpress");
+  // The same Action as the short press, or none: the old name says more.
+  const dim = withActions(run("light.decrease_brightness", "light.reading_lamp", { step_pct: 20 }), run("light.decrease_brightness", "light.reading_lamp", { step_pct: 10 }));
+  assert.equal(withLongPressNames(dim, CTX).long_presses[0].name, "Netflix Long Press");
+  assert.equal(withLongPressNames(PREVIEW, CTX).long_presses[0].name, "Netflix Long Press");
+
+  const dialog = (names: Record<number, string>) => text(renderUpgradeDialog(
+    { deviceName: "Living Room Remote", loading: false, error: "", preview: next, removedExpanded: false, names },
+    CTX, UPGRADE_HANDLERS,
+  ));
+  assert.match(dialog({}), /\[11: Next Lamp scene\]/);
+  assert.match(dialog({}), /Select next option · Lamp scene/);
+  assert.match(dialog({}), /RED long press[\s\S]*in Watch TV/);
+  assert.match(dialog({ 11: "Scenes" }), /\[11: Scenes\]/);
+});
+
 test("the upgrade preview shows what goes, what stays and why, and the sensor changes", () => {
   const dialog = text(renderUpgradeDialog(
     { deviceName: "Living Room Remote", loading: false, error: "", preview: PREVIEW, removedExpanded: false },
     CTX,
-    { onCancel: () => {}, onConfirm: () => {}, onExpandRemoved: () => {} },
+    UPGRADE_HANDLERS,
   ));
   assert.match(dialog, /Upgrade Living Room Remote/);
   assert.match(dialog, /Removed from the hub \(11\)/);
@@ -248,12 +319,13 @@ test("the upgrade preview shows what goes, what stays and why, and the sensor ch
   assert.match(dialog, /points at it: a favorite in Game Mode\./);
   assert.match(dialog, /Living Room Remote\/Netflix Long Press\/longpress/);
   assert.match(dialog, /press_type hold/);
-  assert.match(dialog, /A long press of RED in Watch TV runs Netflix Long Press, as it does now\./);
+  assert.match(dialog, /New commands for a long press \(1\)/);
+  assert.match(dialog, /RED long press[\s\S]*in Watch TV/);
 
   const loading = renderUpgradeDialog(
     { deviceName: null, loading: true, error: "", preview: null, removedExpanded: false },
     CTX,
-    { onCancel: () => {}, onConfirm: () => {}, onExpandRemoved: () => {} },
+    UPGRADE_HANDLERS,
   );
   assert.match(text(loading), /Upgrade Wifi Events/);
   assert.match(text(loading), new RegExp(S.upgradeReading));

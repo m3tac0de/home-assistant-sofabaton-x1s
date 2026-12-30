@@ -7,6 +7,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { TOOLS_CARD_STRINGS } from "../strings";
 import { buttonTakeover } from "../shared/hub-rules";
 import { actionSummary, type ActionDescription } from "../shared/utils/action-description";
+import { sameAction, suggestCommandName } from "../shared/utils/command-name";
 import { describeButtonUse, usesOfPress, type ButtonUse, type ButtonUseGroup } from "./wifi-button-picker";
 
 /** One command of the new model (the store's `wifi.commands` row). */
@@ -44,6 +45,16 @@ export interface WifiSensorChange {
   after_state: string;
 }
 
+/** A long press of the 10-slot layout, which becomes a command of its own. */
+export interface WifiUpgradeLongPress {
+  command_id: number;
+  /** The command on the same button's short press. */
+  short_command_id: number;
+  hard_button: string;
+  activities: string[];
+  name: string;
+}
+
 /** command_config/upgrade_plan, and the local preview a 10-slot device's
  *  payload carries. */
 export interface WifiUpgradePreview {
@@ -55,7 +66,7 @@ export interface WifiUpgradePreview {
   removed: WifiUpgradeEntry[];
   kept: WifiUpgradeEntry[];
   sensor_changes: WifiSensorChange[];
-  long_presses: Array<{ hard_button: string; activities: string[]; name: string }>;
+  long_presses: WifiUpgradeLongPress[];
   repeats_become_hold: boolean;
   command_count: number;
   commands?: WifiModelCommand[];
@@ -75,6 +86,8 @@ export interface WifiModelViewContext {
   /** The Action in Home Assistant's words, or null when the command has
    *  none and only fires the sensor. */
   describeAction(action: unknown): ActionDescription | null;
+  /** A command name as this hub can hold it. */
+  storableName(name: string): string;
 }
 
 const S = () => TOOLS_CARD_STRINGS.wifiCommands;
@@ -121,14 +134,61 @@ export function renderModelCommandCard(command: WifiModelCommand, ctx: WifiModel
   </div>`;
 }
 
+/** The preview with a name for each command a long press becomes: the user's
+ *  own (`edited`, by command id), else what its Action does. The plan's
+ *  "<name> Long Press" stays where the Action gives no better one. */
+export function withLongPressNames(
+  preview: WifiUpgradePreview,
+  ctx: WifiModelViewContext,
+  edited: Record<number, string> = {},
+): WifiUpgradePreview {
+  const commands = [...(preview.commands || [])];
+  const at = (id: number) => commands.findIndex((command) => command.slot + 1 === id);
+  const names = new Map<number, string>();
+  for (const entry of preview.long_presses || []) {
+    const index = at(entry.command_id);
+    if (index < 0) continue;
+    const command = commands[index];
+    const action = ctx.describeAction(command.action);
+    const short = commands[at(entry.short_command_id)];
+    const suggested = sameAction(action, ctx.describeAction(short?.action))
+      ? ""
+      : suggestCommandName(command.action, action, {
+          storable: ctx.storableName,
+          taken: commands.filter((other) => other !== command).map(commandName),
+        });
+    names.set(entry.command_id, suggested || entry.name);
+    commands[index] = { ...command, name: suggested || entry.name };
+  }
+  if (!names.size) return preview;
+  // Typed names last, so that typing one never changes the suggested others.
+  for (const id of names.keys()) {
+    if (edited[id] == null) continue;
+    names.set(id, edited[id]);
+    commands[at(id)] = { ...commands[at(id)], name: edited[id] };
+  }
+  const named = <T extends { command_id: number; name: string }>(entry: T): T =>
+    names.has(entry.command_id) ? { ...entry, name: names.get(entry.command_id)! } : entry;
+  return {
+    ...preview,
+    commands,
+    kept: preview.kept.map(named),
+    long_presses: preview.long_presses.map(named),
+    sensor_changes: preview.sensor_changes.map((change) => names.has(change.command_id)
+      ? { ...change, after_state: `${preview.device_name}/${names.get(change.command_id)!.trim()}/longpress` }
+      : change),
+  };
+}
+
 /** The read-only page of a device still on the 10-slot layout: one line on
  *  what the upgrade does, its button, and the commands as they will be
  *  (redesign plan N1). */
 export function renderLegacyUpgradeBody(
-  preview: WifiUpgradePreview | null | undefined,
+  plan: WifiUpgradePreview | null | undefined,
   ctx: WifiModelViewContext,
   state: { showUnused: boolean; disabled: boolean; onToggleUnused: () => void; onUpgrade: () => void },
 ) {
+  const preview = plan ? withLongPressNames(plan, ctx) : null;
   const commands = preview?.commands || [];
   const removed = preview?.removed || [];
   return html`
@@ -177,6 +237,8 @@ export interface WifiUpgradeDialogState {
   error: string;
   preview: WifiUpgradePreview | null;
   removedExpanded: boolean;
+  /** Names typed for the commands the long presses become, by command id. */
+  names?: Record<number, string>;
 }
 
 const REMOVED_SHOWN = 8;
@@ -187,15 +249,22 @@ const REMOVED_SHOWN = 8;
 export function renderUpgradeDialog(
   state: WifiUpgradeDialogState,
   ctx: WifiModelViewContext,
-  handlers: { onCancel: () => void; onConfirm: () => void; onExpandRemoved: () => void },
+  handlers: {
+    onCancel: () => void;
+    onConfirm: () => void;
+    onExpandRemoved: () => void;
+    nameField: (commandId: number, name: string) => unknown;
+  },
 ) {
-  const preview = state.preview;
+  const preview = state.preview ? withLongPressNames(state.preview, ctx, state.names) : null;
   const events = preview?.kind === "events" || state.deviceName == null;
   const removed = preview?.removed || [];
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
-  const kept = preview?.kept || [];
   const changes = preview?.sensor_changes || [];
   const longPresses = preview?.long_presses || [];
+  const fromLongPress = new Set(longPresses.map((entry) => entry.command_id));
+  const kept = (preview?.kept || []).filter((entry) => !fromLongPress.has(entry.command_id));
+  const unnamed = longPresses.some((entry) => !entry.name.trim());
   const title = events ? S().upgradeEventsTitle : S().upgradeDialogTitle(String(state.deviceName));
   return html`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
@@ -212,6 +281,20 @@ export function renderUpgradeDialog(
               ? html`<div class="wm-error" role="alert">${state.error}</div>`
               : preview
                 ? html`
+                  ${longPresses.length
+                    ? html`<section class="wm-box">
+                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S().upgradeLongPressTitle(longPresses.length)}</div>
+                        <div class="wm-note">${S().upgradeLongPressNote}</div>
+                        ${longPresses.map((entry) => {
+                          const command = preview.commands?.find((item) => item.slot + 1 === entry.command_id);
+                          return html`<div class="wm-long-press">
+                            ${handlers.nameField(entry.command_id, entry.name)}
+                            <div class="wm-note">${actionSummary(ctx.describeAction(command?.action)).text}</div>
+                            ${command ? renderPlacementChips(command, ctx) : nothing}
+                          </div>`;
+                        })}
+                      </section>`
+                    : nothing}
                   <section class="wm-box">
                     <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S().upgradeRemovedTitle(removed.length)}</div>
                     ${removed.length
@@ -249,16 +332,6 @@ export function renderUpgradeDialog(
                           : nothing}
                       </section>`
                     : nothing}
-                  ${longPresses.length
-                    ? html`<section class="wm-box">
-                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S().upgradeRemoteTitle}</div>
-                        ${longPresses.map((entry) => html`<div class="wm-note">${S().upgradeRemoteLongPress(
-                          ctx.buttonLabel(entry.hard_button),
-                          entry.activities.map((a) => ctx.activityName(String(a))).join(", "),
-                          entry.name,
-                        )}</div>`)}
-                      </section>`
-                    : nothing}
                 `
                 : nothing}
         </div>
@@ -266,7 +339,7 @@ export function renderUpgradeDialog(
           <div class="dialog-footer-note"></div>
           <div class="dialog-footer-actions">
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview} @click=${handlers.onConfirm}>${S().upgradeAction}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview || unnamed} @click=${handlers.onConfirm}>${S().upgradeAction}</button>
           </div>
         </div>
       </div>
@@ -797,6 +870,9 @@ export const wifiModelStyles = css`
   .wm-box { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
   .wm-box-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
   .wm-box-title ha-icon { --mdc-icon-size: 18px; }
+  .wm-long-press { display: grid; gap: 2px; }
+  .wm-long-press + .wm-long-press { margin-top: 8px; }
+  .wm-long-press > :first-child { margin-bottom: 4px; }
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
   .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }

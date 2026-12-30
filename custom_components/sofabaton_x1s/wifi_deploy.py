@@ -575,9 +575,11 @@ class WifiDeployMixin:
         *,
         request_port: int,
         source_fingerprint: str | None = None,
+        names: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Upgrade one 10-slot Wifi Device: a fresh plan (refused when the
-        device changed since the preview the user confirmed), the upgraded
+        device changed since the preview the user confirmed; ``names`` are
+        theirs for the commands its long presses become), the upgraded
         store record, then, for a device on the hub, the sync that deletes
         the records the plan removed. The upgrade stands when that sync
         stops; its failure is part of the result and the device asks for a
@@ -589,6 +591,7 @@ class WifiDeployMixin:
         plan = await self._async_build_wifi_upgrade_plan(store, device_key)
         if source_fingerprint and plan.source_fingerprint != str(source_fingerprint):
             raise WifiSyncError("upgrade_changed", "The Wifi Device changed since the preview")
+        wifi_model.name_long_presses(plan, names)
         try:
             await store.async_apply_device_upgrade(self.entry_id, device_key, plan, roku_listen_port=request_port)
         except ValueError as err:

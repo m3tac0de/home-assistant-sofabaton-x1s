@@ -536,8 +536,9 @@ export class ControlPanelApi {
   }
 
   /** Upgrade after the user confirmed the preview; a deployed device is
-   *  synced at once, that sync's outcome in `sync`. */
-  upgradeWifiDevice(hubEntryId: string, deviceKey: string, sourceFingerprint: string) {
+   *  synced at once, that sync's outcome in `sync`. `names` are for the
+   *  commands its long presses become, by command id. */
+  upgradeWifiDevice(hubEntryId: string, deviceKey: string, sourceFingerprint: string, names: Record<number, string> = {}) {
     return this.hass.callWS<{
       upgraded?: boolean;
       sync?: { status?: string; error_code?: string; delivery?: WifiDelivery | null; kept_records?: unknown } | null;
@@ -546,6 +547,7 @@ export class ControlPanelApi {
       entry_id: hubEntryId,
       device_key: deviceKey,
       source_fingerprint: sourceFingerprint,
+      ...(Object.keys(names).length ? { names } : {}),
     });
   }
 

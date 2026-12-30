@@ -637,6 +637,7 @@ async def _ws_plan_command_device_upgrade(hass: HomeAssistant, connection, msg: 
         vol.Optional("entry_id"): str,
         vol.Required("device_key"): str,
         vol.Optional("source_fingerprint"): str,
+        vol.Optional("names"): {str: str},
     }
 )
 @websocket_api.async_response
@@ -644,6 +645,7 @@ async def _ws_plan_command_device_upgrade(hass: HomeAssistant, connection, msg: 
 async def _ws_upgrade_command_device(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Upgrade a 10-slot Wifi Device after the user confirmed its preview
     (``source_fingerprint`` from it: a device changed since is refused).
+    ``names`` maps the id of a command a long press becomes to its name.
     A deployed device is synced at once; that sync's outcome is in the
     result (``sync``), the upgrade stands either way."""
 
@@ -656,6 +658,7 @@ async def _ws_upgrade_command_device(hass: HomeAssistant, connection, msg: dict[
             str(msg.get("device_key") or "").strip(),
             request_port=runtime._resolve_roku_listen_port(hass, hub.entry_id),
             source_fingerprint=msg.get("source_fingerprint"),
+            names=msg.get("names"),
         )
     except KeyError:
         connection.send_error(msg["id"], "not_found", "Could not resolve Wifi Device")

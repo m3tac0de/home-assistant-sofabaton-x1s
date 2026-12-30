@@ -101,9 +101,9 @@ Wifi Devices created before version 0.7.5 use a layout with 10 command slots, ea
 The upgrade is a one-time step per device. It reads the hub first and shows what changes, and you can cancel there:
 
 - Each slot becomes a command with the same name, Action, and placement.
-- A slot with long press turned on also becomes a second command, named `<name> Long Press`, on the same button's long press, with the slot's long-press Action.
+- A slot with long press turned on also becomes a second command on the same button's long press, with the slot's long-press Action. It is named after what that Action does, such as `Next Living room scene`, and you can change the name before you upgrade. Without an Action, or when the long press does the same as the short press, it is named `<name> Long Press`.
 - Entries you didn't set up are removed from the hub: slots with their default name, no Action, and no placement, and long-press records whose long press is off. An entry that something outside Wifi Commands points at stays and becomes a regular command; the preview says why.
-- The Wifi Commands sensor reports a long press under the long-press command's own name. For example, `Living Room/Lights on/longpress` becomes `Living Room/Lights on Long Press/longpress`. `press_type` stays `long`, so only automations that match on the command name need updating.
+- The Wifi Commands sensor reports a long press under the long-press command's own name. For example, `Living Room/Lights on/longpress` becomes `Living Room/Next Living room scene/longpress`; the preview shows the names that change. `press_type` stays `long`, so only automations that match on the command name need updating.
 - On an HTTP device, the repeats the hub sends while a button is held report `press_type` `hold` instead of `short`; see [holding a button](#holding-a-button).
 
 For a device that is on the hub, the upgrade ends with a Sync that removes the unused records. If that Sync stops, the upgrade stands and the device asks for another Sync.

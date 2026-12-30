@@ -1270,6 +1270,10 @@
     // A device still on the 10-slot layout, with its upgrade preview (Wifi
     // Commands redesign R4b): the store's local preview, also what the
     // harness answers for the fresh one.
+    const STATES_UPGRADE = {
+      ...STATES_CONNECTED,
+      "select.lamp_scene": { state: "Relax", attributes: { friendly_name: "Lamp scene" } },
+    };
     const WIFI_UPGRADE_PREVIEW = {
       device_key: "dev-old", device_name: "Living Room Remote", deployed: true,
       transport: "http", source_fingerprint: "harness", kind: "device", capacity: 50,
@@ -1284,7 +1288,7 @@
         { command_id: 11, name: "Netflix Long Press", kind: "long_press", reasons: [] },
       ],
       sensor_changes: [{ command_id: 11, before_state: "Living Room Remote/Netflix/longpress", after_state: "Living Room Remote/Netflix Long Press/longpress" }],
-      long_presses: [{ hard_button: "red", activities: ["101", "102"], name: "Netflix Long Press" }],
+      long_presses: [{ command_id: 11, short_command_id: 1, hard_button: "red", activities: ["101", "102"], name: "Netflix Long Press" }],
       repeats_become_hold: true,
       command_count: 6,
       commands: [
@@ -1293,7 +1297,7 @@
         { slot: 2, name: "Lights Off", action: { action: "perform-action", perform_action: "light.turn_off" }, add_as_favorite: false, activities: ["103"], hard_button: "green", button_leg: "short", input_activity_id: "" },
         { slot: 3, name: "Doorbell Cam", action: { action: "perform-action" }, add_as_favorite: true, activities: ["101"], hard_button: "", button_leg: "short", input_activity_id: "" },
         { slot: 5, name: "Command 6", action: { action: "perform-action" }, add_as_favorite: false, activities: [], hard_button: "", button_leg: "short", input_activity_id: "" },
-        { slot: 10, name: "Netflix Long Press", action: { action: "perform-action", perform_action: "scene.turn_on" }, add_as_favorite: false, activities: ["101", "102"], hard_button: "red", button_leg: "long", input_activity_id: "" },
+        { slot: 10, name: "Netflix Long Press", action: { action: "perform-action", perform_action: "select.select_next", target: { entity_id: "select.lamp_scene" } }, add_as_favorite: false, activities: ["101", "102"], hard_button: "red", button_leg: "long", input_activity_id: "" },
       ],
     };
     const WIFI_DEVICE_MODEL = {
@@ -1310,6 +1314,7 @@
       "light.turn_on": "Turn on light",
       "light.turn_off": "Turn off light",
       "scene.turn_on": "Activate scene",
+      "select.select_next": "Select next option",
       "cover.open_cover": "Open cover",
       "cover.close_cover": "Close cover",
       "cover.set_cover_position": "Set cover position",
@@ -2206,6 +2211,7 @@ Guest Mode||`.split("\n").map((line, slot) => {
                 return Promise.reject({ code: "not_found", message: "No upgrade for this Wifi Device" });
               }
               const preview = device.upgrade_preview;
+              for (const command of preview.commands || []) command.name = message.names?.[command.slot + 1] ?? command.name;
               Object.assign(device, {
                 model: 2,
                 upgrade_available: false,
@@ -3692,7 +3698,7 @@ Guest Mode||`.split("\n").map((line, slot) => {
       {
         id: "wifi-upgrade-legacy", group: "WiFi Commands",
         label: "Inside a 10-slot device: read-only, with its Upgrade (redesign R4b)",
-        states: STATES_CONNECTED,
+        states: STATES_UPGRADE,
         state: {
           ...BASE_STATE,
           hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],
@@ -3820,7 +3826,7 @@ Guest Mode||`.split("\n").map((line, slot) => {
       {
         id: "wifi-upgrade-preview", group: "WiFi Commands",
         label: "The upgrade preview of a 10-slot device (redesign R4b)",
-        states: STATES_CONNECTED,
+        states: STATES_UPGRADE,
         state: {
           ...BASE_STATE,
           hubs: [{ ...HUB_1, settings: { ...HUB_1.settings, wifi_device_enabled: true } }],

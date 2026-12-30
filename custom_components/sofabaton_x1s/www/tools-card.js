@@ -3619,8 +3619,17 @@ var TOOLS_CARD_STRINGS_EN = {
     upgradeSensorTitle: "Wifi Commands sensor",
     upgradeSensorLongPress: "A long press keeps press_type long. received_command now carries the long-press command's own name; automations that match on the name need updating.",
     upgradeSensorHold: "While a button is held, the hub repeats the command several times a second. The first press still shows as short; the repeats now show as press_type hold instead of short.",
-    upgradeRemoteTitle: "On the remote",
-    upgradeRemoteLongPress: (button, activities, name) => `A long press of ${button} in ${activities} runs ${name}, as it does now.`,
+    upgradeLongPressTitle: (count) => `New commands for a long press (${count})`,
+    upgradeLongPressNote: "A long press gets a command of its own. Its name shows on your remote and in the app, and you can change it here.",
+    // Names made from an Action, for the command a long press becomes: at most
+    // 30 characters with the target, so keep them short.
+    nameToggle: (target) => `Toggle ${target}`,
+    nameOn: (target) => `${target} on`,
+    nameOff: (target) => `${target} off`,
+    nameNext: (target) => `Next ${target}`,
+    namePrevious: (target) => `Previous ${target}`,
+    nameOpen: (target) => `Open ${target}`,
+    nameClose: (target) => `Close ${target}`,
     upgradeBusy: "Upgrading the Wifi Device",
     upgradeDone: "Wifi Device upgraded",
     upgradeSyncStopped: (reason) => `The device is upgraded, but its sync stopped: ${reason}`,
@@ -4569,13 +4578,15 @@ var ControlPanelApi = class {
     });
   }
   /** Upgrade after the user confirmed the preview; a deployed device is
-   *  synced at once, that sync's outcome in `sync`. */
-  upgradeWifiDevice(hubEntryId, deviceKey, sourceFingerprint) {
+   *  synced at once, that sync's outcome in `sync`. `names` are for the
+   *  commands its long presses become, by command id. */
+  upgradeWifiDevice(hubEntryId, deviceKey, sourceFingerprint, names = {}) {
     return this.hass.callWS({
       type: "sofabaton_x1s/command_config/upgrade",
       entry_id: hubEntryId,
       device_key: deviceKey,
-      source_fingerprint: sourceFingerprint
+      source_fingerprint: sourceFingerprint,
+      ...Object.keys(names).length ? { names } : {}
     });
   }
   /** How presses of one deployed Wifi Device reach Home Assistant (the
@@ -5202,7 +5213,7 @@ function formatError(error) {
   if (typeof error === "string") return error;
   if (error instanceof Error && error.message.trim()) return error.message;
   const candidateError = error;
-  const candidates = [
+  const candidates2 = [
     candidateError.message,
     candidateError.error?.message,
     candidateError.body?.message,
@@ -5211,7 +5222,7 @@ function formatError(error) {
     candidateError.statusText,
     candidateError.type
   ];
-  for (const candidate of candidates) {
+  for (const candidate of candidates2) {
     if (typeof candidate === "string" && candidate.trim()) return candidate;
   }
   return TOOLS_CARD_STRINGS.common.unknownErrorWithLogs;
@@ -22861,6 +22872,58 @@ function selectedDeviceOwnsPendingSync({
   return commandSyncRunning && String(commandSyncDeviceKey || "").trim() !== "" && String(selectedDeviceKey || "").trim() === String(commandSyncDeviceKey || "").trim();
 }
 
+// custom_components/sofabaton_x1s/www/src/shared/utils/command-name.ts
+var NAMED_BY_TARGET = /* @__PURE__ */ new Set(["scene.turn_on", "script.turn_on", "automation.trigger", "button.press", "input_button.press"]);
+var PICKED_FIELD = { select_option: "option", select_source: "source" };
+function pickedValue(action, id) {
+  const record = action && typeof action === "object" ? action : {};
+  const data = record.data || record.service_data || {};
+  const value = data[PICKED_FIELD[id] ?? ""];
+  return typeof value === "string" && !/\{[{%]/.test(value) ? value : "";
+}
+function targetPhrase(service, id, target) {
+  const strings = TOOLS_CARD_STRINGS.wifiCommands;
+  if (NAMED_BY_TARGET.has(service)) return target;
+  switch (id) {
+    case "toggle":
+      return strings.nameToggle(target);
+    case "turn_on":
+      return strings.nameOn(target);
+    case "turn_off":
+      return strings.nameOff(target);
+    case "select_next":
+      return strings.nameNext(target);
+    case "select_previous":
+      return strings.namePrevious(target);
+    case "open_cover":
+    case "open_valve":
+      return strings.nameOpen(target);
+    case "close_cover":
+    case "close_valve":
+      return strings.nameClose(target);
+    default:
+      return "";
+  }
+}
+function candidates(action, description) {
+  const id = description.service.slice(description.service.indexOf(".") + 1);
+  const [target] = description.targets;
+  const single = description.targets.length === 1 && !target.missing && target.name !== "all" && !/\{[{%]/.test(target.name);
+  return [pickedValue(action, id), single ? targetPhrase(description.service, id, target.name) : "", description.name];
+}
+function suggestCommandName(action, description, options) {
+  if (!description) return "";
+  const taken = new Set(options.taken.map((name) => name.trim().toLowerCase()));
+  for (const candidate of candidates(action, description)) {
+    const name = candidate.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "").replace(/\s+/g, " ").trim();
+    if (name && name.length <= ENTITY_NAME_MAX && options.storable(name) === name && !taken.has(name.toLowerCase())) return name;
+  }
+  return "";
+}
+function sameAction(a3, b3) {
+  return Boolean(a3 && b3) && a3.service === b3.service && a3.targets.map((target) => target.name).join("|") === b3.targets.map((target) => target.name).join("|");
+}
+
 // custom_components/sofabaton_x1s/www/src/tabs/wifi-button-picker.ts
 var S4 = () => TOOLS_CARD_STRINGS.wifiCommands;
 var PRESS_LEGS = ["short", "long"];
@@ -23063,7 +23126,40 @@ function renderModelCommandCard(command, ctx) {
     ${action ? b2`<span class="wm-action">${actionSummary(action).text}</span>` : b2`<span class="wm-action wm-action--sensor">${S5().firesSensor}</span>`}
   </div>`;
 }
-function renderLegacyUpgradeBody(preview, ctx, state) {
+function withLongPressNames(preview, ctx, edited = {}) {
+  const commands = [...preview.commands || []];
+  const at = (id) => commands.findIndex((command) => command.slot + 1 === id);
+  const names = /* @__PURE__ */ new Map();
+  for (const entry of preview.long_presses || []) {
+    const index = at(entry.command_id);
+    if (index < 0) continue;
+    const command = commands[index];
+    const action = ctx.describeAction(command.action);
+    const short = commands[at(entry.short_command_id)];
+    const suggested = sameAction(action, ctx.describeAction(short?.action)) ? "" : suggestCommandName(command.action, action, {
+      storable: ctx.storableName,
+      taken: commands.filter((other) => other !== command).map(commandName)
+    });
+    names.set(entry.command_id, suggested || entry.name);
+    commands[index] = { ...command, name: suggested || entry.name };
+  }
+  if (!names.size) return preview;
+  for (const id of names.keys()) {
+    if (edited[id] == null) continue;
+    names.set(id, edited[id]);
+    commands[at(id)] = { ...commands[at(id)], name: edited[id] };
+  }
+  const named = (entry) => names.has(entry.command_id) ? { ...entry, name: names.get(entry.command_id) } : entry;
+  return {
+    ...preview,
+    commands,
+    kept: preview.kept.map(named),
+    long_presses: preview.long_presses.map(named),
+    sensor_changes: preview.sensor_changes.map((change) => names.has(change.command_id) ? { ...change, after_state: `${preview.device_name}/${names.get(change.command_id).trim()}/longpress` } : change)
+  };
+}
+function renderLegacyUpgradeBody(plan, ctx, state) {
+  const preview = plan ? withLongPressNames(plan, ctx) : null;
   const commands = preview?.commands || [];
   const removed = preview?.removed || [];
   return b2`
@@ -23105,13 +23201,15 @@ function reasonText2(reason, ctx) {
 }
 var REMOVED_SHOWN = 8;
 function renderUpgradeDialog(state, ctx, handlers) {
-  const preview = state.preview;
+  const preview = state.preview ? withLongPressNames(state.preview, ctx, state.names) : null;
   const events = preview?.kind === "events" || state.deviceName == null;
   const removed = preview?.removed || [];
   const shownRemoved = state.removedExpanded ? removed : removed.slice(0, REMOVED_SHOWN);
-  const kept = preview?.kept || [];
   const changes = preview?.sensor_changes || [];
   const longPresses = preview?.long_presses || [];
+  const fromLongPress = new Set(longPresses.map((entry) => entry.command_id));
+  const kept = (preview?.kept || []).filter((entry) => !fromLongPress.has(entry.command_id));
+  const unnamed = longPresses.some((entry) => !entry.name.trim());
   const title = events ? S5().upgradeEventsTitle : S5().upgradeDialogTitle(String(state.deviceName));
   return b2`
     <div class="modal-backdrop" @click=${handlers.onCancel}>
@@ -23123,6 +23221,18 @@ function renderUpgradeDialog(state, ctx, handlers) {
         <div class="dialog-body">
           <div class="dialog-text">${events ? S5().upgradeEventsIntro : S5().upgradeDialogIntro}</div>
           ${state.loading ? b2`<div class="wm-note">${S5().upgradeReading}</div>` : state.error ? b2`<div class="wm-error" role="alert">${state.error}</div>` : preview ? b2`
+                  ${longPresses.length ? b2`<section class="wm-box">
+                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S5().upgradeLongPressTitle(longPresses.length)}</div>
+                        <div class="wm-note">${S5().upgradeLongPressNote}</div>
+                        ${longPresses.map((entry) => {
+    const command = preview.commands?.find((item) => item.slot + 1 === entry.command_id);
+    return b2`<div class="wm-long-press">
+                            ${handlers.nameField(entry.command_id, entry.name)}
+                            <div class="wm-note">${actionSummary(ctx.describeAction(command?.action)).text}</div>
+                            ${command ? renderPlacementChips(command, ctx) : A}
+                          </div>`;
+  })}
+                      </section>` : A}
                   <section class="wm-box">
                     <div class="wm-box-title"><ha-icon icon="mdi:minus-circle-outline"></ha-icon>${S5().upgradeRemovedTitle(removed.length)}</div>
                     ${removed.length ? b2`<div class="wm-note">${events ? S5().upgradeRemovedNoteEvents : S5().upgradeRemovedNote}</div>
@@ -23148,21 +23258,13 @@ function renderUpgradeDialog(state, ctx, handlers) {
                             <div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorLongPress}</span></div>` : A}
                         ${preview.repeats_become_hold ? b2`<div class="wm-warn"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${S5().upgradeSensorHold}</span></div>` : A}
                       </section>` : A}
-                  ${longPresses.length ? b2`<section class="wm-box">
-                        <div class="wm-box-title"><ha-icon icon="mdi:timer-sand-full"></ha-icon>${S5().upgradeRemoteTitle}</div>
-                        ${longPresses.map((entry) => b2`<div class="wm-note">${S5().upgradeRemoteLongPress(
-    ctx.buttonLabel(entry.hard_button),
-    entry.activities.map((a3) => ctx.activityName(String(a3))).join(", "),
-    entry.name
-  )}</div>`)}
-                      </section>` : A}
                 ` : A}
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-note"></div>
           <div class="dialog-footer-actions">
             <button class="dialog-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview} @click=${handlers.onConfirm}>${S5().upgradeAction}</button>
+            <button class="dialog-btn dialog-btn-primary" ?disabled=${state.loading || Boolean(state.error) || !preview || unnamed} @click=${handlers.onConfirm}>${S5().upgradeAction}</button>
           </div>
         </div>
       </div>
@@ -23490,6 +23592,9 @@ var wifiModelStyles = i`
   .wm-box { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
   .wm-box-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary-text-color); }
   .wm-box-title ha-icon { --mdc-icon-size: 18px; }
+  .wm-long-press { display: grid; gap: 2px; }
+  .wm-long-press + .wm-long-press { margin-top: 8px; }
+  .wm-long-press > :first-child { margin-bottom: 4px; }
   .wm-kept { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
   .wm-states { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); font-family: var(--code-font-family, monospace); font-size: 12.5px; background: var(--ha-card-background, var(--card-background-color)); overflow-wrap: anywhere; }
   .wm-state-before { text-decoration: line-through; color: var(--secondary-text-color); }
@@ -24116,6 +24221,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       const hubEntryId = String(this.hub?.entry_id || "").trim();
       if (!dialog?.preview || !hubEntryId || this._commandSyncRunning || this._hubCommandLocked()) return;
       const deviceKey = dialog.deviceKey;
+      const names = Object.fromEntries(withLongPressNames(dialog.preview, this._modelViewContext(), dialog.names).long_presses.map((entry) => [entry.command_id, entry.name.trim()]));
       this._upgradeDialog = null;
       if (deviceKey === WIFI_EVENTS_DEVICE_KEY) {
         await this._confirmEventsUpgrade(dialog.preview.source_fingerprint, hubEntryId);
@@ -24136,7 +24242,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       this._commandSyncDeviceKey = deviceKey;
       this._setSharedHubCommandBusy(true, TOOLS_CARD_STRINGS.wifiCommands.upgradeBusy, hubEntryId);
       try {
-        const result = await this.api().upgradeWifiDevice(hubEntryId, deviceKey, dialog.preview.source_fingerprint);
+        const result = await this.api().upgradeWifiDevice(hubEntryId, deviceKey, dialog.preview.source_fingerprint, names);
         const sync = result?.sync;
         this._setKeptRecords(deviceKey, sync?.kept_records);
         if (sync && sync.status === "failed") {
@@ -25069,21 +25175,28 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     return sanitizeEntityName(this._hubVersion(), value);
   }
   _renderModelCommandNameField(dialog) {
+    return this._renderCommandNameInput("sb-model-command-name", dialog.name, (name) => {
+      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, name, error: "" };
+    }, () => {
+      void this._saveCommandDialog();
+    });
+  }
+  _renderCommandNameInput(id, name, onName, onEnter) {
     const onInput = (event) => {
       const input = event.currentTarget;
       const value = this._sanitizeModelCommandName(input.value);
       input.value = value;
-      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, name: value, error: "" };
+      onName(value);
     };
     const onKey = (event) => {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && onEnter) {
         event.preventDefault();
-        void this._saveCommandDialog();
+        onEnter();
       }
     };
     const label = TOOLS_CARD_STRINGS.wifiCommands.commandNameLabel;
-    return this._useLegacyTextField() ? b2`<ha-textfield id="sb-model-command-name" .label=${label} .maxLength=${30} .value=${dialog.name}
-          @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-textfield>` : b2`<ha-input id="sb-model-command-name" type="text" .label=${label} .maxlength=${30} .value=${dialog.name}
+    return this._useLegacyTextField() ? b2`<ha-textfield id=${id} .label=${label} .maxLength=${30} .value=${name}
+          @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-textfield>` : b2`<ha-input id=${id} type="text" .label=${label} .maxlength=${30} .value=${name}
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-input>`;
   }
   _openCommandAction() {
@@ -25215,7 +25328,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         const key = hardButtonForCode(code);
         return key ? keyLabel(key) : `#${code}`;
       },
-      describeAction: (action) => this._describeAction(action)
+      describeAction: (action) => this._describeAction(action),
+      storableName: (name) => this._sanitizeModelCommandName(name)
     };
   }
   _describeAction(action) {
@@ -25234,7 +25348,11 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       onConfirm: this._confirmUpgrade,
       onExpandRemoved: () => {
         if (this._upgradeDialog) this._upgradeDialog = { ...this._upgradeDialog, removedExpanded: true };
-      }
+      },
+      nameField: (commandId, name) => this._renderCommandNameInput(`sb-upgrade-name-${commandId}`, name, (value) => {
+        const dialog = this._upgradeDialog;
+        if (dialog) this._upgradeDialog = { ...dialog, names: { ...dialog.names, [commandId]: value } };
+      })
     });
   }
   /** The way into a deployed device's Edit dialog (name, icon and color of
@@ -26135,8 +26253,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     const view = this._matterEvents;
     const W = TOOLS_CARD_STRINGS.wifiCommands;
     if (!view) return A;
-    const candidates = view.candidates ?? [];
-    if (!view.available && !(view.reason === "ambiguous" && candidates.length)) return A;
+    const candidates2 = view.candidates ?? [];
+    if (!view.available && !(view.reason === "ambiguous" && candidates2.length)) return A;
     const buttons = view.available ? view.buttons ?? [] : [];
     const configuredButtons = buttons.filter((button) => this._matterButtonConfigured(button));
     const visible = this._matterEventsShowUnconfigured ? buttons : configuredButtons;
@@ -26162,7 +26280,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       void this._pickMatterDevice(event.target.value);
     }}>
                 <option value="" selected>${W.matterDevicePickPlaceholder}</option>
-                ${candidates.map((device) => b2`<option value=${device.id}>${device.name}</option>`)}
+                ${candidates2.map((device) => b2`<option value=${device.id}>${device.name}</option>`)}
               </select>
             </label>`}
       </div>
@@ -30598,19 +30716,19 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
   // happened last (for the selected hub) drives the animation.
   _activeIrFlash(selectedEntryId) {
     if (!selectedEntryId) return null;
-    const candidates = [];
+    const candidates2 = [];
     const press = this._snapshot.lastWifiPress;
     if (press && press.entryId === selectedEntryId) {
-      candidates.push({ receivedAt: press.receivedAt, title: this._irFlashTitle(press) });
+      candidates2.push({ receivedAt: press.receivedAt, title: this._irFlashTitle(press) });
     }
     const send = this._snapshot.lastCommandSend;
     if (send && send.entryId === selectedEntryId) {
-      candidates.push({
+      candidates2.push({
         receivedAt: send.receivedAt,
         title: `${send.contextLabel} \u2022 ${send.commandLabel}`
       });
     }
-    const latest = candidates.sort((left, right) => right.receivedAt - left.receivedAt)[0] ?? null;
+    const latest = candidates2.sort((left, right) => right.receivedAt - left.receivedAt)[0] ?? null;
     if (!latest) return null;
     const elapsed = Date.now() - latest.receivedAt;
     if (elapsed < 0 || elapsed >= _SofabatonControlPanelCard._IR_FLASH_DURATION_MS) return null;

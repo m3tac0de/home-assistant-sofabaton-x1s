@@ -74,6 +74,7 @@ import {
   type WifiModelCommand,
   type WifiModelViewContext,
   type WifiTakeover,
+  withLongPressNames,
   type WifiUpgradeDialogState,
   type WifiUpgradePreview,
 } from "./wifi-model-view";
@@ -1903,20 +1904,26 @@ class SofabatonWifiCommandsTab extends LitElement {
   }
 
   private _renderModelCommandNameField(dialog: WifiCommandDialogState) {
+    return this._renderCommandNameInput("sb-model-command-name", dialog.name, (name) => {
+      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, name, error: "" };
+    }, () => { void this._saveCommandDialog(); });
+  }
+
+  private _renderCommandNameInput(id: string, name: string, onName: (name: string) => void, onEnter?: () => void) {
     const onInput = (event: Event) => {
       const input = event.currentTarget as HTMLElement & { value: string };
       const value = this._sanitizeModelCommandName(input.value);
       input.value = value;
-      if (this._commandDialog) this._commandDialog = { ...this._commandDialog, name: value, error: "" };
+      onName(value);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Enter") { event.preventDefault(); void this._saveCommandDialog(); }
+      if (event.key === "Enter" && onEnter) { event.preventDefault(); onEnter(); }
     };
     const label = TOOLS_CARD_STRINGS.wifiCommands.commandNameLabel;
     return this._useLegacyTextField()
-      ? html`<ha-textfield id="sb-model-command-name" .label=${label} .maxLength=${30} .value=${dialog.name}
+      ? html`<ha-textfield id=${id} .label=${label} .maxLength=${30} .value=${name}
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-textfield>`
-      : html`<ha-input id="sb-model-command-name" type="text" .label=${label} .maxlength=${30} .value=${dialog.name}
+      : html`<ha-input id=${id} type="text" .label=${label} .maxlength=${30} .value=${name}
           @input=${onInput} @change=${onInput} @keydown=${onKey}></ha-input>`;
   }
 
@@ -2052,6 +2059,7 @@ class SofabatonWifiCommandsTab extends LitElement {
         return key ? keyLabel(key) : `#${code}`;
       },
       describeAction: (action) => this._describeAction(action),
+      storableName: (name) => this._sanitizeModelCommandName(name),
     };
   }
 
@@ -2074,6 +2082,10 @@ class SofabatonWifiCommandsTab extends LitElement {
       onExpandRemoved: () => {
         if (this._upgradeDialog) this._upgradeDialog = { ...this._upgradeDialog, removedExpanded: true };
       },
+      nameField: (commandId, name) => this._renderCommandNameInput(`sb-upgrade-name-${commandId}`, name, (value) => {
+        const dialog = this._upgradeDialog;
+        if (dialog) this._upgradeDialog = { ...dialog, names: { ...dialog.names, [commandId]: value } };
+      }),
     });
   }
 
@@ -2114,6 +2126,9 @@ class SofabatonWifiCommandsTab extends LitElement {
     const hubEntryId = String(this.hub?.entry_id || "").trim();
     if (!dialog?.preview || !hubEntryId || this._commandSyncRunning || this._hubCommandLocked()) return;
     const deviceKey = dialog.deviceKey;
+    // What the dialog shows is what the commands get, typed or suggested.
+    const names = Object.fromEntries(withLongPressNames(dialog.preview, this._modelViewContext(), dialog.names)
+      .long_presses.map((entry) => [entry.command_id, entry.name.trim()]));
     this._upgradeDialog = null;
     if (deviceKey === WIFI_EVENTS_DEVICE_KEY) {
       await this._confirmEventsUpgrade(dialog.preview.source_fingerprint, hubEntryId);
@@ -2134,7 +2149,7 @@ class SofabatonWifiCommandsTab extends LitElement {
     this._commandSyncDeviceKey = deviceKey;
     this._setSharedHubCommandBusy(true, TOOLS_CARD_STRINGS.wifiCommands.upgradeBusy, hubEntryId);
     try {
-      const result = await this.api().upgradeWifiDevice(hubEntryId, deviceKey, dialog.preview.source_fingerprint);
+      const result = await this.api().upgradeWifiDevice(hubEntryId, deviceKey, dialog.preview.source_fingerprint, names);
       const sync = result?.sync;
       this._setKeptRecords(deviceKey, sync?.kept_records);
       if (sync && sync.status === "failed") {

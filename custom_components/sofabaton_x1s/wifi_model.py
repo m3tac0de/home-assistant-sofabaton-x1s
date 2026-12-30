@@ -454,7 +454,8 @@ class UpgradePlan:
     kept: list[dict[str, Any]] = field(default_factory=list)
     #: How long presses show in the Wifi Commands sensor before and after.
     sensor_changes: list[dict[str, Any]] = field(default_factory=list)
-    #: Long presses that keep working: ``{"hard_button", "activities", "name"}``.
+    #: Long presses that keep working, each now a command of its own:
+    #: ``{"command_id", "short_command_id", "hard_button", "activities", "name"}``.
     long_presses: list[dict[str, Any]] = field(default_factory=list)
     #: HTTP repeats a held button; after the upgrade the repeats report
     #: press_type ``hold`` (Q7).
@@ -615,6 +616,8 @@ def plan_device_upgrade(
         })
         if on_long_press:
             long_presses.append({
+                "command_id": command_id,
+                "short_command_id": idx + 1,
                 "hard_button": str(slot.get("hard_button") or ""),
                 "activities": [str(a) for a in slot.get("activities") or []],
                 "name": new_name,
@@ -642,6 +645,36 @@ def plan_device_upgrade(
         repeats_become_hold=transport == "http",
         hub_labels={int(k): str(v) for k, v in hub_labels.items()} if hub_labels is not None else None,
     )
+
+
+def name_long_presses(plan: UpgradePlan, names: Mapping[Any, Any] | None) -> UpgradePlan:
+    """``plan`` with the user's names (``{command id: name}``) for the
+    commands its long presses become. Other ids and empty names are left
+    out; the hub's record takes the name in the upgrade's sync."""
+
+    wanted: dict[int, str] = {}
+    for key, value in (names or {}).items():
+        command_id = normalize_command_id(int(key) if str(key).isdecimal() else None)
+        name = normalize_command_name(value, fallback="")
+        if command_id is not None and name:
+            wanted[command_id] = name
+    for entry in plan.long_presses:
+        command_id = entry["command_id"]
+        name = wanted.get(command_id)
+        if name is None:
+            continue
+        entry["name"] = name
+        for command in plan.commands:
+            if command["slot"] + 1 == command_id:
+                command["name"] = name
+        for kept in plan.kept:
+            if kept["command_id"] == command_id:
+                kept["name"] = name
+        for change in plan.sensor_changes:
+            if change["command_id"] == command_id:
+                change["after_command"] = name
+                change["after_state"] = f"{plan.device_name}/{name}/longpress"
+    return plan
 
 
 def _event_is_placeholder(slot: Mapping[str, Any], idx: int) -> bool:

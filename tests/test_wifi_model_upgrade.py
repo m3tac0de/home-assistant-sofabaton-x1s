@@ -161,6 +161,8 @@ def test_upgrade_plan_http_device_with_a_long_press() -> None:
         "after_press_type": "long",
     }]
     assert plan.long_presses == [{
+        "command_id": 11,
+        "short_command_id": 1,
         "hard_button": "a",
         "activities": ["105", "101", "102", "103", "104"],
         "name": "Toggle light Long Press",
@@ -169,6 +171,27 @@ def test_upgrade_plan_http_device_with_a_long_press() -> None:
     preview = plan.as_preview()
     assert preview["command_count"] == 4
     assert json.loads(json.dumps(preview)) == preview
+
+
+def test_the_users_names_go_to_the_long_press_commands_only() -> None:
+    plan = _store("lights").plan_device_upgrade("hub-1", _key("lights"))
+    # JSON object keys are text; command 1 is no long press, 12 is removed.
+    wifi_model.name_long_presses(plan, {"11": "  Next   Living Room Scene ", "1": "No", "12": "No", "x": "No"})
+
+    names = {c["slot"]: c["name"] for c in plan.commands}
+    assert names == {0: "Toggle light", 1: "Dim", 2: "Bright", 10: "Next Living Room Scene"}
+    assert {k["command_id"]: k["name"] for k in plan.kept}[11] == "Next Living Room Scene"
+    assert plan.long_presses[0]["name"] == "Next Living Room Scene"
+    assert plan.sensor_changes[0]["after_state"] == "Lights/Next Living Room Scene/longpress"
+    assert plan.sensor_changes[0]["after_command"] == "Next Living Room Scene"
+    assert plan.sensor_changes[0]["before_command"] == "Toggle light"
+
+    # The hub holds 30 characters; an empty name keeps the plan's.
+    wifi_model.name_long_presses(plan, {"11": "x" * 40})
+    assert plan.long_presses[0]["name"] == "x" * 30
+    wifi_model.name_long_presses(plan, {"11": "   "})
+    wifi_model.name_long_presses(plan, None)
+    assert plan.long_presses[0]["name"] == "x" * 30
 
 
 def test_upgrade_plan_mqtt_favorites_only() -> None:

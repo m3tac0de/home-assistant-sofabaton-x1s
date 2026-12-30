@@ -385,6 +385,21 @@ def test_the_upgrade_applies_and_syncs(rig) -> None:
     assert rig.record()["wifi"]["deployed_slots"] == [0, 1, 2, 10]
 
 
+def test_the_upgrades_sync_writes_the_name_of_a_long_press(rig) -> None:
+    _deployed_lights(rig)
+
+    result = rig.loop.run_until_complete(rig.hub.async_upgrade_wifi_device(
+        LIGHTS_KEY, request_port=PORT, names={"11": "Next Living Room Scene"}
+    ))
+
+    assert result["sync"]["status"] == "success"
+    renames = [s.payload for s in rig.plans[0].steps if s.kind == "command_rename"]
+    assert [(r["command_id"], r["name"]) for r in renames] == [(11, "Next Living Room Scene")]
+    wifi = rig.record()["wifi"]
+    assert next(c["name"] for c in wifi["commands"] if c["slot"] == 10) == "Next Living Room Scene"
+    assert wifi["deployed_labels"]["11"] == "Next Living Room Scene"
+
+
 def test_a_changed_device_refuses_the_old_preview(rig) -> None:
     _deployed_lights(rig)
     preview = rig.loop.run_until_complete(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))
@@ -443,10 +458,10 @@ def test_the_ws_commands_answer_with_the_preview_and_the_result(monkeypatch) -> 
                 raise KeyError(device_key)
             return {"device_key": device_key, "removed": []}
 
-        async def async_upgrade_wifi_device(self, device_key, *, request_port, source_fingerprint=None):
+        async def async_upgrade_wifi_device(self, device_key, *, request_port, source_fingerprint=None, names=None):
             if source_fingerprint == "old":
                 raise wifi_deploy_module.WifiSyncError("upgrade_changed", "changed")
-            return {"upgraded": True, "port": request_port}
+            return {"upgraded": True, "port": request_port, "names": names}
 
     hub = _Hub()
 
@@ -466,7 +481,9 @@ def test_the_ws_commands_answer_with_the_preview_and_the_result(monkeypatch) -> 
     assert conn.result[1] == {"device_key": "abc", "removed": []}
     assert _call(integration._ws_plan_command_device_upgrade, device_key="missing").error[1] == "not_found"
     conn = _call(integration._ws_upgrade_command_device, device_key="abc")
-    assert conn.result[1] == {"upgraded": True, "port": PORT}
+    assert conn.result[1] == {"upgraded": True, "port": PORT, "names": None}
+    conn = _call(integration._ws_upgrade_command_device, device_key="abc", names={"11": "Next scene"})
+    assert conn.result[1]["names"] == {"11": "Next scene"}
     err = _call(integration._ws_upgrade_command_device, device_key="abc", source_fingerprint="old").error
     assert err[1] == "upgrade_changed"
 
