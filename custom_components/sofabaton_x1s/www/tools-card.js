@@ -27943,7 +27943,8 @@ _SofabatonWifiCommandsTab.styles = [secondaryTabStyles, wifiModelStyles, wifiCom
     .list-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 16px; }
     .detail-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
     .sticky-header, .sticky-footer { position: sticky; z-index: 2; background: var(--ha-card-background, var(--card-background-color)); }
-    .sticky-header { top: 0; border-bottom: 1px solid var(--divider-color); }
+    /* Above the command list's own sticky search row: the HTTP / MQTT dropdown opens from here. */
+    .sticky-header { top: 0; z-index: 5; border-bottom: 1px solid var(--divider-color); }
     .sticky-footer { bottom: 0; border-top: 1px solid var(--divider-color); padding: 0; }
     .detail-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
     .detail-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 12px 16px; }

@@ -813,6 +813,33 @@ test.describe("tools-card browser harness", () => {
     await expect(wifiPop(page)).toHaveCount(0);
   });
 
+  test("the delivery dropdown lies over the command list's search and filters", async ({ page }) => {
+    for (const width of [390, 900]) {
+      await page.goto(`/tests/tools-card-harness.html?width=${width}`);
+      await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-full"));
+      await wifiPill(page).click();
+      const pop = wifiPop(page);
+      await expect(pop).toBeVisible();
+      const [box, tools] = [await pop.boundingBox(), await wifiTab(page).locator(".wm-tools").boundingBox()];
+      expect(box.y + box.height, "the dropdown reaches the search row").toBeGreaterThan(tools.y);
+      const covered = await pop.evaluate((element) => {
+        const { left, top, width: w, height: h } = element.getBoundingClientRect();
+        const out = [];
+        for (let x = left + 14; x < left + w - 14; x += 20) {
+          for (let y = top + 14; y < top + h - 14; y += 12) {
+            const hit = element.getRootNode().elementFromPoint(x, y);
+            if (hit !== element && !element.contains(hit)) out.push(`${Math.round(x)},${Math.round(y)} ${hit?.className}`);
+          }
+        }
+        return out;
+      });
+      expect(covered, `at ${width} px`).toEqual([]);
+      // A tap beside it closes it, on the search row too.
+      await page.mouse.click(tools.x + tools.width - 4, tools.y + tools.height / 2);
+      await expect(pop).toHaveCount(0);
+    }
+  });
+
   test("an MQTT device whose hub has no broker says so in the dropdown and sets it up from there", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-delivery-mqtt-no-broker"));
