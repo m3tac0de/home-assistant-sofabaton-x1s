@@ -532,17 +532,11 @@ test("reordering, adding, removing and power picks save the model", async () => 
   assert.equal(element._commandDialog.error, S.commandNameRequired);
 });
 
-test("move to top and bottom, Undo, and commands that change while reordering", async () => {
+test("commands that change elsewhere while reordering", async () => {
   const { element, calls } = modelTab();
   const order = () => element._reorderedCommands().map((c: { name: string }) => c.name).join("");
   element._startReorder();
-  element._moveToEnd(2, "top");
-  assert.equal(order(), "CAB");
-  assert.equal(element._listNotice.text, S.movedToTop("C"));
-  element._listNotice.undo();
-  assert.equal(order(), "ABC");
-  assert.equal(element._listNotice, null);
-  element._moveToEnd(0, "bottom");
+  element._moveInReorder(0, 2);
   assert.equal(order(), "BCA");
   // Another browser removed B and added D meanwhile.
   element._modelCommands = [element._modelCommands[0], element._modelCommands[2], { slot: 9, name: "D", activities: [] }];

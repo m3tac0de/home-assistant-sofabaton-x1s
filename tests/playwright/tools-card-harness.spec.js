@@ -1483,7 +1483,7 @@ test.describe("tools-card browser harness", () => {
   const wifiTab = (page) => page.locator("sofabaton-wifi-commands-tab");
   const modelRows = (page) => wifiTab(page).locator(".wm-rows .wm-item");
   // Not exact: the harness draws its icons with a font, whose glyph counts as text.
-  const listButton = (page, name) => wifiTab(page).locator(".wm-head, .wm-tools").getByRole("button", { name });
+  const listButton = (page, name) => wifiTab(page).locator(".wm-head, .wm-tools, .wm-reorder-dock").getByRole("button", { name });
   const setModelCalls = (page) => page.evaluate(() => window.__toolsCardHarness.getCalls()
     .map((call) => call.message)
     .filter((message) => message?.type === "sofabaton_x1s/command_config/set_model"));
@@ -1581,12 +1581,34 @@ test.describe("tools-card browser harness", () => {
     await expect(wifiTab(page).locator(".detail-sync-btn")).toHaveClass(/sync-btn-primary/);
   });
 
-  test("Reorder is a mode of its own: drag, arrow keys, to the top or bottom, and nothing saved before Done", async ({ page }) => {
+  test("Reorder keeps the rows as they are: a handle for the icon, drag or arrow keys, and nothing saved before Done", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));
     await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
+    const looks = () => modelRows(page).evaluateAll((rows) => rows.map((row) => {
+      const list = row.closest(".detail-scroll").getBoundingClientRect();
+      const place = (selector) => { const box = row.querySelector(selector).getBoundingClientRect(); return [box.x - list.x, box.y - list.y, box.width, box.height].map(Math.round); };
+      return {
+        text: [...row.querySelectorAll(".wm-row-name, .wm-row-sub")].map((el) => el.textContent),
+        marks: row.querySelectorAll(".wm-marks > span").length,
+        places: [".wm-row", ".wm-row-icon", ".wm-row-name", ".wm-row-sub", ".wm-marks"].map(place),
+      };
+    }));
+    const before = await looks();
     await listButton(page, "Reorder").click();
+    await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(6);
+    expect(await looks()).toEqual(before);
+    // The way out sits where the power sentences were, and the list's own buttons wait.
     await expect(wifiTab(page).locator(".wm-power-dock")).toHaveCount(0);
+    await expect(wifiTab(page).locator(".wm-reorder-dock")).toContainText("Drag commands into the desired order.");
+    await expect(listButton(page, "Reorder")).toBeDisabled();
+    await expect(listButton(page, "Add command")).toBeDisabled();
+    // A mouse picks the row up by any part of it.
+    const grabbed = await modelRows(page).first().evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      return [0.02, 0.5, 0.98].map((x) => row.getRootNode().elementFromPoint(box.x + box.width * x, box.y + box.height / 2).className);
+    });
+    expect(grabbed.every((name) => name.includes("wm-drag"))).toBe(true);
 
     // The handle moves the command and keeps the focus on it.
     await wifiTab(page).locator(".wm-drag").first().focus();
@@ -1604,10 +1626,6 @@ test.describe("tools-card browser harness", () => {
     await sortable.evaluate((el) => el.dispatchEvent(new CustomEvent("item-moved", { detail: { oldIndex: 1, newIndex: 2 }, bubbles: true, composed: true })));
     await expect(modelRows(page).nth(2)).toContainText("Netflix");
 
-    await wifiTab(page).getByRole("button", { name: "Netflix: Move to bottom" }).click();
-    await expect(modelRows(page).last()).toContainText("Netflix");
-    await wifiTab(page).locator(".wm-notice").getByRole("button", { name: "Undo" }).click();
-    await expect(modelRows(page).nth(2)).toContainText("Netflix");
     expect(await setModelCalls(page)).toHaveLength(0);
 
     // Cancel leaves the order as it was.
@@ -1616,7 +1634,7 @@ test.describe("tools-card browser harness", () => {
     expect(await setModelCalls(page)).toHaveLength(0);
 
     await listButton(page, "Reorder").click();
-    await wifiTab(page).getByRole("button", { name: "Lights Off: Move to top" }).click();
+    await sortable.evaluate((el) => el.dispatchEvent(new CustomEvent("item-moved", { detail: { oldIndex: 2, newIndex: 0 }, bubbles: true, composed: true })));
     await listButton(page, "Done").click();
     await expect(wifiTab(page).locator(".wm-drag")).toHaveCount(0);
     await expect(modelRows(page).first()).toContainText("Lights Off");
@@ -1631,8 +1649,8 @@ test.describe("tools-card browser harness", () => {
     const scroller = tab.locator(".detail-scroll");
     await scroller.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const drag = await edgeDrag(page, scroller, tab.locator("ha-sortable"));
-    const bar = await tab.locator(".wm-tools--reorder").boundingBox();
-    expect(bar.y).toBeGreaterThanOrEqual(0);
+    // The search and filters wait in place, and scroll away with the rows.
+    await expect(tab.locator(".wm-tools")).toHaveAttribute("inert", "");
 
     // Picked up at the bottom edge: the list waits until the drag goes there.
     const handles = tab.locator(".wm-drag");
@@ -1650,23 +1668,23 @@ test.describe("tools-card browser harness", () => {
     await expect(handles.last()).toBeInViewport({ ratio: 1, timeout: 10_000 });
     await drag.drop();
     const end = await drag.top();
-    await page.mouse.move(drag.x, bar.y + 10, { steps: 5 });
+    await page.mouse.move(drag.x, box.y - 10, { steps: 5 });
     await page.waitForTimeout(200);
     expect(await drag.top()).toBe(end);
 
-    // Up again with the pointer on the pinned bar: ha-sortable is told the
-    // place under it, or the row would stay behind where the scroll began.
+    // Up again with the pointer above the list: ha-sortable is told the place
+    // at its edge, or the row would stay behind where the scroll began.
     await page.evaluate(() => {
       window.__placed = [];
       document.addEventListener("pointermove", (event) => { if (!event.isTrusted) window.__placed.push(event.clientY); });
     });
     await drag.pickUp(handles.nth(48));
-    await page.mouse.move(drag.x, bar.y + 10, { steps: 5 });
-    await expect.poll(() => drag.top(), { timeout: 10_000 }).toBe(0);
+    await page.mouse.move(drag.x, box.y - 10, { steps: 5 });
+    await expect(handles.first()).toBeInViewport({ ratio: 1, timeout: 10_000 });
     await drag.drop();
     const placed = await page.evaluate(() => window.__placed);
     expect(placed.length).toBeGreaterThan(0);
-    expect(Math.min(...placed)).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(Math.min(...placed)).toBeGreaterThanOrEqual(box.y);
   });
 
   for (const [scenario, editor, section] of [

@@ -112,8 +112,21 @@ function placementMarks(command: WifiModelCommand, ctx: WifiModelViewContext, po
 
 const FILTER_PLACEMENT = { buttons: "button", favorites: "favorite" } as const;
 
+/** What takes the icon's place while the commands are put in a new order. The
+ *  arrow keys move the command too. */
+function dragHandle(name: string, index: number, count: number, onMove: WifiCommandReorder["onMove"]) {
+  return html`<span class="wm-row-icon wm-drag" role="button" tabindex="0" aria-label=${TOOLS_CARD_STRINGS.backup.reorderHandleAria(name)}
+    @keydown=${(event: KeyboardEvent) => {
+      const to = index + (event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0);
+      if (to === index) return;
+      event.preventDefault();
+      if (to >= 0 && to < count) onMove(index, to, event.currentTarget as HTMLElement);
+    }}><ha-icon icon="mdi:drag-vertical-variant"></ha-icon></span>`;
+}
+
 function commandRow(
   command: WifiModelCommand,
+  index: number,
   view: WifiCommandListView,
   onOpen: (slot: number) => void,
 ) {
@@ -125,20 +138,34 @@ function commandRow(
   const placement = filter in FILTER_PLACEMENT
     ? placementText(FILTER_PLACEMENT[filter as keyof typeof FILTER_PLACEMENT], command, ctx, false)
     : "";
-  return html`<li class="wm-item ${view.highlight === command.slot ? "wm-item--new" : ""}" data-slot=${command.slot}>
-    <button class="wm-row" ?disabled=${view.disabled} aria-label=${[name, summary.text, ...placementTexts(command, ctx, power)].join(", ")}
-      @click=${() => onOpen(command.slot)}>
-      <ha-icon class="wm-row-icon" icon=${action?.icon ?? SENSOR_ICON}></ha-icon>
+  const content = html`
       <span class="wm-row-text">
         <span class="wm-row-name">${marked(name, query)}</span>
         <span class="wm-row-sub ${summary.missing && !placement ? "wm-missing" : ""}">${marked(placement || summary.text, query)}</span>
       </span>
-      ${placementMarks(command, ctx, power)}
+      ${placementMarks(command, ctx, power)}`;
+  if (view.reorder) {
+    return html`<li class="wm-item wm-item--reorder" data-slot=${command.slot}>
+      <div class="wm-row">${dragHandle(name, index, view.commands.length, view.reorder.onMove)}${content}</div>
+    </li>`;
+  }
+  return html`<li class="wm-item ${view.highlight === command.slot ? "wm-item--new" : ""}" data-slot=${command.slot}>
+    <button class="wm-row" ?disabled=${view.disabled} aria-label=${[name, summary.text, ...placementTexts(command, ctx, power)].join(", ")}
+      @click=${() => onOpen(command.slot)}>
+      <ha-icon class="wm-row-icon" icon=${action?.icon ?? SENSOR_ICON}></ha-icon>${content}
     </button>
     ${view.flash && view.flash.slot === command.slot
       ? keyed(view.flash.key, html`<div class="wifi-ir-flash" aria-hidden="true"></div>`)
       : nothing}
   </li>`;
+}
+
+/** Reorder mode: the same rows, each with a drag handle for its icon. */
+export interface WifiCommandReorder {
+  /** Home Assistant provides ha-sortable; the arrow keys work without it. */
+  sortable: boolean;
+  onMove: (from: number, to: number, focus?: HTMLElement) => void;
+  onSort: (event: Event) => void;
 }
 
 export interface WifiCommandListView {
@@ -153,6 +180,8 @@ export interface WifiCommandListView {
   flash?: { slot: number; key: number } | null;
   /** The command that was just added or put back. */
   highlight?: number | null;
+  /** Set while the commands (in their new order) are being moved. */
+  reorder?: WifiCommandReorder | null;
 }
 
 export interface WifiCommandListHandlers {
@@ -163,9 +192,14 @@ export interface WifiCommandListHandlers {
   onFilter: (filter: WifiCommandFilter) => void;
 }
 
+/** ha-sortable's events bubble out of the card, where a dashboard section
+ *  takes them for a card that moves. */
+const containSortableEvent = (event: Event) => event.stopPropagation();
+
 /** The device's commands in the order of the remote. */
 export function renderCommandList(view: WifiCommandListView, handlers: WifiCommandListHandlers) {
-  const { commands, ctx, power } = view;
+  const { commands, ctx, power, reorder } = view;
+  const locked = view.disabled || Boolean(reorder);
   const query = activeQuery(commands.length, view.query);
   const full = commands.length >= view.capacity;
   const searchable = commands.length >= SEARCH_FROM;
@@ -178,18 +212,21 @@ export function renderCommandList(view: WifiCommandListView, handlers: WifiComma
   ];
   const active = searchable ? filters.find((item) => item.id === view.filter) ?? filters[0] : filters[0];
   const shown = found.filter((command) => commandMatchesFilter(command, active.id, power));
+  const rows = shown.length
+    ? html`<ul class="wm-rows">${shown.map((command, index) => commandRow(command, index, { ...view, query, filter: active.id }, handlers.onOpen))}</ul>`
+    : nothing;
   return html`
     <div class="wm-head">
       <h3>${S().commandsHeading}</h3>
       <span class="wm-count ${full ? "wm-count--full" : ""}">${S().commandsOfCapacity(commands.length, view.capacity)}</span>
       <div class="wm-head-actions">${commands.length > 1
-        ? html`<button class="wm-btn" ?disabled=${view.disabled} @click=${handlers.onReorder}><ha-icon icon="mdi:swap-vertical"></ha-icon><span>${S().reorderCommands}</span></button>`
+        ? html`<button class="wm-btn" ?disabled=${locked} @click=${handlers.onReorder}><ha-icon icon="mdi:swap-vertical"></ha-icon><span>${S().reorderCommands}</span></button>`
         : nothing}
       <button class="wm-btn wm-btn--primary" aria-label=${S().addCommand} title=${full ? S().commandLimitReached : S().addCommand}
-        aria-disabled=${String(full)} ?disabled=${view.disabled} @click=${handlers.onAdd}><ha-icon icon="mdi:plus"></ha-icon><span>${S().addDeviceButton}</span></button></div>
+        aria-disabled=${String(full)} ?disabled=${locked} @click=${handlers.onAdd}><ha-icon icon="mdi:plus"></ha-icon><span>${S().addDeviceButton}</span></button></div>
     </div>
     ${searchable
-      ? html`<div class="wm-tools">
+      ? html`<div class="wm-tools ${reorder ? "wm-tools--off" : ""}" ?inert=${Boolean(reorder)}>
           <div class="wm-search">
             <ha-icon icon="mdi:magnify"></ha-icon>
             <input type="search" autocomplete="off" placeholder=${S().searchCommands} aria-label=${S().searchCommands} .value=${query}
@@ -211,7 +248,11 @@ export function renderCommandList(view: WifiCommandListView, handlers: WifiComma
         </div>`
       : nothing}
     ${shown.length
-      ? html`<ul class="wm-rows">${shown.map((command) => commandRow(command, { ...view, query, filter: active.id }, handlers.onOpen))}</ul>`
+      ? reorder?.sortable
+        ? html`<ha-sortable draggable-selector=".wm-item" handle-selector=".wm-drag" animation="180" @item-moved=${reorder.onSort}
+            @item-added=${containSortableEvent} @item-removed=${containSortableEvent}
+            @drag-start=${containSortableEvent} @drag-end=${containSortableEvent}>${rows}</ha-sortable>`
+        : rows
       : html`<div class="wm-none">
           <p role="status">${query.trim() && !found.length ? S().noCommandMatches(query.trim()) : S().noCommandsHere}</p>
           <button class="wm-btn" @click=${() => { handlers.onQuery(""); handlers.onFilter("all"); }}>${S().showAllCommands}</button>
@@ -219,51 +260,16 @@ export function renderCommandList(view: WifiCommandListView, handlers: WifiComma
   `;
 }
 
-/** Reorder mode: drag (ha-sortable when Home Assistant provides it), the
- *  arrow keys on a handle, or straight to the top or bottom. Nothing is
+/** Reorder mode's way out, docked where the power sentences were. Nothing is
  *  saved before Done. */
-export function renderCommandReorder(
-  commands: WifiModelCommand[],
-  options: { sortable: boolean; disabled: boolean },
-  handlers: {
-    onMove: (from: number, to: number, focus?: HTMLElement) => void;
-    onMoveToEnd: (from: number, end: "top" | "bottom") => void;
-    onSort: (event: Event) => void;
-    onCancel: () => void;
-    onDone: () => void;
-  },
-) {
-  const last = commands.length - 1;
-  const rows = commands.map((command, index) => {
-    const name = commandName(command);
-    const end = (where: "top" | "bottom", icon: string, label: string, off: boolean) => html`<button class="wm-to-end" ?disabled=${off}
-      aria-label=${`${name}: ${label}`} title=${label} @click=${() => handlers.onMoveToEnd(index, where)}><ha-icon icon=${icon}></ha-icon></button>`;
-    return html`<div class="wm-item wm-sortable-item wm-move" data-slot=${command.slot}>
-      <div class="wm-drag" role="button" tabindex="0" aria-label=${TOOLS_CARD_STRINGS.backup.reorderHandleAria(name)}
-        @keydown=${(event: KeyboardEvent) => {
-          const to = index + (event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0);
-          if (to === index) return;
-          event.preventDefault();
-          if (to >= 0 && to <= last) handlers.onMove(index, to, event.currentTarget as HTMLElement);
-        }}><ha-icon icon="mdi:drag-vertical-variant"></ha-icon></div>
-      <span class="wm-move-number">${index + 1}</span>
-      <span class="wm-row-name">${name}</span>
-      ${end("top", "mdi:arrow-collapse-up", S().moveToTop, index === 0)}
-      ${end("bottom", "mdi:arrow-collapse-down", S().moveToBottom, index === last)}
-    </div>`;
-  });
-  return html`
-    <div class="wm-tools wm-tools--reorder">
-      <span class="wm-count">${S().reorderModeHint}</span>
-      <button class="wm-btn" @click=${handlers.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
-      <button class="wm-btn wm-btn--primary" ?disabled=${options.disabled} @click=${handlers.onDone}>${S().done}</button>
+export function renderReorderDock(options: { disabled: boolean; onDone: () => void; onCancel: () => void }) {
+  return html`<div class="wm-reorder-dock">
+    <span>${S().reorderModeHint}</span>
+    <div>
+      <button class="wm-btn wm-btn--primary" ?disabled=${options.disabled} @click=${options.onDone}>${S().done}</button>
+      <button class="wm-btn" @click=${options.onCancel}>${TOOLS_CARD_STRINGS.common.cancel}</button>
     </div>
-    ${options.sortable
-      ? html`<ha-sortable draggable-selector=".wm-sortable-item" handle-selector=".wm-drag" animation="180" @item-moved=${handlers.onSort}>
-          <div class="wm-rows">${rows}</div>
-        </ha-sortable>`
-      : html`<div class="wm-rows">${rows}</div>`}
-  `;
+  </div>`;
 }
 
 /** What the hub runs when it turns the device on and off, docked under the
@@ -302,8 +308,10 @@ export const wifiCommandListStyles = css`
   .wm-btn[disabled], .wm-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
   .wm-tools { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 4px 16px 8px; border-bottom: 1px solid var(--divider-color); background: var(--sb-card-surface, var(--ha-card-background, var(--card-background-color))); }
-  .wm-tools--reorder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
-  .wm-tools--reorder .wm-count { min-width: 0; }
+  /* Kept in place while reordering, so the rows stay where they are, but out
+     of the way once the list scrolls. */
+  .wm-tools--off { position: static; }
+  .wm-tools--off > * { opacity: 0.5; }
   .wm-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px 4px; border-radius: 10px; background: var(--sb-field-surface, var(--secondary-background-color)); color: var(--secondary-text-color); }
   .wm-search:focus-within { box-shadow: inset 0 0 0 2px var(--primary-color); }
   .wm-search ha-icon { --mdc-icon-size: 20px; flex: 0 0 auto; }
@@ -334,7 +342,7 @@ export const wifiCommandListStyles = css`
   .wm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   .wm-row:hover { background: var(--sb-overlay-hover, transparent); }
   .wm-row:disabled { cursor: default; background: none; }
-  .wm-row:focus-visible, .wm-power-dock button:focus-visible, .wm-to-end:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .wm-row:focus-visible, .wm-power-dock button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .wm-row-icon { --mdc-icon-size: 20px; flex: 0 0 auto; color: var(--secondary-text-color); }
   .wm-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
   .wm-row-name, .wm-row-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -354,15 +362,23 @@ export const wifiCommandListStyles = css`
   .wm-none { display: grid; justify-items: center; gap: 12px; padding: 36px 10px; text-align: center; color: var(--secondary-text-color); }
   .wm-none p { margin: 0; overflow-wrap: anywhere; }
 
-  .wm-move { display: flex; align-items: center; gap: 3px; background: var(--sb-card-surface, var(--ha-card-background, var(--card-background-color))); }
-  .wm-move .wm-row-name { flex: 1; }
-  .wm-drag { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 44px; color: var(--secondary-text-color); cursor: grab; touch-action: none; border-radius: 8px; }
-  .wm-drag:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-  .wm-move-number { flex: 0 0 auto; width: 22px; margin-inline-end: 7px; text-align: end; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
-  .wm-to-end { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 44px; padding: 0; border: 0; background: none; color: var(--primary-text-color); cursor: pointer; }
-  .wm-to-end:disabled { opacity: 0.25; cursor: default; }
-  .wm-to-end ha-icon { --mdc-icon-size: 20px; }
+  /* Reorder mode, as in the Hub tab: the same row with a drag handle for its
+     icon, on a tint that runs to the card's edges. */
+  .wm-item--reorder { margin: 0 -16px; padding: 0 16px; background: color-mix(in srgb, var(--primary-color) 9%, var(--sb-card-surface, var(--ha-card-background, var(--card-background-color)))); }
+  .wm-item--reorder .wm-row { box-sizing: border-box; cursor: default; }
+  .wm-item--reorder .wm-row:hover { background: none; }
+  .wm-item--reorder.sortable-ghost { opacity: 0.45; }
+  .wm-drag { display: inline-flex; color: var(--primary-color); outline: 0; cursor: grab; touch-action: none; }
+  .wm-drag:active { cursor: grabbing; }
+  /* A mouse drags the row by any part of it. A finger has the handle's end of
+     the row, because the rest of it has to scroll the list. */
+  .wm-drag::after { content: ""; position: absolute; inset-block: 0; inset-inline: 0 auto; width: 56px; }
+  @media (hover: hover) and (pointer: fine) { .wm-drag::after { width: 100%; } }
+  .wm-drag:focus-visible::after { outline: 2px solid var(--primary-color); outline-offset: -2px; }
 
+  .wm-reorder-dock { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--divider-color); background: var(--sb-field-surface, var(--secondary-background-color)); font-size: 13px; }
+  .wm-reorder-dock span { flex: 1 1 140px; color: var(--secondary-text-color); }
+  .wm-reorder-dock div { display: flex; flex-wrap: wrap; gap: inherit; }
   .wm-power-dock { flex: 0 0 auto; padding: 2px 16px; border-top: 1px solid var(--divider-color); background: var(--sb-field-surface, var(--secondary-background-color)); font-size: 13px; }
   .wm-power-dock button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: var(--primary-text-color); font: inherit; line-height: 1.35; text-align: start; cursor: pointer; }
   .wm-power-dock button:disabled { cursor: default; }

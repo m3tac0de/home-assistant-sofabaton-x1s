@@ -44,7 +44,7 @@ The first deployment can take several minutes and blocks hub interactions. The i
 
 The device page lists the commands in the order the remote and the Sofabaton app show them. Each row shows the command's Action and what it acts on; the icons at its end show where the command sits: a power command, a button (with an hourglass for a long press) or a favorite. From 11 commands on, you can search the list and filter it by buttons, favorites, and commands that are not placed anywhere.
 
-To change the order, select **Reorder**. Drag a command by its handle, select the handle and use the up and down arrow keys, or send a command straight to the top or bottom. **Done** saves the order and **Cancel** leaves it as it was. The next Sync writes the new order.
+To change the order, select **Reorder**. Drag a command to its new place, or select its handle and use the up and down arrow keys. On a touch screen, drag it by the handle. **Done** saves the order and **Cancel** leaves it as it was. The next Sync writes the new order.
 
 <img height="420" alt="A Wifi Device's page: its commands with their Actions and placement, and the power lines" src="images/wifi-commands-device.png" />
 

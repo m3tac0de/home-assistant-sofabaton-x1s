@@ -45,9 +45,9 @@ import { bundleEntityAppearance, renameBundleDevice, setBundleEntityAppearance, 
 import {
   activeQuery,
   renderCommandList,
-  renderCommandReorder,
   renderListNotice,
   renderPowerDock,
+  renderReorderDock,
   SEARCH_FROM,
   wifiCommandListStyles,
   type WifiCommandFilter,
@@ -1339,7 +1339,13 @@ class SofabatonWifiCommandsTab extends LitElement {
                 { on: this._devicePowerCommandName("on"), off: this._devicePowerCommandName("off") },
                 { disabled: legacy || this._hubCommandLocked(), onPick: (kind) => this._openDevicePowerPicker(kind) },
               )
-            : nothing}
+            : commandList && this._reorderSlots
+              ? renderReorderDock({
+                  disabled: externallyLocked || this._hubCommandLocked(),
+                  onDone: () => { void this._saveReorder(); },
+                  onCancel: () => { this._reorderSlots = null; },
+                })
+              : nothing}
         </div>
         ${this._renderDetailsModal()}
         ${this._renderActionModal()}
@@ -1458,31 +1464,30 @@ class SofabatonWifiCommandsTab extends LitElement {
         : nothing}
       ${!commands.length
         ? renderEmptyCommands({ disabled, onAdd: () => this._openCommandDialog(null) })
-        : this._reorderSlots
-          ? renderCommandReorder(this._reorderedCommands(), { sortable: this._haSortableReady, disabled }, {
-              onMove: (from, to, handle) => this._moveInReorder(from, to, handle),
-              onMoveToEnd: (from, end) => this._moveToEnd(from, end),
-              onSort: this._handleReorderSort,
-              onCancel: () => { this._reorderSlots = null; this._setListNotice(null); },
-              onDone: () => { void this._saveReorder(); },
-            })
-          : renderCommandList({
-              commands,
-              ctx,
-              power: { on: this._modelPowerOn, off: this._modelPowerOff },
-              capacity: this._modelCapacity,
-              query: this._commandQuery,
-              filter: this._commandFilter,
-              disabled,
-              flash: this._modelPressFlash(),
-              highlight: this._listHighlight,
-            }, {
-              onOpen: (slot) => this._openCommandDialog(slot),
-              onAdd: this._addCommand,
-              onReorder: this._startReorder,
-              onQuery: (query) => { this._commandQuery = query; this._showListFromTools(); },
-              onFilter: (filter) => { this._commandFilter = filter; this._showListFromTools(); },
-            })}
+        : renderCommandList({
+            commands: this._reorderSlots ? this._reorderedCommands() : commands,
+            ctx,
+            power: { on: this._modelPowerOn, off: this._modelPowerOff },
+            capacity: this._modelCapacity,
+            query: this._commandQuery,
+            filter: this._commandFilter,
+            disabled,
+            flash: this._modelPressFlash(),
+            highlight: this._listHighlight,
+            reorder: this._reorderSlots
+              ? {
+                  sortable: this._haSortableReady,
+                  onMove: (from, to, handle) => this._moveInReorder(from, to, handle),
+                  onSort: this._handleReorderSort,
+                }
+              : null,
+          }, {
+            onOpen: (slot) => this._openCommandDialog(slot),
+            onAdd: this._addCommand,
+            onReorder: this._startReorder,
+            onQuery: (query) => { this._commandQuery = query; this._showListFromTools(); },
+            onFilter: (filter) => { this._commandFilter = filter; this._showListFromTools(); },
+          })}
     `;
   }
 
@@ -1573,22 +1578,6 @@ class SofabatonWifiCommandsTab extends LitElement {
       const next = list?.querySelectorAll<HTMLElement>(".wm-drag")[to];
       next?.focus({ preventScroll: true });
       next?.scrollIntoView({ block: "nearest" });
-    });
-  }
-
-  private _moveToEnd(from: number, end: "top" | "bottom") {
-    const strings = TOOLS_CARD_STRINGS.wifiCommands;
-    const commands = this._reorderedCommands();
-    if (!commands[from]) return;
-    const before = commands.map((command) => command.slot);
-    const name = commandName(commands[from]);
-    this._moveInReorder(from, end === "top" ? 0 : commands.length - 1);
-    this._setListNotice({
-      text: end === "top" ? strings.movedToTop(name) : strings.movedToBottom(name),
-      undo: () => {
-        this._setListNotice(null);
-        if (this._reorderSlots) this._reorderSlots = before;
-      },
     });
   }
 
