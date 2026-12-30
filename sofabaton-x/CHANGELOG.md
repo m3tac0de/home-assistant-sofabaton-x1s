@@ -58,6 +58,13 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
 
 ### Fixed
 
+- With several proxied hubs, an app asking for a hub another app is
+  connected to is no longer connected to a different hub. A hub leaves the
+  shared discovery listener during an app session, so with two hubs the
+  other one looked like the only proxy and took any request.
+  `NotifyDemuxer.unregister_proxy(proxy_id, in_use=True)` now keeps the hub
+  known by its MAC, and a request for it is ignored until the session ends.
+  Covered by tests, not by a run with two apps.
 - Power commands added to a Wifi Device after it was created without any
   now play at activity start and stop. The hub ignores a device's power
   rows until its power is set up, and only the create path did that. The

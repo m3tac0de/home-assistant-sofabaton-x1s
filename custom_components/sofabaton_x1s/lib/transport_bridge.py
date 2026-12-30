@@ -188,6 +188,8 @@ class TransportBridge:
         self._call_me_thr: Optional[threading.Thread] = None
         self._bridge_thr: Optional[threading.Thread] = None
         self._notify_registered = False
+        #: The demuxer lists this hub as in use by an app.
+        self._notify_in_use = False
         self._listener_registered = False
         self._discovery_enabled = False
 
@@ -431,6 +433,7 @@ class TransportBridge:
                     LogTag.TRANSPORT,
                 )
         self._stop_notify_listener()
+        self._clear_notify_in_use()
         if self._listener_registered:
             try:
                 get_hub_listener().unregister_hub(self.proxy_id)
@@ -483,6 +486,7 @@ class TransportBridge:
             banner_mac=self._banner_mac,
         )
         self._notify_registered = True
+        self._notify_in_use = False
 
     def update_discovery_metadata(
         self,
@@ -714,7 +718,7 @@ class TransportBridge:
             return True
 
     def _handle_app_session(self, app_addr: Tuple[str, int]) -> None:
-        self._stop_notify_listener()
+        self._stop_notify_listener(in_use=True)
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             s.settimeout(5.0)
@@ -750,6 +754,8 @@ class TransportBridge:
                 pass
             if self._proxy_enabled:
                 self._register_demuxer()
+            else:
+                self._clear_notify_in_use()
             self._log.exception("%s failed to connect -> APP %s:%d", LogTag.TRANSPORT, *app_addr)
             return
 
@@ -1101,16 +1107,29 @@ class TransportBridge:
 
     def _notify_client_state(self, connected: bool) -> None:
         if connected:
-            self._stop_notify_listener()
+            self._stop_notify_listener(in_use=True)
         elif self._proxy_enabled and self._discovery_enabled:
             self._register_demuxer()
+        else:
+            self._clear_notify_in_use()
         for cb in self._client_state_cbs:
             try:
                 cb(connected)
             except Exception:
                 self._log.exception("client state listener failed")
 
-    def _stop_notify_listener(self) -> None:
+    def _stop_notify_listener(self, *, in_use: bool = False) -> None:
+        """Stop offering this hub to apps. ``in_use``: an app is taking it, so
+        the demuxer keeps it by name until that session ends."""
+
         if self._notify_registered:
-            get_notify_demuxer().unregister_proxy(self.proxy_id)
+            get_notify_demuxer().unregister_proxy(self.proxy_id, in_use=in_use)
             self._notify_registered = False
+            self._notify_in_use = in_use
+
+    def _clear_notify_in_use(self) -> None:
+        """The app session is over and the hub is not offered again."""
+
+        if self._notify_in_use:
+            get_notify_demuxer().unregister_proxy(self.proxy_id)
+            self._notify_in_use = False

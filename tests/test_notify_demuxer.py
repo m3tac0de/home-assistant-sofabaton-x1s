@@ -406,3 +406,83 @@ def test_notify_reply_is_a_plain_send_when_os_routing_is_kept(monkeypatch, disco
     _notify(discovery_proxy, sock)
 
     assert sock.sent == [_PLAIN_REPLY]
+
+
+def _two_hubs(*, mac_a: str = "CB:38:35:39:68:4B", mac_b: str = "E2:6A:44:86:1B:45"):
+    demux = NotifyDemuxer()
+    demux._ensure_running_locked = lambda: None  # type: ignore[assignment]
+    called: list[str] = []
+
+    def register(name: str, mac: str, hver: str) -> None:
+        demux.register_proxy(
+            name, "192.168.1.10", {"MAC": mac, "HVER": hver}, 8102, lambda *_: called.append(name)
+        )
+
+    register("a", mac_a, "1" if mac_a.startswith("CB") else "3")
+    register("b", mac_b, "2" if mac_b.startswith("E2") else "3")
+    return demux, called, register
+
+
+def _ask(demux: NotifyDemuxer, hint: str) -> None:
+    demux._handle_call_me(_build_call_me(bytes.fromhex(hint), "10.0.0.5", 1234), "10.0.0.5", 5678)
+
+
+def test_call_me_for_a_hub_in_use_does_not_reach_the_other_hub(caplog):
+    """A hub leaves the listener while an app is connected to it. A second
+    app asking for that hub used to land on the one hub still listed."""
+
+    demux, called, register = _two_hubs()
+    demux.unregister_proxy("a", in_use=True)
+
+    with caplog.at_level("INFO", logger="x1proxy.notify"):
+        _ask(demux, "cb383539684b")
+    assert called == []
+    assert "another app is connected to this hub" in caplog.text
+
+    # With a second hub in use, an unknown or absent hint is a guess too.
+    _ask(demux, "778899aabbcc")
+    _ask(demux, "000000000000")
+    assert called == []
+
+    # The free hub still answers to its own name.
+    _ask(demux, "e26a44861b45")
+    assert called == ["b"]
+
+    # The first app leaves: the hub is reachable again.
+    register("a", "CB:38:35:39:68:4B", "1")
+    _ask(demux, "cb383539684b")
+    assert called == ["b", "a"]
+
+
+def test_call_me_for_a_hub_in_use_is_told_from_a_near_identical_mac():
+    """Two X2 hubs that differ in the last MAC byte only: the exact match on
+    the hub in use beats the five-byte match on the free one."""
+
+    demux, called, _register = _two_hubs(mac_a="FC:01:2C:39:D3:90", mac_b="FC:01:2C:39:D3:91")
+    demux.unregister_proxy("a", in_use=True)
+
+    _ask(demux, "fc012c39d390")
+    assert called == []
+    _ask(demux, "fc012c39d391")
+    assert called == ["b"]
+
+
+def test_a_removed_hub_leaves_no_trace_for_the_only_proxy_fallback():
+    demux, called, _register = _two_hubs()
+    demux.unregister_proxy("a", in_use=True)
+    demux.unregister_proxy("a")
+
+    _ask(demux, "778899aabbcc")
+    assert called == ["b"]
+
+
+def test_a_hub_in_use_does_not_answer_discovery_or_hold_the_socket():
+    demux, _called, _register = _two_hubs()
+    stopped: list[bool] = []
+    demux._stop_thread_locked = lambda: stopped.append(True)  # type: ignore[assignment]
+
+    demux.unregister_proxy("a", in_use=True)
+    assert list(demux._registrations) == ["b"] and not stopped
+
+    demux.unregister_proxy("b", in_use=True)
+    assert not demux._registrations and stopped

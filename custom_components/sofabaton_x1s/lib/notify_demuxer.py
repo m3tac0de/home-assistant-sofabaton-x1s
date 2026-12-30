@@ -8,7 +8,7 @@ import struct
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Sequence
 
 from . import network
 from .hub_versions import HUB_VERSION_X1, HUB_VERSION_X1S, HUB_VERSION_X2, classify_hub_version
@@ -113,6 +113,9 @@ class NotifyDemuxer:
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self._registrations: Dict[str, NotifyRegistration] = {}
+        #: Hubs an app is connected to: not offered, but still known by name,
+        #: so a request for one is never taken for the hub that is left.
+        self._in_use: Dict[str, NotifyRegistration] = {}
         self._last_reply: Dict[tuple[str, int, str], float] = {}
 
     # ------------------------------------------------------------------
@@ -145,6 +148,7 @@ class NotifyDemuxer:
             self._mac_bytes_from_text(banner_mac),
         )
         with self._lock:
+            self._in_use.pop(proxy_id, None)
             self._registrations[proxy_id] = reg
             get_hub_logger(log, proxy_id).info(
                 "[DEMUX] registered proxy for hub %s (app CALL_ME on port %d)",
@@ -170,16 +174,25 @@ class NotifyDemuxer:
                 self.listen_port = port
             return True
 
-    def unregister_proxy(self, proxy_id: str) -> None:
+    def unregister_proxy(self, proxy_id: str, *, in_use: bool = False) -> None:
+        """Stop offering a hub. ``in_use`` says an app is connected to it, so
+        it stays known until it is registered again or unregistered plainly."""
+
         with self._lock:
-            if proxy_id in self._registrations:
-                self._registrations.pop(proxy_id, None)
-                get_hub_logger(log, proxy_id).info("[DEMUX] unregistered proxy")
+            self._in_use.pop(proxy_id, None)
+            reg = self._registrations.pop(proxy_id, None)
+            if reg is not None:
+                if in_use:
+                    self._in_use[proxy_id] = reg
+                get_hub_logger(log, proxy_id).info(
+                    "[DEMUX] unregistered proxy%s", " (an app is connected)" if in_use else ""
+                )
             self._stop_if_idle_locked()
 
     def shutdown(self) -> None:
         with self._lock:
             self._registrations.clear()
+            self._in_use.clear()
             self._stop_thread_locked()
 
     # ------------------------------------------------------------------
@@ -392,14 +405,22 @@ class NotifyDemuxer:
         mac_hint = pkt[4:10]
         with self._lock:
             registrations = list(self._registrations.values())
+            in_use = list(self._in_use.values())
 
-        reg = self._select_registration(mac_hint, registrations)
+        reg = self._select_registration(mac_hint, registrations, in_use)
         if reg is None:
             log.warning(
                 "[DEMUX] CALL_ME from %s:%d ignored (no proxy match, mac=%s)",
                 src_ip,
                 src_port,
                 mac_hint.hex(":"),
+            )
+            return
+        if any(reg is busy for busy in in_use):
+            get_hub_logger(log, reg.proxy_id).info(
+                "[DEMUX] CALL_ME from %s:%d ignored: another app is connected to this hub",
+                src_ip,
+                src_port,
             )
             return
 
@@ -417,36 +438,31 @@ class NotifyDemuxer:
             get_hub_logger(log, reg.proxy_id).exception("[DEMUX] proxy callback failed")
 
     def _select_registration(
-        self, mac_hint: bytes, registrations: list[NotifyRegistration]
+        self,
+        mac_hint: bytes,
+        registrations: list[NotifyRegistration],
+        in_use: Sequence[NotifyRegistration] = (),
     ) -> Optional[NotifyRegistration]:
+        """The hub a CALL_ME is for: one of ``registrations``, one of
+        ``in_use`` when the hint names a hub an app is connected to, or
+        None when the request cannot be told apart."""
+
         if not registrations:
             return None
 
         has_hint = mac_hint and any(mac_hint)
         if has_hint:
-            for reg in registrations:
-                if reg.call_me_hint == mac_hint:
-                    return reg
-            for reg in registrations:
-                if reg.mac_bytes == mac_hint:
-                    return reg
-            # The X1/X1S hint is the MAC's first five bytes plus a model
-            # suffix byte; the five MAC bytes alone still name the hub when
-            # the suffix disagrees with the model we classified.
-            for reg in registrations:
-                if any(reg.mac_bytes[:5]) and reg.mac_bytes[:5] == mac_hint[:5]:
-                    return reg
-            # The app may name the hub by the MAC the hub itself reports,
-            # which differs from the advertised one for a manually added
-            # hub (its TXT record carries a synthetic MAC).
-            for reg in registrations:
-                if any(reg.banner_mac_bytes[:5]) and reg.banner_mac_bytes[:5] == mac_hint[:5]:
-                    return reg
-            if len(registrations) > 1:
-                # A hint that matches nobody names another hub; with several
-                # proxies registered, guessing would connect the app to a hub
-                # under the wrong identity.
-                return None
+            named = self._match_hint(mac_hint, [*registrations, *in_use])
+            if named is not None:
+                return named
+
+        if len(registrations) + len(in_use) > 1:
+            # No hint, or one that names another hub; with several hubs,
+            # guessing would connect the app to a hub under the wrong
+            # identity.
+            return None
+
+        if has_hint:
             # One proxy: the hint cannot be telling the hubs apart, and an
             # app that learned its MAC elsewhere must still get through.
             get_hub_logger(log, registrations[0].proxy_id).info(
@@ -454,11 +470,32 @@ class NotifyDemuxer:
                 "routing to the only registered proxy",
                 mac_hint.hex(":"),
             )
-            return registrations[0]
+        return registrations[0]
 
-        if len(registrations) == 1:
-            return registrations[0]
+    @staticmethod
+    def _match_hint(
+        mac_hint: bytes, registrations: list[NotifyRegistration]
+    ) -> Optional[NotifyRegistration]:
+        """The hub ``mac_hint`` names, by the closest match first."""
 
+        for reg in registrations:
+            if reg.call_me_hint == mac_hint:
+                return reg
+        for reg in registrations:
+            if reg.mac_bytes == mac_hint:
+                return reg
+        # The X1/X1S hint is the MAC's first five bytes plus a model
+        # suffix byte; the five MAC bytes alone still name the hub when
+        # the suffix disagrees with the model we classified.
+        for reg in registrations:
+            if any(reg.mac_bytes[:5]) and reg.mac_bytes[:5] == mac_hint[:5]:
+                return reg
+        # The app may name the hub by the MAC the hub itself reports,
+        # which differs from the advertised one for a manually added
+        # hub (its TXT record carries a synthetic MAC).
+        for reg in registrations:
+            if any(reg.banner_mac_bytes[:5]) and reg.banner_mac_bytes[:5] == mac_hint[:5]:
+                return reg
         return None
 
     @staticmethod

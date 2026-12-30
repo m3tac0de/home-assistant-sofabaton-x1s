@@ -3,10 +3,14 @@ import selectors
 import socket
 import threading
 import time
+from contextlib import contextmanager
 from itertools import count
+
+import pytest
 
 from custom_components.sofabaton_x1s.lib import transport_bridge
 from custom_components.sofabaton_x1s.lib.network import LocalAddress
+from custom_components.sofabaton_x1s.lib.notify_demuxer import NotifyDemuxer
 from custom_components.sofabaton_x1s.lib.transport_bridge import TransportBridge
 
 
@@ -335,7 +339,7 @@ def test_app_session_bind_failure_closes_socket_and_restores_discovery(monkeypat
         def register_proxy(self, **kwargs):
             registrations[kwargs["proxy_id"]] = kwargs["call_me_cb"]
 
-        def unregister_proxy(self, proxy_id):
+        def unregister_proxy(self, proxy_id, *, in_use=False):
             registrations.pop(proxy_id, None)
 
     class UnavailableSourceSocket:
@@ -374,6 +378,98 @@ def test_app_session_bind_failure_closes_socket_and_restores_discovery(monkeypat
         assert registrations == {"proxy": bridge._handle_call_me}
     finally:
         bridge.stop()
+
+
+def _listed_bridge(monkeypatch):
+    """A bridge offered to apps through a real demuxer without a socket."""
+
+    demux = NotifyDemuxer()
+    demux._ensure_running_locked = lambda: None  # type: ignore[assignment]
+    monkeypatch.setattr(transport_bridge, "get_notify_demuxer", lambda *_: demux)
+    bridge = TransportBridge(
+        "192.168.2.10", 8102, 8102, 8200, proxy_id="proxy", mdns_instance="proxy",
+        mdns_txt={"MAC": "CB:38:35:39:68:4B", "HVER": "1"},
+    )
+    bridge.start_notify_listener()
+    return bridge, demux
+
+
+@contextmanager
+def _app_connected_to(bridge):
+    with socket.create_server(("127.0.0.1", 0)) as app:
+        bridge._handle_app_session(app.getsockname())
+        assert bridge.is_client_connected
+        yield
+
+
+def _end_app_session(bridge) -> None:
+    assert bridge._drop_app(bridge._app_sock)
+    bridge._notify_client_state(False)
+
+
+def test_hub_is_listed_as_in_use_while_an_app_is_connected(monkeypatch):
+    bridge, demux = _listed_bridge(monkeypatch)
+    assert set(demux._registrations) == {"proxy"}
+
+    with _app_connected_to(bridge):
+        assert not demux._registrations and set(demux._in_use) == {"proxy"}
+        _end_app_session(bridge)
+        assert set(demux._registrations) == {"proxy"} and not demux._in_use
+
+
+def test_second_app_asking_for_a_busy_hub_is_not_given_the_other_one(monkeypatch):
+    bridge, demux = _listed_bridge(monkeypatch)
+    given_other: list[tuple] = []
+    demux.register_proxy(
+        "other", "192.168.2.11", {"MAC": "E2:6A:44:86:1B:45", "HVER": "2"}, 8102,
+        lambda *args: given_other.append(args),
+    )
+    call_me = (
+        bytes.fromhex("a55a0cc3" "cb383539684b") + socket.inet_aton("192.168.2.30")
+        + (8105).to_bytes(2, "big") + b"\x00"
+    )
+
+    with _app_connected_to(bridge):
+        demux._handle_call_me(call_me, "192.168.2.30", 8100)
+        assert given_other == []
+        _end_app_session(bridge)
+
+
+def test_proxy_switched_off_during_an_app_session_leaves_the_list_with_the_app(monkeypatch):
+    """Switching the proxy off keeps the running session, so the hub stays
+    in use until the app leaves, and is not listed afterwards."""
+
+    bridge, demux = _listed_bridge(monkeypatch)
+    with _app_connected_to(bridge):
+        bridge.disable_proxy()
+        assert set(demux._in_use) == {"proxy"}
+        _end_app_session(bridge)
+        assert not demux._registrations and not demux._in_use
+
+
+def test_stopping_during_an_app_session_leaves_nothing_listed(monkeypatch):
+    bridge, demux = _listed_bridge(monkeypatch)
+    with _app_connected_to(bridge):
+        bridge.stop_notify_listener()
+        bridge.stop()
+        assert not demux._registrations and not demux._in_use
+
+
+@pytest.mark.parametrize("still_enabled", [True, False])
+def test_failed_connect_to_the_app_does_not_leave_the_hub_in_use(monkeypatch, still_enabled):
+    bridge, demux = _listed_bridge(monkeypatch)
+
+    def refuse(*_args):
+        assert set(demux._in_use) == {"proxy"}
+        if not still_enabled:
+            bridge.disable_proxy()
+        raise OSError("connect failed")
+
+    monkeypatch.setattr(transport_bridge, "_select_local_address", refuse)
+    bridge._handle_app_session(("127.0.0.1", 9))
+
+    assert set(demux._registrations) == ({"proxy"} if still_enabled else set())
+    assert not demux._in_use
 
 
 def test_connect_beacon_is_intentionally_disabled(monkeypatch):
@@ -415,7 +511,7 @@ def test_notify_listener_stops_when_connecting(monkeypatch):
     stopped = False
     connect_attempted = False
 
-    def fake_stop() -> None:
+    def fake_stop(*, in_use: bool = False) -> None:
         nonlocal stopped
         stopped = True
 
