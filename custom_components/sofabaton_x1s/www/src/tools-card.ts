@@ -34,6 +34,7 @@ import {
   creatableDeviceClasses,
   hubLineFor,
   loadedCacheVersionKey,
+  wifiChangeKey,
   proxyClientConnected,
   resolveCardGateState,
   resolveRuntimeState,
@@ -1281,7 +1282,7 @@ class SofabatonControlPanelCard extends LitElement {
           .blockedMessage=${availability.kind === "blocked" ? availability.message : null}
           .hub=${hub}
           .hass=${this._snapshot.hass}
-          .changeKey=${`${this._snapshot.state?.config_revision ?? ""}|${loadedCacheVersionKey(this._snapshot, hub?.entry_id)}`}
+          .changeKey=${wifiChangeKey(this._snapshot, hub)}
           .hubCommandBusy=${sharedHubCommandBusy}
           .lastWifiPress=${this._snapshot.lastWifiPress}
           .lastHubEvent=${this._snapshot.lastHubEvent}

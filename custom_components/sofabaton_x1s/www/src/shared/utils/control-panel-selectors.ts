@@ -526,6 +526,20 @@ export function loadedCacheVersionKey(snapshot: ControlPanelSnapshot, entryId: s
   return version ? `${version.epoch}:${version.generation}` : "";
 }
 
+/** What the Wifi Commands tab follows: the command-config store's revision,
+ *  the cache rows it reads, and the Wifi Device being deployed (none:
+ *  empty), which also says when a deploy started elsewhere begins or ends. */
+export function wifiChangeKey(
+  snapshot: ControlPanelSnapshot,
+  hub: ControlPanelHubState | null | undefined,
+): string {
+  const runtime = hub?.runtime_state;
+  const deploying = runtime?.kind === "operation_running" && runtime.operation === "wifi_deploy"
+    ? String(runtime.device_key ?? "")
+    : "";
+  return `${snapshot.state?.config_revision ?? ""}|${loadedCacheVersionKey(snapshot, hub?.entry_id)}|${deploying}`;
+}
+
 export function connectionFingerprint(hass: HassLike | null) {
   return remoteEntities(hass)
     .sort()

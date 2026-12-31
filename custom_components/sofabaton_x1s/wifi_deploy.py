@@ -247,6 +247,17 @@ class WifiDeployMixin:
         self._command_sync_progress[normalized_key] = next_payload
         async_dispatcher_send(self.hass, signal_command_sync(self.entry_id))
 
+    def _drop_running_sync_progress(self, device_key: str) -> None:
+        """Back to idle when ``device_key`` still reads as running: work that
+        ended without an outcome of its own. An earlier run's outcome is not
+        put back, open control panels would announce it as this one's."""
+
+        if self.get_command_sync_progress(device_key).get("status") != "running":
+            return
+        key = "".join(ch for ch in str(device_key).lower() if ch.isalnum()) or DEFAULT_WIFI_DEVICE_KEY
+        self._command_sync_progress.pop(key, None)
+        async_dispatcher_send(self.hass, signal_command_sync(self.entry_id))
+
     def _managed_wifi_devices(
         self, devices: dict[int, dict[str, Any]] | None = None
     ) -> list[tuple[int, str | None, str, str]]:
@@ -583,11 +594,52 @@ class WifiDeployMixin:
         store record, then, for a device on the hub, the sync that deletes
         the records the plan removed. The upgrade stands when that sync
         stops; its failure is part of the result and the device asks for a
-        Sync, which finishes the job."""
+        Sync, which finishes the job.
+
+        A device on the hub reads as running from the start: the plan reads
+        it and every activity, which takes seconds, and the control panel
+        shows its progress view from this status."""
 
         if self._command_sync_lock.locked():
             raise WifiSyncError("sync_in_progress", "sync_in_progress")
         store = await async_get_command_config_store(self.hass)
+        current = await store.async_get_hub_config(self.entry_id, device_key=device_key)
+        progress_key = str(current.get("device_key") or device_key)
+        if current.get("model") != wifi_model.WIFI_MODEL and isinstance(current.get("deployed_device_id"), int):
+            self._set_command_sync_progress(
+                device_key=progress_key,
+                status="running",
+                current_step=0,
+                total_steps=0,
+                phase="reading_device",
+                step_kind=None,
+                step_name=None,
+                message="Reading the deployed Wifi Device",
+                error_code=None,
+                transport_switch=None,
+                delivery=None,
+            )
+        try:
+            return await self._async_apply_wifi_upgrade(
+                store,
+                device_key,
+                request_port=request_port,
+                source_fingerprint=source_fingerprint,
+                names=names,
+            )
+        finally:
+            # The sync leaves its own outcome; a refused plan has none.
+            self._drop_running_sync_progress(progress_key)
+
+    async def _async_apply_wifi_upgrade(
+        self,
+        store: Any,
+        device_key: str,
+        *,
+        request_port: int,
+        source_fingerprint: str | None,
+        names: dict[str, str] | None,
+    ) -> dict[str, Any]:
         plan = await self._async_build_wifi_upgrade_plan(store, device_key)
         if source_fingerprint and plan.source_fingerprint != str(source_fingerprint):
             raise WifiSyncError("upgrade_changed", "The Wifi Device changed since the preview")

@@ -463,6 +463,77 @@ def test_the_upgrade_stands_when_its_sync_stops(rig, monkeypatch) -> None:
     assert raw["wifi"]["deployed_slots"] == list(range(20))
 
 
+def _statuses(rig, monkeypatch) -> list[tuple[str, str | None]]:
+    """Each status the control panel can see from here on, in order."""
+
+    seen: list[tuple[str, str | None]] = []
+
+    def _look(*_a):
+        progress = rig.hub.get_command_sync_progress(LIGHTS_KEY)
+        entry = (progress["status"], progress.get("phase"))
+        if not seen or seen[-1] != entry:
+            seen.append(entry)
+
+    monkeypatch.setattr(wifi_deploy_module, "async_dispatcher_send", _look)
+    return seen
+
+
+def test_the_upgrade_reads_as_running_from_its_first_hub_read(rig, monkeypatch) -> None:
+    _deployed_lights(rig)
+    preview = rig.loop.run_until_complete(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))
+    # The preview is no run: the page behind its dialog stays as it is.
+    assert rig.hub.get_command_sync_progress(LIGHTS_KEY)["status"] == "idle"
+
+    read = rig.hub._proxy.backup_device
+    during: list[tuple[str, str | None]] = []
+
+    def _read(dev, **kwargs):
+        progress = rig.hub.get_command_sync_progress(LIGHTS_KEY)
+        during.append((progress["status"], progress.get("phase")))
+        return read(dev, **kwargs)
+
+    monkeypatch.setattr(rig.hub._proxy, "backup_device", _read)
+    seen = _statuses(rig, monkeypatch)
+    rig.loop.run_until_complete(rig.hub.async_upgrade_wifi_device(
+        LIGHTS_KEY, request_port=PORT, source_fingerprint=preview["source_fingerprint"]
+    ))
+
+    assert during[0] == ("running", "reading_device")
+    assert seen[0] == ("running", "reading_device")
+    # Never back to idle between the plan and its sync.
+    assert list(dict.fromkeys(status for status, _phase in seen)) == ["running", "success"]
+    assert ("success", "updated_in_place") in seen
+
+
+def test_a_refused_upgrade_reads_as_idle_not_as_the_run_before_it(rig, monkeypatch) -> None:
+    _deployed_lights(rig)
+    preview = rig.loop.run_until_complete(rig.hub.async_plan_wifi_upgrade(LIGHTS_KEY))
+    rig.record()["commands"][3]["name"] = "Edited after the preview"
+    rig.hub._set_command_sync_progress(device_key=LIGHTS_KEY, status="success", phase="complete")
+    seen = _statuses(rig, monkeypatch)
+
+    with pytest.raises(wifi_deploy_module.WifiSyncError):
+        rig.loop.run_until_complete(rig.hub.async_upgrade_wifi_device(
+            LIGHTS_KEY, request_port=PORT, source_fingerprint=preview["source_fingerprint"]
+        ))
+
+    # Open control panels announce a run that ends in "success" as a deploy.
+    assert seen == [("running", "reading_device"), ("idle", None)]
+
+
+def test_an_upgrade_whose_sync_never_starts_does_not_stay_running(rig, monkeypatch) -> None:
+    _deployed_lights(rig)
+
+    async def _refuse(**_kwargs):
+        raise wifi_deploy_module.WifiSyncError("sync_in_progress", "sync_in_progress")
+
+    monkeypatch.setattr(rig.hub, "async_sync_command_config", _refuse)
+    result = rig.loop.run_until_complete(rig.hub.async_upgrade_wifi_device(LIGHTS_KEY, request_port=PORT))
+
+    assert result["upgraded"] is True and result["sync"]["status"] == "failed"
+    assert rig.hub.get_command_sync_progress(LIGHTS_KEY)["status"] == "idle"
+
+
 def test_an_undeployed_device_upgrades_without_the_hub(monkeypatch) -> None:
     rig = Rig(monkeypatch, records=("fresh",))
     try:

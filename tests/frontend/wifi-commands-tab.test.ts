@@ -7,6 +7,7 @@ import {
   wifiSectionRows,
 } from "../../custom_components/sofabaton_x1s/www/src/tabs/wifi-commands-tab";
 import "../../custom_components/sofabaton_x1s/www/src/control-panel-translations";
+import { wifiChangeKey } from "../../custom_components/sofabaton_x1s/www/src/shared/utils/control-panel-selectors";
 import { setToolsCardLanguage } from "../../custom_components/sofabaton_x1s/www/src/strings";
 
 const WifiCommandsTabElement = customElements.get("sofabaton-wifi-commands-tab") as {
@@ -736,4 +737,57 @@ test("the header tile opens the Edit device dialog with the picker on demand", a
   const { element } = editDeviceElement(EDIT_BUNDLE);
   await element._openEditDeviceDialog();
   assert.equal(element._editDeviceDialog.pickerOpen, false);
+});
+
+test("while this card's own Sync or Upgrade is out, the backend's idle does not end the progress view", async () => {
+  const element = new WifiCommandsTabElement() as HTMLElement & Record<string, any>;
+  element.hub = { entry_id: "hub-1" };
+  element._selectedDeviceKey = "dev-1";
+  element._wifiDevices = [{ device_key: "dev-1", device_name: "TV" }, { device_key: "dev-2", device_name: "Amp" }];
+  let reply: () => Record<string, unknown> = () => ({ status: "idle" });
+  const { hass } = fakeWsHass({ "command_sync/progress": () => reply() });
+  element.hass = hass;
+  const running = { ...element._defaultSyncState(), status: "running", message: "Upgrading" };
+  const load = async (state: Record<string, unknown> = running) => {
+    element._syncState = state;
+    await element._loadCommandSyncProgress(true);
+    return element._syncState.status;
+  };
+
+  element._commandSyncRunning = true;
+  element._commandSyncDeviceKey = "dev-1";
+  // Not started yet, an earlier run's outcome, and a request that fails.
+  assert.equal(await load(), "running");
+  assert.equal(element._syncState.message, "Upgrading");
+  for (const status of ["success", "failed"]) {
+    reply = () => ({ status });
+    assert.equal(await load(), "running");
+  }
+  reply = () => { throw new Error("gone"); };
+  assert.equal(await load(), "running");
+  // The run's own progress comes through.
+  reply = () => ({ status: "running", phase: "reading_device" });
+  assert.equal(await load(), "running");
+  assert.equal(element._syncState.phase, "reading_device");
+
+  // Another device's page shows that device's status.
+  reply = () => ({ status: "idle" });
+  element._selectedDeviceKey = "dev-2";
+  assert.equal(await load(), "idle");
+  // Once the call is back, the reply counts again.
+  element._selectedDeviceKey = "dev-1";
+  element._commandSyncRunning = false;
+  element._commandSyncDeviceKey = null;
+  assert.equal(await load(), "idle");
+});
+
+test("the tab follows a Wifi deploy another browser starts and ends", () => {
+  const snapshot = { state: { config_revision: 4 }, contents: null } as any;
+  const key = (runtime_state: Record<string, unknown>) => wifiChangeKey(snapshot, { entry_id: "hub-1", runtime_state } as any);
+  const idle = key({ kind: "idle" });
+  const deploying = key({ kind: "operation_running", operation: "wifi_deploy", device_key: "dev-1", phase: "starting" });
+  assert.notEqual(deploying, idle);
+  // Its steps, and other hub work, are no reason to reload.
+  assert.equal(key({ kind: "operation_running", operation: "wifi_deploy", device_key: "dev-1", phase: "finalizing" }), deploying);
+  assert.equal(key({ kind: "operation_running", operation: "hub_write" }), idle);
 });

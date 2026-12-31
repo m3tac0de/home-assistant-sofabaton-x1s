@@ -1533,6 +1533,78 @@ test.describe("tools-card browser harness", () => {
     await expect.poll(() => dockStatus(page)).toBe("Wifi Device upgraded");
   });
 
+  /** Log each view the Wifi tab shows, from now on. */
+  const watchViews = (page) => page.evaluate(() => {
+    const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+    window.__views = [];
+    const look = () => {
+      const root = tab.shadowRoot;
+      const view = root.querySelector(".progress-shell") ? "progress"
+        : root.querySelector(".wm-upgrade-notice") ? "10-slot page"
+          : root.querySelector(".wm-item") ? "commands" : "other";
+      if (window.__views.at(-1) !== view) window.__views.push(view);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
+  test("an upgrade keeps its progress view while the backend still reads the hub", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-upgrade-legacy"));
+    await wifiTab(page).locator(".upgrade-pill").click();
+    const dialog = page.getByRole("dialog", { name: "Upgrade Living Room Remote" });
+    await expect(dialog).toBeVisible();
+    // The status stays idle for as long as the call is out: the card asks
+    // for it every second, and once more when the store changes.
+    await page.evaluate(() => {
+      const tab = window.__toolsCardHarness.getCard().shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      const callWS = tab.hass.callWS.bind(tab.hass);
+      tab.hass.callWS = async (message) => {
+        if (message.type !== "sofabaton_x1s/command_config/upgrade") return callWS(message);
+        await new Promise((resolve) => setTimeout(resolve, 1600));
+        const result = await callWS(message);
+        tab.changeKey = "stored";
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return result;
+      };
+    });
+    await watchViews(page);
+    await page.evaluate(() => window.__toolsCardHarness.clearCalls());
+    await dialog.locator(".dialog-btn-primary").click();
+    await expect(modelRows(page)).toHaveCount(6);
+    expect(await page.evaluate(() => window.__views)).toEqual(["10-slot page", "progress", "commands"]);
+    const asked = await page.evaluate(() => window.__toolsCardHarness.getCalls()
+      .filter((call) => call.message?.type === "sofabaton_x1s/command_sync/progress").length);
+    expect(asked).toBeGreaterThan(2);
+  });
+
+  test("a device page shows the progress of an upgrade another browser runs", async ({ page }) => {
+    await page.goto("/tests/tools-card-harness.html");
+    await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-upgrade-legacy"));
+    await expect(wifiTab(page).locator(".wm-upgrade-notice")).toBeVisible();
+    const push = (runtime, status) => page.evaluate(([runtime_state, progress]) => {
+      const card = window.__toolsCardHarness.getCard();
+      const tab = card.shadowRoot.querySelector("sofabaton-wifi-commands-tab");
+      window.__callWS ??= tab.hass.callWS.bind(tab.hass);
+      tab.hass.callWS = async (message) => {
+        const reply = await window.__callWS(message);
+        return message.type === "sofabaton_x1s/command_sync/progress" ? { ...reply, ...progress } : reply;
+      };
+      const { state } = card._snapshot;
+      const hub = state.hubs[0];
+      card._store._applyHubStatePush(hub.entry_id, { hub: { ...hub, runtime_state }, config_revision: state.config_revision });
+    }, [runtime, status]);
+    await push(
+      { kind: "operation_running", operation: "wifi_deploy", device_key: "dev-old", phase: "reading_device" },
+      { status: "running", phase: "reading_device" },
+    );
+    await expect(wifiTab(page).locator(".progress-message")).toHaveText("Reading the deployed Wifi Device…");
+    // Refused there: this page returns to the device as it was.
+    await push({ kind: "idle", last_wifi_deploys: {}, last_wifi_deploy_errors: {} }, { status: "idle", phase: null });
+    await expect(wifiTab(page).locator(".wm-upgrade-notice")).toBeVisible();
+    await expect(wifiTab(page).locator(".progress-shell")).toHaveCount(0);
+  });
+
   test("an upgraded device's list: a remove asks first and can be undone, a new command goes at the end", async ({ page }) => {
     await page.goto("/tests/tools-card-harness.html");
     await page.evaluate(() => window.__toolsCardHarness.loadScenario("wifi-model-device"));

@@ -943,8 +943,9 @@ class SofabatonWifiCommandsTab extends LitElement {
   /** The dock's completion notice: how a sync this tab started ended. */
   showCompletion?: ((notice: { tone: "success" | "error"; label: string }, entryId: string) => void) | null;
   refreshControlPanelState?: (() => Promise<void> | void) | null;
-  /** Moves when the command-config store is saved or the hub's cache rows
-   *  move ("revision|cache version"): the open lists reload. */
+  /** Moves when the command-config store is saved, the hub's cache rows move
+   *  or a Wifi deploy starts or ends (wifiChangeKey): the open lists reload,
+   *  and a page another browser is syncing shows its progress. */
   changeKey = "";
   private _followTimer: ReturnType<typeof setTimeout> | null = null;
   hubCommandBusy = false;
@@ -2158,8 +2159,10 @@ class SofabatonWifiCommandsTab extends LitElement {
       this._commandSyncRunning = false;
       this._commandSyncDeviceKey = null;
       await this._loadWifiDevices(true);
-      await this._loadCommandSyncProgress(true);
+      // The commands before the status: the progress view makes way for the
+      // upgraded list, not for an empty one.
       await this._loadCommandConfigFromBackend(true);
+      await this._loadCommandSyncProgress(true);
       if (deviceKey === this._selectedDeviceKey) await this._delivery.reload();
       await this._refreshControlPanelState();
       this._setSharedHubCommandBusy(false, null, hubEntryId);
@@ -4230,6 +4233,9 @@ class SofabatonWifiCommandsTab extends LitElement {
     try {
       const result = await this.api().getWifiCommandSyncProgress(hubEntryId, deviceKey);
       if (!this._deviceLoadStillCurrent(generation, hubEntryId, deviceKey)) return;
+      // While this card's own Sync or Upgrade call is out, the page keeps its
+      // progress view: the backend may not have started yet, or just ended.
+      if (String(result?.status || "idle") !== "running" && this._selectedDeviceOwnsPendingSync()) return;
       this._syncState = {
         status: String(result?.status || "idle"),
         current_step: Number(result?.current_step || 0),
@@ -4256,6 +4262,7 @@ class SofabatonWifiCommandsTab extends LitElement {
       }
     } catch (_error) {
       if (!this._deviceLoadStillCurrent(generation, hubEntryId, deviceKey)) return;
+      if (this._selectedDeviceOwnsPendingSync()) return;
       this._syncState = {
         ...this._defaultSyncState(),
         message: TOOLS_CARD_STRINGS.wifiCommands.unableLoadSyncStatus,

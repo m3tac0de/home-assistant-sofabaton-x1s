@@ -5434,6 +5434,11 @@ function loadedCacheVersionKey(snapshot, entryId) {
   const version = cacheVersionOf(row);
   return version ? `${version.epoch}:${version.generation}` : "";
 }
+function wifiChangeKey(snapshot, hub) {
+  const runtime = hub?.runtime_state;
+  const deploying = runtime?.kind === "operation_running" && runtime.operation === "wifi_deploy" ? String(runtime.device_key ?? "") : "";
+  return `${snapshot.state?.config_revision ?? ""}|${loadedCacheVersionKey(snapshot, hub?.entry_id)}|${deploying}`;
+}
 function connectionFingerprint(hass) {
   return remoteEntities(hass).sort().map((id) => {
     const state = String(hass?.states?.[id]?.state ?? "");
@@ -24252,8 +24257,9 @@ function hubEventModalTitle(key) {
 var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
   constructor() {
     super(...arguments);
-    /** Moves when the command-config store is saved or the hub's cache rows
-     *  move ("revision|cache version"): the open lists reload. */
+    /** Moves when the command-config store is saved, the hub's cache rows move
+     *  or a Wifi deploy starts or ends (wifiChangeKey): the open lists reload,
+     *  and a page another browser is syncing shows its progress. */
     this.changeKey = "";
     this._followTimer = null;
     this.hubCommandBusy = false;
@@ -24501,8 +24507,8 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
         this._commandSyncRunning = false;
         this._commandSyncDeviceKey = null;
         await this._loadWifiDevices(true);
-        await this._loadCommandSyncProgress(true);
         await this._loadCommandConfigFromBackend(true);
+        await this._loadCommandSyncProgress(true);
         if (deviceKey === this._selectedDeviceKey) await this._delivery.reload();
         await this._refreshControlPanelState();
         this._setSharedHubCommandBusy(false, null, hubEntryId);
@@ -27410,6 +27416,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
     try {
       const result = await this.api().getWifiCommandSyncProgress(hubEntryId, deviceKey);
       if (!this._deviceLoadStillCurrent(generation, hubEntryId, deviceKey)) return;
+      if (String(result?.status || "idle") !== "running" && this._selectedDeviceOwnsPendingSync()) return;
       this._syncState = {
         status: String(result?.status || "idle"),
         current_step: Number(result?.current_step || 0),
@@ -27432,6 +27439,7 @@ var _SofabatonWifiCommandsTab = class _SofabatonWifiCommandsTab extends i4 {
       }
     } catch (_error) {
       if (!this._deviceLoadStillCurrent(generation, hubEntryId, deviceKey)) return;
+      if (this._selectedDeviceOwnsPendingSync()) return;
       this._syncState = {
         ...this._defaultSyncState(),
         message: TOOLS_CARD_STRINGS.wifiCommands.unableLoadSyncStatus
@@ -31165,7 +31173,7 @@ var _SofabatonControlPanelCard = class _SofabatonControlPanelCard extends i4 {
           .blockedMessage=${availability.kind === "blocked" ? availability.message : null}
           .hub=${hub}
           .hass=${this._snapshot.hass}
-          .changeKey=${`${this._snapshot.state?.config_revision ?? ""}|${loadedCacheVersionKey(this._snapshot, hub?.entry_id)}`}
+          .changeKey=${wifiChangeKey(this._snapshot, hub)}
           .hubCommandBusy=${sharedHubCommandBusy}
           .lastWifiPress=${this._snapshot.lastWifiPress}
           .lastHubEvent=${this._snapshot.lastHubEvent}
