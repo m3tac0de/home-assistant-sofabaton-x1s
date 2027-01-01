@@ -525,6 +525,57 @@ def test_assembler_handles_record_that_spans_two_frames() -> None:
     assert region[1] == 0x14  # count = 20
 
 
+def _burst_payloads(records: list[tuple[int, str, int]]) -> list[bytes]:
+    """The H->A payloads of one activity's macros, split as an X2 sends them.
+
+    ``records`` holds ``(key_id, label, row_count)``. A record's first frame
+    carries 244 bytes of its body, each later frame 247 (seen in a capture of
+    an activity with macros of 1, 3 and 6 frames).
+    """
+
+    payloads = []
+    for index, (key_id, label, row_count) in enumerate(records, 1):
+        rows = bytes([0x01, 0x05, 0, 0, 0, 0, 0, 0, 0, 0xFF]) * row_count
+        slot = label.encode("utf-16-be").ljust(MACRO_LABEL_LEN_X1S_X2, b"\x00")
+        body = bytes([0x65, key_id, row_count]) + rows + slot + b"\x00"
+        pages = [body[:244]] + [body[i : i + 247] for i in range(244, len(body), 247)]
+        payloads.append(
+            bytes([index, 0x00, 0x01, len(records)])
+            + len(pages).to_bytes(2, "big")
+            + pages[0]
+        )
+        payloads += [bytes([index, 0x00, n]) + page for n, page in enumerate(pages[1:], 2)]
+    return payloads
+
+
+@pytest.mark.parametrize(
+    ("row_count", "frame_count"), [(42, 2), (43, 3), (64, 3), (121, 6)]
+)
+def test_assembler_reads_a_long_record_next_to_short_ones(
+    row_count: int, frame_count: int
+) -> None:
+    """A record of three or more frames is read, and so are its neighbours."""
+
+    records = [(1, "Movie", 4), (0xC6, "POWER_ON", row_count), (0xC7, "POWER_OFF", 6)]
+    payloads = _burst_payloads(records)
+    assert len(payloads) == frame_count + 2
+
+    assembler = MacroAssembler()
+    completed = []
+    for payload in payloads:
+        completed += assembler.feed(*_frame_for(0x13, payload))
+
+    assert len(completed) == 1
+    activity_id, region, boundaries = completed[0]
+    parsed = parse_macro_records_from_burst(
+        region,
+        activity_id=activity_id,
+        record_boundaries=boundaries,
+        hub_version=HUB_VERSION_X2,
+    )
+    assert [(r.key_id, r.label, len(r.key_sequence)) for r in parsed] == records
+
+
 def test_label_decoder_rebases_on_power_marker_prefix() -> None:
     """When a POWER_* label is prefixed with extra binding bytes, the
     decoder returns the label text from the marker onwards."""

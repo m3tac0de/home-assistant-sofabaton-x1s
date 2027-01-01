@@ -400,10 +400,15 @@ byte stream rather than as independently decodable record pages.
 ### Fragment header
 
 Observed stable fields in record-start fragments:
-- `payload[0]` = fragment index
-- `payload[3]` = total fragments
+- `payload[0]` = index of the record in the burst
+- `payload[2]` = `0x01`, the fragment's number within its record
+- `payload[3]` = total records in the burst
+- `payload[4:6]` = number of fragments this record spans, big-endian
 - `payload[6]` = activity id
 - `payload[7]` = macro id for the record that starts here
+
+A continuation fragment repeats `payload[0]` and counts up in `payload[2]`.
+Its share of the record starts at `payload[3]`.
 
 The high byte of the opcode equals the payload length for the observed `0x13`
 family variants.
@@ -468,7 +473,8 @@ leading control characters before deciding whether a label is `POWER_ON` or
 ### Paging behavior
 
 Observed paging behavior:
-- one macro record may span multiple fragments
+- one macro record may span multiple fragments (6 for a macro of 121 steps on
+  the X2)
 - record starts are identified by fragment metadata, but label decoding is
   safest after concatenating fragment bodies for the burst
 
