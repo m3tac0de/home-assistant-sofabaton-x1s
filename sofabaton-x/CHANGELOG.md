@@ -98,6 +98,11 @@ Preserve previous entries. Tags trigger PyPI publication, not GitHub Releases. -
   cover a captured X1S keymap and 1 to 60 rows for each hub model.
   `protocol_const.OP_MARKER` is now `OP_KEYMAP_ROW_TAIL`, and
   `ButtonBurstFrame.is_marker` is gone.
+- An activity with a long macro keeps its macros when it is read. The hub
+  sends a macro in several frames, and a macro of three or more frames (43
+  steps and up on the X2, waits included) was not recognized, so the
+  activity came back with no macros at all. Seen on an X2 and checked
+  against a capture from it; tests cover macros of 2, 3 and 6 frames.
 
 ## 0.2.9 (2026-12-18)
 

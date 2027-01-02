@@ -311,8 +311,9 @@ payload length, so full opcodes such as `0x6E13`, `0x5A13`, `0x8213`, and
 
 Observed semantics:
 - `REQ_MACRO_LABELS` returns one burst per activity
-- `payload[0]` = fragment index
-- `payload[3]` = total fragments
+- `payload[0]` = index of the record in the burst
+- `payload[3]` = total records in the burst
+- `payload[4:6]` = number of fragments the record spans, big-endian
 - `payload[6]` = activity id
 - `payload[7]` = macro id for the record that starts in this fragment
 - the high byte of the opcode matches the payload length

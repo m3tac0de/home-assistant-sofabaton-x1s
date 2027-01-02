@@ -214,6 +214,9 @@ def test_frame_parser_and_assembler_agree_on_continuation_offsets() -> None:
     parsed = parse_macro_burst_frame(opcode, continuation)
     assert parsed is not None and parsed.role == "continuation"
     assert parsed.data_start == 3
+    # A last frame with three body bytes has the same 3-byte frame header.
+    short = parse_macro_burst_frame(0x0613, bytes.fromhex("a55a0613020003000000") + b"\x00")
+    assert short is not None and short.role == "continuation" and short.data_start == 3
     head = parse_macro_burst_frame(int.from_bytes(frames[0][2:4], "big"), frames[0])
     assert head is not None and head.role == "record_start" and head.data_start == 7
     assert head.activity_id == 0x68

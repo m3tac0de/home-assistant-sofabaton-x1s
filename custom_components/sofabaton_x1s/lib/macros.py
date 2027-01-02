@@ -57,12 +57,15 @@ def _record_start_header(payload: bytes) -> tuple[int, int, int | None, int | No
       preamble of their own.
 
     Counts outside 1..64 read as unknown (None).
+
+    ``payload[2]`` is the frame's number within its record, so a continuation
+    (2 and up) never reads as a start.
     """
 
     if len(payload) < 7:
         return None
     p0, _, x, p3, _, y, a = payload[:7]
-    if not (x == 0x01 and y in (0x01, 0x02) and a != 0x00):
+    if not (x == 0x01 and 1 <= y <= 64 and a != 0x00):
         return None
     total_records = p3 or None
     if total_records is not None and not (1 <= total_records <= 64):
@@ -126,8 +129,7 @@ def parse_macro_burst_frame(opcode: int, raw_frame: bytes) -> MacroBurstFrame | 
             record_pages=record_pages,
         )
 
-    # A continuation: the same offsets the assembler uses (a short frame is
-    # all body, a full one carries 3 bytes before its body).
+    # A continuation: the same offset the assembler uses.
     return MacroBurstFrame(
         opcode=opcode,
         role="continuation",
@@ -135,7 +137,7 @@ def parse_macro_burst_frame(opcode: int, raw_frame: bytes) -> MacroBurstFrame | 
         total_fragments=None,
         activity_id=None,
         start_command_id=None,
-        data_start=0 if len(payload) < 7 else _CONTINUATION_DATA_START,
+        data_start=_CONTINUATION_DATA_START,
         payload_length_matches_hi=payload_len_matches_hi,
         record_pages=None,
     )
@@ -185,9 +187,6 @@ class MacroAssembler:
         even when one of the records is large enough to require continuation
         frames of its own.
         """
-
-        if len(payload) < 7:
-            return self._last_activity_id, 1, None, None, payload, False
 
         # End the body at opcode_hi (the invariant-declared payload length)
         # when known, so 1-byte transcription drift in synthetic fixtures
